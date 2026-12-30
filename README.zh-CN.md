@@ -6,19 +6,19 @@
 
 ![在鹤望兰中并排阅读黄金角笔记与 Python 代码](docs/brand/spiral-zh.png)
 
-## 下载 · 0.2.4 · 原始发行包（MITNC-1.0）
+## 下载 · 0.2.4 · MITNC-1.1
 
 | 平台 · x64 | Full | Lite |
 |---|---|---|
-| Windows 安装版 | [Full ↗](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.4/Strelitzia-0.2.4-windows-x64-setup.exe) | [Lite ↗](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.4/Strelitzia-0.2.4-windows-x64-lite-setup.exe) |
-| Windows 便携版 | [Full ↗](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.4/Strelitzia-0.2.4-windows-x64.zip) | [Lite ↗](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.4/Strelitzia-0.2.4-windows-x64-lite.zip) |
-| Linux 压缩包 | [Full ↗](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.4/Strelitzia-0.2.4-linux-x64.tar.xz) | [Lite ↗](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.4/Strelitzia-0.2.4-linux-x64-lite.tar.xz) |
+| Windows 安装版 | [Full ↗](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.4/Strelitzia-0.2.4-MITNC-1.1-windows-x64-setup.exe) | [Lite ↗](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.4/Strelitzia-0.2.4-MITNC-1.1-windows-x64-lite-setup.exe) |
+| Windows 便携版 | [Full ↗](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.4/Strelitzia-0.2.4-MITNC-1.1-windows-x64.zip) | [Lite ↗](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.4/Strelitzia-0.2.4-MITNC-1.1-windows-x64-lite.zip) |
+| Linux 压缩包 | [Full ↗](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.4/Strelitzia-0.2.4-MITNC-1.1-linux-x64.tar.xz) | [Lite ↗](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.4/Strelitzia-0.2.4-MITNC-1.1-linux-x64-lite.tar.xz) |
 
-**大多数人可以直接选 Full**，它内置轨迹阅读和 SSH。Lite 保留 Markdown、代码、数据、TeX、PDF、本地工作区和 Git，需要时再从[同版本发布页](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.4)下载本平台的轨迹或 SSH 模块，通过 `Ctrl+Shift+M` 安装。
+**大多数人可以直接选 Full**，它内置轨迹阅读和 SSH。Lite 保留 Markdown、代码、数据、TeX、PDF、本地工作区和 Git，需要时再从[同版本发布页](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.4)下载对应平台、带有 `MITNC-1.1` 标识的轨迹或 SSH 模块，通过 `Ctrl+Shift+M` 安装。
 
 Windows 安装包尚未签名。安装和界面在 Wine 下检查过，仍需在 Windows 真机验证。便携版请完整解压后运行 `Violet.exe`。Linux 解压后运行 `./violet`，可选运行 `./install-desktop.sh`。命令和配置目录沿用原名 Violet。
 
-[校验文件](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.4/Strelitzia-0.2.4-SHA256SUMS.txt) · [版本来源与下载核对](DISTRIBUTION.md) · [Windows 说明](docs/windows.md) · [离线模块](docs/modules.md)
+[1.1 源码包](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.4/Strelitzia-0.2.4-MITNC-1.1-source.tar.gz) · [校验文件](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.4/Strelitzia-0.2.4-MITNC-1.1-SHA256SUMS.txt) · [版本来源与下载核对](DISTRIBUTION.md) · [Windows 说明](docs/windows.md) · [离线模块](docs/modules.md)
 
 ## 从一片叶子开始
 

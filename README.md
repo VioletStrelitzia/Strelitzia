@@ -6,19 +6,19 @@
 
 ![The golden angle, from a Markdown note to Python in a second pane](docs/brand/spiral-en.png)
 
-## Download · 0.2.4 · Original packages (MITNC-1.0)
+## Download · 0.2.4 · MITNC-1.1
 
 | Platform · x64 | Full | Lite |
 |---|---|---|
-| Windows installer | [Full ↗](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.4/Strelitzia-0.2.4-windows-x64-setup.exe) | [Lite ↗](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.4/Strelitzia-0.2.4-windows-x64-lite-setup.exe) |
-| Windows portable | [Full ↗](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.4/Strelitzia-0.2.4-windows-x64.zip) | [Lite ↗](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.4/Strelitzia-0.2.4-windows-x64-lite.zip) |
-| Linux archive | [Full ↗](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.4/Strelitzia-0.2.4-linux-x64.tar.xz) | [Lite ↗](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.4/Strelitzia-0.2.4-linux-x64-lite.tar.xz) |
+| Windows installer | [Full ↗](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.4/Strelitzia-0.2.4-MITNC-1.1-windows-x64-setup.exe) | [Lite ↗](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.4/Strelitzia-0.2.4-MITNC-1.1-windows-x64-lite-setup.exe) |
+| Windows portable | [Full ↗](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.4/Strelitzia-0.2.4-MITNC-1.1-windows-x64.zip) | [Lite ↗](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.4/Strelitzia-0.2.4-MITNC-1.1-windows-x64-lite.zip) |
+| Linux archive | [Full ↗](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.4/Strelitzia-0.2.4-MITNC-1.1-linux-x64.tar.xz) | [Lite ↗](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.4/Strelitzia-0.2.4-MITNC-1.1-linux-x64-lite.tar.xz) |
 
-**Choose Full** for built-in trajectory reading and SSH. Lite keeps Markdown, code, structured data, TeX and PDF tools, local workspaces and Git. Add either optional module from the [same release and platform](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.4) with `Ctrl+Shift+M`.
+**Choose Full** for built-in trajectory reading and SSH. Lite keeps Markdown, code, structured data, TeX and PDF tools, local workspaces and Git. Select a `MITNC-1.1` module from the [same release and platform](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.4) with `Ctrl+Shift+M`.
 
 Windows builds are unsigned. Installation and UI checks ran under Wine. Native Windows validation is pending. Extract the entire portable ZIP and run `Violet.exe`. On Linux, unpack the archive and run `./violet`. Run `./install-desktop.sh` to register the launcher. The executable and configuration paths retain the original name, Violet.
 
-[SHA-256 checksums](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.4/Strelitzia-0.2.4-SHA256SUMS.txt) · [Provenance and verification](DISTRIBUTION.md) · [Windows guide](docs/windows.md) · [Offline modules](docs/modules.md)
+[1.1 source archive](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.4/Strelitzia-0.2.4-MITNC-1.1-source.tar.gz) · [SHA-256 checksums](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.4/Strelitzia-0.2.4-MITNC-1.1-SHA256SUMS.txt) · [Provenance and verification](DISTRIBUTION.md) · [Windows guide](docs/windows.md) · [Offline modules](docs/modules.md)
 
 ## Try it
 
