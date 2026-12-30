@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/brand/cover.png" width="100%" alt="Strelitzia · 向下扎根，向上生长，飞往群星。"></p>
 
-简体中文 · [English](README.md) · [下载 0.2.4](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.4) · [使用手册](MANUAL.zh-CN.md) · [版本记录](CHANGELOG.md) · [MITNC-1.1](LICENSE)
+[在仓库主页阅读](https://github.com/VioletStrelitzia/Strelitzia#zh-cn) · [English](https://github.com/VioletStrelitzia/Strelitzia#english) · [下载 0.2.4](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.4) · [使用手册](MANUAL.zh-CN.md) · [版本记录](CHANGELOG.md) · [MITNC-1.1](LICENSE)
 
 **Strelitzia（鹤望兰）** 是一款轻量的原生编辑工作站。读一段笔记，顺着链接打开代码，再对照数据和 Agent 轨迹。所有文件都留在同一个窗口里。
 
@@ -22,7 +22,7 @@ Windows 安装包尚未签名。安装和界面在 Wine 下检查过，仍需在
 
 ## 从一片叶子开始
 
-1. 打开[黄金角示例](docs/example/Spiral/观察笔记.md)，按 `Ctrl+Shift+E` 进入阅读模式。点按公式前先按 `Ctrl+E` 回到编辑模式，移开光标就会重新排版。
+1. 打开[黄金角示例](docs/example/Spiral/观察笔记.md)，按 `Ctrl+Shift+E` 进入阅读模式。切回「编辑」后，点一下公式即可修改源码，移开光标就会重新排版。
 2. 按 `Ctrl+P`，输入 `spiral.py`，用 `Alt+Enter` 在另一栏打开[代码](docs/example/Spiral/spiral.py)。试着比较 90°、120° 和黄金角的排列。
 3. 打开[数据表](docs/example/Spiral/angles.csv)，按 `Ctrl+Shift+F` 查找文件名与正文。`Ctrl+Shift+H` 可预览替换，勾选后先修改缓冲区，确认后再手动保存。
 
@@ -54,7 +54,7 @@ Windows 安装包尚未签名。安装和界面在 Wine 下检查过，仍需在
 
 ```sh
 cargo build --release --locked -p violet-app
-./target/release/violet docs/example/Spiral "docs/example/Spiral/Field-notes.md"
+./target/release/violet docs/example/Spiral "docs/example/Spiral/观察笔记.md"
 ```
 
 [完整使用手册](MANUAL.zh-CN.md) · [配置示例](docs/settings.example.toml) · [贡献指南](CONTRIBUTING.md) · [安全问题](SECURITY.md)
