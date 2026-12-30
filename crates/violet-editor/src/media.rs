@@ -267,6 +267,26 @@ fn resolve_coverage(src: &image::RgbaImage) -> image::RgbaImage {
 }
 
 impl Bitmap {
+    /// Rasterize a small square SVG at the requested device size. Resolve coverage
+    /// here so the GPU never has to minify a thin diagonal from a large texture.
+    pub fn square_icon(svg: &[u8], side: u32) -> Result<Self> {
+        use resvg::tiny_skia::{Pixmap, Transform};
+
+        ensure!((1..=256).contains(&side), "Invalid icon size");
+        let tree = resvg::usvg::Tree::from_data(svg, &svg_options())?;
+        let edge = side * 2;
+        let scale = edge as f32 / tree.size().width();
+        let mut pixels = Pixmap::new(edge, edge).expect("bounded icon dimensions");
+        resvg::render(
+            &tree,
+            Transform::from_scale(scale, scale),
+            &mut pixels.as_mut(),
+        );
+        // tiny-skia returns premultiplied RGBA. GPUI expects straight alpha.
+        let rgba = image::RgbaImage::from_raw(edge, edge, pixels.take_demultiplied()).unwrap();
+        Self::from_rgba(resolve_coverage(&rgba), 1.)
+    }
+
     pub fn diagram_tile(source: &str, dark: bool, crop: [u32; 6]) -> Result<Self> {
         Self::from_rgba(diagram_pixels(source, dark, Some(crop))?, 1.)
     }

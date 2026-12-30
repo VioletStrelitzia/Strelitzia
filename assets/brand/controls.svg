@@ -1,0 +1,411 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="864" height="648" viewBox="0 0 432 324" fill="none" stroke="#2C2B27" stroke-width="1.8" stroke-linejoin="miter" stroke-miterlimit="3">
+  <title>Strelitzia · Interface symbols</title>
+  <!-- Workspace and home -->
+  <g id="Files" transform="translate(6 6)">
+    <path d="M5.3 17H2.7V2.6H14V4.5 M7.5 6.5H16L21 11.5V21.5H7.5Z"/>
+    <path fill="#2C2B27" stroke="none" d="M15 6.4 21.2 12H15Z"/>
+  </g>
+  <g id="Search" transform="translate(42 6)">
+    <path fill="#2C2B27" stroke="none" d="M10 1.9C14.9 1.9 18.4 5.4 18.4 10C18.4 14.7 14.9 18.1 10 18.1S1.7 14.5 1.7 10C1.7 5.5 5.1 1.9 10 1.9ZM9.6 3.5C6.1 3.5 4 6.2 4 9.6S6.9 16.5 10.4 16.5 16.1 13.9 16.1 10.4 13.2 3.5 9.6 3.5Z"/>
+    <path fill="#2C2B27" stroke="none" d="M14.4 16.2 16.1 14.6 22.6 20.3 20.6 22.4Z"/>
+  </g>
+  <g id="GitBranch" transform="translate(78 6)">
+    <path d="M5.7 4V15.5M7.6 16.6C11.4 13 17.8 15.6 17.8 8.4 M8.6 18.3A2.9 2.9 0 1 1 2.8 18.3 2.9 2.9 0 1 1 8.6 18.3ZM20.6 5.6A2.8 2.8 0 1 1 15 5.6 2.8 2.8 0 1 1 20.6 5.6Z"/>
+    <path fill="#2C2B27" stroke="none" d="M5.7 1.4 8.1 4.1 5.7 6.8 3.3 4.1Z"/>
+  </g>
+  <g id="Server" transform="translate(114 6)">
+    <path d="M2.5 3.2H19L21.5 5.7V10H2.5ZM2.5 14H21.5V20.8H5L2.5 18.3Z"/>
+    <path fill="#2C2B27" stroke="none" d="M5 5.5H8L7.1 7.8H5ZM5 16.2H8L7.1 18.5H5Z"/>
+  </g>
+  <g id="Package" transform="translate(150 6)">
+    <path d="M12 1.9 21.4 7V17L12 22 2.6 17V7ZM2.8 7 12 12 21.2 7M12 12V21.8"/>
+    <path fill="#2C2B27" stroke="none" d="M6.9 4.6 12 1.9 17.1 4.6 12 8Z"/>
+  </g>
+  <g id="Settings" transform="translate(186 6)">
+    <path d="M9.5 2H14.5L15.1 4.6 17 5.5 19.6 4.9 22 9 20 11V13L22 15 19.6 19.1 17 18.5 15.1 19.4 14.5 22H9.5L8.9 19.4 7 18.5 4.4 19.1 2 15 4 13V11L2 9 4.4 4.9 7 5.5 8.9 4.6Z"/>
+    <path d="M15.6 12A3.6 3.6 0 1 1 8.4 12 3.6 3.6 0 1 1 15.6 12Z"/>
+  </g>
+  <g id="SquarePen" transform="translate(222 6)">
+    <path d="M12.5 4H3V20.8H19.8V11.5"/>
+    <path fill="#2C2B27" stroke="none" d="M7 16.7 8.8 11.7 18.7 1.7 22.3 5.3 12.3 15.2ZM10.4 12.5 11.7 13.7 19.8 5.4 18.6 4.2Z"/>
+  </g>
+  <g id="File" transform="translate(258 6)">
+    <path d="M4.5 2.4H13.5L19.5 8.4V21.6H4.5Z"/>
+    <path fill="#2C2B27" stroke="none" d="M13 2.6 19.6 8.8 13 10Z"/>
+  </g>
+  <g id="FolderOpen" transform="translate(294 6)">
+    <path d="M2.3 19.7V4H9L12 7H19.6V10M2.3 19.7 6.2 10H22L18.2 19.7Z"/>
+    <path fill="#2C2B27" stroke="none" d="M2.4 4H9L11.9 7H2.4Z"/>
+  </g>
+  <g id="BookOpen" transform="translate(330 6)">
+    <path d="M12 5.7Q7 2.3 2 4.1V18.6Q7 17.5 12 21 17 17.5 22 18.6V4.1Q17 2.3 12 5.7ZM12 5.7V21"/>
+    <path fill="#2C2B27" stroke="none" d="M12 5.7 19.6 3.7 15 7.2 12 10Z"/>
+  </g>
+  <g id="Command" transform="translate(366 6)">
+    <path d="M8.8 8.8V5.7C8.8 1.4 2.6 1.4 2.6 5.7A3.1 3.1 0 0 0 5.7 8.8H18.3C22.5 8.8 22.5 2.6 18.3 2.6A3.1 3.1 0 0 0 15.2 5.7V18.3C15.2 22.5 21.4 22.5 21.4 18.3A3.1 3.1 0 0 0 18.3 15.2H5.7C1.5 15.2 1.5 21.4 5.7 21.4A3.1 3.1 0 0 0 8.8 18.3Z"/>
+  </g>
+  <g id="History" transform="translate(402 6)">
+    <path d="M3.4 9A9.1 9.1 0 1 1 3.7 16.3"/>
+    <path fill="#2C2B27" stroke="none" d="M1.9 3.4 8.7 10.2H1.9Z M11.2 6.5H13.3V11.5L17.2 14 16.2 15.6 11.2 12.5Z"/>
+  </g>
+  <!-- File tree and formats -->
+  <g id="Folder" transform="translate(6 42)">
+    <path d="M2.3 4H9L12 7H21.7V20H2.3Z"/>
+    <path fill="#2C2B27" stroke="none" d="M2.4 4H9L11.9 7H2.4Z"/>
+  </g>
+  <g id="FolderPlus" transform="translate(42 42)">
+    <path d="M10 20H2.4V4H9L12 7H21V11M12 16.5H22M17 11.5V21.5"/>
+    <path fill="#2C2B27" stroke="none" d="M2.4 4H9L11.9 7H2.4Z"/>
+  </g>
+  <g id="FolderMinus" transform="translate(78 42)">
+    <path d="M10 20H2.4V4H9L12 7H21V11M12 16.5H22"/>
+    <path fill="#2C2B27" stroke="none" d="M2.4 4H9L11.9 7H2.4Z"/>
+  </g>
+  <g id="FilePlus" transform="translate(114 42)">
+    <path d="M11 21.6H4V2.4H13L19 8.4V11 M12 17H22 M17 12V22"/>
+    <path fill="#2C2B27" stroke="none" d="M12.5 2.6 19.1 8.8 12.5 10Z"/>
+  </g>
+  <g id="FileText" transform="translate(150 42)">
+    <path d="M4.5 2.4H13.5L19.5 8.4V21.6H4.5Z"/>
+    <path fill="#2C2B27" stroke="none" d="M13 2.6 19.6 8.8 13 10Z M7.8 12H16.6L16 13.8H7.8ZM7.8 16H14.7L14.1 17.8H7.8Z"/>
+  </g>
+  <g id="FileCode" transform="translate(186 42)">
+    <path d="M4 10V2.4H13L19 8.4V10M4 19V21.6H19V19"/>
+    <path d="M7.8 10.2 3.3 14.5 7.8 18.5M15.4 10.2 20 14.5 15.4 18.5M13 9.2 10.2 19"/>
+    <path fill="#2C2B27" stroke="none" d="M12.5 2.6 19.1 8.8 12.5 9.5Z"/>
+  </g>
+  <g id="FileTerminal" transform="translate(222 42)">
+    <path d="M4 2.4H13L19.5 8.5V21.6H4ZM7 10.7 10.6 14.3 7 18 M11.5 17.4H16.5"/>
+    <path fill="#2C2B27" stroke="none" d="M12.5 2.6 19.7 8.8 12.5 10Z"/>
+  </g>
+  <g id="FileDiff" transform="translate(258 42)">
+    <path d="M4 2.4H13.3L20 9V21.6H4Z M6.5 10.8H12.5 M9.5 7.8V13.8 M10 17H17"/>
+    <path fill="#2C2B27" stroke="none" d="M13.2 2.6 20 9.1H13.2Z"/>
+  </g>
+  <g id="FileCheck" transform="translate(294 42)">
+    <path d="M12.5 21.6H4V2.4H13L19 8.4V11"/>
+    <path fill="#2C2B27" stroke="none" d="M12.5 2.6 19.1 8.8 12.5 10ZM9 16.1 10.5 14.6 14.8 18.6 22 11 23 12 14.8 21.7Z"/>
+  </g>
+  <g id="FileOutput" transform="translate(330 42)">
+    <path d="M11 21.6H4V2.4H13L19 8.4V11 M9 16.8H21 M16 12.2 21 16.8 16 21.4"/>
+    <path fill="#2C2B27" stroke="none" d="M12.5 2.6 19.1 8.8 12.5 10Z"/>
+  </g>
+  <g id="Image" transform="translate(366 42)">
+    <path d="M2.6 3.8H21.4V20.2H2.6ZM2.6 17 8 11.8 12 15.8 17 10 21 14"/>
+    <path fill="#2C2B27" stroke="none" d="M10.6 8.2 13 5.8 15.4 8.2 13 10.6Z M3 17.6 8 12 16.1 20H3Z"/>
+  </g>
+  <g id="Workflow" transform="translate(402 42)">
+    <path d="M2.6 2.8H10.4V9.6H2.6ZM13.6 14.4H21.4V21.2H13.6ZM6.5 9.6V18H13.6"/>
+    <path fill="#2C2B27" stroke="none" d="M7 2.8 10.4 6.2 7 9.6H10.4V2.8Z"/>
+  </g>
+  <!-- Editor and panes -->
+  <g id="CodeXml" transform="translate(6 78)">
+    <path fill="#2C2B27" stroke="none" d="M8.1 5.7 1.1 12 8.1 18.3 9 16.9 4.3 12 9 7.1ZM15.9 5.7 22.9 12 15.9 18.3 15 16.9 19.7 12 15 7.1ZM13.4 3.2H15.5L10.5 20.8H8.4Z"/>
+  </g>
+  <g id="PencilLine" transform="translate(42 78)">
+    <path fill="#2C2B27" stroke="none" d="M2 18.9 4.1 12.6 15.3 1.5 20.1 6.3 8.9 17.4ZM6.2 13 8.4 15.2 17.4 6.2 15.2 4Z M4.4 14.2 3.6 17.3 6.7 16.5Z"/>
+    <path fill="#2C2B27" stroke="none" d="M9.2 20H22L21 21.9H7.4Z"/>
+  </g>
+  <g id="Table2" transform="translate(78 78)">
+    <path d="M2.7 3.4H21.3V20.6H2.7ZM2.7 9.1H21.3M2.7 14.9H21.3M8.9 9.1V20.6M15.1 9.1V20.6"/>
+    <path fill="#2C2B27" stroke="none" d="M2.7 3.4H9L6.3 9.1H2.7Z"/>
+  </g>
+  <g id="Braces" transform="translate(114 78)">
+    <path fill="#2C2B27" stroke="none" d="M10 1.6V3.3C7.1 3.5 7.3 4.8 7.3 7.3 7.3 9.8 6.6 11.1 4.4 12 6.6 12.9 7.3 14.2 7.3 16.7 7.3 19.2 7.1 20.5 10 20.7V22.4C5.6 22.4 5 20.6 5 17.2 5 14.3 4 13 1.7 12.8V11.2C4 11 5 9.7 5 6.8 5 3.4 5.6 1.6 10 1.6ZM14 1.6C18.4 1.6 19 3.4 19 6.8 19 9.7 20 11 22.3 11.2V12.8C20 13 19 14.3 19 17.2 19 20.6 18.4 22.4 14 22.4V20.7C16.9 20.5 16.7 19.2 16.7 16.7 16.7 14.2 17.4 12.9 19.6 12 17.4 11.1 16.7 9.8 16.7 7.3 16.7 4.8 16.9 3.5 14 3.3Z"/>
+  </g>
+  <g id="ListTree" transform="translate(150 78)">
+    <path d="M4 7.6V19.5H9 M4 12.3H9"/>
+    <path fill="#2C2B27" stroke="none" d="M1 4.6 4 1.6 7 4.6 4 7.6ZM9 3.7H22L21.1 5.6H9ZM11 11.3H22L21.1 13.2H11ZM11 18.5H19L18.1 20.4H11Z"/>
+  </g>
+  <g id="Route" transform="translate(186 78)">
+    <path d="M8.3 5.2H17.8C22.5 5.2 22.5 12 17.8 12H6.2C1.5 12 1.5 18.8 6.2 18.8H15.6M8.3 5.2A2.8 2.8 0 1 1 2.7 5.2 2.8 2.8 0 1 1 8.3 5.2Z"/>
+    <path fill="#2C2B27" stroke="none" d="M15 18.8 18.4 15.4 21.8 18.8 18.4 22.2Z"/>
+  </g>
+  <g id="Columns2" transform="translate(222 78)">
+    <path d="M2.5 3.8H21.5V20.2H2.5ZM12 3.8V20.2"/>
+    <path fill="#2C2B27" stroke="none" d="M16.4 3.8H21.5V9Z"/>
+  </g>
+  <g id="PanelLeft" transform="translate(258 78)">
+    <path d="M2.5 3.8H21.5V20.2H2.5ZM9 3.8V20.2"/>
+    <path fill="#2C2B27" stroke="none" d="M2.5 3.8H9V5.3L2.5 11.8Z"/>
+  </g>
+  <g id="PanelRight" transform="translate(294 78)">
+    <path d="M2.5 3.8H21.5V20.2H2.5ZM15 3.8V20.2"/>
+    <path fill="#2C2B27" stroke="none" d="M15 3.8H21.5V11.8L15 5.3Z"/>
+  </g>
+  <g id="AlignLeft" transform="translate(330 78)">
+    <path fill="#2C2B27" stroke="none" d="M3 3.5H22L20.8 5.5H3ZM3 8.5H16L14.8 10.5H3ZM3 13.5H22L20.8 15.5H3ZM3 18.5H13L11.8 20.5H3Z"/>
+  </g>
+  <g id="WrapText" transform="translate(366 78)">
+    <path d="M2.5 10.4H17C22.8 10.4 22.8 18 17 18H13"/>
+    <path fill="#2C2B27" stroke="none" d="M2.5 3.8H22L20.8 5.8H2.5ZM2.5 15.4H8L7 17.4H2.5ZM9.9 18 15 13.4V22.2Z"/>
+  </g>
+  <g id="Fold" transform="translate(402 78)">
+    <path d="M2 3H22M2 21H22"/>
+    <path fill="#2C2B27" stroke="none" d="M6.2 5.6H9L12 8.6 15 5.6H17.8L12 11.3ZM6.2 18.4 12 12.7 17.8 18.4H15L12 15.4 9 18.4Z"/>
+  </g>
+  <!-- Navigation -->
+  <g id="ArrowLeft" transform="translate(6 114)">
+    <path fill="#2C2B27" stroke="none" d="M2 12 10.7 4 11.8 5.1 6.8 11 21.5 10.9 20.8 13H6.8L11.8 18.9 10.7 20Z"/>
+  </g>
+  <g id="ArrowRight" transform="translate(42 114)">
+    <path fill="#2C2B27" stroke="none" d="M22 12 13.3 20 12.2 18.9 17.2 13 2.5 13.1 3.2 11H17.2L12.2 5.1 13.3 4Z"/>
+  </g>
+  <g id="ChevronLeft" transform="translate(78 114)">
+    <path fill="#2C2B27" stroke="none" d="M7 12 15.1 4.7 16.3 5.9 10.5 12 16.3 18.1 15.1 19.3Z"/>
+  </g>
+  <g id="ChevronRight" transform="translate(114 114)">
+    <path fill="#2C2B27" stroke="none" d="M17 12 8.9 19.3 7.7 18.1 13.5 12 7.7 5.9 8.9 4.7Z"/>
+  </g>
+  <g id="ChevronUp" transform="translate(150 114)">
+    <path fill="#2C2B27" stroke="none" d="M12 7 19.3 15.1 18.1 16.3 12 10.5 5.9 16.3 4.7 15.1Z"/>
+  </g>
+  <g id="ChevronDown" transform="translate(186 114)">
+    <path fill="#2C2B27" stroke="none" d="M12 17 4.7 8.9 5.9 7.7 12 13.5 18.1 7.7 19.3 8.9Z"/>
+  </g>
+  <g id="ChevronsLeft" transform="translate(222 114)">
+    <path fill="#2C2B27" stroke="none" d="M2.4 12 10 5.1 11.2 6.3 5.8 12 11.2 17.7 10 18.9ZM12 12 19.6 5.1 20.8 6.3 15.4 12 20.8 17.7 19.6 18.9Z"/>
+  </g>
+  <g id="CornerDownLeft" transform="translate(258 114)">
+    <path d="M20.5 3V15H5"/>
+    <path fill="#2C2B27" stroke="none" d="M2.4 15 9.5 8.8 10.6 10 6 15 10.6 20 9.5 21.2Z"/>
+  </g>
+  <g id="CornerDownRight" transform="translate(294 114)">
+    <path d="M3.5 3V15H19"/>
+    <path fill="#2C2B27" stroke="none" d="M21.6 15 14.5 21.2 13.4 20 18 15 13.4 10 14.5 8.8Z"/>
+  </g>
+  <g id="Undo2" transform="translate(330 114)">
+    <path fill="#2C2B27" stroke="none" d="M1.8 9.3 9 2.5 10 3.6 6.2 8.2H14C25 8.2 24.2 21.8 14 21H8L8.9 19H14C21.1 19.5 21.9 10.1 14 10.1H6.2L10 15 9 16Z"/>
+  </g>
+  <g id="Redo2" transform="translate(366 114)">
+    <path fill="#2C2B27" stroke="none" d="M22.2 9.3 15 16 14 15 17.8 10.1H10C2.1 10.1 2.9 19.5 10 19H15.1L16 21H10C-.2 21.8-1 8.2 10 8.2H17.8L14 3.6 15 2.5Z"/>
+  </g>
+  <g id="RefreshCw" transform="translate(402 114)">
+    <path d="M3 11.5A9 9 0 0 1 19.9 7.7 M21 12.5A9 9 0 0 1 4.1 16.3"/>
+    <path fill="#2C2B27" stroke="none" d="M14.7 8.8 21.5 2V8.8ZM9.3 15.2 2.5 22V15.2Z"/>
+  </g>
+  <!-- Edit and tabs -->
+  <g id="Save" transform="translate(6 150)">
+    <path d="M3 2.7H16L21 7.7V21.3H3ZM7 21V13H17V21"/>
+    <path fill="#2C2B27" stroke="none" d="M7 2.8H14.9V9.4H7ZM11.1 4.1V8H13.1V4.1Z"/>
+  </g>
+  <g id="SaveAll" transform="translate(42 150)">
+    <path d="M2.5 6V21.5H18 M6 2.5H17.6L21.5 6.4V18H6ZM10 18V12H17.5V18"/>
+    <path fill="#2C2B27" stroke="none" d="M9.6 2.6H15.3V8.4H9.6Z"/>
+  </g>
+  <g id="Copy" transform="translate(78 150)">
+    <path d="M2.8 16.2V2.8H16.2 M7.6 7.6H20.9V21H7.6Z"/>
+    <path fill="#2C2B27" stroke="none" d="M2.8 2.8H8.1L2.8 8.1Z"/>
+  </g>
+  <g id="CopyPlus" transform="translate(114 150)">
+    <path d="M2.5 16V2.5H16 M6.7 6.7H21.5V21.5H6.7Z M9.7 14H18.5 M14.1 9.6V18.4"/>
+    <path fill="#2C2B27" stroke="none" d="M2.5 2.5H7.5L2.5 7.5Z"/>
+  </g>
+  <g id="Clipboard" transform="translate(150 150)">
+    <path d="M7.7 4.2H4.2V21.4H19.8V4.2H16.3 M8.1 2.3H15.9V6.4H8.1Z"/>
+    <path fill="#2C2B27" stroke="none" d="M15.5 21.4 19.8 17V21.4Z"/>
+  </g>
+  <g id="ClipboardPaste" transform="translate(186 150)">
+    <path d="M7.7 4.2H4V21H8M16.3 4.2H19.6V6.4 M8.1 2.3H15.9V6.4H8.1ZM10.5 10H17L21 14V21.7H10.5Z"/>
+    <path fill="#2C2B27" stroke="none" d="M16.4 10 21.2 14.5H16.4Z"/>
+  </g>
+  <g id="Scissors" transform="translate(222 150)">
+    <path d="M9 5.9A3.1 3.1 0 1 1 2.8 5.9 3.1 3.1 0 1 1 9 5.9ZM9 18.1A3.1 3.1 0 1 1 2.8 18.1 3.1 3.1 0 1 1 9 18.1Z"/>
+    <path fill="#2C2B27" stroke="none" d="M7.4 8.9 8.8 7.3 22 20.5 19.2 20.5ZM8.8 16.7 7.2 15.3 19.2 3.5H22Z"/>
+  </g>
+  <g id="Trash2" transform="translate(258 150)">
+    <path d="M2 5.6H22M8.4 5V2.3H15.6V5 M5 6 6 21.5H18L19 6 M9.6 9V18 M14.4 9V18"/>
+    <path fill="#2C2B27" stroke="none" d="M5 6H10L5.3 10Z"/>
+  </g>
+  <g id="Pin" transform="translate(294 150)">
+    <path d="M10.6 6.3 15 2 22 9 17.7 13.4 15.5 12.7 12 18.4 5.6 12 11.3 8.5Z"/>
+    <path fill="#2C2B27" stroke="none" d="M1.3 22.7 7.6 14 10 16.4ZM12 5 15 2 21.7 8.7Z"/>
+  </g>
+  <g id="PinOff" transform="translate(330 150)">
+    <path d="M3 2.7 21.5 21.2 M10.7 6.1 15 2 22 9 17.7 13.4 15.5 12.7M13.9 15 12 18.4 5.6 12 9.8 9.4"/>
+    <path fill="#2C2B27" stroke="none" d="M1.3 22.7 7.6 14 10 16.4ZM12 5 15 2 21.7 8.7Z"/>
+  </g>
+  <g id="Eye" transform="translate(366 150)">
+    <path d="M1.7 12Q12-3 22.3 12 12 27 1.7 12Z"/>
+    <path fill="#2C2B27" stroke="none" d="M15.6 12A3.6 3.6 0 1 1 8.4 12 3.6 3.6 0 1 1 15.6 12Z"/>
+  </g>
+  <g id="Lock" transform="translate(402 150)">
+    <path d="M7 10V7.5C7 .4 17 .4 17 7.5V10M4.4 10H19.6V21.6H4.4Z"/>
+    <path fill="#2C2B27" stroke="none" d="M12 12.4 14.1 14.6 13 15.8V18.8H11V15.8L9.9 14.6Z"/>
+  </g>
+  <!-- Search and references -->
+  <g id="CaseSensitive" transform="translate(6 186)">
+    <path fill="#2C2B27" stroke="none" d="M.7 19H5.7V17.9L4.2 17.5 5.2 14.7H10.2L11.3 17.5 9.5 17.9V19H15.3V17.9L13.9 17.5 8.7 4.4H7.4L2.1 17.5 .7 17.9ZM5.7 13.2 7.7 7.5 9.7 13.2Z"/>
+    <path fill="#2C2B27" stroke="none" d="M15.1 10.1Q16.7 8.9 19 8.9 22.2 8.9 22.2 12.5V17.4L23.3 17.7V18.9H20.7L20.4 17.6Q19.4 19.1 17.6 19.1 14.6 19.1 14.6 16.5 14.6 13.4 20.2 13V12.2Q20.2 9.8 17.4 10.5L16.7 12.1H15.1ZM20.2 14.4Q16.7 14.5 16.7 16.2 16.7 17.7 18.2 17.5 20.2 17.3 20.2 15.7Z"/>
+  </g>
+  <g id="WholeWord" transform="translate(42 186)">
+    <path d="M2.1 14.9V19.3H21.9V14.9"/>
+    <path fill="#2C2B27" stroke="none" d="M2 4.5H7V5.6L5.8 6 8.2 12.2 11.1 4.7H12.7L15.6 12.2 18.1 6 16.6 5.6V4.5H21.5V5.6L20.1 6 16.4 15.1H14.5L11.7 8.2 9.1 15.1H7.3L3.4 6 2 5.6Z"/>
+  </g>
+  <g id="Regex" transform="translate(78 186)">
+    <path stroke-width="2.1" d="M14.8 2V16.2M8.6 5.6 21 12.6 M21 5.6 8.6 12.6"/>
+    <path fill="#2C2B27" stroke="none" d="M4.7 15.1 8.1 18.5 4.7 21.9 1.3 18.5Z"/>
+  </g>
+  <g id="Replace" transform="translate(114 186)">
+    <path d="M2.5 3H9.4V9.9H2.5ZM14.6 14.1H21.5V21H14.6ZM13 5.1H18.5V9.6M11 18.9H5.5V14.4"/>
+    <path fill="#2C2B27" stroke="none" d="M14.7 8.2H22.3L18.5 12.7ZM9.3 15.8H1.7L5.5 11.3Z"/>
+  </g>
+  <g id="ReplaceAll" transform="translate(150 186)">
+    <path d="M2.5 2.7H9.3V9.5H2.5ZM14.7 2.7H21.5V9.5H14.7ZM14.7 14.5H21.5V21.3H14.7Z M4 12V17.9H9.7"/>
+    <path fill="#2C2B27" stroke="none" d="M7.3 13.7 12.6 17.9 7.3 22.1Z"/>
+  </g>
+  <g id="ListFilter" transform="translate(186 186)">
+    <path fill="#2C2B27" stroke="none" d="M2.4 4H22L20.8 6.1H2.4ZM5.5 10.2H18.8L17.6 12.3H5.5ZM9 16.4H15.7L14.5 18.5H9Z"/>
+  </g>
+  <g id="TextSelect" transform="translate(222 186)">
+    <path stroke-width="1.5" d="M2 8V3.5H6.5M17.5 3.5H22V8M2 16V20.5H6.5M17.5 20.5H22V16"/>
+    <path fill="#2C2B27" stroke="none" d="M6 6H18L18.6 9.6H17.2L16.2 7.6H13.2V16.3L15 16.7V18H9V16.7L10.8 16.3V7.6H7.8L6.8 9.6H5.4Z"/>
+  </g>
+  <g id="Locate" transform="translate(258 186)">
+    <path d="M20 12A8 8 0 1 1 4 12 8 8 0 1 1 20 12ZM12 1V6.4 M12 17.6V23M1 12H6.4M17.6 12H23"/>
+    <path fill="#2C2B27" stroke="none" d="M12 9 15 12 12 15 9 12Z"/>
+  </g>
+  <g id="Link" transform="translate(294 186)">
+    <path d="M8.2 10.2 4.1 14.3C-.1 18.5 5.5 24.1 9.7 19.9L13.8 15.8M10.2 8.2 14.3 4.1C18.5-.1 24.1 5.5 19.9 9.7L15.8 13.8"/>
+    <path fill="#2C2B27" stroke="none" d="M7.1 15.4 15.4 7.1 16.9 8.6 8.6 16.9Z"/>
+  </g>
+  <g id="LinkOff" transform="translate(330 186)">
+    <path d="M7.8 10.6 4.1 14.3C-.1 18.5 5.5 24.1 9.7 19.9L13.4 16.2 M10.6 7.8 14.3 4.1C18.5-.1 24.1 5.5 19.9 9.7L16.2 13.4 M2 7H6 M7 2V6 M22 17H18 M17 22V18"/>
+  </g>
+  <g id="Brackets" transform="translate(366 186)">
+    <path fill="#2C2B27" stroke="none" d="M3.1 2.6H10V4.3L5.3 4.8V19.2L10 19.7V21.4H3.1ZM20.9 2.6V21.4H14V19.7L18.7 19.2V4.8L14 4.3V2.6Z"/>
+  </g>
+  <g id="TextFormat" transform="translate(402 186)">
+    <path fill="#2C2B27" stroke="none" d="M2 3H14.5L15.1 7.3H13.6L12.6 4.7H9.6V15.3L11.8 15.7V17H5V15.7L7.2 15.3V4.7H4.1L3 7.3H1.5Z M14.1 10H22.7L22 11.9H14.1ZM14.1 14.7H22.7L22 16.6H14.1ZM3 19.4H22.7L22 21.3H3Z"/>
+  </g>
+  <!-- Window and selection -->
+  <g id="Plus" transform="translate(6 222)">
+    <path fill="#2C2B27" stroke="none" d="M10.9 3.2H13.1V10.9H20.8V13.1H13.1V20.8H10.9V13.1H3.2V10.9H10.9Z"/>
+  </g>
+  <g id="Minus" transform="translate(42 222)">
+    <path fill="#2C2B27" stroke="none" d="M3.2 10.9H20.8V13.1H3.2Z"/>
+  </g>
+  <g id="X" transform="translate(78 222)">
+    <path fill="#2C2B27" stroke="none" d="M3.7 5.2 5.2 3.7 12 10.5 18.8 3.7 20.3 5.2 13.5 12 20.3 18.8 18.8 20.3 12 13.5 5.2 20.3 3.7 18.8 10.5 12Z"/>
+  </g>
+  <g id="Square" transform="translate(114 222)">
+    <path d="M4.1 4.1H19.9V19.9H4.1Z"/>
+  </g>
+  <g id="Maximize" transform="translate(150 222)">
+    <path d="M2.9 9.5V2.9H9.5 M14.5 2.9H21.1V9.5 M21.1 14.5V21.1H14.5 M9.5 21.1H2.9V14.5"/>
+  </g>
+  <g id="Check" transform="translate(186 222)">
+    <path fill="#2C2B27" stroke="none" d="M1.9 12.3 3.3 10.7 9.1 15.8 20.8 4.6 22 5.9 9.1 19.6Z"/>
+  </g>
+  <g id="SquareCheck" transform="translate(222 222)">
+    <path d="M3.2 3.2H20.8V20.8H3.2Z"/>
+    <path fill="#2C2B27" stroke="none" d="M5.8 12.4 7.2 10.9 10.4 13.8 17.4 7.1 18.5 8.4 10.4 17.3Z"/>
+  </g>
+  <g id="SquareMinus" transform="translate(258 222)">
+    <path d="M3.2 3.2H20.8V20.8H3.2ZM6.7 12H17.3"/>
+  </g>
+  <g id="Ellipsis" transform="translate(294 222)">
+    <path fill="#2C2B27" stroke="none" d="M1.4 12 4 9.4 6.6 12 4 14.6ZM9.4 12 12 9.4 14.6 12 12 14.6ZM17.4 12 20 9.4 22.6 12 20 14.6Z"/>
+  </g>
+  <g id="Menu" transform="translate(330 222)">
+    <path fill="#2C2B27" stroke="none" d="M2.8 4.8H21.9L21 6.8H2.8ZM2.8 11H21.9L21 13H2.8ZM2.8 17.2H21.9L21 19.2H2.8Z"/>
+  </g>
+  <g id="Circle" transform="translate(366 222)">
+    <path d="M21 12A9 9 0 1 1 3 12 9 9 0 1 1 21 12Z"/>
+  </g>
+  <g id="CircleDot" transform="translate(402 222)">
+    <path d="M21 12A9 9 0 1 1 3 12 9 9 0 1 1 21 12Z"/>
+    <path fill="#2C2B27" stroke="none" d="M8.2 12 12 8.2 15.8 12 12 15.8Z"/>
+  </g>
+  <!-- Activity and timeline -->
+  <g id="Lightbulb" transform="translate(6 258)">
+    <path d="M8.8 17.8C8.6 14.2 5.1 13 5.1 8.6A6.9 6.7 0 0 1 18.9 8.6C18.9 13 15.4 14.2 15.2 17.8ZM9 21H15"/>
+    <path fill="#2C2B27" stroke="none" d="M8.2 7.9 12 10.2 15.8 7.9 12.9 12V17H11.1V12Z"/>
+  </g>
+  <g id="Sparkles" transform="translate(42 258)">
+    <path fill="#2C2B27" stroke="none" d="M10 2 12.4 9.9 19.8 13 12.4 15.5 10 23 7.6 15.5 .4 13 7.6 9.9ZM5.9 12.8 9.1 14.1 10 17.1 11.1 14 14.3 12.8 11.1 11.5 10 8.1 9 11.5ZM18.8 .9 20.2 4.2 23.4 5.5 20.2 6.9 18.8 10.2 17.5 6.9 14.1 5.5 17.5 4.2Z"/>
+  </g>
+  <g id="User" transform="translate(78 258)">
+    <path d="M16.3 6.7A4.3 4.5 0 1 1 7.7 6.7 4.3 4.5 0 1 1 16.3 6.7ZM3.7 21.3V19C3.7 11.8 20.3 11.8 20.3 19V21.3Z"/>
+    <path fill="#2C2B27" stroke="none" d="M3.7 20.9V18.5L7.5 15.3 5.8 21Z"/>
+  </g>
+  <g id="Terminal" transform="translate(114 258)">
+    <path fill="#2C2B27" stroke="none" d="M3 5.5 4.3 4.3 12.4 12 4.3 19.7 3 18.4 9.1 12ZM11.7 18.1H22.6L21.6 20.3H9.4Z"/>
+  </g>
+  <g id="MessageSquare" transform="translate(150 258)">
+    <path d="M2.4 3.6H21.6V17.4H10L4.9 21.1V17.4H2.4Z"/>
+    <path fill="#2C2B27" stroke="none" d="M16.4 3.6H21.6V8.9Z"/>
+  </g>
+  <g id="MessagesSquare" transform="translate(186 258)">
+    <path d="M2.4 3H17.4V13.6H9.2L4.8 16.4V13.6H2.4Z M20 8H21.6V19H19.3V21.4L15 19H9.6V16"/>
+    <path fill="#2C2B27" stroke="none" d="M12.3 3H17.4V7.9Z"/>
+  </g>
+  <g id="SlidersHorizontal" transform="translate(222 258)">
+    <path d="M2 7H5.8M10.9 7H22M2 17H13M18 17H22M8.3 3.9 11.4 7 8.3 10.1 5.2 7ZM15.5 13.9 18.6 17 15.5 20.1 12.4 17Z"/>
+  </g>
+  <g id="GitGraph" transform="translate(258 258)">
+    <path d="M6 1V8 M6 14V23 M6 8A3 3 0 1 0 6 14 3 3 0 1 0 6 8ZM8.3 13.2C12.9 18 18.6 15 18.6 9 M18.6 4V1"/>
+    <path fill="#2C2B27" stroke="none" d="M18.5 3 22 6.5 18.5 10 15 6.5Z"/>
+  </g>
+  <g id="Layers" transform="translate(294 258)">
+    <path d="M2 12.4 12 17.3 22 12.4M2 17.1 12 22 22 17.1M2 7.4 12 2.3 22 7.4 12 12.5Z"/>
+    <path fill="#2C2B27" stroke="none" d="M2 7.4H12L12 12.5Z"/>
+  </g>
+  <g id="ChartColumn" transform="translate(330 258)">
+    <path d="M2.6 2.6V21.2H22"/>
+    <path fill="#2C2B27" stroke="none" d="M6.7 10.7 9.6 9.2V18H6.7ZM12.4 4.5 15.3 3V18H12.4ZM18.1 8.1 21 6.6V18H18.1Z"/>
+  </g>
+  <g id="ChartNoAxesColumn" transform="translate(366 258)">
+    <path fill="#2C2B27" stroke="none" d="M3.4 11.5 7 9.6V20.7H3.4ZM10.3 5.1 13.9 3.2V20.7H10.3ZM17.2 9.1 20.8 7.2V20.7H17.2Z"/>
+  </g>
+  <g id="MemoryStick" transform="translate(402 258)">
+    <path d="M2.4 5H21.6V16.5H2.4Z M6.3 16.6V20M10 16.6V20M14 16.6V20M17.7 16.6V20"/>
+    <path fill="#2C2B27" stroke="none" d="M5.2 8.3H8.1V13.2H5.2ZM10.5 8.3H13.5V13.2H10.5ZM15.9 8.3H18.8V13.2H15.9Z"/>
+  </g>
+  <!-- Tools and status -->
+  <g id="Info" transform="translate(6 294)">
+    <path d="M21.5 12A9.5 9.5 0 1 1 2.5 12 9.5 9.5 0 1 1 21.5 12Z"/>
+    <path fill="#2C2B27" stroke="none" d="M12 5.4 13.7 7.1 12 8.8 10.3 7.1ZM9.3 10.3H13.3V16L15 16.3V17.6H9.3V16.3L11 16V12L9.3 11.6Z"/>
+  </g>
+  <g id="TriangleAlert" transform="translate(42 294)">
+    <path d="M12 2 22.2 20.8H1.8Z"/>
+    <path fill="#2C2B27" stroke="none" d="M10.6 8.3H13.4L12.8 14.4H11.2Z M12 15.2 13.8 17 12 18.8 10.2 17Z"/>
+  </g>
+  <g id="Sun" transform="translate(78 294)">
+    <path d="M16.6 12A4.6 4.6 0 1 1 7.4 12 4.6 4.6 0 1 1 16.6 12Z"/>
+    <path fill="#2C2B27" stroke="none" d="M11 1H13L12.9 5.3H11.1ZM11 23H13L12.9 18.7H11.1ZM1 11V13L5.3 12.9V11.1ZM23 11V13L18.7 12.9V11.1ZM3.4 4.9 4.9 3.4 7.8 6.9 6.9 7.8ZM19.1 3.4 20.6 4.9 17.1 7.8 16.2 6.9ZM20.6 19.1 19.1 20.6 16.2 17.1 17.1 16.2ZM4.9 20.6 3.4 19.1 6.9 16.2 7.8 17.1Z"/>
+  </g>
+  <g id="Moon" transform="translate(114 294)">
+    <path d="M20.9 14.8A9.5 9.5 0 1 1 9.2 3.1Q6.9 16.9 20.9 14.8Z"/>
+    <path fill="#2C2B27" stroke="none" d="M16.3 1.8 17.5 5.4 21.1 6.6 17.5 7.8 16.3 11.4 15.1 7.8 11.5 6.6 15.1 5.4Z"/>
+  </g>
+  <g id="Palette" transform="translate(150 294)">
+    <path d="M9.5 21.2C5.6 21.2 2.2 17.1 2.2 12.4 2.2 6.5 6.9 2.8 12 2.8 17.9 2.8 21.8 6.7 21.8 11.4 21.8 19.5 12.5 11.8 12.5 17.8 12.5 20 12.3 21.2 9.5 21.2Z"/>
+    <path fill="#2C2B27" stroke="none" d="M6.4 8.2 8.7 10.5 6.4 12.8 4.1 10.5ZM11 5.1 13.2 7.3 11 9.5 8.8 7.3ZM16.6 6.6 18.8 8.8 16.6 11 14.4 8.8Z"/>
+  </g>
+  <g id="Languages" transform="translate(186 294)">
+    <path d="M1.8 5.7H15M8.1 1.7V5.7M12.5 6Q10.2 14 2.1 18.2M4.6 8.4Q6.4 12.6 11.1 15.2"/>
+    <path fill="#2C2B27" stroke="none" d="M10.4 22 15.9 9.2H17.7L23 22H20.6L19.4 18.8H13.9L12.5 22ZM14.6 17H18.8L16.7 11.9Z"/>
+  </g>
+  <g id="Unplug" transform="translate(222 294)">
+    <path d="M2 22 5.6 18.4 M4.4 12.5 2.9 14C2.9 17.6 6.4 21.1 10 21.1L11.5 19.6Z M19.6 11.5 21 10.1C21.1 6.9 17.5 2.9 14.1 3L12.4 4.3Z M18.2 5.8 22 2 M7.3 13.7 10 11 M10.3 16.7 13 14 M2 3 5.6 6.6 M18.4 17.4 22 21"/>
+  </g>
+  <g id="LogOut" transform="translate(258 294)">
+    <path d="M13 3H3.2V21H13 M8 12H20"/>
+    <path fill="#2C2B27" stroke="none" d="M14.5 5.6 22 12 14.5 18.4 13.4 17.2 18.6 12 13.4 6.8Z"/>
+  </g>
+  <g id="Power" transform="translate(294 294)">
+    <path stroke-width="2.1" d="M7.6 4.9A8.8 8.8 0 1 0 16.4 4.9"/>
+    <path fill="#2C2B27" stroke="none" d="M10.8 1.6H13.2L13 12.2H11Z"/>
+  </g>
+  <g id="Play" transform="translate(330 294)">
+    <path d="M5.7 3 21.2 12 5.7 21Z"/>
+    <path fill="#2C2B27" stroke="none" d="M5.7 3 11.1 6.2 5.7 21Z"/>
+  </g>
+  <g id="Pause" transform="translate(366 294)">
+    <path fill="#2C2B27" stroke="none" d="M5.4 3.5H9.6L8.9 20.5H5.4ZM15.1 3.5H18.6V20.5H14.4Z"/>
+  </g>
+  <g id="Complete" transform="translate(402 294)">
+    <path fill="#2C2B27" stroke="none" d="M2 3H14.5L15 7.4H13.5L12.6 4.7H9.6V15.8L11.8 16.2V17.5H5V16.2L7.2 15.8V4.7H4.1L3 7.4H1.5Z M10.1 20.8 17.7 13.4 14.9 11H22.5V18.6L19.6 15.7 11.7 22.3Z"/>
+  </g>
+</svg>

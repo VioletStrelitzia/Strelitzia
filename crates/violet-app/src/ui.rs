@@ -1,10 +1,10 @@
 use super::*;
+use crate::icons::Icon;
 use commands::{COMMANDS, Choice, Kind};
 use gpui::{
     AnyElement, ContentMask, Div, ElementInputHandler, FontWeight, MouseButton, ScrollEvent,
     SharedString, Stateful, TextAlign, canvas, div, fill, point, relative, rgb, rgba, uniform_list,
 };
-use lucide_icons::Icon;
 use tree_actions::{Item, Menu};
 use violet_document::Ink;
 mod chrome;
@@ -48,11 +48,11 @@ fn space() -> Div {
 }
 fn icon(i: Icon, sz: f32) -> Div {
     div()
-        .font_family("lucide")
+        .font_family(icons::FAMILY)
         .text_size(px(sz))
         .line_height(px(sz + 2.))
         .flex_shrink_0()
-        .child(char::from(i).to_string())
+        .child(i.glyph())
 }
 fn file_icon(p: &Path) -> Icon {
     if markdown(p) {

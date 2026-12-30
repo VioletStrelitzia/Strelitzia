@@ -5,26 +5,33 @@ cd "$(dirname "$0")/../assets"
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 export INKSCAPE_PROFILE_DIR="$tmp" XDG_CACHE_HOME="$tmp"
+# Keep the complete SVG drawing, including paint definitions for the F+ folds.
+symbol_body() {
+    sed -e '1d' -e '/^  <title>/d' -e '$d' "$1"
+}
 for size in normal small; do
     case "$size" in
-        normal) symbol=brand/strelitzia.svg; scale=2.25;;
-        small) symbol=brand/strelitzia-small.svg; scale=9;;
+        normal) symbol=brand/strelitzia.svg; placement='translate(19 12) scale(2.27)';;
+        small) symbol=brand/strelitzia-small.svg; placement='translate(18 14) scale(9.16667)';;
     esac
     {
         echo '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">'
-        echo '  <title>Strelitzia</title>'
-        echo '  <rect x="4" y="4" width="248" height="248" rx="56" fill="#262624" stroke="#484842" stroke-width="3"/>'
-        echo "  <g transform=\"translate(20 20) scale($scale)\">"
-        grep '<path ' "$symbol"
+        echo '  <title>Strelitzia · F+ 高角延伸</title>'
+        echo '  <rect x="4" y="4" width="248" height="248" rx="57" fill="#141516" stroke="#303134" stroke-width="2.5"/>'
+        echo "  <g transform=\"$placement\">"
+        symbol_body "$symbol"
         echo '  </g></svg>'
     } > "$tmp/$size.svg"
 done
 {
     echo '<svg xmlns="http://www.w3.org/2000/svg" width="340" height="96" viewBox="0 0 340 96">'
     echo '  <title>Strelitzia · 鹤望兰</title>'
-    grep '<path ' brand/strelitzia.svg
-    echo '  <text x="106" y="65" fill="currentColor" font-family="Georgia,serif" font-size="54" letter-spacing="0.2">Strelitzia</text></svg>'
-} > brand/strelitzia-wordmark.svg
+    symbol_body brand/strelitzia.svg
+    echo '  <text x="106" y="65" fill="currentColor" font-family="Anthropic Serif Web,Liberation Serif,DejaVu Serif,Cambria,Times New Roman,serif" font-size="54" letter-spacing="0.2">Strelitzia</text></svg>'
+} > "$tmp/wordmark.svg"
+node ../tools/brand-preview.mjs "$tmp"
+inkscape "$tmp/f-plus.svg" -o "$tmp/f-plus.png"
+inkscape brand/controls.svg -b '#FAF9F5' -o "$tmp/controls.png"
 set --
 for n in 16 20 24 32 40 48 64 128 256; do
     if [ "$n" -lt 32 ]; then svg=small; else svg=normal; fi
@@ -55,6 +62,13 @@ for(let i=0;i<count;i++){
 }
 writeFileSync(dir+'/violet.ico',Buffer.concat(frames))
 JS
-cp "$tmp/normal.svg" violet.svg
-cp "$tmp/256.png" brand/strelitzia.png
-cp "$tmp/violet.ico" violet.ico
+publish_artwork() {
+    cmp -s "$tmp/$1" "$2" || cp "$tmp/$1" "$2"
+}
+publish_artwork normal.svg violet.svg
+publish_artwork 256.png brand/strelitzia.png
+publish_artwork violet.ico violet.ico
+publish_artwork wordmark.svg brand/strelitzia-wordmark.svg
+publish_artwork f-plus.svg ../docs/brand/f-plus.svg
+publish_artwork f-plus.png ../docs/brand/f-plus.png
+publish_artwork controls.png ../docs/brand/controls.png

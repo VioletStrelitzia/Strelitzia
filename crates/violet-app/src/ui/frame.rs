@@ -3,29 +3,33 @@ use super::*;
 use crate::workbench::{OUTLINE, RAIL};
 
 pub(super) fn mark(size: f32) -> impl IntoElement {
-    fn asset(svg: &[u8]) -> Arc<gpui::RenderImage> {
-        Asset::new(
-            &violet_document::Media::Image("strelitzia.svg".into()),
-            Path::new(""),
-            false,
-            0.,
-        )
-        .decode_bytes(svg)
-        .expect("embedded Strelitzia drawing")
-        .image
-    }
-    static SMALL: LazyLock<Arc<gpui::RenderImage>> = LazyLock::new(|| {
-        asset(include_bytes!(
-            "../../../../assets/brand/strelitzia-small.svg"
-        ))
-    });
-    static LARGE: LazyLock<Arc<gpui::RenderImage>> =
-        LazyLock::new(|| asset(include_bytes!("../../../../assets/brand/strelitzia.svg")));
-    gpui::img(if size <= 24. {
-        SMALL.clone()
+    let svg: &'static [u8] = if size <= 24. {
+        include_bytes!("../../../../assets/brand/strelitzia-small.svg")
     } else {
-        LARGE.clone()
-    })
+        include_bytes!("../../../../assets/brand/strelitzia.svg")
+    };
+    canvas(
+        move |_, w, _| {
+            let side = (size * w.scale_factor()).round().clamp(1., 256.) as u32;
+            // One image per visible placement. Moving to another DPI discards
+            // the old raster, as does closing the welcome page or dialog.
+            w.with_global_id(("brand-mark", size as u32).into(), |id, w| {
+                w.with_element_state(id, |last: Option<Arc<gpui::RenderImage>>, _| {
+                    let image = last
+                        .filter(|img| img.size(0).width.0 == side as i32)
+                        .unwrap_or_else(|| {
+                            violet_editor::Bitmap::square_icon(svg, side)
+                                .expect("embedded Strelitzia drawing")
+                                .image
+                        });
+                    (image.clone(), image)
+                })
+            })
+        },
+        |bounds, image, w, _| {
+            let _ = w.paint_image(bounds, bounds, Default::default(), image, 0, false);
+        },
+    )
     .size(px(size))
     .flex_shrink_0()
 }
@@ -45,6 +49,14 @@ fn drag_region() -> Div {
         })
 }
 impl Violet {
+    pub(super) fn wordmark(&self, size: f32) -> Div {
+        div()
+            .font_family(self.fonts.serif.family.clone())
+            .text_size(px(size))
+            .text_color(rgb(self.theme.text))
+            .child("Strelitzia")
+    }
+
     pub(super) fn titlebar(&self, cx: &Context<Self>) -> Div {
         let t = self.theme;
         let width = self.docks.frame.width;
@@ -71,16 +83,7 @@ impl Violet {
                     .rounded(px(5.))
                     .hover(move |s| s.bg(rgb(t.hover)))
                     .child(mark(24.))
-                    .when(!mini, |d| {
-                        d.child(
-                            div()
-                                .ml_1()
-                                .font_family(self.fonts.serif.family.clone())
-                                .text_size(px(20.))
-                                .text_color(rgb(t.text))
-                                .child("Strelitzia"),
-                        )
-                    })
+                    .when(!mini, |d| d.child(self.wordmark(20.).ml_1()))
                     .child(icon(Icon::ChevronDown, 13.).text_color(rgb(t.muted)))
                     .tooltip(move |_, cx| cx.new(|_| Tip(menu.clone(), t)).into())
                     .on_click(
@@ -244,7 +247,7 @@ impl Violet {
                             .when(!active, |d| {
                                 d.hover(move |d| d.bg(rgb(t.hover)).text_color(rgb(t.text)))
                             })
-                            .child(icon(meta.icon, 18.))
+                            .child(icon(meta.icon, 20.))
                             .when(!compact, |d| {
                                 d.child(
                                     div()

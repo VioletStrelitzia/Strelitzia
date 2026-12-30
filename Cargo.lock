@@ -3155,12 +3155,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "lucide-icons"
-version = "1.92.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "637a7e1b693cd1dad661d4f2f515b74472892308618956cdf190581c4ca75e1a"
-
-[[package]]
 name = "lyon_geom"
 version = "1.0.20"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6137,7 +6131,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "violet-app"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -6149,7 +6143,6 @@ dependencies = [
  "gpui_platform",
  "jiff 1.1.1",
  "libc",
- "lucide-icons",
  "mermaid-rs-renderer",
  "open",
  "resvg",
@@ -6172,7 +6165,7 @@ dependencies = [
 
 [[package]]
 name = "violet-core"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "criterion",
  "memchr",
@@ -6183,7 +6176,7 @@ dependencies = [
 
 [[package]]
 name = "violet-document"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "codebook-tree-sitter-latex",
  "pulldown-cmark",
@@ -6210,7 +6203,7 @@ dependencies = [
 
 [[package]]
 name = "violet-editor"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "anyhow",
  "gpui",
@@ -6227,7 +6220,7 @@ dependencies = [
 
 [[package]]
 name = "violet-modules"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "anyhow",
  "blake3",
@@ -6237,7 +6230,7 @@ dependencies = [
 
 [[package]]
 name = "violet-records"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "serde",
  "serde_json",
@@ -6247,21 +6240,21 @@ dependencies = [
 
 [[package]]
 name = "violet-ssh-module"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "violet-workspace",
 ]
 
 [[package]]
 name = "violet-trajectory-module"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "violet-records",
 ]
 
 [[package]]
 name = "violet-workspace"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "anyhow",
  "blake3",

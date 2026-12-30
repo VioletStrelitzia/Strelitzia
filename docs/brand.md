@@ -6,22 +6,38 @@ AI 时代的轻量级个人编辑工作站
 
 一份笔记可以和它引用的代码、观测表、PDF、远程文件放在同一个窗口。标题栏负责找到文件与操作，左侧负责切换工作区工具，右侧负责当前文档的导航。编辑区保留给内容。打开轨迹文件时，消息、工具调用和原文沿用同一套查找、撤销与保存操作。
 
-## 飞鹤标识
+## F+ 高角延伸
 
-![Strelitzia 应用图标](../assets/brand/strelitzia.png)
+![飞鹤在桌面、深浅色背景和小尺寸下的效果](brand/f-plus.png)
 
-从[六款图形选稿](brand/concepts.svg)中选用 E。展开的铜橙折翼向左上，鹤首和蓝色颈部向右。小尺寸保留翼、尾、颈的方向，合并最细的折面。界面中的标识直接引用 SVG，深浅主题共用同一轮廓。
+橙色翼尖向上展开，蓝色颈线与长尾沿同一方向穿过主体。左下的细长折面从翼根延伸，两边都有很浅的弧度。小图拉开两翼的间隙，合并蓝颈高光，保留左下的橙色尖端。
+
+[六款早期选稿](brand/concepts.svg)记录了 0.2.1 的设计过程。0.2.1 至 0.2.3 使用其中的 E 飞鹤。F+ 是在该设计上重新推敲飞行角度和左下折面后选定的版本，早期选稿中的 F 仍指[初绽](../assets/brand/concepts/F-bud.svg)。
 
 | 场景 | 资源 |
 |---|---|
-| 标准彩色图形 | [透明底 SVG](../assets/brand/strelitzia.svg) |
-| 16、20、24 像素 | [简化 SVG](../assets/brand/strelitzia-small.svg) |
+| 首页、关于窗口 | [透明底 SVG](../assets/brand/strelitzia.svg) |
+| 标题栏、16–24px 图标 | [简化 SVG](../assets/brand/strelitzia-small.svg) |
 | 跟随文字颜色 | [单色 SVG](../assets/brand/strelitzia-symbolic.svg) |
-| 文档与横向组合 | [字标 SVG](../assets/brand/strelitzia-wordmark.svg)，衬线文字保留为可编辑文本 |
+| 文档与横向组合 | [可编辑字标](../assets/brand/strelitzia-wordmark.svg) · [深浅色样张](brand/f-plus.svg) |
 | Linux 应用菜单 | [SVG](../assets/violet.svg) 和 [256px PNG](../assets/brand/strelitzia.png) |
 | Windows 程序和安装器 | [多尺寸 ICO](../assets/violet.ico)，16、20、24、32、40、48、64、128、256 像素 |
 
-用 Inkscape、ImageMagick 和 Node.js 运行 `sh tools/brand.sh` 可从标准和简化图形重新生成桌面资源及横向字标。品牌图形使用赤铜橙 `#D97757`、深铜 `#8C5945`、矿物靛蓝 `#7886AD`。小号界面文字单独设置颜色。
+飞鹤使用橙色折面 `#EF602A`、杏色高光 `#FFBD7F`、蓝色颈羽 `#8C9FCD` 和浅蓝 `#BBCBEC`。桌面底板为 `#141516`。图形着色与操作按钮的前景色分开定义。应用按窗口缩放比例确定飞鹤实际像素大小，在两倍边长上绘制后按像素覆盖率缩回。
+
+### 字标
+
+[标题栏](../crates/violet-app/src/ui/frame.rs)和[首页](../crates/violet-app/src/ui/home.rs)继续读取 `[fonts].serif`。标题栏为 20px，首页为 36px，窗口高度小于 550px 时为 28px。「关于」使用同一衬线字标，版本号与 Full 或 Lite 单独列在下方。[Linux 字标对照](brand/wordmark-comparison.png)和 [Windows 字标对照（Wine）](brand/windows-wordmark-comparison.png)中，上方为 0.2.3，下方为 0.2.4。在各自相同的字体环境下，两版的标题栏和首页文字逐像素一致。
+
+字标 SVG 采用与应用默认设置相同的[字体顺序](../crates/violet-editor/src/lib.rs)，依次为 Anthropic Serif Web、Liberation Serif、DejaVu Serif、Cambria 和 Times New Roman。字标保留可编辑文本，实际字形受本机字体安装情况和用户设置影响。品牌包不分发这些字体。
+
+### 功能图标
+
+[108 个 SVG 图形](../assets/brand/controls.svg)共用 24 × 24 网格。纸张右上角和文件夹标签使用折面。搜索镜柄、箭头和铅笔采用斜切收笔。大小写、整词和文字选择保留字母的衬线。关闭、最小化等窗口按钮保持简单。图标颜色跟随所在控件，选中、悬停和禁用状态沿用主题。
+
+![功能图标总览](brand/controls.png)
+
+程序从[内嵌字体](../assets/brand/StrelitziaSymbols.ttf)直接取图标，不依赖本机安装。活动栏使用 20px，首页使用 18px，文件树使用 14px。命令面板与菜单通过[命令定义](../crates/violet-app/src/commands/catalog.rs)共用图标。构建说明见[维护指南](development.md#更新图标)。
 
 ## 植物石墨 · Botanical Graphite
 
@@ -45,9 +61,15 @@ AI 时代的轻量级个人编辑工作站
 | `warning` | `#E3BD84` | `#8C571A` | 未保存、需要核对的状态 |
 | `error` | `#E59A94` | `#A5342F` | 连接失败、删除、文件冲突 |
 
-采用 4px 间距单位，标题栏 38px，标签栏 36px，状态栏 24px。文件树每行 28px。操作按钮使用 Lucide 图标和 13–14px 无衬线文字，标题栏名称使用 20px 衬线体。保留 19px 正文、1.68 倍行高和 16px 等宽代码。输入和切换文档立即响应，状态变化通过明度、色条、选框、图标和文字表达。
+采用 4px 间距单位，标题栏 38px，标签栏 36px，状态栏 24px。文件树每行 28px。操作按钮使用单色图标和 13–14px 无衬线文字，标题栏名称使用 20px 衬线体。保留 19px 正文、1.68 倍行高和 16px 等宽代码。输入和切换文档立即响应，状态变化通过明度、色条、选框、图标和文字表达。
 
 ## 应用窗口
+
+0.2.4 实际窗口见[首页](brand/f-plus-home.png)、[写作与大纲](brand/f-plus-editor.png)、[命令面板](brand/f-plus-commands.png)、[关于](brand/f-plus-about.png)、[Windows 首页（Wine）](brand/windows-f-plus-home.png)。
+
+在项目目录运行 `python3 -B tools/brand-kit.py --out dist`，可以导出 F+、功能图标、主题、工作区布局稿、窗口截图和六版历史原稿。已有同名包时请改用新的输出目录。
+
+### 0.2.2 和 0.2.3 的历史截图
 
 0.2.2 首页只保留飞鹤与字标，常用操作在下方。最近工作区用两行显示名称和上级路径。宽窗口左右并排，窄窗口依次排列。没有打开文档时隐藏标签栏和分栏按钮。
 
@@ -56,8 +78,6 @@ AI 时代的轻量级个人编辑工作站
 [阅读与大纲](brand/desktop.png) · [启动页](brand/home.png) · [代码](brand/code.png) · [文件名与正文](brand/filenames.png) · [表格查找](brand/search.png) · [结构树](brand/tree.png) · [轨迹](brand/trace.png) · [标签菜单](brand/tabs.png) · [连接表单](brand/connect.png)
 
 Windows 安装版在独立 Wine 环境中显示的[浅色首页](brand/windows-home.png)、[快速打开](brand/windows-picker.png)和[文件名搜索](brand/windows-filenames.png)单独记录。
-
-在项目目录运行 `python3 -B tools/brand-kit.py --out dist`，可把六份 SVG 原稿、定稿及其桌面格式、配色和界面稿一起导出。已有同名包时请改用新的输出目录。
 
 ## 布局稿
 

@@ -12,6 +12,7 @@ mod find;
 mod format;
 #[cfg(target_os = "linux")]
 mod graphics;
+mod icons;
 mod input;
 mod jobs;
 mod language;
@@ -484,7 +485,7 @@ impl Violet {
         // First use and background discovery share a single result, even on a slow font store.
         let fonts: AppFonts = Arc::new(LazyLock::new(Box::new(move || {
             if let Err(err) = text.add_fonts(vec![
-                Cow::Borrowed(lucide_icons::LUCIDE_FONT_BYTES),
+                Cow::Borrowed(icons::FONT),
                 Cow::Borrowed(violet_editor::CHINESE_FACE),
                 Cow::Borrowed(violet_editor::UI_FACE),
             ]) {
@@ -496,7 +497,7 @@ impl Violet {
         let text = app.text_system();
         app.background_executor()
             .spawn(async move {
-                let mut visible = vec![warm.sans.clone(), gpui::font("lucide")];
+                let mut visible = vec![warm.sans.clone(), gpui::font(icons::FAMILY)];
                 if let Some(markdown) = document {
                     visible.push(if markdown {
                         warm.serif.clone()

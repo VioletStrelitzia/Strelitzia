@@ -20,6 +20,16 @@
 - 工作区前后台文件队列各自运行，复用按 SSH 身份分组的会话锁。每次连接先验证目录列表，完成后才登记工作区和最近连接。Lite 的传输对象由模块持有。跨线程移动的必要条件是原生会话满足 `Send` 且主程序在每一端点上独占调用。
 - [品牌资源](brand.md)和[SSH 使用说明](ssh.md)涵盖发布资源、交互入口与安全边界。自 0.2.1 起对外使用 Strelitzia，兼容命令、应用 ID、安装位置、配置与草稿路径保留旧名称。
 
+## 更新图标
+
+直接构建软件使用仓库中的 SVG、ICO 和图标字体，无需安装图形制作工具。
+
+- 修改[标准飞鹤](../assets/brand/strelitzia.svg)或[小尺寸飞鹤](../assets/brand/strelitzia-small.svg)后，运行 `sh tools/brand.sh`。它使用 Inkscape、ImageMagick 和 Node.js 生成桌面图标、横向字标、预览和四张工作区布局稿。单色稿单独保留折面之间的留白。
+- 修改[功能图标](../assets/brand/controls.svg)时，每个组的 `id` 对应一个 Rust 枚举名。只在组上设置整张图中的平移位置，内部路径采用 24 × 24 局部坐标。运行 `python3 -B tools/compile-icons.py` 重建字体和[字符映射](../crates/violet-app/src/icons.rs)，再运行 `sh tools/brand.sh` 更新预览。仅核对生成结果时使用 `--check`。本次使用 Inkscape 1.4.3 和 FontTools 4.68.0。
+- [飞鹤的绘制](../crates/violet-app/src/ui/frame.rs)按实际像素尺寸缓存到可见元素。切换显示器后按新尺寸绘制，[生成位图时](../crates/violet-editor/src/media.rs)先处理透明边缘再缩小，避免重复乘透明度。
+- GPUI 在 Linux 上用小写 m 的字宽检验主字体。生成器保留这一度量字形和空格，避免图标落入其他字体的私用区。图标与文字采用不同字体，避免修改全局字体回退规则。
+- `tools/verify-release.py` 将品牌包内的标准标识、小图与功能图标字体同两平台的程序逐项核对，并对照 Windows 主程序和安装器的九个 ICO 图像。
+
 ## 编辑入口和保存
 
 - [命令表](../crates/violet-app/src/commands/catalog.rs)提供显示名、别名、快捷键与可用条件。[文档菜单](../crates/violet-app/src/ui/menu/editor.rs)打开时记录窗格和文档版本，点击前核对。右键不触发左键打开链接或切换任务的动作。

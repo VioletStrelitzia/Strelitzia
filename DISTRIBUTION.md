@@ -1,0 +1,34 @@
+# Public distributions
+
+The project started as **Violet**. The name became **Strelitzia** in 0.2.1. The executable, application ID, settings and draft locations keep the original name.
+
+## Download verification
+
+Use the consolidated `{project}-{version}-SHA256SUMS.txt` on the release page. Download it and the files you need to one directory.
+
+```sh
+sha256sum --check --ignore-missing Strelitzia-0.2.4-SHA256SUMS.txt
+```
+
+On Windows use `Get-FileHash .\Strelitzia-0.2.4-windows-x64-setup.exe -Algorithm SHA256` and compare the result with the matching line. Download the SHA-256 list from the same release. To inspect the build identities and the list of downloadable files, see its `-release.json`.
+
+## What a tag contains
+
+The tags were imported in release order. They record recovered versions and reviewed public files, not a reconstruction of the original day-to-day commits. Every historical tag has its own [source note](SOURCE.md). GitHub's source archives reflect those tags.
+
+| Version | Origins |
+|---|---|
+| 0.1.0 | Recovered application, tools and lockfile from the development backup. Shared assets were checked against the historical programs. |
+| 0.1.1 | Recovered the workspace, application and lockfile using pre-change copies and the adjacent 0.1.2 snapshot. |
+| 0.1.2 | Verified the archived source inventory of 313 files. |
+| 0.2.0–0.2.4 | Verified the individual source inventories of 452, 495, 515, 521 and 536 files, respectively. |
+
+The 0.1.0 and 0.1.1 source trees are archival reconstructions. They compile, but byte-for-byte equivalence to the original sources has not been established. In the public history we excluded local-only illustrations, added licensing and distribution notes, and updated the packaging templates. The 0.2.4 public tree also adds the bilingual landing page and the Spiral example.
+
+## Programs and evidence
+
+Windows `Violet.exe` files and Linux 0.2.x application binaries retain their original bytes. Windows installers and portable archives include the project license. The Linux 0.1.x executables were rebuilt with local build paths remapped. Measurements for those three versions refer to the original executables, identified separately in the release records. Keep the performance report's hash when quoting results.
+
+Only versions with measurements have performance sections. Reports separate application callbacks from visible content, local cache conditions from cold program copies, and Wine from native Linux. An input timing or a filtered trace sample is not a measure of the entire application.
+
+The earlier verification and reproduction tools, measurement paths and package digests in development reports describe the original local distribution. Use the public release checksum list for downloads. Original machine-local caches, confidential test inputs, private build paths and debugging sidecars are not distributed.

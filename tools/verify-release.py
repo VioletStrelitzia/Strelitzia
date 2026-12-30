@@ -5,6 +5,7 @@ import hashlib
 import json
 import re
 import runpy
+import struct
 import tarfile
 import tomllib
 import zipfile
@@ -207,6 +208,23 @@ def verify_windows_observations(proof, source):
             raise ValueError("Windows probe statistics mismatch")
 
 
+def icon_frames(ico):
+    """Read the ICO entries shared by the desktop, both executables and setup."""
+    sizes = (16, 20, 24, 32, 40, 48, 64, 128, 256)
+    start = 6 + 16 * len(sizes)
+    if len(ico) < start or struct.unpack_from("<HHH", ico) != (0, 1, len(sizes)):
+        raise ValueError("Expected a multi-size Windows icon")
+    frames = {}
+    for i in range(len(sizes)):
+        width, height, count, offset = struct.unpack_from("<BB6xII", ico, 6 + i * 16)
+        if width != height or offset < start or not count or offset + count > len(ico):
+            raise ValueError("Invalid Windows icon entry")
+        frames[width or 256] = ico[offset : offset + count]
+    if sorted(frames) != list(sizes):
+        raise ValueError("Missing Windows icon size")
+    return frames
+
+
 def verify_artwork(path, source):
     prefix = path.stem + "/"
     with zipfile.ZipFile(path) as bundle:
@@ -223,11 +241,15 @@ def verify_artwork(path, source):
         "logo/Strelitzia.ico": "assets/violet.ico",
         "logo/Strelitzia-desktop.svg": "assets/violet.svg",
         "logo/Strelitzia-desktop.png": "assets/brand/strelitzia.png",
+        "ui/controls.svg": "assets/brand/controls.svg",
+        "ui/StrelitziaSymbols.ttf": "assets/brand/StrelitziaSymbols.ttf",
+        "design/f-plus.svg": "docs/brand/f-plus.svg",
+        "design/f-plus.png": "docs/brand/f-plus.png",
         "concepts/comparison.svg": "docs/brand/concepts.svg",
         "concepts/comparison.png": "docs/brand/concepts.png",
     }
     folders = {
-        "logo": "assets/brand", "concepts": "assets/brand/concepts",
+        "logo": "assets/brand", "ui": "assets/brand", "concepts": "assets/brand/concepts",
         "design": "docs/brand", "screenshots": "docs/brand", "themes": "assets/themes",
     }
     required = set(mapping) | {"logo/strelitzia.svg", "logo/strelitzia-small.svg",
@@ -245,6 +267,11 @@ def verify_artwork(path, source):
         ref = mapping.get(name, f"{folders[folder]}/{filename}")
         if hashlib.sha256(payload).hexdigest() != source[ref]["sha256"]:
             raise ValueError(f"Artwork differs from source: {name}")
+    frames = icon_frames(data["logo/Strelitzia.ico"])
+    if frames[256] != data["logo/Strelitzia-desktop.png"]:
+        raise ValueError("Windows and Linux desktop icons differ")
+    return [data["logo/strelitzia.svg"], data["logo/strelitzia-small.svg"],
+            data["ui/StrelitziaSymbols.ttf"]], frames
 
 
 def verify_desktop(directory, manifest, linux, windows):
@@ -257,8 +284,9 @@ def verify_desktop(directory, manifest, linux, windows):
     }.issubset(source):
         raise ValueError("Source snapshot mismatch")
     brand = STEM + "-brand.zip"
+    marks, frames = [], {}
     if brand in files:
-        verify_artwork(directory / brand, source)
+        marks, frames = verify_artwork(directory / brand, source)
     for suffix in ("", "-lite"):
         name = linux + suffix
         entries, _ = tar_members(directory / (name + ".tar.xz"), "Strelitzia")
@@ -289,8 +317,14 @@ def verify_desktop(directory, manifest, linux, windows):
                     data = z.read("Strelitzia/Violet.exe")
                 if not data.startswith(b"MZ") or "Strelitzia".encode("utf-16le") not in data:
                     raise ValueError(f"Wrong Windows image in {executable}")
-                if not (directory / (win + "-setup.exe")).read_bytes().startswith(b"MZ"):
+                setup = (directory / (win + "-setup.exe")).read_bytes()
+                if not setup.startswith(b"MZ"):
                     raise ValueError("Invalid Windows installer")
+                for px, frame in frames.items():
+                    if frame not in data or frame not in setup:
+                        raise ValueError(f"Missing {px}px icon in {win} or its installer")
+            if any(mark not in data for mark in marks):
+                raise ValueError(f"Embedded artwork differs from brand kit in {executable}")
             if suffix:
                 for kind in ["trajectory","ssh"]:
                     module = directory / (platform + "-lite-" + kind + ".vmod")

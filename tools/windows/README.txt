@@ -1,4 +1,4 @@
-Strelitzia 0.2.3  ·  Windows x64
+Strelitzia 0.2.4  ·  Windows x64
 鹤望兰，AI 时代的轻量级个人编辑工作站
 
 使用 Windows 10 或 Windows 11 的 64 位版本，显卡驱动需要支持 Direct3D 11。

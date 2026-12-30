@@ -4,11 +4,7 @@ impl Violet {
     fn question_title(&self, question: &Dialog) -> String {
         let cn = self.chinese();
         match question {
-            Dialog::About => format!(
-                "Strelitzia  {}  ·  {}",
-                env!("CARGO_PKG_VERSION"),
-                modules::edition()
-            ),
+            Dialog::About => format!("{}  ·  {}", env!("CARGO_PKG_VERSION"), modules::edition()),
             Dialog::Saving => {
                 let Some(batch) = self.save_all.as_ref() else {
                     return self.tr("Saving…").into();
@@ -122,6 +118,31 @@ impl Violet {
                 .on_click(cx.listener(move |v, _, w, cx| v.answer(label, w, cx)))
                 .child(self.tr(label))
         });
+        let about = matches!(dialog, Dialog::About);
+        let title = self.question_title(dialog);
+        let heading = if about {
+            row().gap_3().child(frame::mark(56.)).child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .child(self.wordmark(30.).line_height(px(36.)))
+                    .child(
+                        div()
+                            .text_size(px(13.))
+                            .line_height(px(20.))
+                            .text_color(rgb(t.faint))
+                            .child(title),
+                    ),
+            )
+        } else {
+            div()
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_size(px(16.))
+                .line_height(px(23.))
+                .max_h(px(69.))
+                .overflow_hidden()
+                .child(title)
+        };
         let mut panel = div()
             .flex()
             .flex_col()
@@ -132,19 +153,8 @@ impl Violet {
             .border_color(rgb(t.line))
             .p_4()
             .gap_3()
-            .w((size.width - px(28.)).min(px(526.)))
-            .when(matches!(dialog, Dialog::About), |d| {
-                d.child(frame::mark(56.))
-            })
-            .child(
-                div()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_size(px(16.))
-                    .line_height(px(23.))
-                    .max_h(px(69.))
-                    .overflow_hidden()
-                    .child(self.question_title(dialog)),
-            );
+            .w((size.width - px(28.)).min(px(if about { 408. } else { 526. })))
+            .child(heading);
         let note = match dialog {
             Dialog::About => Some("A lightweight personal editing workstation for the AI era."),
             Dialog::SourceReplace => {

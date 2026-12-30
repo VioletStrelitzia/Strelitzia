@@ -35,7 +35,6 @@ jiff = { version = "1", default-features = false, features = ["std"] }
 toml.workspace = true
 tracing.workspace = true
 tracing-subscriber = "0.3"
-lucide-icons = "1"
 async-channel = "2"
 tempfile.workspace = true
 

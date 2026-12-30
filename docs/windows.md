@@ -2,17 +2,19 @@
 
 目标系统为 Windows 10 或 11 的 x64 版本，需要支持 Direct3D 11 的图形驱动。此版本尚未进行代码签名，Windows 可能提示发布者未知。保留 `Violet.exe` 和旧版安装位置，显示名称和快捷方式使用 Strelitzia。Windows 真机兼容性仍需另行确认。
 
+> 公开下载校验请用 [GitHub Release](https://github.com/VioletStrelitzia/Strelitzia/releases/latest) 页面随附的 SHA-256 清单。下文保留开发阶段原始包的核对步骤与记录，公开安装包及压缩包已补入许可证。
+
 ## 选择发行包
 
 在 `dist` 目录选择一个版本、一个安装方式。同一版本的 ZIP 和安装程序提供同一份可执行文件。Lite 需要轨迹或 SSH 时，另外复制对应的 `.vmod`，无需重新安装主程序。
 
-| 用途 | 0.2.3 文件 |
+| 用途 | 0.2.4 文件 |
 | --- | --- |
-| Full 解压版与安装版 | `Strelitzia-0.2.3-windows-x64.zip`、`Strelitzia-0.2.3-windows-x64-setup.exe` |
-| Lite 解压版与安装版 | `Strelitzia-0.2.3-windows-x64-lite.zip`、`Strelitzia-0.2.3-windows-x64-lite-setup.exe` |
-| Lite 轨迹模块 | `Strelitzia-0.2.3-windows-x64-lite-trajectory.vmod` |
-| Lite SSH 模块 | `Strelitzia-0.2.3-windows-x64-lite-ssh.vmod` |
-| SHA-256 清单 | `Strelitzia-0.2.3-windows-x64-SHA256SUMS.txt`、`Strelitzia-0.2.3-windows-x64-lite-SHA256SUMS.txt` |
+| Full 解压版与安装版 | `Strelitzia-0.2.4-windows-x64.zip`、`Strelitzia-0.2.4-windows-x64-setup.exe` |
+| Lite 解压版与安装版 | `Strelitzia-0.2.4-windows-x64-lite.zip`、`Strelitzia-0.2.4-windows-x64-lite-setup.exe` |
+| Lite 轨迹模块 | `Strelitzia-0.2.4-windows-x64-lite-trajectory.vmod` |
+| Lite SSH 模块 | `Strelitzia-0.2.4-windows-x64-lite-ssh.vmod` |
+| SHA-256 清单 | `Strelitzia-0.2.4-windows-x64-SHA256SUMS.txt`、`Strelitzia-0.2.4-windows-x64-lite-SHA256SUMS.txt` |
 
 完整解压 ZIP 后运行 `Strelitzia\Violet.exe`，随附八个合成示例。安装版写入 `%LOCALAPPDATA%\Programs\Violet`。Full 和 Lite 的安装版使用同一个目录，切换时先保存并关闭所有窗口。希望两版并存时可将 ZIP 分别解压到不同文件夹。
 
@@ -23,9 +25,22 @@
 在下载目录的 PowerShell 里计算所选包的散列值，与清单里对应的一行核对。
 
 ```powershell
-Get-FileHash .\Strelitzia-0.2.3-windows-x64.zip -Algorithm SHA256
-Get-FileHash .\Strelitzia-0.2.3-windows-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Strelitzia-0.2.4-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\Strelitzia-0.2.4-windows-x64-setup.exe -Algorithm SHA256
 ```
+
+## 0.2.4 本地发行
+
+| Windows x64 | 主程序 | ZIP | 当前用户安装程序 | 程序 SHA-256 前十位 |
+|---|---:|---:|---:|---|
+| Full | 36.33 MiB | 17.82 MiB | 13.17 MiB | `8848d9eb28` |
+| Lite | 35.78 MiB | 17.65 MiB | 13.06 MiB | `2227fd9a6e` |
+
+Full 和 Lite 均在临时 Wine 环境中安装并打开了首页与「关于」。安装程序创建了开始菜单快捷方式，安装后的 `Violet.exe` 与同版 ZIP 内的程序逐字节相同。两版的主程序和安装器均包含与 F+ 原稿配套的九档 ICO 图像。功能图标字体随程序内嵌，用户无需另行安装。
+
+在相同的 Wine 环境中打开 Full 0.2.3 和 0.2.4，标题栏与首页的 Strelitzia 文字区域逐像素一致。见[两版字标](brand/windows-wordmark-comparison.png)和[新版首页](brand/windows-f-plus-home.png)。跨平台使用不同的本机衬线字体时，字形仍可能不同。
+
+Wine 在两个版本上都记录了 DirectComposition、精密触控板不可用以及系统未实现和找不到文件的提示，窗口使用备用交换链显示。安装包尚未签名。本轮未在 Windows 真机检查，也未运行性能基准或回归套件。
 
 ## 0.2.3 本地发行
 
@@ -103,7 +118,7 @@ sh RESTORED/env.sh python3 -B tools/reproduce.py windows --reference dist
 
 按 `F10` 打开主菜单，`Shift+F10` 打开文档菜单。`Ctrl+P` 可切换文件、命令、最近工作区和示例。多份文件需要保存时使用 `Ctrl+Alt+S`。退出确认框中，`Tab` 或方向键选择操作，`Enter` 确认，`Esc` 返回窗口。
 
-按 `Ctrl+Shift+M` 管理[离线模块](modules.md)，`Ctrl+Shift+H` 预览[跨文件替换](workspace.md)，`Ctrl+O` 打开文件，按 `Ctrl+Shift+O` 打开文件夹。也可以拖入文件或文件夹。`Ctrl+E` 切换源码，`Ctrl+Shift+E` 切换阅读模式，`Alt+Z` 切换软换行。更完整的快捷键见[项目说明](../README.md#阅读和编辑)。
+按 `Ctrl+Shift+M` 管理[离线模块](modules.md)，`Ctrl+Shift+H` 预览[跨文件替换](workspace.md)，`Ctrl+O` 打开文件，按 `Ctrl+Shift+O` 打开文件夹。也可以拖入文件或文件夹。`Ctrl+E` 切换源码，`Ctrl+Shift+E` 切换阅读模式，`Alt+Z` 切换软换行。更完整的快捷键见[项目说明](../MANUAL.zh-CN.md#阅读和编辑)。
 
 - 用 `Examples\typography.md` 查看中文段落中的行内公式、矩阵和上下标。中文字体、数学排版和 Mermaid 图表都内置在程序里。
 - 用 `Examples\conversation.jsonl` 试读合成对话。可用 `Ctrl+Shift+T` 选择轨迹结构。内置 Zstandard 支持 `.jsonl.zst` 等压缩轨迹，编辑后请另存为未压缩文本。

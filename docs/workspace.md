@@ -1,6 +1,6 @@
 # 写作、代码与工作区
 
-Strelitzia 0.2.3 的本地编辑功能在 Full 和 Lite 中相同。命令面板 `Ctrl+Shift+P` 接受中文名、英文名、命令 ID 和当前快捷键。系统或输入法占用组合键时，可在面板直接运行，或在[用户设置](settings.example.toml)的 `[keys]` 中改键。
+Strelitzia 0.2.4 的本地编辑功能在 Full 和 Lite 中相同。命令面板 `Ctrl+Shift+P` 接受中文名、英文名、命令 ID 和当前快捷键。系统或输入法占用组合键时，可在面板直接运行，或在[用户设置](settings.example.toml)的 `[keys]` 中改键。
 
 ## 找到工作区操作
 

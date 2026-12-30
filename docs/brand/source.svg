@@ -1,94 +1,170 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800" font-family="Noto Sans CJK SC,sans-serif"><title>Strelitzia · source</title>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="800" viewBox="0 0 1280 800" font-family="Noto Sans CJK SC,sans-serif"><title>Strelitzia · source</title>
 <rect x="0" y="0" width="1280" height="800" rx="0" fill="#20201E"/>
 <rect x="0" y="37" width="1280" height="1" rx="0" fill="#41413D"/>
 <rect x="47" y="38" width="1" height="739" rx="0" fill="#41413D"/>
 <rect x="0" y="776" width="1280" height="1" rx="0" fill="#41413D"/>
-<g transform="translate(11 6) scale(0.2708333333333333)">
-  <path fill="#8C5945" d="M4 77 43 45 62 54 40 67Z"/>
-  <path fill="#7886AD" d="M25 89 40 67 68 29 80 28 91 39 76 36 60 62Z"/>
-  <path fill="#A3B1D4" d="M40 67 68 29 80 28Z"/>
-  <path fill="#D97757" d="M40 67 7 10 39 23 57 52Z"/>
-  <path fill="#F2A36D" d="M7 10 39 23 57 52Z"/>
-  <path fill="#C75F41" d="M40 67 57 52 39 23Z"/>
-  <path fill="#D97757" d="M55 43 44 21 63 6Z"/>
+<defs id="controls">
+<g id="icon-ChevronDown" fill="none" stroke="currentColor" stroke-width="1.8" stroke-miterlimit="3">
+    <path fill="currentColor" stroke="none" d="M12 17 4.7 8.9 5.9 7.7 12 13.5 18.1 7.7 19.3 8.9Z"/>
+  </g>
+<g id="icon-ArrowLeft" fill="none" stroke="currentColor" stroke-width="1.8" stroke-miterlimit="3">
+    <path fill="currentColor" stroke="none" d="M2 12 10.7 4 11.8 5.1 6.8 11 21.5 10.9 20.8 13H6.8L11.8 18.9 10.7 20Z"/>
+  </g>
+<g id="icon-ArrowRight" fill="none" stroke="currentColor" stroke-width="1.8" stroke-miterlimit="3">
+    <path fill="currentColor" stroke="none" d="M22 12 13.3 20 12.2 18.9 17.2 13 2.5 13.1 3.2 11H17.2L12.2 5.1 13.3 4Z"/>
+  </g>
+<g id="icon-Search" fill="none" stroke="currentColor" stroke-width="1.8" stroke-miterlimit="3">
+    <path fill="currentColor" stroke="none" d="M10 1.9C14.9 1.9 18.4 5.4 18.4 10C18.4 14.7 14.9 18.1 10 18.1S1.7 14.5 1.7 10C1.7 5.5 5.1 1.9 10 1.9ZM9.6 3.5C6.1 3.5 4 6.2 4 9.6S6.9 16.5 10.4 16.5 16.1 13.9 16.1 10.4 13.2 3.5 9.6 3.5Z"/>
+    <path fill="currentColor" stroke="none" d="M14.4 16.2 16.1 14.6 22.6 20.3 20.6 22.4Z"/>
+  </g>
+<g id="icon-PanelRight" fill="none" stroke="currentColor" stroke-width="1.8" stroke-miterlimit="3">
+    <path d="M2.5 3.8H21.5V20.2H2.5ZM15 3.8V20.2"/>
+    <path fill="currentColor" stroke="none" d="M15 3.8H21.5V11.8L15 5.3Z"/>
+  </g>
+<g id="icon-Settings" fill="none" stroke="currentColor" stroke-width="1.8" stroke-miterlimit="3">
+    <path d="M9.5 2H14.5L15.1 4.6 17 5.5 19.6 4.9 22 9 20 11V13L22 15 19.6 19.1 17 18.5 15.1 19.4 14.5 22H9.5L8.9 19.4 7 18.5 4.4 19.1 2 15 4 13V11L2 9 4.4 4.9 7 5.5 8.9 4.6Z"/>
+    <path d="M15.6 12A3.6 3.6 0 1 1 8.4 12 3.6 3.6 0 1 1 15.6 12Z"/>
+  </g>
+<g id="icon-Minus" fill="none" stroke="currentColor" stroke-width="1.8" stroke-miterlimit="3">
+    <path fill="currentColor" stroke="none" d="M3.2 10.9H20.8V13.1H3.2Z"/>
+  </g>
+<g id="icon-Square" fill="none" stroke="currentColor" stroke-width="1.8" stroke-miterlimit="3">
+    <path d="M4.1 4.1H19.9V19.9H4.1Z"/>
+  </g>
+<g id="icon-X" fill="none" stroke="currentColor" stroke-width="1.8" stroke-miterlimit="3">
+    <path fill="currentColor" stroke="none" d="M3.7 5.2 5.2 3.7 12 10.5 18.8 3.7 20.3 5.2 13.5 12 20.3 18.8 18.8 20.3 12 13.5 5.2 20.3 3.7 18.8 10.5 12Z"/>
+  </g>
+<g id="icon-Files" fill="none" stroke="currentColor" stroke-width="1.8" stroke-miterlimit="3">
+    <path d="M5.3 17H2.7V2.6H14V4.5 M7.5 6.5H16L21 11.5V21.5H7.5Z"/>
+    <path fill="currentColor" stroke="none" d="M15 6.4 21.2 12H15Z"/>
+  </g>
+<g id="icon-GitBranch" fill="none" stroke="currentColor" stroke-width="1.8" stroke-miterlimit="3">
+    <path d="M5.7 4V15.5M7.6 16.6C11.4 13 17.8 15.6 17.8 8.4 M8.6 18.3A2.9 2.9 0 1 1 2.8 18.3 2.9 2.9 0 1 1 8.6 18.3ZM20.6 5.6A2.8 2.8 0 1 1 15 5.6 2.8 2.8 0 1 1 20.6 5.6Z"/>
+    <path fill="currentColor" stroke="none" d="M5.7 1.4 8.1 4.1 5.7 6.8 3.3 4.1Z"/>
+  </g>
+<g id="icon-Server" fill="none" stroke="currentColor" stroke-width="1.8" stroke-miterlimit="3">
+    <path d="M2.5 3.2H19L21.5 5.7V10H2.5ZM2.5 14H21.5V20.8H5L2.5 18.3Z"/>
+    <path fill="currentColor" stroke="none" d="M5 5.5H8L7.1 7.8H5ZM5 16.2H8L7.1 18.5H5Z"/>
+  </g>
+<g id="icon-Package" fill="none" stroke="currentColor" stroke-width="1.8" stroke-miterlimit="3">
+    <path d="M12 1.9 21.4 7V17L12 22 2.6 17V7ZM2.8 7 12 12 21.2 7M12 12V21.8"/>
+    <path fill="currentColor" stroke="none" d="M6.9 4.6 12 1.9 17.1 4.6 12 8Z"/>
+  </g>
+<g id="icon-Plus" fill="none" stroke="currentColor" stroke-width="1.8" stroke-miterlimit="3">
+    <path fill="currentColor" stroke="none" d="M10.9 3.2H13.1V10.9H20.8V13.1H13.1V20.8H10.9V13.1H3.2V10.9H10.9Z"/>
+  </g>
+<g id="icon-Ellipsis" fill="none" stroke="currentColor" stroke-width="1.8" stroke-miterlimit="3">
+    <path fill="currentColor" stroke="none" d="M1.4 12 4 9.4 6.6 12 4 14.6ZM9.4 12 12 9.4 14.6 12 12 14.6ZM17.4 12 20 9.4 22.6 12 20 14.6Z"/>
+  </g>
+<g id="icon-Folder" fill="none" stroke="currentColor" stroke-width="1.8" stroke-miterlimit="3">
+    <path d="M2.3 4H9L12 7H21.7V20H2.3Z"/>
+    <path fill="currentColor" stroke="none" d="M2.4 4H9L11.9 7H2.4Z"/>
+  </g>
+<g id="icon-FileText" fill="none" stroke="currentColor" stroke-width="1.8" stroke-miterlimit="3">
+    <path d="M4.5 2.4H13.5L19.5 8.4V21.6H4.5Z"/>
+    <path fill="currentColor" stroke="none" d="M13 2.6 19.6 8.8 13 10Z M7.8 12H16.6L16 13.8H7.8ZM7.8 16H14.7L14.1 17.8H7.8Z"/>
+  </g>
+<g id="icon-FileCode" fill="none" stroke="currentColor" stroke-width="1.8" stroke-miterlimit="3">
+    <path d="M4 10V2.4H13L19 8.4V10M4 19V21.6H19V19"/>
+    <path d="M7.8 10.2 3.3 14.5 7.8 18.5M15.4 10.2 20 14.5 15.4 18.5M13 9.2 10.2 19"/>
+    <path fill="currentColor" stroke="none" d="M12.5 2.6 19.1 8.8 12.5 9.5Z"/>
+  </g>
+<g id="icon-Table2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-miterlimit="3">
+    <path d="M2.7 3.4H21.3V20.6H2.7ZM2.7 9.1H21.3M2.7 14.9H21.3M8.9 9.1V20.6M15.1 9.1V20.6"/>
+    <path fill="currentColor" stroke="none" d="M2.7 3.4H9L6.3 9.1H2.7Z"/>
+  </g>
+<g id="icon-Braces" fill="none" stroke="currentColor" stroke-width="1.8" stroke-miterlimit="3">
+    <path fill="currentColor" stroke="none" d="M10 1.6V3.3C7.1 3.5 7.3 4.8 7.3 7.3 7.3 9.8 6.6 11.1 4.4 12 6.6 12.9 7.3 14.2 7.3 16.7 7.3 19.2 7.1 20.5 10 20.7V22.4C5.6 22.4 5 20.6 5 17.2 5 14.3 4 13 1.7 12.8V11.2C4 11 5 9.7 5 6.8 5 3.4 5.6 1.6 10 1.6ZM14 1.6C18.4 1.6 19 3.4 19 6.8 19 9.7 20 11 22.3 11.2V12.8C20 13 19 14.3 19 17.2 19 20.6 18.4 22.4 14 22.4V20.7C16.9 20.5 16.7 19.2 16.7 16.7 16.7 14.2 17.4 12.9 19.6 12 17.4 11.1 16.7 9.8 16.7 7.3 16.7 4.8 16.9 3.5 14 3.3Z"/>
+  </g>
+<g id="icon-CodeXml" fill="none" stroke="currentColor" stroke-width="1.8" stroke-miterlimit="3">
+    <path fill="currentColor" stroke="none" d="M8.1 5.7 1.1 12 8.1 18.3 9 16.9 4.3 12 9 7.1ZM15.9 5.7 22.9 12 15.9 18.3 15 16.9 19.7 12 15 7.1ZM13.4 3.2H15.5L10.5 20.8H8.4Z"/>
+  </g>
+</defs>
+<g id="app-mark" transform="translate(12 7)">
+  <path fill="#EF7136" d="M0 21.5 10.5 13.5 11.5 16.7Q6 18 0 21.5Z"/>
+  <path fill="#96AADA" d="M6 23.5 11.5 16.7 14.5 12.5 18 6.7 20.7 5.5 24 7.2 20 7.8 16.5 14.9Z"/>
+  <path fill="#FF7D37" d="M13.3 5.6 18.8 0.5 15 10Z"/>
+  <path fill="#FF934E" d="M3 4 11.6 7 15.5 12 11.5 16.7Z"/>
+  <path fill="#FFC183" d="M3 4 11.6 7 11.6 10.3Z"/>
+  <path fill="#F15F25" d="M11.6 7 15.5 12 11.5 16.7Z"/>
 </g>
-<text x="45" y="26" fill="#ECEAE3" font-size="20" font-family="Georgia,Noto Serif CJK SC,serif" >Strelitzia</text>
-<path d="M6 9 12 15 18 9" stroke="#A8A99E" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(131 13) scale(0.5)"/>
-<path d="M11 5 4 12 11 19M4 12H20" stroke="#C2C0B6" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(166 11) scale(0.6666666666666666)"/>
-<path d="M13 5 20 12 13 19M20 12H4" stroke="#C2C0B6" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(198 11) scale(0.6666666666666666)"/>
+<text x="45" y="26" fill="#ECEAE3" font-size="20" font-family="Anthropic Serif Web,Liberation Serif,DejaVu Serif,Cambria,Times New Roman,serif" >Strelitzia</text>
+<use xlink:href="#icon-ChevronDown" color="#A8A99E" transform="translate(136 13) scale(0.5)"/>
+<use xlink:href="#icon-ArrowLeft" color="#C2C0B6" transform="translate(166 11) scale(0.6666666666666666)"/>
+<use xlink:href="#icon-ArrowRight" color="#C2C0B6" transform="translate(198 11) scale(0.6666666666666666)"/>
 <rect x="424" y="6" width="432" height="26" rx="5" fill="#30302E"/>
-<path d="M16 16 21 21 M17 10A7 7 0 1 1 3 10A7 7 0 1 1 17 10" stroke="#A8A99E" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(436 12) scale(0.5833333333333334)"/>
+<use xlink:href="#icon-Search" color="#A8A99E" transform="translate(436 12) scale(0.5833333333333334)"/>
 <text x="460" y="24" fill="#A8A99E" font-size="13"  >搜索文件或输入 &gt; 查找命令</text>
 <text x="790" y="24" fill="#A8A99E" font-size="12" font-family="DejaVu Sans Mono,monospace" >Ctrl P</text>
-<path d="M3 3H21V21H3ZM15 3V21" stroke="#C2C0B6" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(1119 11) scale(0.6666666666666666)"/>
-<path d="M10 2H14L15 5 19 6 21 10 19 12 21 16 18 19 15 19 14 22H10L9 19 5 18 3 15 5 12 3 9 6 5 9 5ZM15 12A3 3 0 1 1 9 12 3 3 0 1 1 15 12" stroke="#C2C0B6" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(1153 11) scale(0.6666666666666666)"/>
-<path d="M4 12H20" stroke="#C2C0B6" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(1187 11) scale(0.6666666666666666)"/>
-<path d="M3 3H21V21H3Z" stroke="#C2C0B6" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(1221 11) scale(0.6666666666666666)"/>
-<path d="M5 5 19 19M5 19 19 5" stroke="#C2C0B6" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(1255 11) scale(0.6666666666666666)"/>
+<use xlink:href="#icon-PanelRight" color="#C2C0B6" transform="translate(1119 11) scale(0.6666666666666666)"/>
+<use xlink:href="#icon-Settings" color="#C2C0B6" transform="translate(1153 11) scale(0.6666666666666666)"/>
+<use xlink:href="#icon-Minus" color="#C2C0B6" transform="translate(1187 11) scale(0.6666666666666666)"/>
+<use xlink:href="#icon-Square" color="#C2C0B6" transform="translate(1221 11) scale(0.6666666666666666)"/>
+<use xlink:href="#icon-X" color="#C2C0B6" transform="translate(1255 11) scale(0.6666666666666666)"/>
 <rect x="0" y="51" width="3" height="37" rx="1" fill="#ED9C78"/>
 <rect x="5" y="46" width="37" height="48" rx="5" fill="#49352D"/>
-<path d="M6 18H4V3H15V5 M9 8H17L21 12V22H9Z M16 8V13H21" stroke="#ED9C78" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(15 52) scale(0.75)"/>
+<use xlink:href="#icon-Files" color="#ED9C78" transform="translate(14 51) scale(0.8333333333)"/>
 <text x="24" y="86" fill="#ED9C78" font-size="11"  text-anchor="middle">文件</text>
-<path d="M16 16 21 21 M17 10A7 7 0 1 1 3 10A7 7 0 1 1 17 10" stroke="#A8A99E" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(15 108) scale(0.75)"/>
+<use xlink:href="#icon-Search" color="#A8A99E" transform="translate(14 107) scale(0.8333333333)"/>
 <text x="24" y="142" fill="#A8A99E" font-size="11"  text-anchor="middle">搜索</text>
-<path d="M5 2V14M8 17Q18 17 18 9M8 17A3 3 0 1 1 2 17 3 3 0 1 1 8 17M21 6A3 3 0 1 1 15 6 3 3 0 1 1 21 6" stroke="#A8A99E" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(15 164) scale(0.75)"/>
+<use xlink:href="#icon-GitBranch" color="#A8A99E" transform="translate(14 163) scale(0.8333333333)"/>
 <text x="24" y="198" fill="#A8A99E" font-size="11"  text-anchor="middle">Git</text>
-<path d="M3 3H21V10H3ZM3 14H21V21H3ZM7 6.5H8M7 17.5H8" stroke="#A8A99E" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(15 220) scale(0.75)"/>
+<use xlink:href="#icon-Server" color="#A8A99E" transform="translate(14 219) scale(0.8333333333)"/>
 <text x="24" y="254" fill="#A8A99E" font-size="11"  text-anchor="middle">远程</text>
-<path d="M12 1 22 6 22 18 12 23 2 18 2 6ZM2 6 12 11 22 6M12 11V22M7 4 17 9" stroke="#A8A99E" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(15 671) scale(0.75)"/>
+<use xlink:href="#icon-Package" color="#A8A99E" transform="translate(14 670) scale(0.8333333333)"/>
 <text x="24" y="705" fill="#A8A99E" font-size="11"  text-anchor="middle">模块</text>
-<path d="M10 2H14L15 5 19 6 21 10 19 12 21 16 18 19 15 19 14 22H10L9 19 5 18 3 15 5 12 3 9 6 5 9 5ZM15 12A3 3 0 1 1 9 12 3 3 0 1 1 15 12" stroke="#A8A99E" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(15 725) scale(0.75)"/>
+<use xlink:href="#icon-Settings" color="#A8A99E" transform="translate(14 724) scale(0.8333333333)"/>
 <text x="24" y="759" fill="#A8A99E" font-size="11"  text-anchor="middle">设置</text>
 <rect x="279" y="38" width="1" height="738" rx="0" fill="#41413D"/>
 <rect x="280" y="74" width="784" height="702" rx="0" fill="#262624"/>
 <rect x="280" y="73" width="784" height="1" rx="0" fill="#41413D"/>
 <text x="62" y="61" fill="#ECEAE3" font-size="14"  font-weight="600">文件</text>
-<path d="M4 12H20M12 4V20" stroke="#C2C0B6" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(215 48) scale(0.6666666666666666)"/>
-<path d="M4 12H5M12 12H13M20 12H21" stroke="#C2C0B6" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(246 48) scale(0.6666666666666666)"/>
-<path d="M6 9 12 15 18 9" stroke="#A8A99E" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(59 86) scale(0.5)"/>
+<use xlink:href="#icon-Plus" color="#C2C0B6" transform="translate(215 48) scale(0.6666666666666666)"/>
+<use xlink:href="#icon-Ellipsis" color="#C2C0B6" transform="translate(246 48) scale(0.6666666666666666)"/>
+<use xlink:href="#icon-ChevronDown" color="#A8A99E" transform="translate(59 86) scale(0.5)"/>
 <text x="80" y="98" fill="#ECEAE3" font-size="14"  font-weight="600">研究笔记</text>
-<path d="M6 9 12 15 18 9" stroke="#A8A99E" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(74 111) scale(0.5)"/>
-<path d="M2 5H9L11 7H22V20H2Z" stroke="#A8A99E" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(91 110) scale(0.5833333333333334)"/>
+<use xlink:href="#icon-ChevronDown" color="#A8A99E" transform="translate(74 111) scale(0.5)"/>
+<use xlink:href="#icon-Folder" color="#A8A99E" transform="translate(91 110) scale(0.5833333333333334)"/>
 <text x="112" y="123" fill="#C2C0B6" font-size="13"  >example</text>
-<path d="M5 2H14L19 7V22H5ZM14 2V7H19M9 12H15M9 16H15" stroke="#ED9C78" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(108 138) scale(0.5833333333333334)"/>
+<use xlink:href="#icon-FileText" color="#ED9C78" transform="translate(108 138) scale(0.5833333333333334)"/>
 <text x="129" y="151" fill="#C2C0B6" font-size="13"  >Gradient descent.md</text>
 <rect x="55" y="160" width="218" height="28" rx="4" fill="#49352D"/>
-<path d="M7 7 2 12 7 17M17 7 22 12 17 17M14 4 10 20" stroke="#ED9C78" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(108 166) scale(0.5833333333333334)"/>
+<use xlink:href="#icon-FileCode" color="#ED9C78" transform="translate(108 166) scale(0.5833333333333334)"/>
 <text x="129" y="179" fill="#ECEAE3" font-size="13"  >train.py</text>
-<path d="M6 9 12 15 18 9" stroke="#A8A99E" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(74 195) scale(0.5)"/>
-<path d="M2 5H9L11 7H22V20H2Z" stroke="#A8A99E" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(91 194) scale(0.5833333333333334)"/>
+<use xlink:href="#icon-ChevronDown" color="#A8A99E" transform="translate(74 195) scale(0.5)"/>
+<use xlink:href="#icon-Folder" color="#A8A99E" transform="translate(91 194) scale(0.5833333333333334)"/>
 <text x="112" y="207" fill="#C2C0B6" font-size="13"  >data</text>
-<path d="M2 3H22V21H2ZM2 9H22M2 15H22M9 9V21M16 9V21" stroke="#A8A99E" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(108 222) scale(0.5833333333333334)"/>
+<use xlink:href="#icon-Table2" color="#A8A99E" transform="translate(108 222) scale(0.5833333333333334)"/>
 <text x="129" y="235" fill="#C2C0B6" font-size="13"  >observations.csv</text>
-<path d="M5 2H14L19 7V22H5ZM14 2V7H19M9 12H15M9 16H15" stroke="#A8A99E" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(108 250) scale(0.5833333333333334)"/>
+<use xlink:href="#icon-Braces" color="#A8A99E" transform="translate(108 250) scale(0.5833333333333334)"/>
 <text x="129" y="263" fill="#C2C0B6" font-size="13"  >stations.json</text>
-<path d="M6 9 12 15 18 9" stroke="#A8A99E" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(74 279) scale(0.5)"/>
-<path d="M2 5H9L11 7H22V20H2Z" stroke="#A8A99E" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(91 278) scale(0.5833333333333334)"/>
+<use xlink:href="#icon-ChevronDown" color="#A8A99E" transform="translate(74 279) scale(0.5)"/>
+<use xlink:href="#icon-Folder" color="#A8A99E" transform="translate(91 278) scale(0.5833333333333334)"/>
 <text x="112" y="291" fill="#C2C0B6" font-size="13"  >code</text>
-<path d="M7 7 2 12 7 17M17 7 22 12 17 17M14 4 10 20" stroke="#A8A99E" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(108 306) scale(0.5833333333333334)"/>
+<use xlink:href="#icon-FileCode" color="#A8A99E" transform="translate(108 306) scale(0.5833333333333334)"/>
 <text x="129" y="319" fill="#C2C0B6" font-size="13"  >measure.py</text>
-<path d="M5 2H14L19 7V22H5ZM14 2V7H19M9 12H15M9 16H15" stroke="#ED9C78" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(108 334) scale(0.5833333333333334)"/>
+<use xlink:href="#icon-FileText" color="#ED9C78" transform="translate(108 334) scale(0.5833333333333334)"/>
 <text x="129" y="347" fill="#C2C0B6" font-size="13"  >实验设计.md</text>
-<path d="M5 2H14L19 7V22H5ZM14 2V7H19M9 12H15M9 16H15" stroke="#ED9C78" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(108 362) scale(0.5833333333333334)"/>
+<use xlink:href="#icon-FileText" color="#ED9C78" transform="translate(108 362) scale(0.5833333333333334)"/>
 <text x="129" y="375" fill="#C2C0B6" font-size="13"  >文献笔记.md</text>
-<path d="M5 2H14L19 7V22H5ZM14 2V7H19M9 12H15M9 16H15" stroke="#A8A99E" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(295 50) scale(0.5833333333333334)"/>
+<use xlink:href="#icon-FileText" color="#A8A99E" transform="translate(295 50) scale(0.5833333333333334)"/>
 <text x="317" y="61" fill="#A8A99E" font-size="13"  >Gradient descent.md</text>
-<path d="M5 5 19 19M5 19 19 5" stroke="#A8A99E" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(457 52) scale(0.4166666666666667)"/>
+<use xlink:href="#icon-X" color="#A8A99E" transform="translate(457 52) scale(0.4166666666666667)"/>
 <rect x="480" y="41" width="117" height="32" rx="5" fill="#262624"/>
-<path d="M7 7 2 12 7 17M17 7 22 12 17 17M14 4 10 20" stroke="#ED9C78" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(490 50) scale(0.5833333333333334)"/>
+<use xlink:href="#icon-CodeXml" color="#ED9C78" transform="translate(490 50) scale(0.5833333333333334)"/>
 <text x="512" y="61" fill="#ECEAE3" font-size="13"  >train.py</text>
-<path d="M5 5 19 19M5 19 19 5" stroke="#A8A99E" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(577 52) scale(0.4166666666666667)"/>
-<path d="M2 3H22V21H2ZM2 9H22M2 15H22M9 9V21M16 9V21" stroke="#A8A99E" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(610 50) scale(0.5833333333333334)"/>
+<use xlink:href="#icon-X" color="#A8A99E" transform="translate(577 52) scale(0.4166666666666667)"/>
+<use xlink:href="#icon-Table2" color="#A8A99E" transform="translate(610 50) scale(0.5833333333333334)"/>
 <text x="632" y="61" fill="#A8A99E" font-size="13"  >observations.csv</text>
-<path d="M5 5 19 19M5 19 19 5" stroke="#A8A99E" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(740 52) scale(0.4166666666666667)"/>
-<path d="M4 12H20M12 4V20" stroke="#C2C0B6" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(1002 48) scale(0.6666666666666666)"/>
-<path d="M3 3H21V21H3ZM15 3V21" stroke="#C2C0B6" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(1034 48) scale(0.6666666666666666)"/>
+<use xlink:href="#icon-X" color="#A8A99E" transform="translate(740 52) scale(0.4166666666666667)"/>
+<use xlink:href="#icon-Plus" color="#C2C0B6" transform="translate(1002 48) scale(0.6666666666666666)"/>
+<use xlink:href="#icon-PanelRight" color="#C2C0B6" transform="translate(1034 48) scale(0.6666666666666666)"/>
 <text x="296" y="97" fill="#A8A99E" font-size="12"  >example   /   train.py</text>
 <text x="938" y="96" fill="#C2C0B6" font-size="12"  >自动换行</text>
 <text x="1001" y="96" fill="#C2C0B6" font-size="12"  >符号</text>
 <rect x="1064" y="38" width="1" height="738" rx="0" fill="#41413D"/>
 <text x="1082" y="61" fill="#ECEAE3" font-size="14"  >大纲</text>
-<path d="M5 5 19 19M5 19 19 5" stroke="#A8A99E" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" transform="translate(1250 50) scale(0.5416666666666666)"/>
+<use xlink:href="#icon-X" color="#A8A99E" transform="translate(1250 50) scale(0.5416666666666666)"/>
 <rect x="1072" y="80" width="200" height="28" rx="4" fill="#49352D"/>
 <text x="1084" y="99" fill="#ED9C78" font-size="13"  >train</text>
 <text x="1084" y="127" fill="#C2C0B6" font-size="13"  >__main__</text>

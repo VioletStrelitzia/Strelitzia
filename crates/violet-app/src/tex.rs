@@ -4,11 +4,11 @@ mod text;
 #[cfg(windows)]
 mod windows_pdf;
 use super::*;
+use crate::icons::Icon;
 use engine::{Pdf, Rendered};
 use gpui::{
     ContentMask, Div, MouseButton, ScrollEvent, canvas, div, fill, point, relative, rgb, rgba,
 };
-use lucide_icons::Icon;
 #[cfg(windows)]
 use windows_pdf as engine;
 

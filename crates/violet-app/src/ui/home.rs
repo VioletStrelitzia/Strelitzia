@@ -53,7 +53,7 @@ impl Violet {
                     .gap_3()
                     .cursor_pointer()
                     .hover(move |d| d.bg(rgb(t.hover)).text_color(rgb(t.text)))
-                    .child(icon(meta.icon, 16.).text_color(rgb(t.link)))
+                    .child(icon(meta.icon, 18.).text_color(rgb(t.link)))
                     .child(space().truncate().child(self.tr(label)))
                     .child(
                         div()
@@ -86,12 +86,8 @@ impl Violet {
                     .mb(px(if compact { 12. } else { 26. }))
                     .child(mark(if compact { 35. } else { 50. }))
                     .child(
-                        div()
-                            .font_family(self.fonts.serif.family.clone())
-                            .text_color(rgb(t.text))
-                            .text_size(px(if compact { 28. } else { 36. }))
-                            .line_height(px(if compact { 40. } else { 52. }))
-                            .child("Strelitzia"),
+                        self.wordmark(if compact { 28. } else { 36. })
+                            .line_height(px(if compact { 40. } else { 52. })),
                     ),
             )
             .child(body);

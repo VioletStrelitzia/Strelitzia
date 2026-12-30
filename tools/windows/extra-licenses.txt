@@ -81,7 +81,7 @@ SOFTWARE.
 
 ----------------------------------------------------------------------------
 
-Lucide, lucide-icons (icon font)
+Lucide, lucide-icons (historical interface artwork through 0.2.3)
 https://raw.githubusercontent.com/lucide-icons/lucide/main/LICENSE
 
 ISC License
@@ -365,7 +365,7 @@ SOFTWARE.
 
 seahash (MIT) — package authors: ticki and Tom Almeida
 https://gitlab.redox-os.org/redox-os/seahash
-lucide-icons (MIT AND ISC) — package author: WhySoBad
+lucide-icons (MIT AND ISC, through 0.2.3) — package author: WhySoBad
 https://github.com/WhySoBad/lucide-icons-rs
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
