@@ -2,26 +2,6 @@ use super::*;
 use crate::settings::OPTIONS;
 
 impl Violet {
-    pub(super) fn settings_button(&self, cx: &Context<Self>) -> Stateful<Div> {
-        let t = self.theme;
-        let title = self.hint("settings", "Settings");
-        row()
-            .id("settings")
-            .h(px(28.))
-            .px_2()
-            .gap_1()
-            .flex_shrink_0()
-            .rounded(px(5.))
-            .cursor_pointer()
-            .text_size(px(12.))
-            .text_color(rgb(t.muted))
-            .hover(move |d| d.bg(rgb(t.hover)).text_color(rgb(t.text)))
-            .tooltip(move |_, cx| cx.new(|_| Tip(title.clone(), t)).into())
-            .on_click(cx.listener(|v, _, w, cx| v.command("settings", w, cx)))
-            .child(icon(Icon::Settings, 15.))
-            .child(self.tr("Settings"))
-    }
-
     pub(super) fn preferences(&self, selected: usize, height: f32, cx: &Context<Self>) -> Div {
         let t = self.theme;
         let close =

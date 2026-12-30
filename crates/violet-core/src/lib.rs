@@ -281,6 +281,12 @@ impl Buffer {
     pub fn history_bytes(&self) -> usize {
         self.cost + self.redo.iter().map(|h| h.cost).sum::<usize>()
     }
+    pub fn can_undo(&self) -> bool {
+        !self.undo.is_empty()
+    }
+    pub fn can_redo(&self) -> bool {
+        !self.redo.is_empty()
+    }
     pub fn dirty(&self) -> bool {
         self.saved != Some(self.serial)
     }

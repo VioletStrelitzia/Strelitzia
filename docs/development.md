@@ -18,7 +18,14 @@
 - [导航意图](../crates/violet-app/src/tabs.rs)区分普通打开、打开到源码行、搜索命中和恢复历史。搜索保留带版本的字节区间，异步读取完成时同时核对请求、查询和目标窗格。数据视图从[源文本片段](../crates/violet-document/src/data/excerpt.rs)得到显示值和命中位置，再按[字形边界](../crates/violet-editor/src/viewport/data/labels.rs)裁剪。
 - [远程面板](../crates/violet-app/src/ui/remote.rs)显示连接参数、最近记录与认证提示。密码输入和普通表单分开，只有[当前认证请求](../crates/violet-app/src/remote/askpass.rs)可以接收回答。客户端在 GUI 初始化前识别一次性助手调用，后台请求不能自行创建该通道。
 - 工作区前后台文件队列各自运行，复用按 SSH 身份分组的会话锁。每次连接先验证目录列表，完成后才登记工作区和最近连接。Lite 的传输对象由模块持有。跨线程移动的必要条件是原生会话满足 `Send` 且主程序在每一端点上独占调用。
-- [品牌资源](brand.md)和[SSH 使用说明](ssh.md)涵盖发布资源、交互入口与安全边界。0.2.1 的外部名称为 Strelitzia，兼容命令、应用 ID、安装位置、配置与草稿路径保留旧名称。
+- [品牌资源](brand.md)和[SSH 使用说明](ssh.md)涵盖发布资源、交互入口与安全边界。自 0.2.1 起对外使用 Strelitzia，兼容命令、应用 ID、安装位置、配置与草稿路径保留旧名称。
+
+## 编辑入口和保存
+
+- [命令表](../crates/violet-app/src/commands/catalog.rs)提供显示名、别名、快捷键与可用条件。[文档菜单](../crates/violet-app/src/ui/menu/editor.rs)打开时记录窗格和文档版本，点击前核对。右键不触发左键打开链接或切换任务的动作。
+- [普通单行输入框](../crates/violet-app/src/ui/fields.rs)保存实际绘制的文本布局和横向滚动位置。每个会遮挡主窗口命中区的浮层都要处理自己输入框的拖动与释放。SSH 认证输入仍使用独立通道。
+- [另存和改名](../crates/violet-app/src/tree_actions.rs)会保留相同格式的当前文档模型。旧路径下仍在排队或运行的解析需要重新调度。改成其他格式时更新解析类型和轨迹映射，回到通用源码视图。
+- [保存队列](../crates/violet-app/src/commands/save_all.rs)固定本次请求涉及的路径、文档实例和编辑序列。只有本次写入已确认且文档仍是同一版本，才推进下一个文件。另存为请求携带本批编号，避免取消后延迟返回的系统对话框写入文件。
 
 ## 一次替换的边界
 

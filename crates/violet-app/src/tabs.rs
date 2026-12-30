@@ -117,7 +117,7 @@ impl Violet {
                 place.x = 0.;
                 place.offset = 0.;
             }
-        } else if !untitled(&p) && place.mode != Mode::Source {
+        } else if !untitled(&p) && place.mode != Mode::Source && t.len_bytes() > 0 {
             self.markdown_mode.apply(&mut place);
         }
         let mut pane = Pane::from(place, t);
@@ -165,6 +165,20 @@ impl Violet {
         self.docs.get_mut(&p).unwrap().last_shown = self.view_serial;
         self.trim_inactive();
         self.sync_watch();
+    }
+    pub(super) fn close_pane(&mut self, index: usize) {
+        if self.panes.len() != 2 || index > 1 {
+            return;
+        }
+        self.dismiss();
+        self.drag = None;
+        let removed = self.panes.remove(index);
+        if removed.path != self.panes[0].path {
+            self.places.insert(removed.path.clone(), removed.place());
+        }
+        self.active = 0;
+        self.view_serial += 1;
+        self.trim_inactive();
     }
     pub(super) fn return_to(&mut self, forward: bool) {
         if self.panes.is_empty() {
@@ -288,7 +302,7 @@ impl Violet {
                     self.message = "Saving…".into();
                     return;
                 }
-                self.dialog = Some(Dialog::Close(path.into()));
+                self.open_dialog(Dialog::Close(path.into()));
                 return;
             }
         }
@@ -346,25 +360,33 @@ impl Violet {
         }
     }
     pub(super) fn blank(&mut self) {
+        self.new_document(None, "")
+    }
+    pub(super) fn new_document(&mut self, sample: Option<&'static str>, body: &str) {
+        self.docks.close_drawers();
         self.new_id += 1;
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default()
             .as_nanos();
-        let p = PathBuf::from(format!("{NEW}{}-{stamp}", self.new_id));
+        let mut p = PathBuf::from(format!("{NEW}{}-{stamp}", self.new_id));
+        if let Some(ext) = sample.and_then(|name| Path::new(name).extension()) {
+            p.set_extension(ext);
+        }
         self.serial += 1;
         let f = ws::Loaded {
             paged: false,
             path: p.clone(),
-            rope: Rope::new(),
+            rope: Rope::from_str(body),
             hash: [0; 32],
             readonly: false,
             bom: false,
-            len: 0,
+            len: body.len() as u64,
             offset: 0,
         };
-        self.docs
-            .insert(p.clone(), FileDoc::new(f, self.serial, &self.config));
+        let mut file = FileDoc::new(f, self.serial, &self.config);
+        file.suggestion = sample;
+        self.docs.insert(p.clone(), file);
         self.switch(p, None, false, true);
     }
     pub(super) fn may_quit(&mut self, cx: &mut Context<Self>) -> bool {
@@ -373,7 +395,14 @@ impl Violet {
             cx.notify();
             return false;
         }
-        if self.modules.busy
+        if self.dialog.is_some() || self.save_all.is_some() {
+            return false;
+        }
+        if self.check_value(commands::AfterValue::Quit, cx) {
+            return false;
+        }
+        if self.review.applying
+            || self.modules.busy
             || self.settings.pending > 0
             || self.tree_busy.is_some()
             || self.docs.values().any(|d| d.save.is_some())
@@ -383,7 +412,7 @@ impl Violet {
             return false;
         }
         if self.docs.values().any(FileDoc::unsaved) {
-            self.dialog = Some(Dialog::Quit);
+            self.open_dialog(Dialog::Quit);
             cx.notify();
             return false;
         }

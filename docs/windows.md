@@ -6,13 +6,13 @@
 
 在 `dist` 目录选择一个版本、一个安装方式。同一版本的 ZIP 和安装程序提供同一份可执行文件。Lite 需要轨迹或 SSH 时，另外复制对应的 `.vmod`，无需重新安装主程序。
 
-| 用途 | 0.2.1 文件 |
+| 用途 | 0.2.2 文件 |
 | --- | --- |
-| Full 解压版与安装版 | `Strelitzia-0.2.1-windows-x64.zip`、`Strelitzia-0.2.1-windows-x64-setup.exe` |
-| Lite 解压版与安装版 | `Strelitzia-0.2.1-windows-x64-lite.zip`、`Strelitzia-0.2.1-windows-x64-lite-setup.exe` |
-| Lite 轨迹模块 | `Strelitzia-0.2.1-windows-x64-lite-trajectory.vmod` |
-| Lite SSH 模块 | `Strelitzia-0.2.1-windows-x64-lite-ssh.vmod` |
-| SHA-256 清单 | `Strelitzia-0.2.1-windows-x64-SHA256SUMS.txt`、`Strelitzia-0.2.1-windows-x64-lite-SHA256SUMS.txt` |
+| Full 解压版与安装版 | `Strelitzia-0.2.2-windows-x64.zip`、`Strelitzia-0.2.2-windows-x64-setup.exe` |
+| Lite 解压版与安装版 | `Strelitzia-0.2.2-windows-x64-lite.zip`、`Strelitzia-0.2.2-windows-x64-lite-setup.exe` |
+| Lite 轨迹模块 | `Strelitzia-0.2.2-windows-x64-lite-trajectory.vmod` |
+| Lite SSH 模块 | `Strelitzia-0.2.2-windows-x64-lite-ssh.vmod` |
+| SHA-256 清单 | `Strelitzia-0.2.2-windows-x64-SHA256SUMS.txt`、`Strelitzia-0.2.2-windows-x64-lite-SHA256SUMS.txt` |
 
 完整解压 ZIP 后运行 `Strelitzia\Violet.exe`，随附八个合成示例。安装版写入 `%LOCALAPPDATA%\Programs\Violet`。Full 和 Lite 的安装版使用同一个目录，切换时先保存并关闭所有窗口。希望两版并存时可将 ZIP 分别解压到不同文件夹。
 
@@ -23,9 +23,20 @@
 在下载目录的 PowerShell 里计算所选包的散列值，与清单里对应的一行核对。
 
 ```powershell
-Get-FileHash .\Strelitzia-0.2.1-windows-x64.zip -Algorithm SHA256
-Get-FileHash .\Strelitzia-0.2.1-windows-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Strelitzia-0.2.2-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\Strelitzia-0.2.2-windows-x64-setup.exe -Algorithm SHA256
 ```
+
+## 0.2.2 本地发行
+
+| Windows x64 | 主程序 | ZIP | 当前用户安装程序 | 程序 SHA-256 前十位 |
+|---|---:|---:|---:|---|
+| Full | 38.26 MiB | 18.65 MiB | 13.76 MiB | `972f62488f` |
+| Lite | 37.69 MiB | 18.47 MiB | 13.63 MiB | `5af5bf40fe` |
+
+在 Linux 的独立 Wine 目录中，依次运行 Full 和 Lite 安装包，两版都创建了开始菜单快捷方式。安装后的 `Violet.exe` 与对应 ZIP 中的程序逐字节相同。打开[Full 首页](brand/windows-home.png)和[Lite 快速打开](brand/windows-picker.png)，使用键盘关闭窗口，两版均正常退出。
+
+上述窗口来自 Wine。当前版本未签名，未在 Windows 10 或 11 真机检查输入法、显示缩放、Direct3D 驱动或 PDF，也没有运行性能基准和回归套件。
 
 ## 0.2.1 验证范围
 
@@ -76,6 +87,10 @@ sh RESTORED/env.sh python3 -B tools/reproduce.py windows --reference dist
 第三轮复核覆盖两个 ZIP 内的 `Violet.exe` 及两个原始 `.vmod`，未要求 ZIP 元数据或 NSIS 安装程序本身可逐字节复现。原安装程序和压缩包另有 SHA-256 核验和 Wine 安装验证。最后加入的字形准备仅在 Linux 调优配置下启用，Windows 程序与先前通过 Wine 的版本字节完全相同。详见[重建与对照记录](measurements/2026-12-29-windows-x64-0.2.0.json)。
 
 ## 上手
+
+首次启动可在首页选择「打开示例」。这六份内置副本可以直接编辑，保存时会询问位置。ZIP 另外附有八份文件，直接打开它们时，保存会修改解压后的对应文件。
+
+按 `F10` 打开主菜单，`Shift+F10` 打开文档菜单。`Ctrl+P` 可切换文件、命令、最近工作区和示例。多份文件需要保存时使用 `Ctrl+Alt+S`。退出确认框中，`Tab` 或方向键选择操作，`Enter` 确认，`Esc` 返回窗口。
 
 按 `Ctrl+Shift+M` 管理[离线模块](modules.md)，`Ctrl+Shift+H` 预览[跨文件替换](workspace.md)，`Ctrl+O` 打开文件，按 `Ctrl+Shift+O` 打开文件夹。也可以拖入文件或文件夹。`Ctrl+E` 切换源码，`Ctrl+Shift+E` 切换阅读模式，`Alt+Z` 切换软换行。更完整的快捷键见[项目说明](../README.md#阅读和编辑)。
 

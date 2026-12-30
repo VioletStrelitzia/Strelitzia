@@ -11,10 +11,17 @@ pub struct Repo {
     pub upstream: Option<String>,
     pub divergence: Option<(usize, usize)>,
     files: Vec<(PathBuf, String)>,
+    // Keep XY from porcelain v2 alongside the compact status shown in the tree.
+    // ".M" and "M." share the same badge but offer different comparisons.
+    sides: Vec<[u8; 2]>,
 }
 impl Repo {
     pub fn files(&self) -> &[(PathBuf, String)] {
         &self.files
+    }
+    pub fn comparisons(&self, index: usize) -> (bool, bool) {
+        let [index, worktree] = self.sides[index];
+        (worktree != b'.', index != b'.')
     }
     pub fn status(&self, path: &Path) -> Option<&str> {
         let index = self
@@ -49,6 +56,7 @@ fn parse_status(root: &Path, stdout: &[u8]) -> Result<Repo> {
         root: root.into(),
         ..Default::default()
     };
+    let mut entries = Vec::new();
     let mut fields = stdout.split(|b| *b == 0);
     while let Some(item) = fields.next() {
         if let Some(head) = item.strip_prefix(b"# branch.head ") {
@@ -75,10 +83,16 @@ fn parse_status(root: &Path, stdout: &[u8]) -> Result<Repo> {
         };
         let mut parts = item.splitn(n, |b| *b == b' ');
         parts.next();
-        let state = if n == 2 {
-            "?".into()
+        let (state, xy) = if n == 2 {
+            ("?".into(), *b"..")
         } else {
-            String::from_utf8_lossy(parts.next().unwrap_or_default()).replace('.', "")
+            let raw = parts.next().unwrap_or_default();
+            let xy = if n == 11 {
+                *b".U"
+            } else {
+                raw.try_into().unwrap_or(*b"..")
+            };
+            (String::from_utf8_lossy(raw).replace('.', ""), xy)
         };
         if let Some(file) = parts.last() {
             #[cfg(unix)]
@@ -95,13 +109,14 @@ fn parse_status(root: &Path, stdout: &[u8]) -> Result<Repo> {
                         .all(|c| matches!(c, std::path::Component::Normal(_))),
                 "Invalid Git path"
             );
-            repo.files.push((root.join(file), state));
+            entries.push(((root.join(file), state), xy));
         }
         if n == 10 {
             fields.next();
         }
     }
-    repo.files.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+    entries.sort_unstable_by(|((a, _), _), ((b, _), _)| a.cmp(b));
+    (repo.files, repo.sides) = entries.into_iter().unzip();
     Ok(repo)
 }
 

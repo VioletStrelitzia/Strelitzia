@@ -17,6 +17,7 @@ pub enum Kind {
     PdfFind,
     PdfOutline,
     Workspaces,
+    Examples,
     Commands,
     Schemas,
     Events(ws::review::Version),
@@ -53,6 +54,7 @@ impl Kind {
             Self::Quick => "Open file",
             Self::Search => "Search workspace",
             Self::SearchOpen => "Search open files",
+            Self::Examples => "Open an example",
             Self::Workspaces => "Recent workspaces",
             Self::PdfFind => "Find PDF text",
             Self::PdfOutline => "PDF contents",
@@ -73,11 +75,13 @@ impl Kind {
 }
 #[derive(Clone)]
 pub enum Choice {
+    Example(usize),
     Open(Hit),
     Schema(String, String),
     Command(&'static str, &'static str),
 }
 pub struct Palette {
+    pub(crate) field_map: ui::FieldMap,
     pub message: Option<Box<trajectory::Body>>,
     pub target: Option<PathBuf>,
     pub kind: Kind,
@@ -171,6 +175,7 @@ impl Violet {
             }
         }
         self.palette = Some(Palette {
+            field_map: Default::default(),
             message: None,
             target,
             kind,
@@ -194,7 +199,7 @@ impl Violet {
                 Selection::at(0),
                 Selection::at(0),
             ],
-            field: 0,
+            field: usize::from(kind == Kind::Replace && !s.is_empty()),
             index: 0,
             items: vec![],
             events: vec![],
@@ -213,6 +218,7 @@ impl Violet {
             &q.exclude,
         ];
         self.palette = Some(Palette {
+            field_map: Default::default(),
             message: None,
             target: self.review.folder.clone(),
             kind,
@@ -247,14 +253,32 @@ impl Violet {
             let term = q.trim_start_matches('>').trim().to_lowercase();
             let items = COMMANDS
                 .iter()
-                .filter(|spec| spec.matches(&term) && spec.available(self))
-                .map(|spec| Choice::Command(spec.id, spec.label))
+                .filter(|spec| {
+                    spec.id != "menu"
+                        && spec.available(self)
+                        && (spec.matches(&term)
+                            || self.keys_label(spec.id).to_lowercase().contains(&term))
+                })
+                .map(|spec| Choice::Command(spec.id, spec.visible_label(self)))
                 .collect();
             self.palette.as_mut().unwrap().items = items;
             cx.notify();
             return;
         }
         match p.kind {
+            Kind::Examples => {
+                let term = q.trim().to_lowercase();
+                p.items = examples::EXAMPLES
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, item)| {
+                        item.title.to_lowercase().contains(&term)
+                            || item.name.to_lowercase().contains(&term)
+                            || language::chinese(item.title).to_lowercase().contains(&term)
+                    })
+                    .map(|(i, _)| Choice::Example(i))
+                    .collect()
+            }
             Kind::Workspaces => {
                 p.items = ws::quick_hits(&[], self.navigation.recent_roots.iter(), &q)
                     .into_iter()
@@ -304,11 +328,11 @@ impl Violet {
                     p.items = self
                         .recent
                         .iter()
-                        .chain(
-                            self.tabs
-                                .iter()
-                                .filter(|p| !untitled(p) && !self.recent.contains(p)),
-                        )
+                        .chain(self.tabs.iter().filter(|p| {
+                            !self.recent.contains(p)
+                                && !compare::virtual_file(p)
+                                && !log_view::is_log(p)
+                        }))
                         .map(|p| {
                             Choice::Open(Hit {
                                 path: p.clone(),
@@ -318,6 +342,30 @@ impl Violet {
                             })
                         })
                         .collect();
+                    if p.items.is_empty() {
+                        // A newly opened folder has no history yet. Show names
+                        // already in the file tree, without starting a traversal.
+                        p.items.extend(
+                            self.roots
+                                .iter()
+                                .filter_map(|root| self.dirs.get(root).map(|dir| (root, dir)))
+                                .flat_map(|(root, dir)| {
+                                    dir.children
+                                        .iter()
+                                        .take(96)
+                                        .filter(|e| !e.dir)
+                                        .map(move |e| {
+                                            Choice::Open(Hit {
+                                                path: root.join(&e.name),
+                                                line: 0,
+                                                label: e.name.to_string_lossy().into_owned(),
+                                                score: 0,
+                                            })
+                                        })
+                                })
+                                .take(24),
+                        );
+                    }
                     cx.notify();
                     return;
                 }
@@ -326,8 +374,27 @@ impl Violet {
                         .into_iter()
                         .map(Choice::Open)
                         .collect();
-                    p.quick_prefix = p.items.len();
                 }
+                let query = q.to_lowercase();
+                for path in self.tabs.iter().filter(|p| untitled(p)).take(256) {
+                    let label = self
+                        .docs
+                        .get(path)
+                        .and_then(|d| d.suggestion)
+                        .map(str::to_owned)
+                        .unwrap_or_else(|| filename(path));
+                    if label.to_lowercase().contains(&query)
+                        || ("未命名".contains(&query) && label.starts_with("Untitled"))
+                    {
+                        p.items.push(Choice::Open(Hit {
+                            path: path.clone(),
+                            line: 0,
+                            label,
+                            score: 1,
+                        }));
+                    }
+                }
+                p.quick_prefix = p.items.len();
                 let roots = p
                     .target
                     .as_ref()
@@ -414,10 +481,14 @@ impl Violet {
     }
     pub(crate) fn open_recent_workspace(&mut self, path: PathBuf) {
         if path.is_dir() {
-            self.navigation.track(&path);
+            let path = ws::canonicalize(&path).unwrap_or(path);
+            self.dismiss();
+            self.history = None;
+            self.review.paths.invalidate();
             self.docks.show(Side::Files);
             self.tree_focus = Some(path.clone());
             if self.roots.contains(&path) {
+                self.navigation.track(&path);
                 self.read_dir(path)
             } else {
                 self.add_resolved_root(path)
@@ -450,6 +521,7 @@ impl Violet {
         }
         let q = p.query();
         match p.items.get(p.index).cloned() {
+            Some(Choice::Example(ix)) => self.open_example(ix),
             Some(Choice::Schema(id, _)) => self.set_schema(&id, cx),
             None if matches!(p.kind, Kind::Install(_)) => {
                 if let Kind::Install(kind) = p.kind {
@@ -500,20 +572,24 @@ impl Violet {
                     return;
                 };
                 self.dismiss();
-                self.open(path, Some(n), split, false)
+                self.open(path, (file != q).then_some(n), split, false)
             }
-            None if p.kind == Kind::Line => {
-                if let Ok(line) = q.parse::<usize>() {
+            None if p.kind == Kind::Line && !self.panes.is_empty() => {
+                let first = self.current().first_line();
+                let last = first + self.current().buffer.text().len_lines();
+                if let Ok(line) = q.trim().parse::<usize>()
+                    && line > first
+                    && line <= last
+                {
                     let path = self.pane().path.clone();
                     self.dismiss();
-                    let first = self.current().first_line();
-                    if self.current().pages.is_some()
-                        && (line <= first || line > first + self.current().lines)
-                    {
-                        self.message = "Line outside loaded pages".into();
-                    } else {
-                        self.switch(path, Some(line), false, true)
-                    }
+                    self.switch(path, Some(line), false, true);
+                } else if let Some(p) = &mut self.palette {
+                    p.note = "Enter a line number in the range shown.".into();
+                    p.sel[0] = Selection {
+                        anchor: 0,
+                        head: q.len(),
+                    };
                 }
             }
             _ => {}

@@ -51,7 +51,7 @@ def checkout(directory, manifest):
     # Compile the current trusted sources only, never scripts extracted from
     # an arbitrary archive. Check the bytes before copying and after copying.
     for name, record in manifest["source"].items():
-        if name.split("/")[0] not in GENERATORS:
+        if name.split("/")[0] not in GENERATORS and not name.startswith(("docs/example/", "docs/data/", "docs/traces/")):
             continue
         source = ROOT / name
         if local(ROOT, source) != name:

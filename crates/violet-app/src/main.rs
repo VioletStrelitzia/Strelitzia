@@ -6,6 +6,7 @@ mod commands;
 mod compare;
 mod data;
 mod diagram;
+mod examples;
 mod file_tree;
 mod find;
 mod format;
@@ -85,7 +86,10 @@ fn filename(p: &Path) -> String {
 }
 fn extension(p: &Path) -> String {
     if untitled(p) {
-        "md".into()
+        p.extension()
+            .and_then(|s| s.to_str())
+            .unwrap_or("md")
+            .to_ascii_lowercase()
     } else {
         let p = if p.is_absolute() {
             ws::archive_name(p).unwrap_or(p)
@@ -377,6 +381,7 @@ enum Side {
 }
 #[derive(Clone, Copy)]
 enum Drag {
+    Field(usize),
     Pdf,
     Trace(usize),
     Message,
@@ -445,6 +450,8 @@ struct Violet {
     search_id: u64,
     media_error: Option<String>,
     dialog: Option<Dialog>,
+    dialog_index: usize,
+    save_all: Option<commands::SaveAll>,
     palette: Option<Palette>,
     query_scroll: UniformListScrollHandle,
     drag: Option<Drag>,
@@ -576,6 +583,8 @@ impl Violet {
             search_id: 0,
             media_error: None,
             dialog: None,
+            dialog_index: 0,
+            save_all: None,
             palette: None,
             query_scroll: Default::default(),
             drag: None,
@@ -609,6 +618,9 @@ impl Violet {
                 .or_else(default_root)
         {
             app.add_root(root);
+        }
+        if app.roots.is_empty() && open.is_empty() {
+            app.docks.open = false;
         }
         if let Some(first) = first {
             app.opening(&first);

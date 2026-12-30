@@ -340,10 +340,9 @@ impl Violet {
                     .overflow_y_scroll()
                     .child(child),
             );
-        div()
+        self.input_surface(div(), cx)
             .absolute()
             .inset_0()
-            .occlude()
             .flex()
             .justify_center()
             .items_center()

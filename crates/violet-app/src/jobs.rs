@@ -375,26 +375,57 @@ impl Violet {
         }
         self.load_file(path, at, split, preview, self.open_id);
     }
+    fn editing_value(&self) -> bool {
+        self.palette
+            .as_ref()
+            .is_some_and(|p| matches!(p.kind, commands::Kind::Value(_)))
+    }
+    fn drop_blocked(&self) -> bool {
+        self.dialog.is_some()
+            || self.remote.attempt.is_some()
+            || self.settings.row.is_some()
+            || self.ime.is_some()
+            || self.tree_busy.is_some()
+            || self.enlarged.is_some()
+            || self
+                .palette
+                .as_ref()
+                .is_some_and(|p| matches!(p.kind, commands::Kind::Connect))
+    }
+    pub(crate) fn open_dropped(&mut self, entries: Vec<(PathBuf, bool)>, skipped: usize) {
+        for (path, dir) in entries {
+            if dir {
+                self.docks.show(Side::Files);
+                self.history = None;
+                self.add_resolved_root(path);
+            } else {
+                self.open_resolved(path, None, false, false);
+            }
+        }
+        if skipped > 0 {
+            self.message = if self.chinese() {
+                format!("已跳过 {skipped} 个不可用或特殊项目")
+            } else {
+                format!("Skipped {skipped} unavailable or special items")
+            };
+        }
+    }
     pub(super) fn drop_paths(
         &mut self,
         input: &gpui::ExternalPaths,
         w: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.dialog.is_some()
-            || self.remote.attempt.is_some()
-            || self.settings.row.is_some()
-            || self.palette.as_ref().is_some_and(|p| p.message.is_some())
-            || self.ime.is_some()
-            || self.tree_busy.is_some()
-            || self.enlarged.is_some()
-        {
+        if self.drop_blocked() {
             return;
         }
         if input.paths().len() > 32 {
             self.message = "Drop up to 32 items at a time".into();
         } else {
-            self.dismiss();
+            // A form with an edit must survive until the targets are resolved.
+            if !self.editing_value() {
+                self.dismiss();
+            }
             self.focus.focus(w, cx);
             let paths = input.paths().to_vec();
             if !self.jobs.submit(true, move |events| {
@@ -516,29 +547,20 @@ impl Violet {
             Event::Review(id, reply) => self.receive_review(id, reply, cx),
             Event::Session(session) => self.resume_session(session),
             Event::Dropped(entries, skipped) => {
-                if self.dialog.is_some()
-                    || self.settings.row.is_some()
-                    || self.ime.is_some()
-                    || self.tree_busy.is_some()
-                {
+                if self.drop_blocked() {
                     return;
                 }
-                for (path, dir) in entries {
-                    if dir {
-                        self.docks.show(Side::Files);
-                        self.history = None;
-                        self.add_resolved_root(path);
-                    } else {
-                        self.open_resolved(path, None, false, false);
+                if self.editing_value() && !entries.is_empty() {
+                    if self.palette.as_ref().is_some_and(|p| p.fields[0].dirty()) {
+                        self.open_dialog(Dialog::PendingValue(commands::AfterValue::Drop(
+                            entries, skipped,
+                        )));
+                        cx.notify();
+                        return;
                     }
+                    self.dismiss();
                 }
-                if skipped > 0 {
-                    self.message = if self.chinese() {
-                        format!("已跳过 {skipped} 个不可用或特殊项目")
-                    } else {
-                        format!("Skipped {skipped} unavailable or special items")
-                    };
-                }
+                self.open_dropped(entries, skipped);
             }
             Event::History(request, result) => {
                 if let Some(state) = self.history.as_mut().filter(|s| s.request == request) {
@@ -759,9 +781,13 @@ impl Violet {
                     }
                 }
             }
-            Event::Verified(path, g, result) => self.verified(path, g, result, cx),
+            Event::Verified(path, g, result) => {
+                self.verified(path.clone(), g, result, cx);
+                self.saved_in_batch(&path, &path, g, w, cx)
+            }
             Event::Saved(src, dest, g, serial, result) => {
-                self.finish_save(src, dest, g, serial, result, cx)
+                self.finish_save(src.clone(), dest.clone(), g, serial, result, cx);
+                self.saved_in_batch(&src, &dest, g, w, cx)
             }
             Event::Conflict(p, g, actual) => {
                 if self
@@ -770,7 +796,7 @@ impl Violet {
                     .is_some_and(|d| d.generation == g && d.conflict)
                 {
                     self.message = "Conflict · local changes preserved".into();
-                    self.dialog = Some(Dialog::Conflict(p, actual))
+                    self.open_dialog(Dialog::Conflict(p, actual))
                 }
             }
             Event::TraceMatches(id, items) => self.receive_events(id, items),

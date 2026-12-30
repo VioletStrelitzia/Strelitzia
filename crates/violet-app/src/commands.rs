@@ -3,13 +3,61 @@ use find::SearchAction;
 use gpui::PathPromptOptions;
 
 #[derive(Clone, Debug)]
-pub enum Dialog {
+pub(crate) enum AfterValue {
+    Dismiss,
+    Drop(Vec<(PathBuf, bool)>, usize),
+    Close,
+    Quit,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) enum Dialog {
     Delete(PathBuf, bool),
     Close(PathBuf),
     Quit,
+    Saving,
     About,
     SourceReplace,
+    EraseMatches(u64, usize),
+    EraseInFile(ws::review::Version, usize),
+    PendingValue(AfterValue),
     Conflict(PathBuf, Option<Digest>),
+}
+mod save_all;
+pub(crate) use save_all::SaveAll;
+
+impl Dialog {
+    pub(crate) fn choices(&self) -> &'static [&'static str] {
+        match self {
+            Self::Delete(..) => &["Cancel", "Delete"],
+            Self::Close(_) => &["Cancel", "Discard", "Save"],
+            Self::Quit => &["Discard all", "Cancel", "Save and quit"],
+            Self::About => &["Close"],
+            Self::Saving => &["Stop after this file"],
+            Self::SourceReplace => &["Cancel", "Replace in source"],
+            Self::EraseMatches(..) | Self::EraseInFile(..) => &["Cancel", "Remove matches"],
+            Self::PendingValue(_) => &["Discard", "Keep editing", "Apply"],
+            Self::Conflict(path, Some(_)) if path.is_absolute() => {
+                &["Cancel", "Compare", "Reload", "Save as…", "Overwrite"]
+            }
+            Self::Conflict(_, Some(_)) => &["Cancel", "Reload", "Save as…", "Overwrite"],
+            Self::Conflict(_, None) => &["Cancel", "Save as…"],
+        }
+    }
+}
+impl Violet {
+    pub(crate) fn open_dialog(&mut self, dialog: Dialog) {
+        self.popup = None;
+        self.tree_menu = None;
+        self.drag = None;
+        self.dialog_index = match dialog {
+            Dialog::Close(_) => 2,
+            Dialog::Quit | Dialog::PendingValue(_) => 1,
+            Dialog::SourceReplace => 1,
+            _ => 0,
+        };
+        self.dialog = Some(dialog)
+    }
 }
 mod palette;
 pub use palette::{Choice, Kind, Palette};
@@ -17,6 +65,11 @@ pub use palette::{Choice, Kind, Palette};
 mod catalog;
 pub use catalog::{COMMANDS, Group, spec};
 impl Violet {
+    pub(crate) fn has_selection(&self) -> bool {
+        self.panes
+            .get(self.active)
+            .is_some_and(|p| p.sel.iter().any(|s| !s.range().is_empty()))
+    }
     pub fn shortcut(&self, id: &str) -> String {
         self.config
             .keys
@@ -65,7 +118,7 @@ impl Violet {
                     Ok(Ok(Some(paths))) => {
                         for p in paths {
                             if dirs {
-                                v.add_root(p)
+                                v.open_recent_workspace(p)
                             } else {
                                 v.open(p, None, false, false)
                             }
@@ -84,18 +137,24 @@ impl Violet {
     }
     fn prompt_save(&self, path: PathBuf, close: bool, cx: &mut Context<Self>) {
         let generation = self.docs.get(&path).map(|d| d.generation);
+        let batch = self.save_all.as_ref().map(SaveAll::number);
         let dir = path
             .parent()
             .filter(|p| p.is_absolute())
             .map(Path::to_owned)
+            .or_else(|| {
+                self.tree_focus.clone().filter(|focus| {
+                    focus.is_absolute() && self.roots.iter().any(|r| focus.starts_with(r))
+                })
+            })
             .or_else(|| self.roots.iter().find(|r| r.is_absolute()).cloned())
+            .or_else(std::env::home_dir)
             .unwrap_or_else(root_dir);
         let name = if untitled(&path) {
             self.docs
                 .get(&path)
                 .and_then(|d| d.suggestion)
-                .unwrap_or("Untitled.md")
-                .into()
+                .map_or_else(|| format!("{}.md", self.tab_title(&path)), str::to_owned)
         } else {
             filename(ws::archive_name(&path).unwrap_or(&path))
         };
@@ -103,12 +162,18 @@ impl Violet {
         cx.spawn(async move |this, cx| {
             let choice = rx.await;
             let _ = this.update(cx, |v, cx| {
+                if batch != v.save_all.as_ref().map(SaveAll::number) {
+                    return;
+                }
                 match choice {
                     Ok(Ok(Some(p)))
                         if generation.is_some()
                             && v.docs.get(&path).map(|d| d.generation) == generation =>
                     {
                         v.save_file(path.clone(), p, None);
+                        if batch.is_some() && v.docs[&path].save.is_none() {
+                            v.stop_saving()
+                        }
                         if close && v.docs[&path].save.is_some() {
                             v.close_after_save = Some(path)
                         } else if close {
@@ -116,6 +181,10 @@ impl Violet {
                         }
                     }
                     result => {
+                        if batch.is_some() {
+                            v.stop_saving();
+                            v.message = "Save cancelled. The window remains open.".into()
+                        }
                         if close {
                             v.navigation.closing.clear()
                         }
@@ -138,14 +207,64 @@ impl Violet {
             self.message = "Save queue full; retry".into()
         }
     }
+    pub(crate) fn check_value(&mut self, after: AfterValue, cx: &mut Context<Self>) -> bool {
+        if self
+            .palette
+            .as_ref()
+            .is_some_and(|p| matches!(p.kind, Kind::Value(_)) && p.fields[0].dirty())
+        {
+            self.open_dialog(Dialog::PendingValue(after));
+            cx.notify();
+            return true;
+        }
+        false
+    }
+    pub(crate) fn cancel_value(&mut self, cx: &mut Context<Self>) {
+        if !self.check_value(AfterValue::Dismiss, cx) {
+            self.dismiss();
+            cx.notify();
+        }
+    }
     pub fn answer(&mut self, choice: &str, w: &mut Window, cx: &mut Context<Self>) {
         let Some(dialog) = self.dialog.take() else {
             return;
         };
         match (dialog, choice) {
+            (Dialog::PendingValue(after), action @ ("Discard" | "Apply")) => {
+                if let Some(Kind::Value(edit)) = self.palette.as_ref().map(|p| p.kind) {
+                    if action == "Apply" && !self.commit_cell(edit, cx) {
+                        cx.notify();
+                        return;
+                    }
+                    self.dismiss();
+                    match after {
+                        AfterValue::Quit => self.command("quit", w, cx),
+                        AfterValue::Close => self.command("close", w, cx),
+                        AfterValue::Drop(entries, skipped) => self.open_dropped(entries, skipped),
+                        AfterValue::Dismiss => {}
+                    }
+                }
+            }
+            (Dialog::EraseInFile(version, n), "Remove matches") => {
+                self.confirm_erase(version, n, cx)
+            }
+            (Dialog::Saving, _) => {
+                self.stop_saving();
+                self.message = "Remaining saves cancelled".into()
+            }
+            (Dialog::Quit, "Save and quit") => self.start_save_all(true, w, cx),
+            (Dialog::EraseMatches(id, n), "Remove matches")
+                if self.review.id == id && self.review.checked == n =>
+            {
+                self.stage_selected(cx)
+            }
             (Dialog::SourceReplace, "Replace in source") if self.data_mode() && self.writable() => {
                 self.set_data_mode("source");
-                self.palette(Kind::Replace, cx)
+                if self.palette.as_ref().is_some_and(|p| p.kind.is_find()) {
+                    self.switch_find_mode(true, cx);
+                } else {
+                    self.palette(Kind::Replace, cx)
+                }
             }
             (Dialog::Delete(path, dir), "Delete") => {
                 let action = if dir {
@@ -207,18 +326,32 @@ impl Violet {
         if self.dialog.is_some() || self.remote.attempt.is_some() {
             return;
         }
-        if let Some(form) = self.palette.as_mut().filter(|p| p.kind == Kind::Connect) {
-            // The credentials request has a separate input path. While the
-            // connection editor is open, never undo or save a document behind it.
-            if matches!(id, "undo" | "redo") {
-                let ix = form.field;
-                let mut selection = vec![form.sel[ix]];
-                form.fields[ix].history(&mut selection, id == "redo");
-                form.select(selection[0]);
-                form.note.clear();
-                w.notify_text_input_changed(&self.focus);
-                cx.notify()
+        if matches!(id, "undo" | "redo")
+            && let Some(p) = self.palette.as_mut()
+        {
+            let ix = p.field;
+            let mut selection = vec![p.sel[ix]];
+            p.fields[ix].history(&mut selection, id == "redo");
+            p.select(selection[0]);
+            p.note.clear();
+            if p.kind.review() || (ix == 0 && !matches!(p.kind, Kind::Value(_) | Kind::Connect)) {
+                self.update_query(cx);
             }
+            w.notify_text_input_changed(&self.focus);
+            cx.notify();
+            return;
+        }
+        if self
+            .palette
+            .as_ref()
+            .is_some_and(|p| p.kind == Kind::Connect)
+        {
+            return;
+        }
+        if matches!(id, "find" | "replace")
+            && self.palette.as_ref().is_some_and(|p| p.kind.is_find())
+        {
+            self.switch_find_mode(id == "replace", cx);
             return;
         }
         if matches!(id, "find-next" | "find-previous")
@@ -236,25 +369,18 @@ impl Violet {
             return;
         }
         if let Some(Kind::Value(edit)) = self.palette.as_ref().map(|p| p.kind) {
-            if matches!(id, "undo" | "redo") {
-                let p = self.palette.as_mut().unwrap();
-                let mut sel = vec![p.sel[0]];
-                p.fields[0].history(&mut sel, id == "redo");
-                p.select(sel[0]);
+            if matches!(id, "save" | "save-as" | "save-all") && !self.commit_cell(edit, cx) {
                 cx.notify();
                 return;
             }
-            if matches!(id, "save" | "save-as") && !self.commit_cell(edit, cx) {
-                cx.notify();
-                return;
-            }
-            if let Some(p) = self
-                .palette
-                .as_mut()
-                .filter(|p| p.message.is_some() && p.fields[0].dirty())
-            {
-                p.note = "Apply or cancel the message first".into();
-                cx.notify();
+            if self.check_value(
+                match id {
+                    "close" => AfterValue::Close,
+                    "quit" => AfterValue::Quit,
+                    _ => AfterValue::Dismiss,
+                },
+                cx,
+            ) {
                 return;
             }
         }
@@ -262,10 +388,13 @@ impl Violet {
         self.dismiss();
         self.message.clear();
         match id {
-            "about" => self.dialog = Some(Dialog::About),
+            "menu" => self.show_app_menu(commands::Group::File, cx),
+            "examples" => self.palette(Kind::Examples, cx),
+            "about" => self.open_dialog(Dialog::About),
+            "save-all" => self.start_save_all(false, w, cx),
             "replace" if self.data_mode() => {
                 if self.writable() {
-                    self.dialog = Some(Dialog::SourceReplace)
+                    self.open_dialog(Dialog::SourceReplace)
                 } else {
                     self.message = "Read only".into()
                 }
@@ -365,6 +494,16 @@ impl Violet {
             "workspace-symbols" => self.symbols_query(false, cx),
             "broken-links" => self.navigate_notes(navigation::Request::Broken, cx),
             _ if self.panes.is_empty() => {}
+            "document-menu" => {
+                let bounds = self.pane().view.bounds;
+                self.context_menu(
+                    self.active,
+                    gpui::point(bounds.left() + px(12.), bounds.top() + px(10.)),
+                    false,
+                    cx,
+                )
+            }
+            "cut" | "copy" | "paste" | "select-all" => self.clipboard_action(id, cx),
             "language-definition" => self.language_definition(cx),
             "declarations" => self.symbols_query(true, cx),
             "git-diff" => self.inspect_file(ws::GitView::Changes),
@@ -469,13 +608,7 @@ impl Violet {
                     self.active = 1 - self.active
                 }
             }
-            "unsplit" => {
-                if self.panes.len() == 2 {
-                    self.panes.remove(self.active);
-                    self.active = 0;
-                    self.trim_inactive();
-                }
-            }
+            "unsplit" if self.panes.len() == 2 => self.close_pane(1 - self.active),
             "wrap" if self.pane().mode == Mode::Source => {
                 self.pane_mut().view.toggle_wrap();
             }

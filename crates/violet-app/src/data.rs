@@ -91,11 +91,11 @@ impl FileDoc {
 pub(super) struct Edit {
     generation: u64,
     revision: u64,
-    cell: Cell,
+    pub(crate) cell: Cell,
 }
 
 impl Edit {
-    fn current(self, doc: &FileDoc) -> bool {
+    pub(crate) fn current(self, doc: &FileDoc) -> bool {
         self.generation == doc.generation && self.revision == doc.buffer.revision()
     }
 }

@@ -55,7 +55,15 @@ impl Chrome {
         let mut title = None;
         cx.observe_self(move |v, cx| {
             if let Some(cache) = v.chrome.as_ref() {
-                let next = (v.theme, v.chinese(), v.docks.outline, v.docks.frame.width);
+                let next = (
+                    v.theme,
+                    v.chinese(),
+                    v.docks.outline,
+                    v.docks.frame.width,
+                    v.panes
+                        .get(v.active)
+                        .map(|p| (p.back.is_empty(), p.forward.is_empty())),
+                );
                 let changed = title != Some(next);
                 title = Some(next);
                 for part in &cache.panels[usize::from(!changed)..] {

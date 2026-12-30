@@ -172,6 +172,13 @@ impl Query {
 }
 
 pub fn preview(text: &Rope, range: &Range<usize>) -> (String, usize, usize) {
+    let (text, line, column, _) = preview_span(text, range);
+    (text, line, column)
+}
+
+/// Byte span in the rendered excerpt, including the optional ellipsis. Derive it
+/// from the original range so case folding and repeated words stay unambiguous.
+pub fn preview_span(text: &Rope, range: &Range<usize>) -> (String, usize, usize, Range<usize>) {
     let line = text.byte_to_line(range.start);
     let first = text.line_to_char(line);
     let at = text.byte_to_char(range.start);
@@ -183,7 +190,10 @@ pub fn preview(text: &Rope, range: &Range<usize>) -> (String, usize, usize) {
     }
     snippet.extend(text.slice(start..end).chunks());
     snippet.truncate(snippet.trim_end_matches(['\r', '\n']).len());
-    (snippet, line + 1, at - first + 1)
+    let offset =
+        range.start - text.char_to_byte(start) + if start > first { '…'.len_utf8() } else { 0 };
+    let focus = offset.min(snippet.len())..(offset + range.len()).min(snippet.len());
+    (snippet, line + 1, at - first + 1, focus)
 }
 
 #[cfg(test)]

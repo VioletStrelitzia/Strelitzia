@@ -77,15 +77,19 @@ impl Violet {
                     } else {
                         t.faint
                     };
-                    let title = if root && let Some(host) = ws::host(&path) {
-                        let directory = ws::display_path(&path);
-                        let directory = directory
-                            .strip_prefix("ssh://")
-                            .and_then(|s| s.strip_prefix(host))
-                            .unwrap_or("/");
-                        format!("{host}  ·  {directory}")
+                    let title = if root {
+                        v.root_label(&path)
                     } else {
                         filename(&path)
+                    };
+                    let tip = if dir || active {
+                        ws::display_path(&path)
+                    } else {
+                        format!(
+                            "{}\n{}",
+                            ws::display_path(&path),
+                            v.tr("Click to preview · double-click to keep open")
+                        )
                     };
                     let target = path.clone();
                     row()
@@ -138,6 +142,7 @@ impl Violet {
                         .when(v.dirs.get(&path).is_some_and(|d| d.loading), |d| {
                             d.child("…")
                         })
+                        .tooltip(move |_, cx| cx.new(|_| Tip(tip.clone(), t)).into())
                         .on_mouse_down(
                             MouseButton::Right,
                             cx.listener(move |v, e: &gpui::MouseDownEvent, _, cx| {
@@ -195,32 +200,49 @@ impl Violet {
             .flex_shrink_0()
             .bg(rgb(t.panel))
             .overflow_hidden()
-            .child(
-                row()
-                    .id("sidebar-actions")
-                    .h(px(36.))
-                    .flex_shrink_0()
-                    .gap_1()
-                    .pl_3()
-                    .pr_1()
-                    .border_b_1()
-                    .border_color(rgb(t.line))
-                    .child(
-                        space()
-                            .text_size(px(13.))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .truncate()
-                            .child(self.tr(match self.docks.side {
-                                Side::Files => "Files",
-                                Side::Review => "Search",
-                                Side::Remote => "Remote workspaces",
-                                Side::Git | Side::History => "Git status",
-                                Side::Memory => "Document memory",
-                                Side::Modules => "Offline modules",
-                            })),
-                    )
-                    .when(self.docks.side == Side::Files, |s| {
-                        s.child(self.tool("folder", Icon::FolderOpen, false, cx))
+            .when(!self.compact_search(), |s| {
+                s.child(
+                    row()
+                        .id("sidebar-actions")
+                        .h(px(36.))
+                        .flex_shrink_0()
+                        .gap_1()
+                        .pl_3()
+                        .pr_1()
+                        .border_b_1()
+                        .border_color(rgb(t.line))
+                        .child(
+                            space()
+                                .text_size(px(13.))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .truncate()
+                                .child(self.tr(match self.docks.side {
+                                    Side::Files => "Files",
+                                    Side::Review => "Search",
+                                    Side::Remote => "Remote workspaces",
+                                    Side::Git | Side::History => "Git status",
+                                    Side::Memory => "Document memory",
+                                    Side::Modules => "Offline modules",
+                                })),
+                        )
+                        .when(self.docks.side == Side::Files, |s| {
+                            s.child(
+                                action(
+                                    "folder",
+                                    Icon::FolderOpen,
+                                    &self.hint(
+                                        "folder",
+                                        if self.roots.is_empty() {
+                                            "Open folder"
+                                        } else {
+                                            "Add folder"
+                                        },
+                                    ),
+                                    t,
+                                    false,
+                                )
+                                .on_click(cx.listener(|v, _, w, cx| v.command("folder", w, cx))),
+                            )
                             .when(!self.roots.is_empty(), |d| {
                                 d.child(self.tool("new-folder", Icon::FolderPlus, false, cx))
                             })
@@ -234,24 +256,25 @@ impl Violet {
                                 false,
                                 cx,
                             ))
-                    })
-                    .when(self.docks.side == Side::Modules, |s| {
-                        s.child(
-                            div()
-                                .pr_2()
-                                .text_size(px(12.))
-                                .text_color(rgb(t.faint))
-                                .child(modules::edition()),
-                        )
-                    })
-                    .when(self.docks.side == Side::Memory, |s| {
-                        s.child(self.tool("memory", Icon::RefreshCw, false, cx))
-                    })
-                    .when(self.docks.side == Side::Git, |s| {
-                        s.child(self.tool("refresh", Icon::RefreshCw, false, cx))
-                    })
-                    .child(self.tool("sidebar", Icon::X, false, cx)),
-            );
+                        })
+                        .when(self.docks.side == Side::Modules, |s| {
+                            s.child(
+                                div()
+                                    .pr_2()
+                                    .text_size(px(12.))
+                                    .text_color(rgb(t.faint))
+                                    .child(modules::edition()),
+                            )
+                        })
+                        .when(self.docks.side == Side::Memory, |s| {
+                            s.child(self.tool("memory", Icon::RefreshCw, false, cx))
+                        })
+                        .when(self.docks.side == Side::Git, |s| {
+                            s.child(self.tool("refresh", Icon::RefreshCw, false, cx))
+                        })
+                        .child(self.tool("sidebar", Icon::X, false, cx)),
+                )
+            });
         let section = match self.docks.side {
             Side::Files => self.files(cx),
             Side::Modules => self.module_panel(cx).into_any_element(),
@@ -272,10 +295,9 @@ impl Violet {
         );
         col
     }
-    fn repositories(&self, cx: &Context<Self>) -> AnyElement {
+    fn no_repositories(&self, cx: &Context<Self>) -> AnyElement {
         let t = self.theme;
-        let count: usize = self.repos.values().map(|repo| 1 + repo.files().len()).sum();
-        if count == 0 && self.roots.iter().any(|p| ws::remote(p)) {
+        if self.roots.iter().any(|p| ws::remote(p)) {
             return div()
                 .p_3()
                 .flex()
@@ -304,9 +326,42 @@ impl Violet {
                 )
                 .into_any_element();
         }
+        div()
+            .flex()
+            .flex_col()
+            .items_start()
+            .px_2()
+            .py_3()
+            .gap_2()
+            .text_color(rgb(t.muted))
+            .text_size(px(13.))
+            .child(self.tr(if self.roots.is_empty() {
+                "Open a Git folder to view changes and history."
+            } else {
+                "No Git repository in the open folders."
+            }))
+            .child(self.text_tool(
+                "folder",
+                if self.roots.is_empty() {
+                    "Open folder"
+                } else {
+                    "Add folder"
+                },
+                Icon::FolderOpen,
+                false,
+                cx,
+            ))
+            .into_any_element()
+    }
+    fn repositories(&self, cx: &Context<Self>) -> AnyElement {
+        let t = self.theme;
+        let count: usize = self.repos.values().map(|repo| 1 + repo.files().len()).sum();
+        if count == 0 {
+            return self.no_repositories(cx);
+        }
         uniform_list(
             "repo-list",
-            count.max(1),
+            count,
             cx.processor(move |v, range: Range<usize>, _, cx| {
                 let mut repos = v.repos.values().peekable();
                 let mut first = 0;
@@ -326,20 +381,33 @@ impl Violet {
                                     Some((ahead, behind)) if ahead != 0 || behind != 0 => {
                                         format!(
                                             "↑{ahead} ↓{behind}  {}  /  {}",
-                                            filename(&repo.root),
+                                            v.root_label(&repo.root),
                                             repo.branch
                                         )
                                     }
-                                    _ => format!("{}  /  {}", filename(&repo.root), repo.branch),
+                                    _ => {
+                                        format!("{}  /  {}", v.root_label(&repo.root), repo.branch)
+                                    }
                                 },
                             ),
                             Some(repo) => {
-                                let (path, status) = &repo.files()[i - first - 1];
+                                let index = i - first - 1;
+                                let (path, status) = &repo.files()[index];
                                 let name = path.strip_prefix(&repo.root).unwrap_or(path);
-                                (Some(path.clone()), format!("{status}   {}", name.display()))
+                                let (working, staged) = repo.comparisons(index);
+                                let badge = if status == "?" {
+                                    v.tr("New")
+                                } else {
+                                    status.as_str()
+                                };
+                                (
+                                    Some((path.clone(), working, staged, status.contains('D'))),
+                                    format!("{badge}   {}", name.display()),
+                                )
                             }
                         };
                         let root = repos.peek().filter(|_| first == i).map(|r| r.root.clone());
+                        let heading = root.is_some();
                         row()
                             .id(("git-item", i))
                             .w(px((v.docks.frame.left - 12.).max(120.)))
@@ -359,10 +427,21 @@ impl Violet {
                                     }))
                             })
                             .child(space().truncate().child(text))
-                            .when_some(file, |d, file| {
+                            .when(heading, |s| {
+                                s.child(
+                                    row()
+                                        .gap_1()
+                                        .text_size(px(12.))
+                                        .text_color(rgb(t.muted))
+                                        .child(icon(Icon::History, 14.))
+                                        .child(v.tr("History")),
+                                )
+                            })
+                            .when_some(file, |d, (file, working, index, deleted)| {
                                 let diff = file.clone();
                                 let staged = file.clone();
-                                d.when(file.is_absolute(), |d| {
+                                let local = file.is_absolute();
+                                d.when(local && working, |d| {
                                     d.child(
                                         action(
                                             "changes",
@@ -378,7 +457,9 @@ impl Violet {
                                             }),
                                         ),
                                     )
-                                    .child(
+                                })
+                                .when(local && index, |d| {
+                                    d.child(
                                         action(
                                             "staged",
                                             Icon::Layers,
@@ -398,7 +479,18 @@ impl Violet {
                                 .hover(move |d| d.bg(rgb(t.hover)))
                                 .on_click(cx.listener(
                                     move |v, _, _, cx| {
-                                        v.open(file.clone(), None, false, false);
+                                        if deleted && local {
+                                            v.inspection(
+                                                file.clone(),
+                                                if working {
+                                                    ws::GitView::Changes
+                                                } else {
+                                                    ws::GitView::Staged
+                                                },
+                                            )
+                                        } else {
+                                            v.open(file.clone(), None, false, false);
+                                        }
                                         cx.notify()
                                     },
                                 ))

@@ -55,7 +55,7 @@ impl Violet {
         let pane = self.panes.get(i)?;
         let doc = &self.docs[&pane.path];
         let hit = pane.highlight.as_ref()?;
-        let (at, n) = self.match_number(i)?;
+        self.match_number(i)?;
         let text = doc.buffer.text();
         let excerpt = violet_document::data::matched_text(text, 0..text.len_bytes(), hit, false)?;
         let t = self.theme;
@@ -74,7 +74,6 @@ impl Violet {
                 .gap_2()
                 .text_size(px(12.))
                 .text_color(rgb(t.muted))
-                .child(format!("{} / {n}", at + 1))
                 .child(space().truncate().child(sample))
                 .child(
                     action(
@@ -97,6 +96,8 @@ impl Violet {
     fn trace_controls(&self, i: usize, trace: &Timeline, r: &Reader, cx: &Context<Self>) -> Div {
         let t = self.theme;
         let narrow = r.narrow;
+        let width = self.pane_width(i);
+        let compact = width < 525.;
         let mut bar = row()
             .h(px(40.))
             .px_2()
@@ -114,18 +115,21 @@ impl Violet {
             ("other", Filter::Other, "Other events"),
             ("errors", Filter::Errors, "Errors"),
         ] {
-            if filter == Filter::Errors && narrow {
-                continue;
-            }
             if filter == Filter::Turns && trace.turns < 2 {
                 continue;
             }
             let selected = filter == r.filter;
+            let label = match (compact && !self.chinese(), label) {
+                (true, "All events") => "All",
+                (true, "Conversation") => "Chat",
+                (true, "Other events") => "Other",
+                _ => label,
+            };
             bar = bar.child(
                 row()
                     .id((id, i))
                     .h(px(25.))
-                    .px_2()
+                    .px(px(if compact { 4. } else { 8. }))
                     .rounded(px(5.))
                     .cursor_pointer()
                     .when(selected, |d| d.bg(rgb(t.active)).text_color(rgb(t.link)))
@@ -153,49 +157,48 @@ impl Violet {
                 trace.turns, trace.calls, trace.pairs
             )
         };
-        bar = bar.child(
-            action(
-                "event-search",
-                Icon::Search,
-                &self.hint("events", "Search messages or #event"),
-                t,
-                false,
-            )
-            .on_click(cx.listener(move |v, _, w, cx| {
-                v.active = i;
-                v.command("events", w, cx)
-            })),
-        );
-        if !narrow {
-            for (id, symbol, command, label) in [
-                (
-                    "trace-analysis",
-                    Icon::ChartColumn,
-                    "trace-summary",
-                    "Trajectory statistics",
-                ),
-                (
-                    "trace-side",
-                    Icon::Columns2,
-                    "trace-compare",
-                    "Compare with previous trajectory",
-                ),
-                (
-                    "trace-share",
-                    Icon::FileOutput,
-                    "trace-redact",
-                    "Redacted trajectory copy",
-                ),
-            ] {
-                bar = bar.child(
-                    action(id, symbol, &self.hint(command, label), t, false).on_click(cx.listener(
-                        move |v, _, w, cx| {
-                            v.active = i;
-                            v.command(command, w, cx);
-                        },
-                    )),
-                )
+        let labels = width >= if self.chinese() { 840. } else { 992. };
+        for (id, symbol, command, label) in [
+            ("event-search", Icon::Search, "events", "Find messages"),
+            (
+                "trace-analysis",
+                Icon::ChartColumn,
+                "trace-summary",
+                "Statistics",
+            ),
+            ("trace-side", Icon::Columns2, "trace-compare", "Compare"),
+            (
+                "trace-share",
+                Icon::FileOutput,
+                "trace-redact",
+                "Redact copy",
+            ),
+        ] {
+            if narrow && command != "events" {
+                continue;
             }
+            let hint = self.hint(command, commands::spec(command).unwrap().label);
+            let button = if labels {
+                row()
+                    .id((id, i))
+                    .h(px(26.))
+                    .px_2()
+                    .gap_1()
+                    .rounded(px(4.))
+                    .cursor_pointer()
+                    .text_size(px(12.))
+                    .text_color(rgb(t.muted))
+                    .hover(move |s| s.bg(rgb(t.hover)).text_color(rgb(t.text)))
+                    .child(icon(symbol, 14.))
+                    .child(self.tr(label))
+                    .tooltip(move |_, cx| cx.new(|_| Tip(hint.clone(), t)).into())
+            } else {
+                action(id, symbol, &hint, t, false)
+            };
+            bar = bar.child(button.on_click(cx.listener(move |v, _, w, cx| {
+                v.active = i;
+                v.command(command, w, cx);
+            })));
         }
         bar = bar.child(space()).when(!narrow, |d| {
             d.child(
@@ -286,6 +289,17 @@ impl Violet {
                                         .text_size(px(13.))
                                         .text_color(rgb(t.muted))
                                         .child(label),
+                                )
+                                .on_mouse_down(
+                                    MouseButton::Right,
+                                    cx.listener(move |v, e: &gpui::MouseDownEvent, _, cx| {
+                                        if i >= v.panes.len() {
+                                            return;
+                                        }
+                                        v.active = i;
+                                        v.trace_row(index);
+                                        v.context_menu(i, e.position, false, cx)
+                                    }),
                                 )
                                 .on_mouse_down(
                                     MouseButton::Left,
@@ -385,13 +399,35 @@ impl Violet {
             if !ctrl && (file.readonly || p.mode == Mode::Reading || r.truncated) {
                 continue;
             }
-            head = head.child(action(label, symbol, self.tr(label), t, false).on_click(
-                cx.listener(move |v, _, _, cx| {
-                    v.active = i;
-                    v.data_key(key, ctrl, false, cx);
-                    cx.notify()
-                }),
-            ));
+            let tip = self.data_hint(label, key, ctrl);
+            let button = if self.pane_width(i) >= if r.narrow { 540. } else { 980. } {
+                row()
+                    .id((label, i))
+                    .cursor_pointer()
+                    .h(px(27.))
+                    .px_2()
+                    .gap_1()
+                    .rounded(px(4.))
+                    .text_size(px(12.))
+                    .text_color(rgb(if !ctrl { t.link } else { t.muted }))
+                    .hover(move |s| s.bg(rgb(t.hover)))
+                    .child(icon(symbol, 14.))
+                    .child(self.tr(if key == "c" {
+                        "Copy"
+                    } else if ctrl {
+                        "Source"
+                    } else {
+                        "Edit message"
+                    }))
+                    .tooltip(move |_, cx| cx.new(|_| Tip(tip.clone(), t)).into())
+            } else {
+                action(label, symbol, &tip, t, false)
+            };
+            head = head.child(button.on_click(cx.listener(move |v, _, _, cx| {
+                v.active = i;
+                v.data_key(key, ctrl, false, cx);
+                cx.notify()
+            })));
         }
         let mut meta = vec![format!("#{}", r.index + 1)];
         if item.turn > 0 {
@@ -451,7 +487,14 @@ impl Violet {
                     .child(note),
             );
         }
-        detail.child(self.message_canvas(Some(i), cx))
+        detail
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |v, e: &gpui::MouseDownEvent, _, cx| {
+                    v.context_menu(i, e.position, false, cx)
+                }),
+            )
+            .child(self.message_canvas(Some(i), cx))
     }
 
     fn message_canvas(&self, reading: Option<usize>, cx: &Context<Self>) -> Div {
@@ -620,12 +663,8 @@ impl Violet {
                     .child(icon(Icon::PencilLine, 15.))
                     .child(space().child(self.tr("Edit message")))
                     .child(
-                        action("cancel-message", Icon::X, self.tr("Cancel"), t, false).on_click(
-                            cx.listener(|v, _, _, cx| {
-                                v.dismiss();
-                                cx.notify()
-                            }),
-                        ),
+                        action("cancel-message", Icon::X, self.tr("Cancel"), t, false)
+                            .on_click(cx.listener(|v, _, _, cx| v.cancel_value(cx))),
                     ),
             )
             .child(self.message_canvas(None, cx))

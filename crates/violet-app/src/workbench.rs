@@ -60,7 +60,7 @@ impl Side {
     fn minimum(self) -> f32 {
         match self {
             Self::Files => 190.,
-            Self::Review => 274.,
+            Self::Review => 312.,
             Self::Remote => 244.,
             Self::Git | Self::History => 218.,
             Self::Memory | Self::Modules => 310.,

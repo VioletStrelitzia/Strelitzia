@@ -48,9 +48,11 @@ impl Violet {
     pub(super) fn titlebar(&self, cx: &Context<Self>) -> Div {
         let t = self.theme;
         let width = self.docks.frame.width;
-        let compact = width < 800.;
+        let compact = width < 890.;
+        let has_doc = !self.panes.is_empty();
         let mini = width < 640.;
-        let quick = self.hint("quick", "Open file by name");
+        let quick = self.hint("quick", "Files and commands");
+        let menu = self.hint("menu", "Main menu");
         row()
             .h(px(38.))
             .px_2()
@@ -80,13 +82,24 @@ impl Violet {
                         )
                     })
                     .child(icon(Icon::ChevronDown, 13.).text_color(rgb(t.muted)))
+                    .tooltip(move |_, cx| cx.new(|_| Tip(menu.clone(), t)).into())
                     .on_click(
                         cx.listener(|v, _, _, cx| v.show_app_menu(commands::Group::File, cx)),
                     ),
             )
-            .when(!mini, |d| {
-                d.child(self.tool("back", Icon::ArrowLeft, false, cx))
-                    .child(self.tool("forward", Icon::ArrowRight, false, cx))
+            .when(!mini && has_doc, |d| {
+                d.child(
+                    self.tool("back", Icon::ArrowLeft, false, cx)
+                        .when(self.pane().back.is_empty(), |b| {
+                            b.opacity(0.38).cursor_default()
+                        }),
+                )
+                .child(
+                    self.tool("forward", Icon::ArrowRight, false, cx)
+                        .when(self.pane().forward.is_empty(), |b| {
+                            b.opacity(0.38).cursor_default()
+                        }),
+                )
             })
             .child(drag_region())
             .child(
@@ -107,9 +120,9 @@ impl Violet {
                     .on_click(cx.listener(|v, _, w, cx| v.command("quick", w, cx)))
                     .child(icon(Icon::Search, 14.))
                     .child(space().truncate().child(self.tr(if compact {
-                        "Open file"
+                        "Quick open"
                     } else {
-                        "Search files or type > for commands"
+                        "Files and commands"
                     })))
                     .when(!mini, |d| {
                         d.child(
@@ -129,8 +142,22 @@ impl Violet {
                     cx,
                 ))
             })
-            .child(self.tool("outline", Icon::PanelRight, self.docks.outline, cx))
-            .when(!mini, |d| d.child(self.settings_button(cx)))
+            .when(has_doc, |d| {
+                d.child(if width >= 1000. {
+                    self.text_tool(
+                        "outline",
+                        "Outline",
+                        Icon::PanelRight,
+                        self.docks.outline,
+                        cx,
+                    )
+                } else {
+                    self.tool("outline", Icon::PanelRight, self.docks.outline, cx)
+                })
+            })
+            .when(!mini, |d| {
+                d.child(self.text_tool("commands", "Commands", Icon::Command, false, cx))
+            })
             .child(div().w(px(1.)).h(px(15.)).mx_1().bg(rgb(t.line)))
             .child(
                 action("min", Icon::Minus, self.tr("Minimize"), t, false)
@@ -233,7 +260,11 @@ impl Violet {
                             v.dismiss();
                             v.docks.toggle_left();
                             cx.notify()
-                        } else if id == "search" && !v.review.hits.is_empty() {
+                        } else if id == "search"
+                            && (!v.review.query.needle.is_empty()
+                                || v.review.query.replacement.is_some())
+                            && v.review.navigation.is_none()
+                        {
                             v.dismiss();
                             v.docks.show(Side::Review);
                             v.focus_review(0, cx);
@@ -247,149 +278,6 @@ impl Violet {
         bar
     }
 
-    pub(super) fn home(&self, cx: &Context<Self>) -> Div {
-        let t = self.theme;
-        let compact = self.docks.frame.height < 570.;
-        let width = (self.docks.frame.center - 40.).clamp(270., 420.);
-        let mut page = div()
-            .flex()
-            .flex_col()
-            .w(px(width))
-            .mx_auto()
-            .py(px(if compact { 16. } else { 40. }))
-            .text_color(rgb(t.muted))
-            .child(
-                row()
-                    .gap_3()
-                    .mb_2()
-                    .child(mark(if compact { 36. } else { 56. }))
-                    .child(
-                        div()
-                            .font_family(self.fonts.serif.family.clone())
-                            .text_color(rgb(t.text))
-                            .text_size(px(if compact { 28. } else { 38. }))
-                            .line_height(px(52.))
-                            .child("Strelitzia"),
-                    ),
-            )
-            .child(
-                div()
-                    .mb_4()
-                    .text_color(rgb(t.faint))
-                    .text_size(px(13.))
-                    .child(self.tr("A lightweight personal editing workstation for the AI era.")),
-            );
-        for (id, label) in [
-            ("scratch", "New blank document"),
-            ("open", "Open file"),
-            ("folder", "Open folder"),
-            ("ssh", "Connect via SSH"),
-            ("search", "Search workspace"),
-            ("commands", "Browse commands"),
-        ] {
-            let meta = commands::spec(id).unwrap();
-            page = page.child(
-                row()
-                    .id(id)
-                    .h(px(if compact { 30. } else { 36. }))
-                    .rounded(px(5.))
-                    .px_2()
-                    .gap_3()
-                    .cursor_pointer()
-                    .hover(move |d| d.bg(rgb(t.hover)).text_color(rgb(t.text)))
-                    .child(icon(meta.icon, 16.).text_color(rgb(t.link)))
-                    .child(space().child(self.tr(label)))
-                    .child(
-                        div()
-                            .text_size(px(12.))
-                            .text_color(rgb(t.faint))
-                            .child(self.keys_label(id)),
-                    )
-                    .on_click(cx.listener(move |v, _, w, cx| v.command(id, w, cx))),
-            );
-        }
-        if !self.navigation.recent_roots.is_empty() {
-            page = page.child(
-                row()
-                    .mt_4()
-                    .pt_3()
-                    .mb_1()
-                    .border_t_1()
-                    .border_color(rgb(t.line))
-                    .text_size(px(13.))
-                    .child(self.tr("Recent workspaces"))
-                    .child(space())
-                    .child(self.tool("workspaces", Icon::History, false, cx)),
-            );
-            for (i, path) in self
-                .navigation
-                .recent_roots
-                .iter()
-                .take(4)
-                .cloned()
-                .enumerate()
-            {
-                let path_text = path.display().to_string();
-                page = page.child(
-                    row()
-                        .id(("recent", i))
-                        .px_2()
-                        .gap_2()
-                        .h(px(30.))
-                        .rounded(px(5.))
-                        .cursor_pointer()
-                        .hover(move |d| d.bg(rgb(t.hover)))
-                        .child(icon(Icon::Folder, 14.))
-                        .child(
-                            div()
-                                .max_w(relative(0.55))
-                                .truncate()
-                                .text_color(rgb(t.text))
-                                .child(filename(&path)),
-                        )
-                        .child(
-                            space()
-                                .text_size(px(12.))
-                                .truncate()
-                                .text_color(rgb(t.faint))
-                                .child(path_text.clone()),
-                        )
-                        .child(
-                            action("forget-folder", Icon::X, self.tr("Forget folder"), t, false)
-                                .on_click(cx.listener(move |v, _, _, cx| {
-                                    cx.stop_propagation();
-                                    if i < v.navigation.recent_roots.len() {
-                                        v.navigation.recent_roots.remove(i);
-                                        if v.navigation.save_recent().is_err() {
-                                            v.message = "Could not write recent folders".into()
-                                        }
-                                        cx.notify()
-                                    }
-                                })),
-                        )
-                        .tooltip(move |_, cx| cx.new(|_| Tip(path_text.clone(), t)).into())
-                        .on_click(cx.listener(move |v, _, _, cx| {
-                            v.open_recent_workspace(path.clone());
-                            cx.notify()
-                        })),
-                );
-            }
-        }
-        div().flex_1().h_full().flex().flex_col().child(
-            div()
-                .id("welcome-scroll")
-                .size_full()
-                .overflow_y_scroll()
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .min_h_full()
-                        .justify_center()
-                        .child(page.flex_shrink_0()),
-                ),
-        )
-    }
     pub(super) fn drawer(&self, left: bool, cx: &Context<Self>) -> Div {
         let t = self.theme;
         div()
@@ -406,12 +294,11 @@ impl Violet {
                 }),
             )
             .child(
-                div()
+                self.input_surface(div(), cx)
                     .absolute()
                     .h_full()
                     .bg(rgb(t.panel))
                     .shadow_lg()
-                    .occlude()
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .when(left, |d| {
                         d.left_0()

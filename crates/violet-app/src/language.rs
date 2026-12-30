@@ -28,6 +28,128 @@ impl Violet {
 // hygiene: allow-long(reason="This is the flat English to Chinese message catalog.")
 pub(super) fn chinese(label: &str) -> &str {
     match label {
+        "Apply your edit before opening the dropped files?" => {
+            "打开拖入的文件前，先应用当前编辑吗？"
+        }
+        "Save manually" => "手动保存",
+        "Open a document to use these actions." => "打开文档后可以使用这里的操作。",
+        "Find messages" => "查找消息",
+        "Statistics" => "统计",
+        "Redact copy" => "生成脱敏副本",
+        "All" => "全部",
+        "Chat" => "对话",
+        "Other" => "其他",
+        "Go" => "跳转",
+        "Create" => "创建",
+        "Duplicate" => "复制",
+        "Name unchanged" => "请输入不同的名称",
+        "Enter a single file or folder name" => "请只输入一个有效名称，不包含路径。",
+        "Enter a line number in the range shown." => "请在上面的范围内输入行号。",
+        "No parent" => "无法找到上级目录",
+        "Line" => "行号",
+        "Source line" => "源码行号",
+        "Install" => "安装",
+        "New" => "新增",
+        "History" => "历史",
+        "Click to preview · double-click to keep open" => "单击临时预览，双击保留标签",
+        "Keep this tab open when previewing another file" => "预览其他文件时保留此标签",
+        "Open a Git folder to view changes and history." => {
+            "打开含 Git 仓库的文件夹，查看改动和提交历史。"
+        }
+        "No Git repository in the open folders." => "当前文件夹中没有找到 Git 仓库。",
+        "Apply this edit to the document?" => "将这次编辑应用到文档？",
+        "Apply keeps your edit in the document. Discard removes just this edit." => {
+            "应用后仍需手动保存。放弃只会取消本次编辑。"
+        }
+        "Keep editing" => "继续编辑",
+        "Example copy" => "示例副本",
+        "Edit cell" => "编辑单元格",
+        "Enter to apply" => "回车应用",
+        "Apply to document" => "应用到文档",
+        "Save a copy" => "保存副本",
+        "Copy" => "复制",
+        "Cut" => "剪切",
+        "Paste" => "粘贴",
+        "Search results" => "搜索结果",
+        "Dismiss match" => "清除当前匹配",
+        "Search in this file" => "在文件中查找",
+        "Matches" => "匹配项",
+        "No document matches" => "文档中没有匹配项",
+        "Next match" => "下一处",
+        "Previous match" => "上一处",
+        "Merge" => "合并",
+        "Split" => "分栏",
+        "Merge panes and keep the active pane" => "合并分栏，保留当前栏",
+        "Close this pane and keep its tabs" => "关闭这一栏，保留标签",
+        "Activate pane" => "切换到这一栏",
+        "Preview · double-click to keep open" => "临时预览 · 双击保留",
+        "Document actions" => "文档操作",
+        "Save and quit" => "全部保存并退出",
+        "Save all" => "全部保存",
+        "Stop after this file" => "停止后续保存",
+        "A file operation is in progress. Try again shortly." => "正在处理文件，请稍后重试。",
+        "There are newer changes. Review before saving again." => "仍有新修改，请检查后再保存。",
+        "Document changed. Saving stopped." => "文档状态已变更，后续保存已停止。",
+        "Save cancelled. The window remains open." => "已取消保存，文档保持打开。",
+        "Remaining saves cancelled" => "已停止后续保存",
+        "All changes saved" => "已保存全部修改",
+        "Switch to source for replacement?" => "切换到源码替换？",
+        "Replacement changes the underlying text, including separators and quotes." => {
+            "替换直接修改文件原文，可能影响分隔符和引号。"
+        }
+        "The replacement is empty. Changes stay in buffers until you save." => {
+            "替换内容为空。删除只应用到编辑缓冲区，保存后写回原文件。"
+        }
+        "This item will not go to the trash." => "删除后不会进入回收站。",
+        "Compare or save a copy before replacing your changes." => {
+            "建议先查看差异或另存副本，再决定保留哪一版。"
+        }
+        "Cancelling keeps completed saves and leaves the other documents open." => {
+            "停止后，已完成的保存仍然有效，其余文档保持打开。"
+        }
+        "Choose a location on save" => "保存时选择位置",
+        "Open files" => "打开的文件",
+        "Searching open tabs only" => "当前仅搜索已打开的文档",
+        "No files open" => "还没有打开的文档",
+        "Type to search" => "输入关键词开始搜索",
+        "Empty replacement removes matches · save manually" => {
+            "留空将删除命中内容，应用后仍需手动保存。"
+        }
+        "Remove matches" => "删除匹配内容",
+        "Recent" => "最近",
+        "Examples" => "示例",
+        "No recent folders yet" => "还没有最近使用的文件夹",
+        "No matching folders" => "未找到匹配的文件夹",
+        "Open a folder to search its files" => "打开文件夹后，可以按名称查找其中的文件。",
+        "Start typing a file name or path" => "输入文件名或路径查找文件",
+        "No matching files" => "未找到匹配的文件",
+        "No matching commands" => "没有匹配的命令",
+        "No matching examples" => "没有匹配的示例",
+        "Type a name or path · Alt+Enter opens to the side" => {
+            "输入文件名或路径 · Alt+Enter 在另一栏打开"
+        }
+        "Editable copies · your files stay untouched" => {
+            "每次打开一份可编辑的副本，保存时再选择位置"
+        }
+        "Search by action or shortcut" => "输入操作名称或快捷键查找命令",
+        "Open a recent folder" => "选择文件夹加入工作区",
+        "Tab switches category" => "Tab 切换类别",
+        "View all" => "查看全部",
+        "Open an example" => "打开示例",
+        "Markdown · formulas and tasks" => "Markdown · 公式与任务清单",
+        "CSV · edit a spreadsheet" => "CSV · 浏览与编辑表格",
+        "Python · navigate symbols" => "Python · 查看符号与大纲",
+        "JSON · explore a tree" => "JSON · 浏览树形结构",
+        "Mermaid · edit a diagram" => "Mermaid · 编辑流程图",
+        "JSONL · follow a conversation" => "JSONL · 阅读会话轨迹",
+        "Example copy · choose a location when saving" => "示例副本，保存时选择位置",
+        "Install the trajectory module to read this as a conversation" => {
+            "安装轨迹模块后可切换到会话视图"
+        }
+        "Main menu" => "主菜单",
+        "Files and commands" => "搜索文件与命令",
+        "Quick open" => "快速打开",
+        "Commands" => "命令",
         "Search files or type > for commands" => "搜索文件或输入 > 查找命令",
         "Source match" => "原文匹配",
         "Search" => "搜索",
@@ -142,7 +264,7 @@ pub(super) fn chinese(label: &str) -> &str {
         "Live preview" => "实时预览",
         "Pin tab" => "固定标签",
         "Unpin tab" => "取消固定",
-        "Keep open" => "保留此预览",
+        "Keep open" => "保留标签",
         "Copy file name" => "复制文件名",
         "Reveal in file tree" => "在文件树中定位",
         "Close other tabs" => "关闭其他标签",
@@ -326,7 +448,7 @@ pub(super) fn chinese(label: &str) -> &str {
         "Add folder" => "添加文件夹",
         "Add SSH workspace…" => "添加 SSH 工作区…",
         "SSH workspace" => "SSH 工作区",
-        "New document" => "新建文档",
+        "New document" => "新文档",
         "New scratch document" => "新建临时文档",
         "Save" => "保存",
         "Save as…" => "另存为…",

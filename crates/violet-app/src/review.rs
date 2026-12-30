@@ -237,9 +237,48 @@ impl Violet {
         {
             self.review.query.needle = s
         }
-        self.restore_review_input(kind, 0);
+        let field = usize::from(kind == Kind::Batch && !self.review.query.needle.is_empty());
+        self.restore_review_input(kind, field);
         self.update_query(cx);
         cx.notify()
+    }
+    pub(super) fn change_search(
+        &mut self,
+        replacing: bool,
+        only_open: bool,
+        cx: &mut Context<Self>,
+    ) {
+        if self.review.applying {
+            return;
+        }
+        if self.review.navigation.is_some() {
+            self.begin_review(if replacing { Kind::Batch } else { Kind::Search }, None, cx);
+            return;
+        }
+        self.dismiss();
+        self.review.query.only_open = only_open;
+        if only_open {
+            self.review.folder = None;
+        }
+        let mode = if replacing {
+            self.review
+                .query
+                .replacement
+                .get_or_insert_with(String::new);
+            Kind::Batch
+        } else {
+            self.review.query.replacement = None;
+            if only_open {
+                Kind::SearchOpen
+            } else if self.review.folder.is_some() {
+                Kind::SearchFolder
+            } else {
+                Kind::Search
+            }
+        };
+        let focus = usize::from(replacing && !self.review.query.needle.is_empty());
+        self.restore_review_input(mode, focus);
+        self.update_query(cx);
     }
     pub(super) fn run_review(&mut self, cx: &mut Context<Self>) {
         let p = self.palette.as_ref().unwrap();
@@ -450,7 +489,7 @@ impl Violet {
             pane.forward.clear();
         }
         self.review.followed = Some(self.current().version());
-        self.message = format!("{} / {}", self.review.selected + 1, self.review.hits.len());
+        self.message.clear();
     }
     pub(super) fn review_position(&self) -> Option<(usize, usize)> {
         let v = self.review.followed?;
@@ -544,6 +583,24 @@ impl Violet {
         true
     }
     pub(super) fn apply_review(&mut self, cx: &mut Context<Self>) {
+        if !self.review.can_apply() {
+            return;
+        }
+        if self
+            .review
+            .query
+            .replacement
+            .as_ref()
+            .is_some_and(String::is_empty)
+            && self.review.navigation.is_none()
+        {
+            self.open_dialog(Dialog::EraseMatches(self.review.id, self.review.checked));
+            cx.notify();
+            return;
+        }
+        self.stage_selected(cx)
+    }
+    pub(super) fn stage_selected(&mut self, cx: &mut Context<Self>) {
         if !self.review.can_apply() {
             return;
         }

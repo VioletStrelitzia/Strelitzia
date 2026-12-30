@@ -73,7 +73,7 @@ impl Violet {
                 self.tree.rebuild(&self.roots, &self.dirs);
                 self.sync_watch();
             }
-            Delete => self.dialog = Some(Dialog::Delete(path, dir)),
+            Delete => self.open_dialog(Dialog::Delete(path, dir)),
             NewFile | NewFolder | Rename => {
                 let action = match item {
                     NewFile => Action::NewFile,
@@ -271,13 +271,14 @@ impl Violet {
         }
         if let Some(created) = created {
             if change.action == Action::NewFile {
-                let mut place = Place::new(
+                // A blank note is editable immediately. Empty grids and
+                // diagrams need source text before their previews can exist.
+                let place = Place::new(
                     created.clone(),
                     markdown(&created),
                     self.width,
                     &self.config,
                 );
-                place.mode = Mode::Source;
                 self.places.insert(created.clone(), place);
             }
             self.tree_focus = created
@@ -296,17 +297,40 @@ impl Violet {
         if self.navigation.pins.remove(old) {
             self.navigation.pins.insert(new.to_owned());
         }
+        // Save As and rename change the path, not the contents. Keep an
+        // existing table, tree or trajectory and the user's explicit schema
+        // if its format did not change. In-flight parses are keyed by path.
+        let same_format = extension(old) == extension(new) || (markdown(old) && markdown(new));
+        let mut reparse = false;
         if let Some(mut d) = self.docs.remove(old) {
+            d.suggestion = None;
             if let Some(pages) = &mut d.pages {
                 pages.cancel_request();
             }
-            d.analysis = Analysis::for_path(new, &self.config);
-            d.doc = Default::default();
-            d.cache_weight = 0;
-            d.parsed = 0;
-            d.pending = Default::default();
+            if !same_format {
+                d.analysis = Analysis::for_path(new, &self.config);
+                d.schema = if d.pages.is_none() {
+                    self.config
+                        .detect_trajectory(&mut d.analysis, new, d.buffer.text())
+                } else {
+                    None
+                };
+                d.doc = Default::default();
+                d.cache_weight = 0;
+                d.parsed = 0;
+                d.pending = Default::default();
+            }
+            reparse = !same_format || !matches!(d.parse, ParseState::Ready);
             self.docs.insert(new.to_owned(), d);
         }
+        let remap = |place: &mut Place| {
+            place.path = new.to_owned();
+            if !same_format {
+                place.mode = Mode::Source;
+                place.x = 0.;
+                place.offset = 0.;
+            }
+        };
         for log in self.docs.values_mut().filter_map(|d| d.log.as_mut()) {
             if log.source == old {
                 log.source = new.to_owned()
@@ -315,19 +339,25 @@ impl Violet {
         for pane in &mut self.panes {
             if pane.path == old {
                 pane.path = new.to_owned();
-                if !markdown(new) {
-                    pane.mode = Mode::Source
+                if !same_format {
+                    pane.mode = Mode::Source;
+                    pane.reader = None;
+                    pane.view.x = 0.;
+                    pane.view.offset = 0.;
+                    pane.view.follow = true;
                 }
-                pane.view.invalidate();
+                if !same_format || markdown(new) || image(new) {
+                    pane.view.invalidate();
+                }
             }
             for loc in pane.back.iter_mut().chain(&mut pane.forward) {
                 if loc.path == old {
-                    loc.path = new.to_owned()
+                    remap(loc)
                 }
             }
         }
         if let Some(mut place) = self.places.remove(old) {
-            place.path = new.to_owned();
+            remap(&mut place);
             self.places.insert(new.to_owned(), place);
         }
         for tab in &mut self.tabs {
@@ -338,8 +368,14 @@ impl Violet {
         if self.preview.as_deref() == Some(old) {
             self.preview = None
         }
+        if !self.recent.iter().any(|p| p == new) {
+            self.recent.truncate(63);
+            self.recent.insert(0, new.to_owned());
+        }
         self.release_remote_if_unused(old);
-        self.start_parse(new);
+        if reparse {
+            self.start_parse(new);
+        }
     }
 }
 

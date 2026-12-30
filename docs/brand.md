@@ -49,7 +49,13 @@ AI 时代的轻量级个人编辑工作站
 
 ## 应用窗口
 
+0.2.2 首页只保留飞鹤与字标，常用操作在下方。最近工作区用两行显示名称和上级路径。宽窗口左右并排，窄窗口依次排列。没有打开文档时隐藏标签栏和分栏按钮。
+
+[实际使用观察](experience.md) · [示例选择](brand/examples.png) · [编辑表格值](brand/cell.png) · [分栏](brand/split.png) · [退出前保存](brand/save.png)
+
 [阅读与大纲](brand/desktop.png) · [启动页](brand/home.png) · [代码](brand/code.png) · [表格查找](brand/search.png) · [结构树](brand/tree.png) · [轨迹](brand/trace.png) · [标签菜单](brand/tabs.png) · [连接表单](brand/connect.png)
+
+Windows 安装版在独立 Wine 环境中显示的[浅色首页](brand/windows-home.png)和[快速打开](brand/windows-picker.png)单独记录。
 
 在项目目录运行 `python3 -B tools/brand-kit.py --out dist`，可把六份 SVG 原稿、定稿及其桌面格式、配色和界面稿一起导出。已有同名包时请改用新的输出目录。
 

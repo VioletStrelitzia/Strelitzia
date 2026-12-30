@@ -2,16 +2,16 @@
 
 日常的本地编辑、Markdown、中文字体、公式、Mermaid、数据视图、代码高亮、Git、搜索、TeX 与 PDF 都随主程序提供。TeX、PDF 文字层和 Git 的外部工具要求在两个版本中相同。Full 静态集成轨迹和 SSH。Lite 可以只启用其中一个，也可以两个都装。
 
-## 0.2.1 分发大小
+## 0.2.2 分发大小
 
 以下为本版实际文件大小，单位为 MiB。压缩包包含程序、说明、许可和示例。Lite 的两项可选模块单独提供。需要经常使用两项功能时，Full 占用的总安装空间更小。
 
 | 平台与版本 | 主程序 | 压缩包 | 轨迹模块 | SSH 模块 |
 |---|---:|---:|---:|---:|
-| Linux Full | 48.93 | 16.84 | 内置 | 内置 |
-| Linux Lite | 48.24 | 16.70 | 0.44 | 1.27 |
-| Windows Full | 38.01 | 18.56 | 内置 | 内置 |
-| Windows Lite | 37.49 | 18.39 | 0.37 | 1.02 |
+| Linux Full | 49.23 | 16.92 | 内置 | 内置 |
+| Linux Lite | 48.50 | 16.76 | 0.44 | 1.27 |
+| Windows Full | 38.26 | 18.65 | 内置 | 内置 |
+| Windows Lite | 37.69 | 18.47 | 0.37 | 1.02 |
 
 ## 安装和切换
 
@@ -23,8 +23,8 @@ Linux 的本地操作也可通过命令行完成。Windows 解压 ZIP 后在程�
 
 ~~~sh
 ./violet-lite --modules
-./violet-lite --install-module trajectory /media/usb/Strelitzia-0.2.1-linux-x64-lite-trajectory.vmod
-./violet-lite --install-module ssh /media/usb/Strelitzia-0.2.1-linux-x64-lite-ssh.vmod
+./violet-lite --install-module trajectory /media/usb/Strelitzia-0.2.2-linux-x64-lite-trajectory.vmod
+./violet-lite --install-module ssh /media/usb/Strelitzia-0.2.2-linux-x64-lite-ssh.vmod
 ./violet-lite --disable-module ssh
 ./violet-lite --enable-module ssh
 ./violet-lite --uninstall-module trajectory

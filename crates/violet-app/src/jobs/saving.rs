@@ -175,7 +175,7 @@ impl Violet {
                     self.navigation.closing.clear();
                 }
                 if d.conflict {
-                    self.dialog = Some(Dialog::Conflict(path, Some(hash)))
+                    self.open_dialog(Dialog::Conflict(path, Some(hash)))
                 } else {
                     self.message = "Previous save not applied; save again to retry".into()
                 }

@@ -320,6 +320,9 @@ impl Violet {
         {
             self.add_root(root);
         }
+        if self.roots.is_empty() && self.tabs.is_empty() {
+            self.docks.open = false;
+        }
         if self.panes.is_empty()
             && let Some(p) = active.or_else(|| self.tabs.first().cloned())
         {

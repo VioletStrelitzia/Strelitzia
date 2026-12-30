@@ -8,6 +8,10 @@ use lucide_icons::Icon;
 use tree_actions::{Item, Menu};
 use violet_document::Ink;
 mod chrome;
+mod dialog;
+mod fields;
+mod find_bar;
+pub(crate) use fields::FieldMap;
 mod frame;
 mod menu;
 pub(super) use menu::Popup;
@@ -15,16 +19,21 @@ mod enlarged;
 pub(super) use chrome::Chrome;
 use chrome::Slot;
 mod history;
+mod home;
 mod memory;
 mod modules_panel;
 mod outline;
 mod overlay;
 mod pane;
+mod paths;
 mod preferences;
+mod prompt;
 mod remote;
 mod review_panel;
 mod sidebar;
+mod status;
 mod structured;
+mod switcher;
 mod tab_strip;
 mod trace;
 pub(super) use enlarged::Enlarged;
@@ -92,13 +101,33 @@ fn action(id: &'static str, i: Icon, label: &str, t: Theme, on: bool) -> Statefu
         .child(icon(i, 16.))
 }
 impl Violet {
-    fn tab_title(&self, path: &Path) -> String {
-        if self.chinese() && untitled(path) {
-            return filename(path).replacen("Untitled", "未命名", 1);
-        }
-        filename(path)
+    fn text_tool(
+        &self,
+        id: &'static str,
+        label: &'static str,
+        symbol: Icon,
+        on: bool,
+        cx: &Context<Self>,
+    ) -> Stateful<Div> {
+        let t = self.theme;
+        let hint = self.hint(id, label);
+        row()
+            .id(id)
+            .h(px(27.))
+            .px_2()
+            .gap_1()
+            .flex_shrink_0()
+            .rounded(px(5.))
+            .cursor_pointer()
+            .text_size(px(12.))
+            .text_color(rgb(if on { t.link } else { t.muted }))
+            .when(on, |d| d.bg(rgb(t.active)))
+            .hover(move |s| s.bg(rgb(t.hover)).text_color(rgb(t.text)))
+            .tooltip(move |_, cx| cx.new(|_| Tip(hint.clone(), t)).into())
+            .child(icon(symbol, 14.))
+            .child(self.tr(label))
+            .on_click(cx.listener(move |v, _, w, cx| v.command(id, w, cx)))
     }
-
     pub(super) fn tool(
         &self,
         id: &'static str,
@@ -109,186 +138,6 @@ impl Violet {
         let label = commands::spec(id).map_or(id, |c| c.label);
         action(id, i, &self.hint(id, label), self.theme, on)
             .on_click(cx.listener(move |v, _, w, cx| v.command(id, w, cx)))
-    }
-    fn status(&self, cx: &Context<Self>) -> Div {
-        let t = self.theme;
-        // Keep status counters monospaced. Their Chinese labels use the
-        // same compact fallback as the rest of the UI, including Git updates
-        // received after the first frame. Document fonts are independent.
-        let mut status_font = self.fonts.mono.clone();
-        if self.fonts.sans.fallbacks.is_some() && status_font.fallbacks.is_some() {
-            status_font.fallbacks = self.fonts.sans.fallbacks.clone();
-        }
-        let mut status = row()
-            .h(px(24.))
-            .border_t_1()
-            .border_color(rgb(t.line))
-            .bg(rgb(t.panel))
-            .px_3()
-            .gap_2()
-            .text_color(rgb(t.faint))
-            .text_size(px(12.))
-            .font(status_font)
-            .flex_shrink_0()
-            .overflow_hidden();
-        let path = self
-            .panes
-            .get(self.active)
-            .map(|p| &p.path)
-            .or(self.roots.first());
-        let host = path.and_then(|p| ws::host(p));
-        let id = if host.is_some() {
-            "remote"
-        } else {
-            "workspaces"
-        };
-        let label = host.map_or_else(|| self.tr("Local").to_owned(), |h| format!("SSH · {h}"));
-        let tip = self.hint(id, commands::spec(id).unwrap().label);
-        status = status.child(
-            row()
-                .id("status-place")
-                .gap_1()
-                .max_w(px(200.))
-                .cursor_pointer()
-                .hover(move |d| d.text_color(rgb(t.link)))
-                .child(icon(
-                    if host.is_some() {
-                        Icon::Server
-                    } else {
-                        Icon::Folder
-                    },
-                    13.,
-                ))
-                .child(div().truncate().child(label))
-                .tooltip(move |_, cx| cx.new(|_| Tip(tip.clone(), t)).into())
-                .on_click(cx.listener(move |v, _, w, cx| v.command(id, w, cx))),
-        );
-        if let Some(repo) = path.and_then(|p| self.repo(p)) {
-            status = status.child(
-                row()
-                    .id("branch")
-                    .gap_1()
-                    .max_w(px(240.))
-                    .truncate()
-                    .cursor_pointer()
-                    .on_click(cx.listener(|v, _, w, cx| v.command("git", w, cx)))
-                    .child(icon(Icon::GitBranch, 13.))
-                    .child(repo.branch.clone())
-                    .when_some(repo.upstream.clone(), |d, upstream| {
-                        let label = if self.chinese() {
-                            format!("上游：{upstream}")
-                        } else {
-                            format!("Upstream: {upstream}")
-                        };
-                        d.tooltip(move |_, cx| cx.new(|_| Tip(label.clone(), t)).into())
-                    })
-                    .when(!repo.files().is_empty(), |d| {
-                        d.child(if self.chinese() {
-                            format!("  {} 项更改", repo.files().len())
-                        } else {
-                            format!("  {} changed", repo.files().len())
-                        })
-                    }),
-            );
-        }
-        if let Some(d) = self.panes.get(self.active).map(|p| &self.docs[&p.path]) {
-            let (status_text, color) = if d.conflict {
-                ("Conflict", t.error)
-            } else if d.save.is_some() {
-                ("Saving…", t.focus)
-            } else if d.unsaved() {
-                ("Unsaved", t.warning)
-            } else if d.readonly {
-                ("Read only", t.faint)
-            } else {
-                ("Saved", t.faint)
-            };
-            let hint = self.hint("save", "Save");
-            status = status.child(
-                row()
-                    .id("save-state")
-                    .gap_1()
-                    .text_color(rgb(color))
-                    .child(icon(
-                        if d.conflict {
-                            Icon::TriangleAlert
-                        } else if d.unsaved() {
-                            Icon::Circle
-                        } else if d.readonly {
-                            Icon::Lock
-                        } else {
-                            Icon::Check
-                        },
-                        12.,
-                    ))
-                    .child(self.tr(status_text))
-                    .when(!d.readonly, |s| {
-                        s.cursor_pointer()
-                            .hover(move |d| d.text_color(rgb(t.link)))
-                            .tooltip(move |_, cx| cx.new(|_| Tip(hint.clone(), t)).into())
-                            .on_click(cx.listener(|v, _, w, cx| {
-                                if !v.panes.is_empty()
-                                    && (v.current().unsaved() || v.current().conflict)
-                                {
-                                    v.command("save", w, cx)
-                                }
-                            }))
-                    }),
-            );
-        }
-        status = status.child(space().truncate().text_color(rgb(t.link)).child(
-            if self.match_number(self.active).is_some() && self.data_mode()
-                || !self.panes.is_empty() && matches!(self.message.as_str(), "Saved" | "Saving…")
-            {
-                String::new()
-            } else {
-                self.tr(&self.message).to_owned()
-            },
-        ));
-        if !self.panes.is_empty() {
-            let p = self.pane();
-            let d = self.current();
-            let t = d.buffer.text();
-            let pos = p.cursor();
-            let n = t.byte_to_line(pos);
-            let col = t.byte_to_char(pos) - t.line_to_char(n);
-            let lang = if d.log.is_some() {
-                self.tr("Log").into()
-            } else if matches!(d.analysis, Analysis::Mermaid) {
-                "Mermaid".into()
-            } else if markdown(&p.path) {
-                "Markdown".into()
-            } else {
-                extension(&p.path)
-            };
-            status = status
-                .child(lang)
-                .when(d.rich(&p.path), |s| {
-                    s.child(self.tr(match (p.mode, d.template()) {
-                        (Mode::Live, Some(_)) if d.schema.is_some() => "Trajectory",
-                        (Mode::Live, Some(t)) if t.is_table() => "Table",
-                        (Mode::Live, Some(_)) => "Structure",
-                        _ => p.mode.name(),
-                    }))
-                })
-                .when(self.docks.frame.width >= 640., |s| {
-                    s.child(if d.buffer.crlf { "CRLF" } else { "LF" }).child(
-                        if d.readonly && !image(&p.path) {
-                            self.tr("Preview")
-                        } else {
-                            "UTF-8"
-                        },
-                    )
-                })
-                .child(
-                    row()
-                        .id("status-line")
-                        .cursor_pointer()
-                        .child(format!("{}:{}", d.first_line() + n + 1, col + 1))
-                        .on_click(cx.listener(|v, _, w, cx| v.command("line", w, cx))),
-                );
-        }
-        status
     }
 }
 impl Render for Violet {
@@ -348,14 +197,20 @@ impl Render for Violet {
             self.review_mode(),
         );
         let center_width = frame.center;
+        if self.panes.len() == 2 {
+            let min = (212. / center_width.max(1.)).clamp(0.25, 0.5);
+            self.split = self.split.clamp(min, 1. - min)
+        }
         self.prepare_readers(center_width);
         let selected = self
             .panes
             .get(self.active)
             .and_then(|pane| self.tabs.iter().position(|p| *p == pane.path));
-        self.navigation
-            .strip
-            .update(center_width, self.tabs.len(), selected);
+        self.navigation.strip.update(
+            center_width - self.tab_controls_extra(),
+            self.tabs.len(),
+            selected,
+        );
         let mut main = row()
             .relative()
             .flex_1()
@@ -385,7 +240,7 @@ impl Render for Violet {
             .flex_1()
             .min_w_0()
             .bg(rgb(t.paper));
-        if !self.zen {
+        if !self.zen && !self.tabs.is_empty() {
             center = center.child(self.panel(Slot::Tabs, cx))
         }
         let mut content = row().flex_1().min_h_0().w_full();

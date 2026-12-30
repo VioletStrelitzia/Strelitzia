@@ -153,7 +153,7 @@ fn move_one(
         head,
     }
 }
-fn word(t: &Rope, pos: usize) -> Selection {
+pub(crate) fn word(t: &Rope, pos: usize) -> Selection {
     let is_word = |b: usize| {
         t.get_char(t.byte_to_char(b))
             .is_some_and(|c| c.is_alphanumeric() || c == '_')
@@ -235,6 +235,44 @@ impl Violet {
         let changes = doc.buffer.replace(&mut p.sel, s);
         let typing = dirty && doc.unsaved();
         self.finish_edit(changes, typing, cx);
+    }
+    pub(crate) fn clipboard_action(&mut self, id: &str, cx: &mut Context<Self>) {
+        if self.palette.is_none() && self.data_mode() {
+            if id == "copy" {
+                self.data_key("c", true, false, cx)
+            }
+            return;
+        }
+        let Some((t, s)) = self.input_base() else {
+            return;
+        };
+        match id {
+            "select-all" => self.select_input(select(0..t.len_bytes())),
+            "copy" | "cut" => {
+                let data = if self.palette.is_some() {
+                    t.byte_slice(s.range()).to_string()
+                } else {
+                    self.pane()
+                        .sel
+                        .iter()
+                        .map(|s| t.byte_slice(s.range()).to_string())
+                        .collect::<Vec<_>>()
+                        .join("\n")
+                };
+                if !data.is_empty() {
+                    cx.write_to_clipboard(ClipboardItem::new_string(data));
+                    if id == "cut" {
+                        self.insert(None, "", cx)
+                    }
+                }
+            }
+            "paste" => {
+                if let Some(s) = cx.read_from_clipboard().and_then(|i| i.text()) {
+                    self.insert(None, &s, cx)
+                }
+            }
+            _ => {}
+        }
     }
     pub fn down(&mut self, i: usize, e: &MouseDownEvent, w: &mut Window, cx: &mut Context<Self>) {
         if self.dialog.is_some() {
@@ -409,6 +447,20 @@ impl Violet {
         let Some(drag) = self.drag else { return };
         let x = f32::from(e.position.x);
         match drag {
+            Drag::Field(ix) => {
+                if let Some(p) = self.palette.as_mut().filter(|p| p.field == ix)
+                    && let Some(b) = p.field_map.hit(ix, e.position.x)
+                {
+                    let cursor = boundary(p.fields[ix].text(), b);
+                    if p.sel[ix].head == cursor {
+                        return;
+                    }
+                    p.sel[ix].head = cursor;
+                    _w.notify_text_input_changed(&self.focus);
+                } else {
+                    return;
+                }
+            }
             Drag::Pdf => {
                 self.pdf_select(e.position, false);
             }
@@ -477,7 +529,7 @@ impl Violet {
             }
             return;
         }
-        if self.popup_key(key, w, cx) || self.modal_key(key, cx) {
+        if self.popup_key(key, w, cx) || self.modal_key(key, m.shift, w, cx) {
             w.prevent_default();
             cx.stop_propagation();
             return;
@@ -489,6 +541,12 @@ impl Violet {
         let mut needs_notify = true;
         if self.settings.row.is_some() {
             self.settings_key(key, m.shift, &chord, w);
+        } else if key == "tab"
+            && !m.control
+            && !m.alt
+            && self.palette.as_ref().is_some_and(|p| p.kind.switchable())
+        {
+            self.cycle_category(m.shift, cx)
         } else if self.palette.as_ref().is_some_and(|p| p.kind.is_find())
             && matches!(chord.as_ref(), "alt-c" | "alt-w")
         {
@@ -527,13 +585,45 @@ impl Violet {
         } else if self.review_key(key, m.control, m.shift, m.alt, cx) {
             // Sidebar navigation leaves the result set alive.
         } else if let Some(id) = self.binding(&chord) {
-            self.command(id, w, cx)
+            // Keep clipboard shortcuts in the focused field, including connection forms.
+            if matches!(id, "select-all" | "copy" | "cut" | "paste") {
+                self.clipboard_action(id, cx)
+            } else {
+                self.command(id, w, cx)
+            }
+        } else if key == "escape"
+            && self
+                .palette
+                .as_ref()
+                .is_some_and(|p| matches!(p.kind, Kind::Value(_)))
+        {
+            self.cancel_value(cx);
         } else if key == "escape" {
+            let overlay = self.palette.is_some()
+                || self.ime.is_some()
+                || self.docks.frame.left_floating
+                || self.docks.frame.right_floating;
             self.dismiss();
             self.docks.close_drawers();
-            if !self.panes.is_empty() {
+            if !overlay
+                && self.zen
+                && self.panes.get(self.active).is_none_or(|p| {
+                    p.sel.len() == 1 && p.highlight.is_none() && p.sel[0].range().is_empty()
+                })
+            {
+                self.zen = false;
+                w.toggle_fullscreen()
+            }
+            if !overlay && !self.panes.is_empty() {
+                if self.match_number(self.active).is_some() {
+                    self.clear_match();
+                }
+                let zen = self.zen;
                 let p = self.pane_mut();
                 p.sel.truncate(1);
+                if zen {
+                    p.sel[0] = Selection::at(p.sel[0].head);
+                }
                 p.highlight = None;
             }
         } else if self.palette.as_ref().is_some_and(|p| p.message.is_some())
@@ -582,30 +672,6 @@ impl Violet {
             // The complete per-caret transaction has already been applied.
         } else if let Some((t, s)) = self.input_base() {
             match key {
-                "a" if m.control => self.select_input(select(0..t.len_bytes())),
-                "c" | "x" if m.control => {
-                    let data = if self.palette.is_some() {
-                        t.byte_slice(s.range()).to_string()
-                    } else {
-                        self.pane()
-                            .sel
-                            .iter()
-                            .map(|s| t.byte_slice(s.range()).to_string())
-                            .collect::<Vec<_>>()
-                            .join("\n")
-                    };
-                    if !data.is_empty() {
-                        cx.write_to_clipboard(ClipboardItem::new_string(data));
-                        if key == "x" {
-                            self.insert(None, "", cx)
-                        }
-                    }
-                }
-                "v" if m.control => {
-                    if let Some(s) = cx.read_from_clipboard().and_then(|i| i.text()) {
-                        self.insert(None, &s, cx)
-                    }
-                }
                 "left" | "right" | "up" | "down" | "home" | "end" | "pageup" | "pagedown" => {
                     if let Some(p) = &self.palette {
                         let view = p.message.as_ref().map(|m| &m.view);

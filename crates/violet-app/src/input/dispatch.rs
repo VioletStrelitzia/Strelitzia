@@ -48,7 +48,13 @@ impl Violet {
             })
             .map(|item| item.id)
     }
-    pub(super) fn modal_key(&mut self, key: &str, cx: &mut Context<Self>) -> bool {
+    pub(super) fn modal_key(
+        &mut self,
+        key: &str,
+        shift: bool,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
         if let Some(view) = &mut self.enlarged
             && self.dialog.is_none()
         {
@@ -85,11 +91,22 @@ impl Violet {
             cx.notify();
             return true;
         }
-        if self.dialog.is_some() {
-            if key == "escape" {
-                self.dialog = None;
-                self.navigation.closing.clear();
-                cx.notify();
+        if let Some(dialog) = self.dialog.as_ref() {
+            let options = dialog.choices();
+            let n = options.len();
+            match key {
+                "tab" | "left" | "right" | "up" | "down" => {
+                    let prev = matches!(key, "left" | "up") || (key == "tab" && shift);
+                    self.dialog_index = (self.dialog_index + if prev { n - 1 } else { 1 }) % n;
+                    cx.notify()
+                }
+                "escape" => self.answer("Cancel", w, cx),
+                "enter" | "space" => {
+                    if let Some(&choice) = options.get(self.dialog_index) {
+                        self.answer(choice, w, cx)
+                    }
+                }
+                _ => (),
             }
             return true;
         }

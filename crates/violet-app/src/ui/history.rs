@@ -21,7 +21,7 @@ impl Violet {
                 )
                 .on_click(cx.listener(|v, _, w, cx| v.command("git", w, cx))),
             )
-            .child(space().truncate().child(filename(&state.root)))
+            .child(space().truncate().child(self.root_label(&state.root)))
             .child((state.page + 1).to_string());
         for (label, icon, page) in [
             if state.page > 0 && state.cursors.len() == 1 {

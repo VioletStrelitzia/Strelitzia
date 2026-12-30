@@ -1,8 +1,9 @@
-Strelitzia 0.2.1  ·  Windows x64
+Strelitzia 0.2.2  ·  Windows x64
 鹤望兰，AI 时代的轻量级个人编辑工作站
 
 使用 Windows 10 或 Windows 11 的 64 位版本，显卡驱动需要支持 Direct3D 11。
-首次打开时，按 Ctrl+O 选择文件，按 Ctrl+Shift+O 打开文件夹。也可以把文件拖入窗口。
+首页点「打开示例」可试用六种文档，保存时再选位置。
+按 Ctrl+O 选择文件，按 Ctrl+Shift+O 打开文件夹。也可以把文件拖入窗口。
 
 ZIP 版请先完整解压，然后运行 Violet.exe。Examples 目录包含排版、表格、代码、
 图表以及合成的对话轨迹。安装版会在开始菜单中添加 Strelitzia，桌面快捷方式可选。
@@ -14,10 +15,13 @@ ZIP 版请先完整解压，然后运行 Violet.exe。Examples 目录包含排�
 同一个安装位置，切换版本前应保存并退出。卸载应用保留个人设置、草稿和模块目录。
 
 常用操作
-  Ctrl+P           查找文件，输入 > 搜索命令
+  F10              主菜单
+  Shift+F10        文档菜单，也可右键点击编辑区
+  Ctrl+P           查找文件，输入 > 搜索命令，Tab 切换分类
   Ctrl+Alt+O       新建 SSH 连接
   Ctrl+Shift+B     展开或收起右侧大纲
-  Ctrl+S           保存
+  Ctrl+S           保存当前文档
+  Ctrl+Alt+S       保存全部修改
   Ctrl+Shift+S     另存为
   Ctrl+Z           撤销
   Ctrl+Shift+F     搜索工作区

@@ -136,9 +136,17 @@ impl Violet {
         }
     }
 
-    pub(super) fn match_preview(&self, index: usize) -> Option<(String, usize, usize)> {
+    pub(super) fn match_preview(
+        &self,
+        index: usize,
+    ) -> Option<(ws::review::Snippet, usize, usize)> {
         let hit = self.current_hits().get(index)?;
-        Some(matcher::preview(self.current().buffer.text(), hit))
+        let (text, line, column, focus) = matcher::preview_span(self.current().buffer.text(), hit);
+        Some((
+            ws::review::Snippet { text, focus },
+            self.current().first_line() + line,
+            column,
+        ))
     }
 
     pub(super) fn search_is_stale(&self) -> bool {
@@ -277,15 +285,40 @@ impl Violet {
         if !self.select_location(location) {
             return;
         }
-        self.message = if self.find.hits.len() > matcher::LIMIT {
-            format!("{} / 10,000+", index + 1)
-        } else {
-            format!("{} / {}", index + 1, self.find.hits.len())
-        };
+        self.message.clear();
         self.dismiss();
     }
 
     pub(super) fn replace_matches(&mut self, all: bool, cx: &mut Context<Self>) {
+        if all
+            && let Some(p) = self
+                .palette
+                .as_ref()
+                .filter(|p| p.kind == Kind::Replace && !p.busy)
+            && p.fields[1].text().len_bytes() == 0
+            && let Some(version) = self.search_version()
+            && (1..=matcher::LIMIT).contains(&self.current_hits().len())
+        {
+            self.open_dialog(Dialog::EraseInFile(version, self.current_hits().len()));
+            cx.notify();
+            return;
+        }
+        self.replace_current(all, cx);
+    }
+    pub(crate) fn confirm_erase(&mut self, version: Version, n: usize, cx: &mut Context<Self>) {
+        if self.search_version() == Some(version)
+            && self.current_hits().len() == n
+            && self
+                .palette
+                .as_ref()
+                .is_some_and(|p| p.fields[1].text().len_bytes() == 0)
+        {
+            self.replace_current(true, cx);
+        } else {
+            self.search_error("Document changed · search again");
+        }
+    }
+    fn replace_current(&mut self, all: bool, cx: &mut Context<Self>) {
         let Some(p) = &self.palette else { return };
         if p.kind != Kind::Replace || p.busy {
             return;

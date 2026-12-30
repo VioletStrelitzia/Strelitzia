@@ -55,36 +55,69 @@ impl Violet {
         let pane = &self.panes[i];
         let d = &self.docs[&pane.path];
         let path = &pane.path;
-        let title = self
-            .roots
-            .iter()
-            .find_map(|r| path.strip_prefix(r).ok())
-            .map_or_else(
-                || self.tab_title(path),
-                |p| p.display().to_string().replace('/', "  /  "),
-            );
-        let title = if let Some(host) = ws::host(path) {
-            format!("{host}  /  {title}")
-        } else {
-            title
-        };
+        let title = self.relative_title(path, true);
         let active = i == self.active;
+        let width = self.pane_width(i);
+        let split = self.panes.len() == 2;
+        let show_tools = active && width > 365.;
+        let real = !untitled(path) && !compare::virtual_file(path) && !log_view::is_log(path);
+        let where_is = if real {
+            format!(
+                "{}\n{}",
+                ws::display_path(path),
+                self.tr(if active {
+                    "Reveal in file tree"
+                } else {
+                    "Activate pane"
+                })
+            )
+        } else {
+            title.clone()
+        };
         let mut head = row()
             .h(px(34.))
             .flex_shrink_0()
-            .px_3()
+            .px(px(if width >= 420. { 10. } else { 5. }))
+            .when(split, |s| {
+                s.border_t_1()
+                    .border_color(rgb(if active { t.link } else { t.line }))
+            })
             .text_size(px(12.))
             .gap_1()
             .text_color(rgb(t.faint))
-            .child(space().truncate().child(title));
-        if path.is_absolute() && ws::archive_name(path).is_some() {
+            .child(
+                space()
+                    .id(("pane-path", i))
+                    .truncate()
+                    .child(title)
+                    .when(real || !active, |s| {
+                        s.cursor_pointer().hover(move |s| s.text_color(rgb(t.link)))
+                    })
+                    .tooltip(move |_, cx| cx.new(|_| Tip(where_is.clone(), t)).into())
+                    .on_click(cx.listener(move |v, _, w, cx| {
+                        if i >= v.panes.len() {
+                            return;
+                        }
+                        v.dismiss();
+                        v.active = i;
+                        v.focus.focus(w, cx);
+                        if active && real {
+                            v.reveal_tab(v.pane().path.clone())
+                        }
+                        cx.notify()
+                    })),
+            );
+        if show_tools && !image(path) {
+            head = head.child(self.tool("find", Icon::Search, false, cx));
+        }
+        if width > 680. && path.is_absolute() && ws::archive_name(path).is_some() {
             head = head.child(if self.chinese() {
                 "压缩轨迹 · 另存为 JSONL"
             } else {
                 "Archive · Save as JSONL"
             });
         }
-        if active && pane.mode == Mode::Source {
+        if show_tools && pane.mode == Mode::Source {
             if d.language().is_some() && d.can_parse() {
                 if d.parsed_source() && d.doc.syntax_problem().is_some() {
                     head = head.child(self.tool("syntax", Icon::TriangleAlert, false, cx));
@@ -103,7 +136,9 @@ impl Violet {
             head = head.child(self.tool("trajectory", Icon::Route, false, cx));
         } else if active && d.rich(path) {
             head = head
-                .child(self.tool("width", Icon::AlignLeft, false, cx))
+                .when(show_tools, |s| {
+                    s.child(self.tool("width", Icon::AlignLeft, false, cx))
+                })
                 .child(self.mode_button(
                     "source",
                     Icon::CodeXml,
@@ -163,8 +198,38 @@ impl Violet {
         }
         if active && d.pages.is_some() && d.conflict {
             head = head.child(self.tool("reload-pages", Icon::RefreshCw, true, cx));
-        } else if active && d.conflict {
-            head = head.child(self.tool("save", Icon::Save, true, cx));
+        }
+        if active && !image(path) && d.log.is_none() && d.pages.is_none() {
+            head = head.child(
+                action(
+                    "editor-actions",
+                    Icon::Ellipsis,
+                    &self.hint("document-menu", "Document actions"),
+                    t,
+                    false,
+                )
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |v, e: &gpui::MouseDownEvent, _, cx| {
+                        v.context_menu(i, e.position, false, cx);
+                    }),
+                ),
+            )
+        }
+        if split {
+            head = head.child(
+                action(
+                    if i == 0 { "close-left" } else { "close-right" },
+                    Icon::X,
+                    self.tr("Close this pane and keep its tabs"),
+                    t,
+                    false,
+                )
+                .on_click(cx.listener(move |v, _, _, cx| {
+                    v.close_pane(i);
+                    cx.notify()
+                })),
+            )
         }
         head
     }
@@ -270,7 +335,13 @@ impl Violet {
                         } else {
                             &[]
                         };
-                        let local = v.find.ranges(doc.version());
+                        let local = if pane.highlight.is_some()
+                            || v.palette.as_ref().is_some_and(|p| p.kind.is_find())
+                        {
+                            v.find.ranges(doc.version())
+                        } else {
+                            &[]
+                        };
                         let related = |field: &Range<usize>| {
                             if !group.is_empty() {
                                 let ix =
@@ -359,11 +430,13 @@ impl Violet {
             })
             .when(i > 0 || self.panes.len() == 1, |d| d.flex_1())
             .when(!self.zen, |d| d.child(self.pane_header(i, cx)));
+        let with_results =
+            |pane: Div| pane.when(!self.zen && active, |d| d.children(self.find_strip(i, cx)));
         if structured && d.doc.snapshot().is_none() {
-            return pane_frame.child(self.data_notice(i, d, cx));
+            return with_results(pane_frame.child(self.data_notice(i, d, cx)));
         }
         if structured && d.schema.is_some() {
-            return pane_frame.child(self.trace_panel(i, cx));
+            return with_results(pane_frame.child(self.trace_panel(i, cx)));
         }
         let pane_frame = pane_frame.child(
             div()
@@ -371,6 +444,12 @@ impl Violet {
                 .min_h_0()
                 .overflow_hidden()
                 .when(!structured, |d| d.cursor_text())
+                .on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(move |v, e: &gpui::MouseDownEvent, _, cx| {
+                        v.context_menu(i, e.position, true, cx)
+                    }),
+                )
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |v, e, w, cx| v.down(i, e, w, cx)),
@@ -394,7 +473,7 @@ impl Violet {
                 }))
                 .child(area),
         );
-        pane_frame.when(structured && !self.zen, |pane| {
+        with_results(pane_frame).when(structured && !self.zen, |pane| {
             pane.child(self.data_bar(i, cx))
         })
     }

@@ -1,7 +1,16 @@
-//! App and tab actions share one focus model. A tab target is never inferred
+//! App, document and tab actions share one focus model. A tab target is never inferred
 //! from the active pane or its position in the (reorderable) strip.
 use super::*;
 use commands::Group;
+mod editor;
+enum Target {
+    App,
+    Tab(PathBuf, Option<u64>),
+    Editor {
+        index: usize,
+        version: ws::review::Version,
+    },
+}
 use gpui::{ClipboardItem, ScrollStrategy};
 
 const SECTIONS: [(Group, &str); 5] = [
@@ -14,7 +23,7 @@ const SECTIONS: [(Group, &str); 5] = [
 
 pub(crate) struct Popup {
     pub position: Point<Pixels>,
-    target: Option<(PathBuf, Option<u64>)>,
+    target: Target,
     group: Group,
     selected: Option<usize>,
     scroll: UniformListScrollHandle,
@@ -28,12 +37,12 @@ struct Entry {
     divider: bool,
 }
 impl Violet {
-    pub(super) fn show_app_menu(&mut self, group: Group, cx: &mut Context<Self>) {
+    pub(crate) fn show_app_menu(&mut self, group: Group, cx: &mut Context<Self>) {
         self.dismiss();
         self.popup = Some(Popup {
             position: point(px(6.), px(36.)),
             group,
-            target: None,
+            target: Target::App,
             selected: None,
             scroll: Default::default(),
         });
@@ -50,7 +59,7 @@ impl Violet {
         let generation = self.docs.get(&path).map(|d| d.generation);
         self.popup = Some(Popup {
             position,
-            target: Some((path, generation)),
+            target: Target::Tab(path, generation),
             group: Group::File,
             selected: None,
             scroll: Default::default(),
@@ -59,13 +68,20 @@ impl Violet {
         cx.notify()
     }
     fn popup_items(&self, menu: &Popup) -> Vec<Entry> {
-        let Some((path, _)) = &menu.target else {
+        if let Target::Editor { index, version } = menu.target {
+            return if self.editor_current(index, version) {
+                self.editor_entries()
+            } else {
+                Vec::new()
+            };
+        }
+        let Target::Tab(path, _) = &menu.target else {
             return COMMANDS
                 .iter()
-                .filter(|s| s.group == menu.group && s.available(self))
+                .filter(|s| s.group == menu.group && s.id != "menu" && s.available(self))
                 .map(|s| Entry {
                     id: s.id,
-                    label: s.label,
+                    label: s.visible_label(self),
                     icon: s.icon,
                     key: s.id,
                     divider: false,
@@ -122,7 +138,16 @@ impl Violet {
         let Some(menu) = self.popup.take() else {
             return;
         };
-        let Some((path, gen_id)) = menu.target else {
+        if let Target::Editor { index, version } = menu.target {
+            if self.editor_current(index, version) {
+                self.perform_editor_action(item, w, cx);
+            } else {
+                self.message = "Document changed".into();
+            }
+            cx.notify();
+            return;
+        }
+        let Target::Tab(path, gen_id) = menu.target else {
             if commands::spec(item.id).is_some_and(|s| s.available(self)) {
                 self.command(item.id, w, cx)
             }
@@ -165,7 +190,7 @@ impl Violet {
                 menu.scroll.scroll_to_item(next, ScrollStrategy::Nearest);
                 self.popup.as_mut().unwrap().selected = Some(next)
             }
-            "left" | "right" if menu.target.is_none() => {
+            "left" | "right" if matches!(menu.target, Target::App) => {
                 let i = SECTIONS
                     .iter()
                     .position(|pair| pair.0 == menu.group)
@@ -185,13 +210,14 @@ impl Violet {
     }
     pub(super) fn menu_overlay(&self, menu: &Popup, w: &Window, cx: &Context<Self>) -> Div {
         let t = self.theme;
-        let app = menu.target.is_none();
+        let app = matches!(menu.target, Target::App);
         let entries = self.popup_items(menu);
+        let no_items = entries.is_empty();
         let mut menu_width: f32 = if app { 420. } else { 305. };
         menu_width = menu_width.min(f32::from(w.viewport_size().width) - 12.);
         let offset = if app { 38. } else { 0. };
-        let height =
-            (entries.len() as f32 * 30.).min(f32::from(w.viewport_size().height) - offset - 24.);
+        let height = (entries.len().max(1) as f32 * 30.)
+            .min(f32::from(w.viewport_size().height) - offset - 24.);
         let x = menu
             .position
             .x
@@ -239,6 +265,20 @@ impl Violet {
                     .children(tabs),
             );
         }
+        if no_items {
+            panel = panel.child(
+                row()
+                    .h(px(30.))
+                    .px_2()
+                    .text_size(px(13.))
+                    .text_color(rgb(t.faint))
+                    .child(self.tr(if app {
+                        "Open a document to use these actions."
+                    } else {
+                        "Document changed"
+                    })),
+            );
+        }
         let selected = menu.selected;
         let list = uniform_list(
             "menu-items",
@@ -264,12 +304,12 @@ impl Violet {
                             .child(icon(item.icon, 15.).text_color(rgb(t.muted)))
                             .child(space().truncate().child(label))
                             .when(!item.key.is_empty(), |d| {
-                                d.child(
-                                    div()
-                                        .text_size(px(11.))
-                                        .text_color(rgb(t.faint))
-                                        .child(v.keys_label(item.key)),
-                                )
+                                d.child(div().text_size(px(11.)).text_color(rgb(t.faint)).child(
+                                    match item.key {
+                                        "Enter" | "Ctrl+Enter" => item.key.to_owned(),
+                                        id => v.keys_label(id),
+                                    },
+                                ))
                             })
                             .on_click(cx.listener(move |v, _, w, cx| v.perform_menu(item, w, cx)))
                     })
@@ -299,6 +339,6 @@ impl Violet {
                     cx.notify()
                 }),
             )
-            .child(panel.child(list))
+            .child(panel.when(!no_items, |d| d.child(list)))
     }
 }

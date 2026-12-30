@@ -2,7 +2,7 @@
 use super::*;
 use crate::review::Row;
 
-fn excerpt(snippet: &ws::review::Snippet, prefix: &str, color: u32) -> Div {
+pub(super) fn excerpt(snippet: &ws::review::Snippet, prefix: &str, color: u32) -> Div {
     let mut text = gpui::StyledText::new(format!("{prefix}{}", snippet.text));
     if !snippet.focus.is_empty() {
         let span = prefix.len() + snippet.focus.start..prefix.len() + snippet.focus.end;
@@ -19,56 +19,9 @@ fn excerpt(snippet: &ws::review::Snippet, prefix: &str, color: u32) -> Div {
     div().truncate().child(text)
 }
 impl Violet {
-    pub(super) fn palette_field(&self, p: &Palette, ix: usize, cx: &Context<Self>) -> AnyElement {
-        let t = self.theme;
-        let active = ix == p.field;
-        let field = p.fields[ix].text();
-        let (s, sel) = if active && let Some(m) = &self.ime {
-            (m.rope.to_string(), m.selection)
-        } else {
-            (field.to_string(), p.sel[ix])
-        };
-        let focus = self.focus.clone();
-        let entity = cx.entity();
-        let fonts = self.fonts.clone();
-        canvas(
-            |_, _, _| (),
-            move |bounds, _, w, cx| {
-                let mut run = fonts.run(s.len(), Ink::Normal, true, false, t);
-                run.font = fonts.mono.clone();
-                let layout =
-                    w.text_system()
-                        .shape_line(SharedString::from(s), px(15.), &[run], None);
-                let x = layout.x_for_index(sel.head);
-                let origin =
-                    bounds.origin - point((x - bounds.size.width + px(8.)).max(px(0.)), px(0.));
-                if active {
-                    let caret = Bounds::new(origin + point(x, px(4.)), size(px(1.5), px(22.)));
-                    w.handle_input(&focus, ElementInputHandler::new(caret, entity), cx);
-                }
-                w.with_content_mask(Some(ContentMask { bounds }), |w| {
-                    if active {
-                        let r = sel.range();
-                        let a = layout.x_for_index(r.start);
-                        let b = layout.x_for_index(r.end);
-                        let rect = Bounds::new(
-                            origin + point(a, px(4.)),
-                            size((b - a).max(px(1.5)), px(22.)),
-                        );
-                        if r.is_empty() {
-                            w.paint_quad(fill(rect, rgb(t.accent)))
-                        } else {
-                            w.paint_quad(fill(rect, rgb(t.selected)))
-                        }
-                    }
-                    let _ = layout.paint(origin, px(30.), TextAlign::Left, None, w, cx);
-                });
-            },
-        )
-        .size_full()
-        .into_any_element()
+    pub(super) fn compact_search(&self) -> bool {
+        self.docks.side == Side::Review && self.docks.frame.height < 440.
     }
-
     fn review_field(&self, ix: usize, cx: &Context<Self>) -> Stateful<Div> {
         let t = self.theme;
         let q = &self.review.query;
@@ -89,11 +42,7 @@ impl Violet {
         let input = if let Some(p) = p {
             self.palette_field(p, ix, cx)
         } else {
-            div()
-                .text_size(px(13.))
-                .truncate()
-                .child(value.to_owned())
-                .into_any_element()
+            self.review_label(value, ix, cx)
         };
         row()
             .id(("review-field", ix))
@@ -129,31 +78,61 @@ impl Violet {
         let t = self.theme;
         let r = &self.review;
         let replacing = r.query.replacement.is_some();
+        let normal = r.navigation.is_none();
+        let only_open = r.query.only_open;
+        let compact = self.compact_search();
         let mut tools = row()
             .w_full()
-            .gap_1()
-            .flex_shrink_0()
-            .child(self.tool("search-open", Icon::Files, r.query.only_open, cx))
-            .child(self.tool("workspace-replace", Icon::ReplaceAll, replacing, cx))
-            .child(space());
-        for (id, i, label, enabled) in [
-            ("c", Icon::CaseSensitive, "Match case", r.query.exact_case),
-            ("w", Icon::WholeWord, "Whole word", r.query.word),
-            ("r", Icon::Regex, "Regular expression", r.query.regex),
+            .gap(px(if compact { 2. } else { 4. }))
+            .h(px(if compact { 32. } else { 36. }))
+            .flex_shrink_0();
+        for (id, label, on) in [
+            ("search", "Find", false),
+            ("workspace-replace", "Replace", true),
         ] {
+            let selected = normal && replacing == on;
+            let hint = self.hint(id, label);
             tools = tools.child(
-                action(
-                    id,
-                    i,
-                    &format!("{}  ·  Alt+{}", self.tr(label), id.to_uppercase()),
-                    t,
-                    enabled,
-                )
-                .on_click(cx.listener(move |v, _, _, cx| v.toggle_review(id, cx))),
+                row()
+                    .id(("review-mode", u32::from(on)))
+                    .h(px(26.))
+                    .px_2()
+                    .rounded(px(4.))
+                    .cursor_pointer()
+                    .text_size(px(13.))
+                    .text_color(rgb(if selected { t.link } else { t.muted }))
+                    .when(selected, |s| s.bg(rgb(t.active)))
+                    .hover(move |s| s.bg(rgb(t.hover)))
+                    .child(self.tr(label))
+                    .tooltip(move |_, cx| cx.new(|_| Tip(hint.clone(), t)).into())
+                    .on_click(cx.listener(move |v, _, _, cx| {
+                        if selected {
+                            v.focus_review(0, cx)
+                        } else {
+                            v.change_search(on, only_open, cx)
+                        }
+                    })),
             );
         }
-        tools = tools
-            .child(
+        tools = tools.child(space());
+        if normal {
+            for (id, i, label, enabled) in [
+                ("c", Icon::CaseSensitive, "Match case", r.query.exact_case),
+                ("w", Icon::WholeWord, "Whole word", r.query.word),
+                ("r", Icon::Regex, "Regular expression", r.query.regex),
+            ] {
+                tools = tools.child(
+                    action(
+                        id,
+                        i,
+                        &format!("{}  ·  Alt+{}", self.tr(label), id.to_uppercase()),
+                        t,
+                        enabled,
+                    )
+                    .on_click(cx.listener(move |v, _, _, cx| v.toggle_review(id, cx))),
+                );
+            }
+            tools = tools.child(
                 action(
                     "globs",
                     Icon::ListFilter,
@@ -166,40 +145,75 @@ impl Violet {
                     v.focus_review(if v.review.show_filters { 2 } else { 0 }, cx);
                     cx.notify();
                 })),
-            )
-            .child(
-                action(
-                    "refresh-results",
-                    Icon::RefreshCw,
-                    self.tr("Refresh results"),
-                    t,
-                    false,
-                )
-                .on_click(cx.listener(|v, _, _, cx| {
-                    if let Some(req) = v.review.navigation.clone() {
-                        if matches!(req, navigation::Request::Language) {
-                            if !v.panes.is_empty() {
-                                v.language_definition(cx)
-                            }
-                        } else {
-                            v.navigate_notes(req, cx)
-                        }
-                        return;
-                    }
-                    v.focus_review(0, cx);
-                    if v.review_mode() {
-                        v.update_query(cx)
-                    }
-                })),
             );
+        }
+        tools = tools.child(
+            action(
+                "refresh-results",
+                Icon::RefreshCw,
+                self.tr("Refresh results"),
+                t,
+                false,
+            )
+            .on_click(cx.listener(|v, _, _, cx| {
+                if let Some(req) = v.review.navigation.clone() {
+                    if matches!(req, navigation::Request::Language) {
+                        if !v.panes.is_empty() {
+                            v.language_definition(cx)
+                        }
+                    } else {
+                        v.navigate_notes(req, cx)
+                    }
+                    return;
+                }
+                v.focus_review(0, cx);
+                if v.review_mode() {
+                    v.update_query(cx)
+                }
+            })),
+        );
+        if compact {
+            tools = tools.child(self.tool("sidebar", Icon::X, false, cx))
+        }
         let mut panel = div()
             .flex()
             .flex_col()
             .flex_1()
             .min_h_0()
-            .gap_1()
+            .gap(px(if compact { 2. } else { 4. }))
             .child(tools);
-        if r.folder.is_some() || r.query.only_open {
+        if normal && r.folder.is_none() {
+            let scope = [("Workspace", false), ("Open files", true)]
+                .into_iter()
+                .map(|(label, open)| {
+                    let current = only_open == open;
+                    let id = if open { "search-open" } else { "search" };
+                    let hint = self.hint(id, commands::spec(id).unwrap().label);
+                    row()
+                        .id(("scope", u32::from(open)))
+                        .gap_1()
+                        .px_2()
+                        .h(px(25.))
+                        .rounded(px(4.))
+                        .cursor_pointer()
+                        .text_color(rgb(if current { t.text } else { t.faint }))
+                        .text_size(px(12.))
+                        .when(current, |s| s.bg(rgb(t.raised)))
+                        .hover(move |s| s.bg(rgb(t.hover)))
+                        .child(icon(if open { Icon::Files } else { Icon::Folder }, 13.))
+                        .child(self.tr(label))
+                        .tooltip(move |_, cx| cx.new(|_| Tip(hint.clone(), t)).into())
+                        .on_click(cx.listener(move |v, _, _, cx| {
+                            if !current {
+                                v.change_search(replacing, open, cx)
+                            } else {
+                                v.focus_review(0, cx)
+                            }
+                        }))
+                });
+            panel = panel.child(row().gap_1().flex_shrink_0().children(scope));
+        }
+        if normal && r.folder.is_some() {
             let (scope, label) = r.folder.as_deref().map_or_else(
                 || (Icon::Files, self.tr("Search open files").to_owned()),
                 |p| (Icon::Folder, ws::display_path(p)),
@@ -219,16 +233,12 @@ impl Violet {
                             t,
                             false,
                         )
-                        .on_click(cx.listener(|v, _, _, cx| {
+                        .on_click(cx.listener(move |v, _, _, cx| {
                             if v.review.applying {
                                 return;
                             }
                             v.review.folder = None;
-                            v.review.query.only_open = false;
-                            v.focus_review(0, cx);
-                            if v.review_mode() {
-                                v.update_query(cx)
-                            }
+                            v.change_search(replacing, false, cx)
                         })),
                     ),
             );
@@ -250,12 +260,22 @@ impl Violet {
                 panel = panel.child(self.review_field(1, cx))
             }
             if r.show_filters {
-                panel = panel
-                    .child(self.review_field(2, cx))
-                    .child(self.review_field(3, cx))
+                if compact {
+                    panel = panel.child(
+                        row()
+                            .gap_1()
+                            .flex_shrink_0()
+                            .children([2, 3].map(|n| space().child(self.review_field(n, cx)))),
+                    )
+                } else {
+                    panel = panel
+                        .child(self.review_field(2, cx))
+                        .child(self.review_field(3, cx))
+                }
             }
         }
         if replacing {
+            let deleting = r.query.replacement.as_ref().is_some_and(String::is_empty) && normal;
             let can = r.can_apply();
             let controls = row()
                 .flex_shrink_0()
@@ -272,13 +292,25 @@ impl Violet {
                         .bg(rgb(if can { t.active } else { t.raised }))
                         .text_color(rgb(if can { t.link } else { t.faint }))
                         .child(icon(Icon::Check, 14.))
-                        .child(format!("{} ({})", self.tr("Apply selected"), r.checked))
+                        .child(format!(
+                            "{} ({})",
+                            self.tr(if compact && deleting {
+                                "Remove matches"
+                            } else {
+                                "Apply selected"
+                            }),
+                            r.checked
+                        ))
                         .when(can, |d| {
                             d.cursor_pointer()
                                 .on_click(cx.listener(|v, _, _, cx| v.apply_review(cx)))
                         }),
                 )
-                .child(space())
+                .child(space().truncate().when(compact, |s| {
+                    s.text_size(px(11.))
+                        .text_color(rgb(t.faint))
+                        .child(self.tr("Save manually"))
+                }))
                 .child(
                     row()
                         .id("select-review")
@@ -294,12 +326,33 @@ impl Violet {
                             cx.notify()
                         })),
                 );
-            panel = panel.child(controls).child(
-                div()
-                    .px_1()
-                    .text_size(px(11.))
+            panel = panel.child(controls).when(!compact, |s| {
+                s.child(
+                    div()
+                        .px_1()
+                        .text_size(px(11.))
+                        .text_color(rgb(t.faint))
+                        .child(self.tr(if deleting {
+                            "Empty replacement removes matches · save manually"
+                        } else {
+                            "In buffers only · save manually"
+                        })),
+                )
+            });
+        }
+        if normal && self.roots.is_empty() && !only_open && (!compact || self.tabs.is_empty()) {
+            panel = panel.child(
+                row()
+                    .gap_1()
+                    .pl_1()
+                    .text_size(px(12.))
                     .text_color(rgb(t.faint))
-                    .child(self.tr("In buffers only · save manually")),
+                    .child(space().truncate().child(self.tr(if self.tabs.is_empty() {
+                        "No folder open"
+                    } else {
+                        "Searching open tabs only"
+                    })))
+                    .child(self.text_tool("folder", "Open folder", Icon::FolderOpen, true, cx)),
             );
         }
         let info = if r.busy {
@@ -308,6 +361,10 @@ impl Violet {
             "…".into()
         } else if !r.note.is_empty() {
             self.tr(&r.note).chars().take(260).collect()
+        } else if normal && only_open && self.tabs.is_empty() {
+            self.tr("No files open").to_owned()
+        } else if normal && r.query.needle.is_empty() {
+            self.tr("Type to search").to_owned()
         } else if r.hits.is_empty() {
             self.tr("No results").to_owned()
         } else if self.chinese() {
@@ -405,20 +462,13 @@ impl Violet {
             );
         }
         if header {
-            let label = self
-                .roots
-                .iter()
-                .find_map(|p| path.strip_prefix(p).ok())
-                .map_or_else(
-                    || {
-                        if untitled(path) {
-                            filename(path)
-                        } else {
-                            ws::display_path(path)
-                        }
-                    },
-                    |p| p.to_string_lossy().into_owned(),
-                );
+            let label = self.relative_title(path, false);
+            let tip = if untitled(path) {
+                label.clone()
+            } else {
+                ws::display_path(path)
+            };
+            item = item.tooltip(move |_, cx| cx.new(|_| Tip(tip.clone(), t)).into());
             item = item.child(icon(file_icon(path), 14.)).child(
                 space()
                     .truncate()

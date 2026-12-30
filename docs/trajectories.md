@@ -67,7 +67,7 @@ python3 tools/export-zcode.py /path/to/copy/db.sqlite /path/to/new-folder
 
 ## 编辑
 
-选中一项按 Enter、F2，或双击列表项。消息编辑器支持多行粘贴、输入法、选择、复制和撤销。Enter 换行，Ctrl+Enter 应用到当前文档，Esc 取消。Ctrl+S 应用并保存。应用后可以按 Ctrl+Z 撤销整个字段修改。
+右键消息或列表项可复制、查看源码、编辑消息。也可选中后按 Enter、F2 或双击。消息编辑器支持多行粘贴、输入法、选择、复制和撤销。Enter 换行，Ctrl+Enter 应用到当前文档。修改后按 Esc 可以继续编辑、应用或放弃此次输入。Ctrl+S 应用并保存。应用后可以按 Ctrl+Z 撤销整个字段修改。
 
 - JSON 字符串按解码后的内容编辑。双引号、反斜杠、换行会自动转义，JSONL 中一条记录仍只占一个物理行。
 - 对象或数组用原始 JSON 语法编辑。替换值必须是同类容器，JSONL 的容器仍要写成单行。

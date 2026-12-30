@@ -130,6 +130,19 @@ fn active_lines(t: &Rope, sel: &[Selection]) -> Result<BTreeSet<usize>, &'static
     Ok(lines)
 }
 impl Document {
+    /// Use the same table and list rules as the editing commands.
+    pub fn writing_targets(&self, t: &Rope, pos: usize) -> (bool, bool) {
+        let line = t.byte_to_line(pos);
+        let range = line_range(t, line);
+        if range.len() > LONG_LINE_BYTES || self.rows.block(&line).is_some_and(|r| r.code) {
+            return (false, false);
+        }
+        let table = self
+            .rows
+            .projected(line, t.line_to_byte(line), 0)
+            .is_some_and(|row| row.table.is_some());
+        (prefix(&t.byte_slice(range).to_string()).is_some(), table)
+    }
     pub fn task_at(&self, t: &Rope, pos: usize) -> bool {
         let line = t.byte_to_line(pos);
         let r = line_range(t, line);

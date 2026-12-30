@@ -16,7 +16,12 @@ enum Needs {
     Always,
     Roots,
     Document,
+    Selection,
+    Copyable,
+    Text,
+    EditableText,
     Writable,
+    Dirty,
     Closed,
     Split,
     Data,
@@ -50,6 +55,17 @@ impl Spec {
             Always => true,
             Roots => !v.roots.is_empty(),
             Document => doc.is_some(),
+            Selection => v.writable() && !v.data_mode() && v.has_selection(),
+            Copyable => doc.is_some_and(|d| {
+                if v.data_mode() {
+                    d.model().is_some()
+                } else {
+                    v.has_selection()
+                }
+            }),
+            Text => doc.is_some() && !v.data_mode(),
+            EditableText => v.writable() && !v.data_mode(),
+            Dirty => v.docs.values().any(FileDoc::unsaved),
             Writable => doc.is_some() && v.writable(),
             Closed => !v.navigation.closed.is_empty(),
             Split => v.panes.len() > 1,
@@ -64,6 +80,14 @@ impl Spec {
             Rich => path.is_some_and(|p| v.current().rich(p)),
             TeX => path.is_some_and(tex::is_tex),
             Pdf => path.is_some_and(|p| v.showing_pdf(p)),
+        }
+    }
+    pub fn visible_label(&self, v: &Violet) -> &'static str {
+        match self.id {
+            "folder" if !v.roots.is_empty() => "Add folder…",
+            "replace" if v.data_mode() => "Replace in source",
+            "copy" if v.data_mode() => "Copy value",
+            _ => self.label,
         }
     }
     pub fn matches(&self, q: &str) -> bool {
@@ -99,22 +123,28 @@ pub const COMMANDS: &[Spec] = &[
     entry!("workspace-replace", "Replace in workspace", "ctrl-shift-h", Workspace, ReplaceAll, Always, ""),
     entry!("search-open", "Search in open files", "ctrl-alt-f", Workspace, Files, Always, ""),
     entry!("open", "Open file…", "ctrl-o", File, File, Always, ""),
-    entry!("folder", "Open folder…", "ctrl-shift-o", File, FolderOpen, Always, "打开目录 添加工作区 open folder"),
+    entry!("folder", "Open folder…", "ctrl-shift-o", File, FolderOpen, Always, "打开目录 添加工作区 添加文件夹 open folder add folder"),
     entry!("modules", "Offline modules", "ctrl-shift-m", Workspace, Package, Always, "插件 模块 扩展 extensions plugins"),
     #[cfg(not(feature = "full"))]
     entry!("install-ssh", "Install SSH from path", "ctrl-alt-2", Workspace, Package, Always, ""),
     #[cfg(not(feature = "full"))]
     entry!("install-trajectory", "Install trajectory from path", "ctrl-alt-1", Workspace, Package, Always, ""),
     entry!("ssh", "Connect via SSH…", "ctrl-alt-o", Workspace, Server, Always, "ssh sftp remote host server password 远程 主机 服务器 连接 密码 登录"),
-    entry!("new", "New file in focused folder", "ctrl-n", File, FilePlus, Always, ""),
+    entry!("new", "New file in focused folder", "ctrl-n", File, FilePlus, Roots, ""),
     entry!("new-folder", "New folder in focused folder", "", File, FolderPlus, Roots, ""),
     entry!("scratch", "New blank document", "ctrl-alt-n", File, SquarePen, Always, "新建文档 空白 未命名 untitled blank"),
     entry!("save", "Save", "ctrl-s", File, Save, Writable, ""),
+    entry!("save-all","Save all","ctrl-alt-s",File,SaveAll,Dirty,"全部保存 一键保存 save all"),
     entry!("save-as", "Save as…", "ctrl-shift-s", File, Save, Writable, ""),
     entry!("close", "Close tab", "ctrl-w", File, X, Document, ""),
     entry!("reopen", "Reopen closed tab", "ctrl-shift-y", File, History, Closed, ""),
     entry!("pin", "Pin or unpin tab", "ctrl-shift-i", File, Pin, Document, "置顶 固定"),
     entry!("workspaces", "Recent workspaces", "ctrl-alt-p", File, History, Always, "历史 最近项目 workspace"),
+    entry!("cut", "Cut", "ctrl-x", Edit, Scissors, Selection, "剪切"),
+    entry!("copy", "Copy", "ctrl-c", Edit, Copy, Copyable, "复制"),
+    entry!("paste", "Paste", "ctrl-v", Edit, ClipboardPaste, EditableText, "粘贴"),
+    entry!("select-all", "Select all", "ctrl-a", Edit, TextSelect, Text, "全选"),
+    entry!("document-menu", "Document actions", "shift-f10", Edit, Ellipsis, Document, "右键 上下文 context actions"),
     entry!("find", "Find in document", "ctrl-f", Edit, Search, Document, ""),
     entry!("find-next", "Find next match", "f3", Edit, ChevronDown, Document, ""),
     entry!("find-previous", "Find previous match", "shift-f3", Edit, ChevronUp, Document, ""),
@@ -129,7 +159,7 @@ pub const COMMANDS: &[Spec] = &[
     entry!("trace-compare", "Compare with previous trajectory", "ctrl-shift-k", Edit, Columns2, Trace, ""),
     entry!("events", "Search messages or #event", "ctrl-k", Edit, MessagesSquare, Trace, ""),
     entry!("split", "Split right", "ctrl-\\", View, Columns2, Document, ""),
-    entry!("unsplit", "Close split", "ctrl-shift-\\", View, PanelLeft, Split, ""),
+    entry!("unsplit", "Merge panes and keep the active pane", "ctrl-shift-\\", View, PanelLeft, Split, ""),
     entry!("back", "Go back", "alt-left", View, ArrowLeft, Document, ""),
     entry!("forward", "Go forward", "alt-right", View, ArrowRight, Document, ""),
     entry!("sidebar", "Toggle sidebar", "ctrl-b", View, PanelLeft, Always, ""),
@@ -194,5 +224,7 @@ pub const COMMANDS: &[Spec] = &[
     entry!("remote", "Remote workspaces", "", Workspace, Server, Always, "ssh sftp 远程 最近连接 历史 server"),
     entry!("source", "Source", "", View, CodeXml, Rich, ""),
     entry!("live", "Live preview", "", View, PencilLine, Rich, ""),
+    entry!("examples","Open an example","",Help,BookOpen,Always,"入门 示例 试用 模板 example sample guide tutorial"),
+    entry!("menu","Main menu","f10",Help,Menu,Always,"主菜单 menu"),
     entry!("about", "About Strelitzia", "", Help, Info, Always, "版本 鹤望兰 violet version"),
 ];

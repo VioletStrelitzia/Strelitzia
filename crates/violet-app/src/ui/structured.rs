@@ -17,7 +17,62 @@ fn prefix(text: &Rope, range: Range<usize>, limit: usize) -> String {
         .replace('\t', "⇥")
 }
 
+fn value_location(model: &Model, source: &Rope, cell: Cell) -> (String, bool) {
+    let mut group = false;
+    let location = match model {
+        Model::Timeline(_) => return (String::new(), false),
+        Model::Grid(grid) => {
+            let mut label = format!("R{}  C{}", cell.row + 1, cell.col + 1);
+            if grid.header
+                && cell.row != 0
+                && let Some(r) = grid.range(Cell {
+                    row: 0,
+                    col: cell.col,
+                })
+            {
+                label.push_str("   ");
+                label.push_str(&prefix(source, r, 42));
+            }
+            label
+        }
+        Model::Outline(tree) => {
+            let mut at = Some(cell.row);
+            let mut parts = Vec::new();
+            group = tree.entries[cell.row].children != 0;
+            while let Some(i) = at {
+                if parts.len() == 5 {
+                    parts.push("…".into());
+                    break;
+                }
+                let e = &tree.entries[i];
+                let label = if let Some(r) = e.key() {
+                    prefix(source, r, 36)
+                } else if e.parent().is_none()
+                    && e.next as usize == tree.entries.len()
+                    && e.ordinal() == 0
+                {
+                    "$".into()
+                } else {
+                    format!("[{}]", e.ordinal())
+                };
+                parts.push(label);
+                at = e.parent();
+            }
+            parts.reverse();
+            parts.join("  ›  ")
+        }
+    };
+    (location, group)
+}
+
 impl Violet {
+    pub(super) fn data_hint(&self, label: &str, key: &str, ctrl: bool) -> String {
+        if key == "c" {
+            return self.hint("copy", label);
+        }
+        let binding = if ctrl { "Ctrl+Enter" } else { "Enter" };
+        format!("{}  ·  {binding}", self.tr(label))
+    }
     /// Keep the current location and the truncated cell's contents available
     /// even when its key or column heading has scrolled off screen.
     pub(super) fn data_bar(&self, i: usize, cx: &Context<Self>) -> Div {
@@ -40,50 +95,7 @@ impl Violet {
         };
         let source = &s.source;
         let cell = s.model.locate(pane.sel.last().unwrap().range().start);
-        let mut group = false;
-        let location = match &s.model {
-            Model::Timeline(_) => return bar,
-            Model::Grid(grid) => {
-                let mut label = format!("R{}  C{}", cell.row + 1, cell.col + 1);
-                if grid.header
-                    && cell.row != 0
-                    && let Some(r) = grid.range(Cell {
-                        row: 0,
-                        col: cell.col,
-                    })
-                {
-                    label.push_str("   ");
-                    label.push_str(&prefix(source, r, 42));
-                }
-                label
-            }
-            Model::Outline(tree) => {
-                let mut at = Some(cell.row);
-                let mut parts = Vec::new();
-                group = tree.entries[cell.row].children != 0;
-                while let Some(i) = at {
-                    if parts.len() == 5 {
-                        parts.push("…".into());
-                        break;
-                    }
-                    let e = &tree.entries[i];
-                    let label = if let Some(r) = e.key() {
-                        prefix(source, r, 36)
-                    } else if e.parent().is_none()
-                        && e.next as usize == tree.entries.len()
-                        && e.ordinal() == 0
-                    {
-                        "$".into()
-                    } else {
-                        format!("[{}]", e.ordinal())
-                    };
-                    parts.push(label);
-                    at = e.parent();
-                }
-                parts.reverse();
-                parts.join("  ›  ")
-            }
-        };
+        let (location, group) = value_location(&s.model, source, cell);
         let position = self.match_number(i);
         let value = if let Some(hit) = pane.highlight.as_ref().filter(|_| d.model().is_some()) {
             let csv = matches!(s.model, Model::Grid(_));
@@ -124,14 +136,6 @@ impl Violet {
                     .truncate()
                     .child(value),
             );
-        if let Some((k, n)) = position {
-            bar = bar.child(
-                div()
-                    .flex_shrink_0()
-                    .text_color(rgb(t.link))
-                    .child(format!("{} / {n}", k + 1)),
-            );
-        }
         if d.model().is_none() {
             return bar.child(self.tr("Updating…"));
         }
@@ -157,17 +161,7 @@ impl Violet {
                 continue;
             }
             let title = self.tr(label).to_owned();
-            let hint = format!(
-                "{}  ·  {}",
-                title,
-                if key == "c" {
-                    "Ctrl+C"
-                } else if ctrl {
-                    "Ctrl+Enter"
-                } else {
-                    "Enter"
-                }
-            );
+            let hint = self.data_hint(label, key, ctrl);
             bar = bar.child(
                 row()
                     .id((label, i))
@@ -326,37 +320,144 @@ impl Violet {
                 )
             })
     }
-
-    pub(super) fn value_footer(&self, cx: &Context<Self>) -> Div {
-        let table = self
+}
+impl Violet {
+    pub(super) fn value_panel(
+        &self,
+        p: &Palette,
+        edit: data::Edit,
+        width: f32,
+        cx: &Context<Self>,
+    ) -> Div {
+        let t = self.theme;
+        let doc = self
             .panes
             .get(self.active)
-            .and_then(|p| self.docs.get(&p.path))
-            .and_then(FileDoc::template)
-            .is_some_and(Template::is_table);
-        let t = self.theme;
-        row()
-            .px_2()
-            .py_1()
-            .gap_2()
-            .text_size(px(12.))
-            .text_color(rgb(t.muted))
-            .child(space().truncate().child(self.tr(if table {
-                "Enter to apply · Esc to cancel"
-            } else {
-                "Keep quotes around strings · Enter to apply"
-            })))
+            .and_then(|a| self.docs.get(&a.path))
+            .filter(|d| edit.current(d));
+        let snapshot = doc
+            .filter(|d| d.model().is_some())
+            .and_then(|d| d.doc.snapshot());
+        let table = snapshot.is_some_and(|s| matches!(&s.model, Model::Grid(_)));
+        let location = snapshot.map_or_else(String::new, |s| {
+            value_location(&s.model, &s.source, edit.cell).0
+        });
+        let label = if table { "Edit cell" } else { "Edit value" };
+        let (tip, error) = if doc.is_none() {
+            ("Document changed", true)
+        } else if !p.note.is_empty() {
+            (p.note.as_str(), true)
+        } else if table {
+            ("Enter to apply", false)
+        } else {
+            ("Keep quotes around strings · Enter to apply", false)
+        };
+        let cancel = |v: &mut Violet,
+                      _: &gpui::ClickEvent,
+                      _: &mut Window,
+                      cx: &mut Context<Self>| v.cancel_value(cx);
+        let panel = div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .p_4()
+            .w(px((width - 32.).clamp(268., 586.)))
+            .rounded(px(8.))
+            .shadow_lg()
+            .border_1()
+            .border_color(rgb(t.line))
+            .bg(rgb(t.paper))
             .child(
                 row()
-                    .id("value-apply")
-                    .rounded(px(4.))
-                    .bg(rgb(t.active))
-                    .px_3()
-                    .py_1()
-                    .cursor_pointer()
-                    .text_color(rgb(t.link))
-                    .child(self.tr("Apply"))
-                    .on_click(cx.listener(|v, _, w, cx| v.choose(false, w, cx))),
+                    .gap_2()
+                    .child(
+                        icon(
+                            if table {
+                                Icon::Table2
+                            } else {
+                                Icon::PencilLine
+                            },
+                            16.,
+                        )
+                        .text_color(rgb(t.link)),
+                    )
+                    .child(
+                        div()
+                            .flex_shrink_0()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(self.tr(label)),
+                    )
+                    .child(
+                        space()
+                            .truncate()
+                            .text_size(px(13.))
+                            .text_color(rgb(t.muted))
+                            .child(location),
+                    )
+                    .child(
+                        action("cancel-value", Icon::X, self.tr("Cancel"), t, false)
+                            .on_click(cx.listener(cancel)),
+                    ),
             )
+            .child(
+                div()
+                    .px_2()
+                    .py_1()
+                    .bg(rgb(t.panel))
+                    .rounded(px(5.))
+                    .border_1()
+                    .border_color(rgb(if error { t.error } else { t.focus }))
+                    .child(
+                        div()
+                            .h(px(30.))
+                            .w_full()
+                            .child(self.palette_field(p, 0, cx)),
+                    ),
+            )
+            .child(
+                row()
+                    .gap_2()
+                    .text_size(px(12.))
+                    .child(
+                        space()
+                            .text_color(rgb(if error { t.error } else { t.faint }))
+                            .child(self.tr(tip).to_owned()),
+                    )
+                    .child(
+                        row()
+                            .id("value-cancel")
+                            .px_3()
+                            .h(px(30.))
+                            .cursor_pointer()
+                            .rounded(px(5.))
+                            .bg(rgb(t.raised))
+                            .hover(move |s| s.bg(rgb(t.hover)))
+                            .child(self.tr("Cancel"))
+                            .on_click(cx.listener(cancel)),
+                    )
+                    .child(
+                        row()
+                            .id("value-apply")
+                            .px_3()
+                            .h(px(30.))
+                            .cursor_pointer()
+                            .rounded(px(5.))
+                            .text_color(rgb(t.paper))
+                            .bg(rgb(t.link))
+                            .hover(move |s| s.bg(rgb(t.text)))
+                            .child(self.tr("Apply"))
+                            .on_click(cx.listener(|v, _, w, cx| v.choose(false, w, cx))),
+                    ),
+            )
+            .on_mouse_down_out(cx.listener(|v, _, _, cx| v.cancel_value(cx)));
+        self.input_surface(div(), cx)
+            .on_drop(cx.listener(Self::drop_paths))
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(rgba(0x08080555))
+            .child(panel)
     }
 }
