@@ -1,4 +1,6 @@
-<p align="center"><a name="zh-cn"></a><img src="docs/brand/cover.png" width="100%" alt="Strelitzia · 向下扎根，向上生长，飞往群星。"></p>
+<a name="zh-cn"></a>
+
+<p align="center"><img src="docs/brand/cover.png" width="100%" alt="Strelitzia · 向下扎根，向上生长，飞往群星。"></p>
 
 **简体中文** · [English](#english) · [下载 0.2.4](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.4) · [使用手册](MANUAL.zh-CN.md) · [版本记录](CHANGELOG.md) · [MITNC-1.1](LICENSE)
 
