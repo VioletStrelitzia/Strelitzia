@@ -10,6 +10,7 @@ pub(super) struct Index {
     template: Template,
     schema: Option<Arc<Schema>>,
     cancel: Cancel,
+    pub stream: Option<(Instant, violet_document::data::trajectory::Progressive)>,
 }
 
 /// Held by the load event until the document takes over. Discarding a stale
@@ -63,6 +64,7 @@ impl Index {
             template,
             schema,
             cancel: Cancel::default(),
+            stream: None,
         })
     }
 
@@ -82,14 +84,23 @@ impl Index {
         }
         let now = Instant::now();
         let doc = if let Some(schema) = self.schema {
-            Document::for_trajectory(
-                self.template.format,
-                &self.text,
-                &schema,
-                None,
-                false,
-                cancelled,
-            )
+            if let Some((started, stream)) = self.stream.filter(|(_, s)| s.matches(&schema)) {
+                let doc = stream.finish(&self.text, cancelled);
+                tracing::info!(
+                    overlap_us = started.elapsed().as_micros(),
+                    "streaming index complete"
+                );
+                doc
+            } else {
+                Document::for_trajectory(
+                    self.template.format,
+                    &self.text,
+                    &schema,
+                    None,
+                    false,
+                    cancelled,
+                )
+            }
         } else {
             Document::for_template(self.template, &self.text, None, true, cancelled)
         };

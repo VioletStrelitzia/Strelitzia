@@ -2,14 +2,49 @@
 set -eu
 cd "$(dirname "$0")/.."
 mode=${1:-}
+release_dir=${CARGO_TARGET_DIR:-target}/release
+binary=$release_dir/violet
 case "$mode" in
-  packed|profiled) export VIOLET_TUNED_GPUI=${VIOLET_TUNED_GPUI:-1} ;;
+  packed|profiled)
+    export VIOLET_RELEASE=1 VIOLET_TUNED_GPUI=${VIOLET_TUNED_GPUI:-1}
+    export CARGO_PROFILE_RELEASE_OPT_LEVEL=${CARGO_PROFILE_RELEASE_OPT_LEVEL:-s}
+    export CARGO_PROFILE_RELEASE_LTO=${CARGO_PROFILE_RELEASE_LTO:-thin}
+    ;;
 esac
-sh tools/cargo-local test --release --workspace --locked --offline -q
+edition=${VIOLET_EDITION:-full}
+case "$edition" in
+    full) features= ;;
+    lite)
+        sh tools/cargo-local build --release --locked --offline -p violet-trajectory-module -p violet-ssh-module
+        VIOLET_MODULES=$(python3 -B tools/modules.py "$release_dir")
+        export VIOLET_MODULES
+        features=--no-default-features ;;
+    *) echo 'VIOLET_EDITION must be full or lite' >&2; exit 2 ;;
+esac
+# XIM used to enable fresh compile-time randomness in two Linux codegen
+# units. Use the library's runtime entropy so a clean build can reuse the
+# recorded symbol order. Check the resolved graph, including the Lite host.
+if [ "${VIOLET_TUNED_GPUI:-0}" = 1 ]; then
+  graph=$(sh tools/cargo-local tree -p violet-app $features --locked --offline \
+    --edges normal,features --prefix none --depth 1 --invert ahash)
+  if ! printf '%s\n' "$graph" | grep -Fxq 'ahash feature "runtime-rng"' ||
+     printf '%s\n' "$graph" | grep -Fq 'ahash feature "compile-time-rng"'; then
+    echo 'Expected runtime initialization in the Linux desktop dependency graph' >&2
+    exit 1
+  fi
+fi
+# Training may link the same code three times. A publish always tests the
+# workspace, including native backends, even after a local link-only run.
+if [ "${VIOLET_LINK_ONLY:-0}" != 1 ] || [ "${VIOLET_PUBLISH:-1}" = 1 ]; then
+    sh tools/cargo-local test --release --workspace --locked --offline -q
+fi
 case "$mode" in
   packed|profiled)
     profile=${2:-}
     set -- -C link-arg=-Wl,-z,pack-relative-relocs
+    if [ "${VIOLET_ICF:-1}" = 1 ]; then
+      set -- "$@" -C link-arg=-Wl,--icf=safe
+    fi
     if [ "$(uname -sm)" = "Linux x86_64" ]; then
         object=$(node tools/startup-pages.mjs --object "$profile")
         set -- "$@" --cfg violet_startup_plan -C "link-arg=$object"
@@ -19,45 +54,51 @@ case "$mode" in
         # LLD warns for discarded copies of generic functions. Check the final image instead.
         set -- "$@" -C "link-arg=-Wl,--no-warn-symbol-ordering,--symbol-ordering-file=$profile/startup.order"
     fi
-    sh tools/cargo-local rustc -p violet-app --bin violet --release --locked --offline -- "$@"
+    sh tools/cargo-local rustc -p violet-app --bin violet $features --release --locked --offline -- "$@"
     if [ "$mode" = profiled ]; then
-        node tools/startup-order.mjs target/release/violet "$profile" --check
+        node tools/startup-order.mjs "$binary" "$profile" --check
     fi ;;
-  *) sh tools/cargo-local build --release --locked --offline --message-format=short ;;
+  *) sh tools/cargo-local build -p violet-app $features --release --locked --offline --message-format=short ;;
 esac
 case "$mode" in
   packed|profiled)
     # Cargo may hard-link the root executable to a cached artifact. Keep
     # that artifact unmodified so switching profiles can restore its symbols.
-    if readelf -S --wide target/release/violet | grep -q '\.symtab'; then
-      stage=$(mktemp -d target/release/.violet-package-XXXXXX)
-      objcopy --only-keep-debug target/release/violet "$stage/violet.debug"
-      strip --strip-all -o "$stage/violet" target/release/violet
+    if readelf -S --wide "$binary" | grep -q '\.symtab'; then
+      stage=$(mktemp -d "$release_dir/.violet-package-XXXXXX")
+      objcopy --only-keep-debug "$binary" "$stage/violet.debug"
+      strip --strip-all -o "$stage/violet" "$binary"
       objcopy --add-gnu-debuglink="$stage/violet.debug" "$stage/violet"
-      mv -f "$stage/violet.debug" target/release/violet.debug
-      mv -f "$stage/violet" target/release/violet
+      mv -f "$stage/violet.debug" "$binary.debug"
+      mv -f "$stage/violet" "$binary"
       rmdir "$stage"
-    elif readelf -S --wide target/release/violet | grep -q '\.gnu_debuglink' &&
-         [ -s target/release/violet.debug ] &&
-         nm --defined-only target/release/violet.debug | grep -q 'violet_workspace'; then
+    elif readelf -S --wide "$binary" | grep -q '\.gnu_debuglink' &&
+         [ -s "$binary.debug" ] &&
+         nm --defined-only "$binary.debug" | grep -q 'violet_workspace'; then
       :
     else
       echo 'Packed Violet ELF has neither a symbol table nor its debug sidecar' >&2
       exit 1
     fi
-    node tools/startup-order.mjs target/release/violet --symbols ;;
+    node tools/startup-order.mjs "$binary" --symbols
+    if [ -n "${VIOLET_EXPECT_TEXT:-}" ]; then
+        python3 -B tools/train-linux.py --check-text "$binary"
+    fi ;;
 esac
-./target/release/violet --version
-./target/release/violet --font-license | cmp - assets/fonts/OFL.txt
+"$binary" --version
+"$binary" --font-license | cmp - assets/fonts/OFL.txt
 node -e '
     const fs = require("node:fs");
-    const image = fs.readFileSync("target/release/violet");
+    const image = fs.readFileSync(process.argv[1]);
+    if (["packed","profiled"].includes(process.argv[2]) &&
+        (image.includes(process.cwd()+"/") || (process.env.HOME && image.includes(process.env.HOME+"/"))))
+        throw Error("A private build path is present in the executable");
     for(const font of ["VioletSansSC-Regular.otf","VioletUISC-Regular.otf"]) {
         const face = fs.readFileSync("assets/fonts/"+font);
         const offset = image.indexOf(face);
         if (offset < 0 || image.indexOf(face, offset + 1) >= 0) throw Error("Expected exactly one copy of "+font);
     }
-'
+' "$binary" "$mode"
 
 # Publish only a checked image. During training the installed program may
 # still be running, so never modify it via an in-place objcopy or strip.
@@ -68,7 +109,7 @@ case "$mode" in
       stage=$(mktemp -d dist/.violet-package-XXXXXX)
       next=$stage/violet
       trap 'rm -f -- "$stage/image" "$next"; rmdir "$stage"' EXIT
-      objcopy --remove-section=.gnu_debuglink target/release/violet "$stage/image"
+      objcopy --remove-section=.gnu_debuglink "$binary" "$stage/image"
       # On Linux a large write can group unrelated executable and font
       # pages in the page cache. Page-sized writes keep first use sparse.
       # Only the publisher pays for the copy. The runtime image is identical.
@@ -77,6 +118,15 @@ case "$mode" in
       chmod 755 "$next"
       "$next" --version
       "$next" --font-license | cmp - assets/fonts/OFL.txt
-      mv -f "$next" dist/violet
+      if [ "$edition" = lite ]; then
+        mkdir -p dist/modules
+        for item in trajectory ssh; do
+          cp "$VIOLET_MODULES/$item.vmod" "$stage/image"
+          mv -f "$stage/image" "dist/modules/$item.vmod"
+        done
+        mv -f "$next" dist/violet-lite
+      else
+        mv -f "$next" dist/violet
+      fi
     fi ;;
 esac

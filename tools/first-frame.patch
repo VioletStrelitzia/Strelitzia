@@ -1,0 +1,122 @@
+--- a/gpui_platform_linux/src/linux/wayland.rs
++++ b/gpui_platform_linux/src/linux/wayland.rs
+@@ -2,6 +2,7 @@
+ mod clipboard;
+ mod cursor;
+ mod display;
++mod first_delivery;
+ mod popup;
+ mod serial;
+ mod window;
+--- a/gpui_platform_linux/src/linux/wayland/client.rs
++++ b/gpui_platform_linux/src/linux/wayland/client.rs
+@@ -61,6 +61,7 @@
+     zwp_text_input_manager_v3, zwp_text_input_v3,
+ };
+ use wayland_protocols::wp::viewporter::client::{wp_viewport, wp_viewporter};
++use wayland_protocols::wp::presentation_time::client::{wp_presentation, wp_presentation_feedback};
+ use wayland_protocols::xdg::activation::v1::client::{xdg_activation_token_v1, xdg_activation_v1};
+ use wayland_protocols::xdg::decoration::zv1::client::{
+     zxdg_decoration_manager_v1, zxdg_toplevel_decoration_v1,
+@@ -244,6 +245,7 @@
+     pub qh: QueueHandle<WaylandClientStatePtr>,
+     pub activation: Option<xdg_activation_v1::XdgActivationV1>,
+     pub compositor: wl_compositor::WlCompositor,
++    pub(crate) first_present: Option<(wp_presentation::WpPresentation, std::sync::Arc<super::first_delivery::Tracker<ObjectId>>)>,
+     pub cursor_shape_manager: Option<wp_cursor_shape_manager_v1::WpCursorShapeManagerV1>,
+     pub data_device_manager: Option<wl_data_device_manager::WlDataDeviceManager>,
+     pub primary_selection_manager:
+@@ -278,6 +280,12 @@
+         let dialog_v = XdgWmDialogV1::interface().version;
+         Ok(Globals {
+             activation: globals.bind(&qh, 1..=1, ()).ok(),
++            first_present: if std::env::var_os("VIOLET_PRESENT").is_some() {
++                globals.bind(&qh, 1..=1, ()).ok()
++                    .map(|probe| (probe, std::sync::Arc::new(super::first_delivery::Tracker::new())))
++            } else {
++                None
++            },
+             compositor: globals
+                 .bind(
+                     &qh,
+@@ -1683,6 +1691,38 @@
+ delegate_noop!(WaylandClientStatePtr: ignore xdg_activation_v1::XdgActivationV1);
+ delegate_noop!(WaylandClientStatePtr: ignore xdg_system_bell_v1::XdgSystemBellV1);
+ delegate_noop!(WaylandClientStatePtr: ignore wl_compositor::WlCompositor);
++
++impl Dispatch<wp_presentation::WpPresentation, ()> for WaylandClientStatePtr {
++    fn event(
++        _: &mut Self, _: &wp_presentation::WpPresentation,
++        event: wp_presentation::Event, _: &(), _: &Connection, _: &QueueHandle<Self>,
++    ) {
++        if let wp_presentation::Event::ClockId { clk_id } = event {
++            eprintln!("violet-present clock={clk_id}");
++        }
++    }
++}
++
++type PresentationTicket = (u8, std::sync::Arc<super::first_delivery::Tracker<ObjectId>>);
++
++impl Dispatch<wp_presentation_feedback::WpPresentationFeedback, PresentationTicket> for WaylandClientStatePtr {
++    fn event(
++        _: &mut Self, _: &wp_presentation_feedback::WpPresentationFeedback,
++        event: wp_presentation_feedback::Event, ticket: &PresentationTicket, _: &Connection, _: &QueueHandle<Self>,
++    ) {
++        match event {
++            wp_presentation_feedback::Event::Presented {
++                tv_sec_hi, tv_sec_lo, tv_nsec, refresh, ..
++            } => {
++                let seconds = ((tv_sec_hi as u64) << 32) | tv_sec_lo as u64;
++                ticket.1.presented();
++                eprintln!("violet-present timestamp={seconds}{tv_nsec:09} refresh={refresh} frame={}", ticket.0);
++            }
++            wp_presentation_feedback::Event::Discarded => eprintln!("violet-present discarded frame={}", ticket.0),
++            _ => {}
++        }
++    }
++}
+ delegate_noop!(WaylandClientStatePtr: ignore wp_cursor_shape_device_v1::WpCursorShapeDeviceV1);
+ delegate_noop!(WaylandClientStatePtr: ignore wp_cursor_shape_manager_v1::WpCursorShapeManagerV1);
+ delegate_noop!(WaylandClientStatePtr: ignore wl_data_device_manager::WlDataDeviceManager);
+--- a/gpui_platform_linux/src/linux/wayland/window.rs
++++ b/gpui_platform_linux/src/linux/wayland/window.rs
+@@ -2102,6 +2102,11 @@
+             let callback = state.surface.frame(&state.globals.qh, state.surface.id());
+             state.pending_frame_callback = Some(callback);
+         }
++        if let Some((probe, tracker)) = &state.globals.first_present
++            && let Some(ticket) = tracker.submit(|| state.surface.id())
++        {
++            probe.feedback(&state.surface, &state.globals.qh, (ticket, tracker.clone()));
++        }
+         if renderer.draw(scene) {
+             state.presentation = PresentationState::Presented;
+             self.0.frame_loop.set(FrameLoop::AwaitingCallback);
+--- a/gpui_renderer_wgpu/src/wgpu_renderer.rs
++++ b/gpui_renderer_wgpu/src/wgpu_renderer.rs
+@@ -1230,6 +1230,12 @@
+         }
+ 
+         core.resources.queue.present(frame);
++        static PRESENT: std::sync::Once = std::sync::Once::new();
++        PRESENT.call_once(|| {
++            if std::env::var_os("VIOLET_PRESENT").is_some() {
++                eprintln!("violet-present swapchain");
++            }
++        });
+         #[cfg(not(target_family = "wasm"))]
+         if core.atlas.take_dropped_textures() {
+             core.atlas.schedule_reclaim_poll();
+@@ -1634,6 +1640,12 @@
+         self.resources()
+             .queue
+             .submit(std::iter::once(encoder.finish()));
++        static SUBMIT: std::sync::Once = std::sync::Once::new();
++        SUBMIT.call_once(|| {
++            if std::env::var_os("VIOLET_PRESENT").is_some() {
++                eprintln!("violet-present submit");
++            }
++        });
+         Ok(())
+     }
+ 

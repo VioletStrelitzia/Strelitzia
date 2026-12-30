@@ -33,12 +33,24 @@ def keys(text, period_ms):
             try:
                 x.XFlush(display)
                 time.sleep(period_ms / 1000)
+                staged = os.environ.get('VIOLET_TAB_STAGES') == '1'
+                hold = int(os.environ.get('VIOLET_TAB_HOLD_MS', '0')) if staged else 0
+                if not 0 <= hold <= 100:
+                    raise ValueError('Expected a diagnostic hold of 0..100 ms')
+                if staged:
+                    wall = time.time_ns()
                 start = time.monotonic_ns()
                 for down in (1, 0):
                     if not test.XTestFakeKeyEvent(display, tab, down, 0):
                         raise RuntimeError('Tab key rejected')
+                    if down and hold:
+                        x.XFlush(display)
+                        time.sleep(hold / 1000)
                 x.XFlush(display)
-                print(start, flush=True)
+                if staged:
+                    print(start, wall, flush=True)
+                else:
+                    print(start, flush=True)
             finally:
                 test.XTestFakeKeyEvent(display, control, 0, 0)
                 x.XFlush(display)
@@ -47,14 +59,20 @@ def keys(text, period_ms):
                    for ch in set(text)}
         if not all(mapping.values()):
             raise RuntimeError('Key not mapped')
+        stages = os.environ.get('VIOLET_INPUT_STAGES') == '1'
         for ch in text:
             code = mapping[ch]
+            if stages:
+                wall = time.time_ns()
             start = time.monotonic_ns()
             for down in (1, 0):
                 if not test.XTestFakeKeyEvent(display, code, down, 0):
                     raise RuntimeError('Input rejected')
             x.XFlush(display)
-            print(start, flush=True)
+            if stages:
+                print(start, wall, flush=True)
+            else:
+                print(start, flush=True)
             time.sleep(period_ms / 1000)
     finally:
         x.XCloseDisplay(display)

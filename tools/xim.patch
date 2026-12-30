@@ -1,0 +1,11 @@
+--- a/zed-xim/Cargo.toml
++++ b/zed-xim/Cargo.toml
+@@ -102,7 +102,7 @@
+ 
+ [dependencies.ahash]
+ version = "0.8"
+-features = ["compile-time-rng"]
++features = ["runtime-rng"]
+ default-features = false
+ 
+ [dependencies.hashbrown]

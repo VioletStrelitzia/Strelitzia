@@ -1,12 +1,18 @@
 //! File operations and cancellable workspace queries.
+pub mod definition;
 mod files;
 mod git;
 mod platform;
+pub mod review;
 mod service;
 mod sftp;
+#[cfg(feature = "module-export")]
+pub use sftp::module_api;
 mod storage;
 mod tail;
+pub mod utility;
 use anyhow::{Result, ensure};
+// The native transport only needs the ABI when built as the SSH module.
 pub use files::*;
 pub use git::*;
 use grep_searcher::{BinaryDetection, SearcherBuilder, sinks::Lossy};
@@ -30,6 +36,8 @@ use std::{
 };
 pub use storage::*;
 pub use tail::Tail;
+#[cfg(all(feature = "ssh", not(feature = "module-export")))]
+use violet_modules as _;
 
 #[derive(Default, Clone)]
 pub struct Cancel(Arc<AtomicBool>);
@@ -42,7 +50,7 @@ impl Cancel {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
     pub name: OsString,
     pub dir: bool,
@@ -124,7 +132,14 @@ pub fn quick_hits<'a>(
                 .find_map(|r| path.strip_prefix(r).ok())
                 .map_or_else(|| display_path(path), |p| p.to_string_lossy().into_owned());
             Some(Hit {
-                score: score(&label)?,
+                score: if path
+                    .file_name()
+                    .is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case(needle))
+                {
+                    u32::MAX
+                } else {
+                    score(&label)?
+                },
                 path: path.clone(),
                 label,
                 line: if needle == query { 0 } else { line },

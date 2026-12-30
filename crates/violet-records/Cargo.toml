@@ -1,0 +1,16 @@
+[package]
+name = "violet-records"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[features]
+default = ["trajectory"]
+trajectory = []
+module-export = ["trajectory"]
+
+[dependencies]
+violet-modules.workspace = true
+violet-core.workspace = true
+serde.workspace = true
+serde_json = "1"

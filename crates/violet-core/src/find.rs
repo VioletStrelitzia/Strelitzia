@@ -109,6 +109,35 @@ impl Query {
         })
     }
 
+    /// Search within a single very large source field without materializing it.
+    pub fn contains_in(
+        &mut self,
+        text: &Rope,
+        range: Range<usize>,
+        cancelled: impl Fn() -> bool,
+    ) -> bool {
+        if text.get_byte_slice(range.clone()).is_none() {
+            return false;
+        }
+        let mut next = range.start;
+        while next < range.end && !cancelled() {
+            let base = boundary(text, next.saturating_sub(1)).max(range.start);
+            let limit = boundary(text, next + BLOCK).min(range.end);
+            let end = boundary(text, limit + self.lookahead).min(range.end);
+            self.buffer.clear();
+            self.buffer.extend(text.byte_slice(base..end).chunks());
+            if self
+                .matcher
+                .find_at(&self.buffer, next - base)
+                .is_some_and(|hit| base + hit.start() < limit)
+            {
+                return true;
+            }
+            next = limit;
+        }
+        false
+    }
+
     // Keep one extra hit to distinguish exactly LIMIT results from a truncated list.
     pub fn matches(&mut self, text: &Rope, cancelled: impl Fn() -> bool) -> Vec<Range<usize>> {
         let buffer = &mut self.buffer;

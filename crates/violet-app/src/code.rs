@@ -126,7 +126,7 @@ impl Violet {
                 if let Some(n) = best {
                     self.switch(self.pane().path.clone(), Some(n), false, true)
                 } else {
-                    self.message = "No matching declaration in this file".into()
+                    self.symbols_query(true, cx)
                 }
             }
             "syntax" if parsed => {
@@ -140,7 +140,7 @@ impl Violet {
                 }
             }
             "bracket" if self.pane().mode == Mode::Source => {
-                if let Some([a, b]) = violet_core::bracket_pair(text, at) {
+                if let Some([a, b]) = file.doc.matching_brackets(text, at) {
                     let pos = if at == a || (at != b && at == a + 1) {
                         b
                     } else {

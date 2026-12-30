@@ -1,5 +1,5 @@
 //! Reuse GPUI's layout, paint and hit-test records around the editor.
-//! Normal workspace notifications still invalidate all four views.
+//! The title can stay cached while changing documents in one workspace.
 use super::*;
 use gpui::{Entity, StyleRefinement, WeakEntity};
 
@@ -43,9 +43,21 @@ impl Chrome {
                 slot,
             })
         });
-        cx.observe_self(|v, cx| {
+        let mut title: Option<(Option<PathBuf>, Theme, bool)> = None;
+        cx.observe_self(move |v, cx| {
             if let Some(cache) = v.chrome.as_ref() {
-                for part in &cache.panels {
+                // The title bar displays the first root, language and theme.
+                // Switching documents does not invalidate its controls.
+                let changed = match &title {
+                    Some((root, theme, cn)) => {
+                        v.roots.first() != root.as_ref() || v.theme != *theme || v.chinese() != *cn
+                    }
+                    None => true,
+                };
+                if changed {
+                    title = Some((v.roots.first().cloned(), v.theme, v.chinese()));
+                }
+                for part in &cache.panels[usize::from(!changed)..] {
                     gpui::App::notify(cx, part.entity_id());
                 }
             }
@@ -61,6 +73,11 @@ impl Chrome {
     }
     pub(super) fn scrolled(&self, cx: &mut Context<Violet>) {
         self.scroll.update(cx, |_, cx| cx.notify());
+    }
+
+    /// Directory membership affects the file list, not the status or tabs.
+    pub(crate) fn folder_changed(&self, cx: &mut Context<Violet>) {
+        gpui::App::notify(cx, self.panels[Slot::Side as usize].entity_id());
     }
 
     pub(crate) fn editor_changed(&self, outline: bool, cx: &mut Context<Violet>) {

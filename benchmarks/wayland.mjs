@@ -7,15 +7,22 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { memory } from './residency.mjs';
+import {clockOffset,feedback} from './presentation.mjs';
 import { createHash } from 'node:crypto';
 const project=fileURLToPath(new URL('../',import.meta.url));
+if (!process.env.XAUTHORITY?.includes('xvfb-run')) throw Error('Run with tools/wayland');
 const root=fs.mkdtempSync(path.join(project,'target/bench-'));
-const env={...process.env,XDG_RUNTIME_DIR:root,XDG_STATE_HOME:root,XDG_CONFIG_HOME:root,WAYLAND_DISPLAY:'violet-test',VIOLET_TRACE:'1',VK_DRIVER_FILES:process.env.VK_DRIVER_FILES||'/usr/share/vulkan/icd.d/intel_icd.json'};
+// Unix-domain socket names are limited to 107 bytes on Linux. Keep the
+// results in the checkout, including for long paths and non-ASCII names.
+const runtime=Buffer.byteLength(path.join(root,'violet-test'))<108
+    ? root : fs.mkdtempSync('/tmp/violet-wayland-');
+const env={...process.env,XDG_RUNTIME_DIR:runtime,XDG_STATE_HOME:root,XDG_CONFIG_HOME:root,WAYLAND_DISPLAY:'violet-test',VIOLET_TRACE:'1',VK_DRIVER_FILES:process.env.VK_DRIVER_FILES||'/usr/share/vulkan/icd.d/intel_icd.json'};
 delete env.DISPLAY;
 const empty=path.join(root,'Empty');fs.mkdirSync(empty);
-const large=path.join(root,'TenMiB.txt');fs.writeFileSync(large,('0123456789abcde\n').repeat(655360));
+const large=path.join(root,'TenMiB.txt');
+const largeText=()=>('0123456789abcde\n').repeat(655360);
+let createdLarge=false;
 const example=path.join(project,'docs/example/Gradient descent.md');
-if (!process.env.XAUTHORITY?.includes('xvfb-run')) throw Error('Run with tools/wayland');
 const weston=spawn('weston',['--backend=x11','--renderer='+ (process.env.VIOLET_GL?'gl':'pixman'),'--idle-time=0','--socket=violet-test','--no-config','--width=1440','--height=960','--log='+path.join(root,'weston.log')],{env:{...env,DISPLAY:process.env.DISPLAY},stdio:'ignore'});
 async function stop(proc){if(proc.exitCode===null&&proc.signalCode===null){const end=once(proc,'exit');proc.kill();await end;}}
 const measurements=[];
@@ -33,7 +40,7 @@ if(process.env.VIOLET_COMPARE) candidates.push(['baseline',path.resolve(process.
 // Changing the link layout in a second build would also change page faults.
 const toggle=process.env.VIOLET_STARTUP_AB;
 if(toggle) {
-    assert(['VIOLET_READAHEAD','VIOLET_PIPELINE_PREPARE','VIOLET_WORD_CACHE'].includes(toggle));
+    assert(['VIOLET_READAHEAD','VIOLET_PIPELINE_PREPARE','VIOLET_WORD_CACHE','VIOLET_LAZY_CJK','VIOLET_WSI_DIRECT'].includes(toggle));
     assert(!profiling && candidates.length===1 && rounds>1 && !(toggle in env));
     assert(!['VIOLET_TRACE_VIEW','VIOLET_DATA_VIEW','VIOLET_MD_TABS','VIOLET_CONTINUOUS','VIOLET_VIEWPORT']
         .some(k=>process.env[k]),'Only supported for startup comparisons');
@@ -87,15 +94,30 @@ async function watchPixels(task) {
 }
 
 async function sample([build,binary], task, round, collectPages) {
+    if(task===large&&!createdLarge){
+        // No document allocation in empty-window, scroll or typing runs.
+        fs.writeFileSync(large,largeText(),{flag:'wx'});
+        createdLarge=true;
+    }
     const state={build,round,task:path.basename(task)};
     const freshHome=process.env.VIOLET_FRESH_CACHE_HOME==='1';
     const fresh=freshHome||process.env.VIOLET_FRESH_FONTS==='1';
-    const childEnv=fresh||toggle?{...env}:env;
+    const protocol=process.env.VIOLET_FRAME_EVENTS==='1';
+    const childEnv=fresh||toggle||protocol?{...env}:env;
+    if(protocol){
+        childEnv.WAYLAND_DEBUG='client';
+        state.events=[];
+    }
     if(fresh) childEnv.VIOLET_FONT_CACHE=path.join(root,'font-catalog-'+measurements.length);
     if(toggle) {
         state.toggle=toggle;
         state.enabled=build==='current';
-        if(!state.enabled) childEnv[toggle]='0';
+        if(toggle==='VIOLET_PIPELINE_PREPARE'&&process.env.VIOLET_PIPELINE_TEST){
+            const jobs=process.env.VIOLET_PIPELINE_TEST;
+            assert(['2','3'].includes(jobs));
+            state.jobs=state.enabled?Number(jobs):1;
+            childEnv[toggle]=String(state.jobs);
+        }else if(!state.enabled) childEnv[toggle]='0';
     }
     if(fresh)assert(!fs.existsSync(childEnv.VIOLET_FONT_CACHE));
     if(freshHome) {
@@ -111,7 +133,9 @@ async function sample([build,binary], task, round, collectPages) {
         state.executable_pages_before=0;
     }
     const pixels=process.env.VIOLET_VISIBLE==='1'?await watchPixels(task):null;
-    const startNs=pixels?process.hrtime.bigint():null;
+    const trackPresent=!!process.env.VIOLET_PRESENT;
+    const rawOffset=trackPresent?clockOffset():0n;
+    const startNs=pixels||trackPresent?process.hrtime.bigint():null;
     const start=performance.now();
     // Keep profiling out of the timed path. Pin the test driver before launch
     // because GPU selection can re-exec the process under instrumentation.
@@ -124,8 +148,16 @@ async function sample([build,binary], task, round, collectPages) {
     let logs='';
     const marker=task===empty||task===process.env.VIOLET_MILLION?'root entries painted':'first document paint';
     function data(b) {
-        logs+=b.toString().replace(/\x1b\[[\d;]*m/g,'');
-        for(const [name,label] of [['buffer_ms','buffer ready'],['paint_ms',marker],['window_ms','window drawn'],['editable_ms','editor ready']]) {
+        const chunk=b.toString().replace(/\x1b\[[\d;]*m/g,'');
+        if(protocol) for(const line of chunk.split('\n')){
+            // Record only event types and timestamps on the private test
+            // socket. Never store key events, titles, token or clipboard data.
+            const match=/\[\s*([\d.]+)\].*?\b(wl_surface|wp_presentation_feedback|xdg_surface|xdg_wm_base|wl_display|wl_buffer|wl_callback|xdg_toplevel)[@#]\d+\.(commit|configure|ack_configure|damage_buffer|frame|attach|release|presented|sync|done|set_title|create_surface|get_xdg_surface)\(/.exec(line);
+            const stage=/((?:creating platform|text system ready|opening window|window ready|workspace attached|window drawn|root entries painted)|violet-present \w+|violet-frame [a-z_]+)/.exec(line);
+            if(match||stage)state.events.push([+(performance.now()-start).toFixed(3),match?+match[1]:null,match?match[2]+'.'+match[3]:stage[1]]);
+        }
+        logs+=chunk;
+        for(const [name,label] of [['gpu_submit_ms','violet-present submit'],['swapchain_ms','violet-present swapchain'],['feedback_received_ms','violet-present timestamp='],['opened_ms','window ready'],['buffer_ms','buffer ready'],['paint_ms',marker],['window_ms','window drawn'],['editable_ms','editor ready']]) {
             if(state[name]===undefined && logs.includes(label)) state[name]=Math.round(performance.now()-start);
         }
     }
@@ -155,7 +187,28 @@ async function sample([build,binary], task, round, collectPages) {
             state.idle_cpu_pct=Number(((ticks()-begin)*1000/(performance.now()-now)).toFixed(2));
         }
         if(pixels) state.pixels=await pixels.read(startNs);
+        if(trackPresent)Object.assign(state,feedback(logs,startNs,rawOffset));
+        if(process.env.VIOLET_MEMORY_STAGES){
+            // Anchor residency to compositor presentation where feedback is
+            // available. Keep the fallback explicit for calibration runs.
+            const anchor=['presentation_ms','swapchain_ms','paint_ms'].find(k=>Number.isFinite(state[k]));
+            state.footprint_anchor=anchor;
+            state.footprints=[];
+            for(const after of [600,5000,30000]){
+                const waitMs=after+state[anchor]-(performance.now()-start);
+                if(waitMs>0)await wait(waitMs);
+                state.footprints.push({target_ms:after,after_ms:Math.round(performance.now()-start-state[anchor]),...memory(app.pid,true)});
+            }
+        }
         Object.assign(state,memory(app.pid,true));
+        if(process.env.VIOLET_FONT_PAGES){
+            const {recordPages}=await import('../tools/startup-pages.mjs');
+            const pages=recordPages(app.pid);
+            const face=fs.readFileSync(path.join(project,'assets/fonts/VioletSansSC-Regular.otf'));
+            const base=fs.readFileSync(binary).indexOf(face);
+            assert(base>0);
+            state.bundled_kib=pages.filter(p=>p>=base&&p+4096<=base+face.length).length*4;
+        }
         state.pss_MiB=Number((state.pss/1024).toFixed(1));
         state.anon_kib=state.anon;
         state.adapter=logs.match(/Selected GPU adapter: ([^\n]+)/)?.[1];
@@ -186,12 +239,22 @@ async function sample([build,binary], task, round, collectPages) {
     } finally {
         if(pixels && pixels.observer.exitCode===null) await stop(pixels.observer);
         await stop(app);
+        // Only remove private folders allocated above. Never prune the
+        // inherited HOME, renderer cache or installed font database.
+        if(process.env.VIOLET_EPHEMERAL_FIXTURES==='1' && fresh) {
+            const paths=[childEnv.VIOLET_FONT_CACHE];
+            if(freshHome)paths.push(childEnv.XDG_CACHE_HOME);
+            for(const dir of paths) {
+                assert(path.dirname(dir)===root && /^(font-catalog-|empty-cache-)/.test(path.basename(dir)));
+                fs.rmSync(dir,{recursive:true,force:true});
+            }
+        }
     }
 }
 try{
     if(!Number.isInteger(rounds)||rounds<1||rounds>50)throw Error('Expected 1 to 50 rounds');
-    for(let i=0;i<100&&!fs.existsSync(path.join(root,'violet-test'));i++)await wait(50);
-    if(weston.exitCode!==null||!fs.existsSync(path.join(root,'violet-test')))throw Error(fs.readFileSync(path.join(root,'weston.log'),'utf8').slice(-1500));
+    for(let i=0;i<100&&!fs.existsSync(path.join(runtime,'violet-test'));i++)await wait(50);
+    if(weston.exitCode!==null||!fs.existsSync(path.join(runtime,'violet-test')))throw Error(fs.readFileSync(path.join(root,'weston.log'),'utf8').slice(-1500));
     const images=Object.fromEntries(candidates.map(([name,file])=>[name,{
         bytes:fs.statSync(file).size,sha256:createHash('sha256').update(fs.readFileSync(file)).digest('hex'),
     }]));
@@ -218,9 +281,20 @@ try{
         execFileSync(process.execPath,[path.join(project,'tools/startup-order.mjs'),file,refine,'--check']);
         const {recordPages,refinePages}=await import('../tools/startup-pages.mjs');
         const samples=[];
+        const repeats=Number(process.env.VIOLET_LAYOUT_ROUNDS||1);
+        assert(Number.isInteger(repeats)&&repeats>0&&repeats<=32);
+        const coverage={};
         for(const task of [empty,example,large]) {
-            samples.push(await sample(candidates[0],task,0,pid=>recordPages(pid,true)));
+            const pages=[];
+            for(let i=0;i<repeats;i++){
+                pages.push(await sample(candidates[0],task,i,pid=>recordPages(pid,true)));
+            }
+            // Preserve the standard single-run refinement. Repeated native
+            // observations are separate inputs for layout experiments.
+            samples.push(pages[0]);
+            coverage[path.basename(task)]=pages;
         }
+        if(repeats>1)fs.writeFileSync(path.join(root,'native-pages.json'),JSON.stringify(coverage),{flag:'wx'});
         fs.writeFileSync(path.join(root,'data-pages.json'),JSON.stringify(samples));
         await refinePages(file,refine,root,samples);
         console.log('Refined profile',root);
@@ -244,6 +318,10 @@ try{
             }
         }
         for(const task of [empty,example,large])await sample(candidates[0],task,0);
+    }else if(process.env.VIOLET_SOAK_SECONDS){
+        assert(candidates.length===1 && !cold && !toggle);
+        const {soak}=await import('./soak.mjs');
+        await soak(root,env,candidates[0][1]);
     }else if(process.env.VIOLET_TRACE_VIEW){
         const {traceView}=await import("./trace-view.mjs");
         await traceView(root,env,candidates,rounds);
@@ -252,7 +330,8 @@ try{
         await dataView(root,env,candidates,rounds);
     }else if(process.env.VIOLET_MD_TABS){
         const {markdownTabs}=await import('./markdown-tabs.mjs');
-        await markdownTabs(root,env,candidates,rounds);
+        const order=process.env.VIOLET_REVERSE==='1'?candidates.toReversed():candidates;
+        await markdownTabs(root,env,order,rounds);
     }else if(process.env.VIOLET_CONTINUOUS){
         const {continuous}=await import('./continuous.mjs');
         await continuous(root, env, process.env.VIOLET_REVERSE === '1' ? candidates.toReversed() : candidates);
@@ -278,5 +357,10 @@ try{
     }
 }finally{
     await stop(weston);
+    if(runtime!==root)fs.rmSync(runtime,{recursive:true,force:true});
     for(const file of copies) fs.unlinkSync(file);
+    if(createdLarge && process.env.VIOLET_EPHEMERAL_FIXTURES==='1' &&
+            fs.lstatSync(large).isFile() && fs.readFileSync(large,'utf8')===largeText()){
+        fs.unlinkSync(large);
+    }
 }

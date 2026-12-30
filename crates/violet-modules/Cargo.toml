@@ -1,0 +1,11 @@
+[package]
+name = "violet-modules"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+libloading = "0.8"
+blake3 = "1"
+tempfile.workspace = true

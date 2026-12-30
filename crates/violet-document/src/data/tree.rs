@@ -3,7 +3,6 @@
 mod json;
 use super::{Format, Issue};
 use crate::Document;
-use std::ops::Range;
 use tree_sitter::Node;
 use violet_core::Rope;
 
@@ -11,56 +10,7 @@ const MAX_NODES: usize = 131_072;
 const MAX_DEPTH: u8 = 64;
 const NONE: u32 = u32::MAX;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
-    Map,
-    List,
-    String,
-    Number,
-    Boolean,
-    Null,
-    Date,
-    Source,
-}
-impl Kind {
-    pub fn group(self) -> bool {
-        matches!(self, Self::List | Self::Map)
-    }
-    pub fn editable(self) -> bool {
-        !self.group() && self != Self::Source
-    }
-}
-
-#[derive(Debug)]
-pub struct Entry {
-    // When there is no key, key_start is NONE and key_end carries the ordinal.
-    key_start: u32,
-    key_end: u32,
-    start: u32,
-    end: u32,
-    parent: u32,
-    pub next: u32,
-    pub children: u32,
-    pub depth: u8,
-    pub kind: Kind,
-}
-impl Entry {
-    pub fn key(&self) -> Option<Range<usize>> {
-        (self.key_start != NONE).then_some(self.key_start as usize..self.key_end as usize)
-    }
-    pub fn ordinal(&self) -> u32 {
-        self.key_end
-    }
-    pub fn range(&self) -> Range<usize> {
-        self.start as usize..self.end as usize
-    }
-    pub fn parent(&self) -> Option<usize> {
-        (self.parent != NONE).then_some(self.parent as usize)
-    }
-    fn first_byte(&self) -> usize {
-        self.key_start.min(self.start) as usize
-    }
-}
+pub use violet_records::{Entry, Kind};
 
 #[derive(Debug)]
 pub struct Tree {

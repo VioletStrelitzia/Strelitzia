@@ -106,6 +106,70 @@ try{
     assert.equal(app.exitCode,null);
     console.log('PASS Fcitx5 Pinyin composition, cancellation, undo and external write');
     const done=once(app,'exit');app.kill();await done;
+    if (process.env.VIOLET_MIXED_IME === '1') {
+        const mixed=path.join(root,'mixed');
+        fs.mkdirSync(mixed);
+        const source=path.join(mixed,'anchor.md');
+        const sibling=path.join(mixed,'scratch.py');
+        const original='\ufeff# 标题\r\n\r\n测试 🪶\r\n';
+        fs.writeFileSync(source,original);
+        fs.writeFileSync(sibling,'def task():\n    return "文档"\n');
+        // About 42 MiB. A regex that matches the tail of every file forces
+        // a real cancellable scan, even with the kernel page cache warm.
+        const documents=path.join(mixed,'corpus');fs.mkdirSync(documents);
+        const text='The quick brown fox - 0123456789.\n'.repeat(20000);
+        for(let n=0;n<64;n++)fs.writeFileSync(path.join(documents,n+'.txt'),text+'vltprobe'+n+'\n');
+        app=spawn(process.env.VIOLET_BINARY||'target/release/violet',[mixed,source,sibling],{env,stdio:['ignore','pipe','pipe']});
+        let report='';
+        for(const s of [app.stdout,app.stderr])s.on('data',b=>report+=b.toString().replace(/\x1b\[[\d;]*m/g,''));
+        const check=async(test,name)=>{
+            for(let i=0;i<260&&app.exitCode===null;i++){
+                if(test()) return;
+                await wait(25);
+            }
+            console.log('Mixed diagnostics',report.match(/workspace results[^\n]*/g),fs.readFileSync(source,'utf8').slice(-48));
+            assert.fail(name+'\n'+report.slice(-880));
+        };
+        await check(()=>(report.match(/buffer ready/g)||[]).length===2,'mixed open');
+        await wait(400);
+        const mid=x('search','--onlyvisible','--name','Violet').split('\n')[0];
+        x('windowfocus','--sync',mid);run('fcitx5-remote','-c');await wait(180);
+        x('key','ctrl+p');await wait(135);x('type','anchor.md');await wait(350);
+        x('key','Return');await wait(230);
+        let overlap=0;
+        const times=[];
+        for(let n=0;n<5;n++){
+            // Fcitx reserves Ctrl+Shift+F while pinyin is active. Focus
+            // the sidebar before enabling IME so the key reaches Violet.
+            run('fcitx5-remote','-c');await wait(125);
+            x('key','--clearmodifiers','ctrl+shift+f');await wait(110);
+            x('key','--clearmodifiers','ctrl+a',...(n===0?['alt+r']:[]));await wait(55);
+            await activatePinyin(mid);
+            execFileSync('xclip',['-selection','clipboard','-i'],
+                {env,input:'vltprobe[0-9]+',stdio:['pipe','ignore','ignore'],timeout:2000});
+            const start=report.length;
+            x('key','--clearmodifiers','--delay','18','ctrl+v','Escape');
+            x('key','--clearmodifiers','--delay','16','ctrl+Tab','ctrl+Tab','ctrl+End');
+            x('type','--delay','28','nihao');await wait(200);x('key','space');await wait(130);
+            x('key','ctrl+s');
+            await check(()=>fs.readFileSync(source,'utf8')===original+'你好','mixed input and save');
+            await check(()=>report.slice(start).includes('workspace results hits=64 files=64 ready=true'),'parallel scan');
+            const segment=report.slice(start);
+            const at=segment.indexOf('composing=true');
+            assert(at>=0,'mixed preedit');
+            if(at<segment.indexOf('workspace results hits=64 files=64 ready=true'))overlap++;
+            times.push(...segment.split('\n').filter(s=>s.includes('composing=true')).map(s=>Number(/paint_us=(\d+)/.exec(s)?.[1])).filter(Number.isFinite));
+            x('key','--delay','45','ctrl+z','ctrl+s');
+            await check(()=>fs.readFileSync(source,'utf8')===original,'mixed undo and save');
+        }
+        assert(overlap>0,'search finished before all five IME attempts');
+        assert.equal(fs.readFileSync(sibling,'utf8'),'def task():\n    return "文档"\n');
+        assert(!report.includes('panicked'));
+        console.log('PASS mixed search, tab switches, pinyin, BOM/CRLF save and undo',JSON.stringify({overlap,times}));
+        run('fcitx5-remote','-c');
+        const end=once(app,'exit');app.kill();await end;
+        fs.rmSync(documents,{recursive:true});
+    }
     const rounds=Number(process.env.VIOLET_IME_ROUNDS || 1);
     assert(Number.isSafeInteger(rounds) && rounds>0);
     for (let i=0;i<rounds;i++) {

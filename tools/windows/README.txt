@@ -7,10 +7,17 @@ ZIP 版请先完整解压，然后运行 Violet.exe。Examples 目录包含排�
 图表以及合成的对话轨迹。安装版会在开始菜单中添加 Violet，桌面快捷方式可选。
 两种版本共用当前用户的配置与恢复草稿。
 
+完整版内置轨迹和 SSH。Lite 版在设置中打开“离线模块”，分别选择与当前发行版
+匹配的 trajectory 和 ssh .vmod 文件。安装后当前窗口即可使用。两种安装包使用
+同一个安装位置，切换版本前应保存并退出。卸载应用保留个人设置、草稿和模块目录。
+
 常用操作
   Ctrl+S           保存
   Ctrl+Shift+S     另存为
   Ctrl+Z           撤销
+  Ctrl+Shift+F     搜索工作区
+  Ctrl+Shift+H     勾选替换，Ctrl+Enter 应用到缓冲区，再按需手动保存
+  Ctrl+Shift+M     离线模块
   Ctrl+E           切换源码与原位编辑
   Ctrl+Shift+E     切换阅读模式
   Ctrl+\           并排查看
@@ -28,5 +35,8 @@ Markdown 公式、Mermaid 和 Zstandard 压缩轨迹都可以离线使用。编�
 配置文件位于 %APPDATA%\Violet\settings.toml。
 恢复草稿位于 %LOCALAPPDATA%\Violet\State，草稿以明文保存。
 卸载时保留配置、草稿和用户文档。退出前请先保存需要保留的内容。
+覆盖本地文件时，系统会在同一目录的 .violet-save-* 子目录中临时保留旧件。
+正常保存会清除旧件。如果恢复时同名位置已被占用，Violet 会保留备份并报告路径。
+此时请检查两个版本，确认内容后再处置备份。
 
 随附 Fonts-OFL.txt 和 ThirdPartyNotices.txt，分别列出内嵌中文字体及第三方组件的授权信息。

@@ -68,7 +68,11 @@ impl Violet {
             ("tools", Filter::Tools, "Tools"),
             ("turns", Filter::Turns, "Turns"),
             ("other", Filter::Other, "Other events"),
+            ("errors", Filter::Errors, "Errors"),
         ] {
+            if filter == Filter::Errors && narrow {
+                continue;
+            }
             if filter == Filter::Turns && trace.turns < 2 {
                 continue;
             }
@@ -118,6 +122,37 @@ impl Violet {
                 v.command("events", w, cx)
             })),
         );
+        if !narrow {
+            for (id, symbol, command, label) in [
+                (
+                    "trace-analysis",
+                    Icon::ChartColumn,
+                    "trace-summary",
+                    "Trajectory statistics",
+                ),
+                (
+                    "trace-side",
+                    Icon::Columns2,
+                    "trace-compare",
+                    "Compare with previous trajectory",
+                ),
+                (
+                    "trace-share",
+                    Icon::FileOutput,
+                    "trace-redact",
+                    "Redacted trajectory copy",
+                ),
+            ] {
+                bar = bar.child(
+                    action(id, symbol, self.tr(label), t, false).on_click(cx.listener(
+                        move |v, _, w, cx| {
+                            v.active = i;
+                            v.command(command, w, cx);
+                        },
+                    )),
+                )
+            }
+        }
         bar = bar.child(space()).when(!narrow, |d| {
             d.child(
                 div()
@@ -576,6 +611,50 @@ impl Violet {
                             .child(self.tr("Apply"))
                             .on_click(cx.listener(|v, _, w, cx| v.choose(false, w, cx))),
                     ),
+            )
+    }
+}
+
+impl Violet {
+    pub(super) fn trace_preview(&self) -> Div {
+        let Some((path, items)) = &self.first_trace else {
+            return div();
+        };
+        let t = self.theme;
+        div()
+            .flex()
+            .flex_col()
+            .p_4()
+            .gap_2()
+            .size_full()
+            .overflow_hidden()
+            .child(
+                row()
+                    .gap_2()
+                    .text_color(rgb(t.link))
+                    .child(icon(Icon::Route, 16.))
+                    .child(filename(path))
+                    .child(if self.chinese() {
+                        "只读预览 · 正在建立完整索引…"
+                    } else {
+                        "Read-only preview · indexing…"
+                    }),
+            )
+            .children(items.iter().map(|s| {
+                div()
+                    .text_size(px(14.))
+                    .h(px(32.))
+                    .truncate()
+                    .text_color(rgb(t.muted))
+                    .child(s.clone())
+            }))
+            .child(
+                canvas(
+                    |_, _, _| (),
+                    |_, _, _, _| tracing::info!("previewed trajectory prefix"),
+                )
+                .absolute()
+                .size(px(1.)),
             )
     }
 }

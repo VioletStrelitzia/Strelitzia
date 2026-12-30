@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'">
+<title>Violet 0.2.0 · 性能验收</title>
+<style>
+:root{color-scheme:light dark;--ink:CanvasText;--paper:Canvas;--muted:color-mix(in srgb,var(--ink) 70%,var(--paper));--line:color-mix(in srgb,var(--ink) 15%,var(--paper));--wash:color-mix(in srgb,var(--ink) 4%,var(--paper));--brand:light-dark(#87401e,#ffb18c);--good:light-dark(#116650,#82dbbc);--bad:light-dark(#a03c34,#ff9c90);--plot:light-dark(#405a9d,#a6bbff)}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.65 system-ui,"Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1150px,100%);margin:auto;padding:24px clamp(14px,3.5vw,52px) 42px}
+header,.heading,.key,.lead,.reads,.axes{display:flex;align-items:center;justify-content:space-between;gap:10px 24px;flex-wrap:wrap}
+header{padding-bottom:14px;border-bottom:1px solid var(--line);font-weight:500}
+.wordmark{font:bold 25px Georgia,serif;color:var(--brand)}
+h1,h2,p{margin:0}h1{font-size:clamp(23px,3vw,31px);letter-spacing:.02em;line-height:1.3}h2{font-size:20px;line-height:1.35}
+.lead{padding:26px 0 20px;align-items:flex-end}
+strong{font-weight:650}small,.sub,.hint{font-size:13px;color:var(--muted)}
+.sub{margin-top:6px}
+.heading{margin:20px 0 12px}
+section+section{border-top:1px solid var(--line);padding-top:10px;margin-top:29px}
+.heading label{display:flex;gap:10px;align-items:center}
+select{color:inherit;background:var(--paper);font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:6px;max-width:100%}
+input{accent-color:var(--brand)}
+table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.45}
+th,td{padding:11px 9px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left;padding-left:3px;white-space:normal}
+td:last-child{padding-right:3px}
+thead{color:var(--muted);font-size:13px}
+th{font-weight:500}
+td.current{font-weight:650}
+tr:hover{background:var(--wash)}
+.gain{color:var(--good)}.loss{color:var(--bad)}
+.rate{font-size:13px}
+.key{font-size:13px;justify-content:flex-start;gap:6px 17px;margin:12px 0}
+.key>span{display:inline-flex;align-items:center;gap:6px}
+.track{width:23%;padding-inline:10px}
+.lane{position:relative;display:block;height:16px;background:linear-gradient(var(--line),var(--line)) center/100% 1px no-repeat}
+.lane span{display:block;position:absolute}
+.limit{top:0;height:16px;border-left:1px dashed var(--brand)}
+.link{height:2px;top:7px;background:var(--muted)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--plot)}
+.lane .dot{top:8px;transform:translate(-50%,-50%)}
+.old{border:2px solid var(--muted);background:var(--paper)}
+.previous{color:var(--muted)}
+.rowbar{display:grid;grid-template-columns:9em 1fr 6em;align-items:center;gap:12px;min-height:38px;font-size:14px}
+.bar{background:var(--wash);height:11px}
+.bar i{display:block;height:100%;background:var(--plot)}
+.rowbar:last-child i{background:var(--brand)}
+.rowbar strong{text-align:right;font-weight:550}
+.hint{line-height:1.7;margin-top:12px}
+h3{font-size:15px;font-weight:550;margin:20px 0 8px}
+#original{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px 22px}
+.limitrow{display:grid;gap:3px;font-size:14px}
+.totals{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline}
+.totals strong{font-size:19px;color:var(--plot)}
+:is(#scroll,#budget) td,:is(#scroll,#budget) th{padding:7px 5px}
+@media(max-width:700px){
+  #original{grid-template-columns:1fr;gap:7px}
+  .limitrow{grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0}
+  .totals{flex-direction:column;gap:0;align-items:end}.totals strong{font-size:16px}
+  :is(#scroll,#budget) td,:is(#scroll,#budget) th{font-size:13px;white-space:normal;padding:6px 3px}
+  h3{font-size:14px}
+}
+#trace{display:block;width:100%;height:210px}
+#trace text{fill:var(--muted);font-size:12px}
+.live{display:grid;gap:8px;background:var(--wash);padding:12px 15px;margin:8px 0 11px;font-size:14px}
+.live input{display:block;width:100%;margin:0;min-height:20px}
+.reads{justify-content:flex-start;gap:4px 24px}
+.series{width:20px;border-top:3px solid var(--plot)}.swap{border-top:2px dashed var(--brand)}
+#events{width:100%;font-size:13px}
+#events td,#events th{padding:6px 5px}
+#events td:first-child,#events th:first-child{padding-left:0}
+footer{margin-top:30px;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+code{font:13px ui-monospace,monospace}a{color:var(--plot)}a+a{margin-left:1em}
+@media(max-width:880px){.track{display:none}.plotkey{display:none!important}th,td{padding:10px 6px}}
+@media(max-width:680px){
+  body{font-size:14px}main{padding-top:14px}.lead{padding-top:16px;padding-bottom:6px}
+  .heading{align-items:flex-start}
+  #metrics thead{display:none}#metrics tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--line);gap:8px 4px;padding:12px 0}
+  #metrics th,#metrics td{border:0;text-align:left;padding:0;font-size:13px}
+  #metrics th{grid-column:1/4;font-size:15px}
+  #metrics td::before{display:block;content:attr(data-k);color:var(--muted);font-size:12px;font-weight:400}
+  .rowbar{grid-template-columns:7.5em 1fr 5.3em;gap:6px;font-size:13px}
+  .live{padding:10px}.reads{gap:3px 14px}.hint,.sub{font-size:12px}
+  #events td,#events th{white-space:normal;overflow-wrap:anywhere}
+}
+@media(pointer:coarse){select,.live input{min-height:44px}}
+@media print{.heading label,.live input,footer a{display:none}section{break-inside:avoid}body{font-size:12px}main{padding:0}tr{break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<header><span class="wordmark">Violet</span><span>0.2.0　/　Linux x64　/　<time id="date"></time></span></header>
+<div class="lead">
+<div><h1>首绘、编辑与内存</h1><p class="sub" id="device"></p></div>
+<strong id="score"></strong>
+</div>
+<section>
+<div class="heading">
+<h2>与 0.1.2 同轮对照</h2>
+<label>显示<select id="stat">
+<option value="target">验收口径</option><option value="median">中位数</option><option value="p95">P95</option><option value="p99">P99</option><option value="max">最大值</option>
+</select></label></div>
+<div class="key"><span class="plotkey"><i class="dot old"></i>0.1.2</span><span class="plotkey"><i class="dot"></i>0.2.0</span><span class="plotkey">虚线为目标值</span><span>各项越低越好</span><span id="metricNote" aria-live="polite"></span></div>
+<table id="metrics" aria-label="14 项性能指标">
+<thead><tr><th>指标</th><th>0.1.2</th><th>0.2.0</th><th class="track">相对目标</th><th>变化</th><th>目标 ≤</th><th>单次达标</th><th>验收</th></tr></thead>
+<tbody></tbody></table>
+<p class="hint">验收使用中位数，表格滚动和折行源码输入使用 P99。切换统计量不改变验收结论。“单次达标”按每个 0.2.0 样本单独判断。常规与冷副本各测 50 轮，冷副本只清空程序副本的文件页，空缓存组另用全新的字体与驱动缓存。10 MiB 文本与 109 MiB 轨迹含大量重复内容。</p>
+</section>
+<section>
+<div class="heading">
+<h2>启动、可编辑与文字可见</h2>
+<label>空窗<select id="mode"><option value="warm">常规</option><option value="cold">程序冷副本</option></select></label>
+</div>
+<h3>原有目标的达标次数</h3>
+<div id="original" aria-live="polite"></div>
+<p class="hint" id="editionHint"></p>
+<h3>从启动到文字可见</h3>
+<div id="stages" aria-live="polite"></div>
+<p class="hint" id="stageHint"></p>
+</section>
+<section>
+<div class="heading"><h2>后台文件变动与表格滚动</h2>
+<label>负载<select id="activity">
+<option value="content">另一个文件追加 48 次</option>
+<option value="inside">首次创建恢复目录</option>
+<option value="later">第 3 秒新建目录</option>
+</select></label></div>
+<table id="scroll" aria-label="工作区变动时的整帧耗时">
+<thead><tr><th>版本</th><th>绘制帧数</th><th>中位数<br>ms</th><th>P99<br>ms</th><th>最大<br>ms</th></tr></thead>
+<tbody></tbody></table>
+<p class="hint" id="watchHint" aria-live="polite"></p>
+</section>
+<section>
+<div class="heading"><h2>100 个标签连续编辑两小时</h2>
+<label>环境<select id="session"><option value="release">核显 · 发行版</option><option value="development">软件绘制 · 开发版</option></select></label>
+</div>
+<div class="key"><span><i class="series"></i>PSS</span><span><i class="series swap"></i>SwapPss</span><span id="cycles"></span></div>
+<svg id="trace" role="img" aria-label="一百个标签连续编辑期间的驻留和换出趋势，单位为 MiB"></svg>
+<label class="live"><span class="reads" id="reads" aria-live="polite"></span>
+<input id="time" aria-label="选择采样时刻" type="range" min="0" step="1"></label>
+<table id="events" aria-label="访问与关闭文档前后的进程内存"><thead><tr><th>阶段</th><th>已加载</th><th>PSS<br>MiB</th><th>SwapPss<br>MiB</th></tr></thead><tbody></tbody></table>
+<p class="hint" id="memo"></p>
+</section>
+<section>
+<div class="heading"><h2>缓存预算与标签回访</h2></div>
+<table id="budget" aria-label="一百个混合标签放大文档后的对照">
+<thead><tr><th>预算<br>MiB</th><th>回访 PSS<br>MiB</th><th>回收<br>次</th><th>中位数<br>ms</th><th>P99<br>ms</th></tr></thead>
+<tbody></tbody></table>
+<p class="hint">另测 100 个混合标签，扩大文档内容以触发缓存回收。各预算测两轮，表中列出回访后进程 PSS 的中位数、截至回访完成的累计回收次数，以及 200 次切换至首个视口回调的耗时。默认预算 32 MiB，只约束非活动文档的派生数据和已解码媒体。</p>
+</section>
+<footer>
+<p><a href="performance.md">测量方法与限制</a><a href="measurements/2026-12-29-workstation-0.2.0.json">原始样本</a></p>
+<p>Linux Full SHA-256　<code id="hash"></code></p>
+</footer>
+</main>
+<script type="application/json" id="source">
+{"date":"2026-12-30","startup":{"warm":{"goals":[["空窗 ≤25 MiB 且首绘 ≤60 ms",{"met":21,"total":50,"percent":42.0},
+{"met":50,"total":50,"percent":100.0}],
+["Markdown 可编辑 ≤70 ms",{"met":50,"total":50,"percent":100.0},
+{"met":49,"total":50,"percent":98.0}],
+["10 MiB 文本可编辑 ≤70 ms",{"met":50,"total":50,"percent":100.0},
+{"met":50,"total":50,"percent":100.0}]],
+"editions":[[50,50],
+[49,50]]},
+"cold":{"goals":[["空窗 ≤25 MiB 且首绘 ≤60 ms",{"met":47,"total":50,"percent":94.0},
+{"met":50,"total":50,"percent":100.0}],
+["Markdown 可编辑 ≤70 ms",{"met":45,"total":50,"percent":90.0},
+{"met":48,"total":50,"percent":96.0}],
+["10 MiB 文本可编辑 ≤70 ms",{"met":47,"total":50,"percent":94.0},
+{"met":49,"total":50,"percent":98.0}]],
+"editions":[[48,50],
+[49,50]]}},
+"scroll":{"content":{"baseline":{"n":1489,"median":1.83103,"p95":3.08679,"p99":3.73086,"max":4.48875,"goal":2.5,"at_most_goal":1318,"percent":88.52},
+"current":{"n":1300,"median":1.74036,"p95":2.3656,"p99":2.60058,"max":2.91814,"goal":2.5,"at_most_goal":1261,"percent":97.0}},
+"inside":{"baseline":{"n":1304,"median":1.72185,"p95":2.41104,"p99":2.64031,"max":4.99758,"goal":2.5,"at_most_goal":1264,"percent":96.93},
+"current":{"n":1302,"median":1.79296,"p95":2.40346,"p99":2.57695,"max":3.20263,"goal":2.5,"at_most_goal":1272,"percent":97.7}},
+"later":{"baseline":{"n":1304,"median":1.72421,"p95":2.37291,"p99":2.62422,"max":4.68038,"goal":2.5,"at_most_goal":1274,"percent":97.7},
+"current":{"n":1302,"median":1.81869,"p95":2.4198,"p99":2.63297,"max":3.2002,"goal":2.5,"at_most_goal":1264,"percent":97.08}}},
+"pressure":[{"mib":32,"pss":139.14990234375,"first":{"n":200,"median":3.738944,"p95":19.369263999999998,"p99":21.656284,"max":22.362311000000002},
+"evictions":290},
+{"mib":128,"pss":188.8466796875,"first":{"n":200,"median":3.393382,"p95":4.783472,"p99":5.106106,"max":5.68654},
+"evictions":0}],
+"metrics":[{"label":"空窗内存 · 常规","stat":"median","goal":19,"unit":"MiB","baseline":{"n":50,"median":25.09277,"p95":25.85059,"p99":25.88379,"max":25.88379,"goal":19,"at_most_goal":0,"percent":0.0},
+"current":{"n":50,"median":22.58838,"p95":23.1377,"p99":23.14941,"max":23.14941,"goal":19,"at_most_goal":0,"percent":0.0}},
+{"label":"空窗内存 · 冷副本","stat":"median","goal":20,"unit":"MiB","baseline":{"n":50,"median":21.50293,"p95":21.90918,"p99":22.09668,"max":22.09668,"goal":20,"at_most_goal":0,"percent":0.0},
+"current":{"n":50,"median":20.78516,"p95":21.15234,"p99":21.3584,"max":21.3584,"goal":20,"at_most_goal":0,"percent":0.0}},
+{"label":"空窗内存 · 冷副本与空缓存","stat":"median","goal":25,"unit":"MiB","baseline":{"n":6,"median":29.93799,"p95":30.16602,"p99":30.16602,"max":30.16602,"goal":25,"at_most_goal":0,"percent":0.0},
+"current":{"n":6,"median":29.04541,"p95":29.44824,"p99":29.44824,"max":29.44824,"goal":25,"at_most_goal":0,"percent":0.0}},
+{"label":"空窗首绘 · 常规","stat":"median","goal":30,"unit":"ms","baseline":{"n":50,"median":42.0,"p95":57,"p99":60,"max":60,"goal":30,"at_most_goal":0,"percent":0.0},
+"current":{"n":50,"median":43.0,"p95":56,"p99":58,"max":58,"goal":30,"at_most_goal":0,"percent":0.0}},
+{"label":"空窗首绘 · 冷副本","stat":"median","goal":38,"unit":"ms","baseline":{"n":50,"median":48.0,"p95":63,"p99":65,"max":65,"goal":38,"at_most_goal":2,"percent":4.0},
+"current":{"n":50,"median":47.0,"p95":56,"p99":58,"max":58,"goal":38,"at_most_goal":3,"percent":6.0}},
+{"label":"Markdown 可编辑 · 冷副本","stat":"median","goal":50,"unit":"ms","baseline":{"n":50,"median":56.0,"p95":81,"p99":86,"max":86,"goal":50,"at_most_goal":7,"percent":14.0},
+"current":{"n":50,"median":54.0,"p95":68,"p99":72,"max":72,"goal":50,"at_most_goal":14,"percent":28.0}},
+{"label":"10 MiB 文本可编辑 · 冷副本","stat":"median","goal":55,"unit":"ms","baseline":{"n":50,"median":56.0,"p95":71,"p99":79,"max":79,"goal":55,"at_most_goal":22,"percent":44.0},
+"current":{"n":50,"median":53.0,"p95":66,"p99":74,"max":74,"goal":55,"at_most_goal":31,"percent":62.0}},
+{"label":"文字可见 · 常规","stat":"median","goal":70,"unit":"ms","baseline":{"n":12,"median":90.5355,"p95":98.252,"p99":98.252,"max":98.252,"goal":70,"at_most_goal":0,"percent":0.0},
+"current":{"n":12,"median":82.6335,"p95":116.334,"p99":116.334,"max":116.334,"goal":70,"at_most_goal":1,"percent":8.33}},
+{"label":"文字可见 · 冷副本","stat":"median","goal":80,"unit":"ms","baseline":{"n":12,"median":99.513,"p95":116.161,"p99":116.161,"max":116.161,"goal":80,"at_most_goal":0,"percent":0.0},
+"current":{"n":12,"median":99.243,"p95":110.259,"p99":110.259,"max":110.259,"goal":80,"at_most_goal":0,"percent":0.0}},
+{"label":"十篇长笔记间切换","stat":"median","goal":2.5,"unit":"ms","baseline":{"n":40,"median":2.605,"p95":3.7,"p99":3.82,"max":3.82,"goal":2.5,"at_most_goal":17,"percent":42.5},
+"current":{"n":40,"median":2.32,"p95":3,"p99":3.27,"max":3.27,"goal":2.5,"at_most_goal":26,"percent":65.0}},
+{"label":"万行表格滚动 · 整帧","stat":"p99","goal":2.5,"unit":"ms","baseline":{"n":1304,"median":1.76307,"p95":2.45209,"p99":2.67245,"max":4.21569,"goal":2.5,"at_most_goal":1258,"percent":96.47},
+"current":{"n":1302,"median":1.7792,"p95":2.4537,"p99":2.72711,"max":4.37859,"goal":2.5,"at_most_goal":1257,"percent":96.54}},
+{"label":"折行源码连续输入","stat":"p99","goal":2.5,"unit":"ms","baseline":{"n":256,"median":1.89078,"p95":2.57642,"p99":3.40036,"max":3.96757,"goal":2.5,"at_most_goal":233,"percent":91.02},
+"current":{"n":256,"median":1.97332,"p95":2.53181,"p99":2.85052,"max":3.20279,"goal":2.5,"at_most_goal":242,"percent":94.53}},
+{"label":"109 MiB 轨迹 · 完整首屏","stat":"median","goal":150,"unit":"ms","baseline":{"n":4,"median":202.92,"p95":238.29,"p99":238.29,"max":238.29,"goal":150,"at_most_goal":0,"percent":0.0},
+"current":{"n":4,"median":162.65,"p95":170.21,"p99":170.21,"max":170.21,"goal":150,"at_most_goal":0,"percent":0.0}},
+{"label":"109 MiB 轨迹 · 首屏内存","stat":"median","goal":145,"unit":"MiB","baseline":{"n":4,"median":168.95947,"p95":169.53125,"p99":169.53125,"max":169.53125,"goal":145,"at_most_goal":0,"percent":0.0},
+"current":{"n":4,"median":124.01807,"p95":124.24219,"p99":124.24219,"max":124.24219,"goal":145,"at_most_goal":4,"percent":100.0}}],
+"stages":{"warm":[["窗口就绪",30.5,12],
+["应用内首绘",37.5,12],
+["首次 GPU 提交",50.5,12],
+["交换链呈现调用",50.5,12],
+["合成器首次呈现",65.54364,12],
+["外部文字可见",82.6335,12]],
+"cold":[["窗口就绪",44.0,12],
+["应用内首绘",51.0,12],
+["首次 GPU 提交",64.0,12],
+["交换链呈现调用",64.0,12],
+["合成器首次呈现",82.95077,12],
+["外部文字可见",99.243,12]]},
+"sessions":{"release":{"cycles":3100,"seconds":7200.55,"rows":[{"time":0.93,"label":"opened","pss":50.890625,"swap":0.0,"documents":100},
+{"time":14.69,"label":"visited","pss":99.96484375,"swap":0.0,"documents":100},
+{"time":76.65,"label":"mixed","pss":100.46875,"swap":0.0,"documents":100},
+{"time":136.95,"label":"mixed","pss":100.58984375,"swap":0.0,"documents":100},
+{"time":197.13,"label":"mixed","pss":100.85546875,"swap":0.0,"documents":100},
+{"time":255.18,"label":"mixed","pss":100.9921875,"swap":0.0,"documents":100},
+{"time":315.86,"label":"mixed","pss":101.15234375,"swap":0.0,"documents":100},
+{"time":377.01,"label":"mixed","pss":101.32421875,"swap":0.0,"documents":100},
+{"time":436.75,"label":"mixed","pss":101.39453125,"swap":0.0,"documents":100},
+{"time":497.21,"label":"mixed","pss":101.41796875,"swap":0.0,"documents":100},
+{"time":555.21,"label":"mixed","pss":101.55078125,"swap":0.0,"documents":100},
+{"time":615.65,"label":"mixed","pss":101.55078125,"swap":0.0,"documents":100},
+{"time":676.28,"label":"mixed","pss":101.5498046875,"swap":0.0,"documents":100},
+{"time":737.27,"label":"mixed","pss":101.6484375,"swap":0.0,"documents":100},
+{"time":795.79,"label":"mixed","pss":101.71875,"swap":0.0,"documents":100},
+{"time":855.39,"label":"mixed","pss":101.71875,"swap":0.0,"documents":100},
+{"time":915.56,"label":"mixed","pss":101.71875,"swap":0.0,"documents":100},
+{"time":975.89,"label":"mixed","pss":101.685546875,"swap":0.0,"documents":100},
+{"time":1036.52,"label":"mixed","pss":101.705078125,"swap":0.0,"documents":100},
+{"time":1097.17,"label":"mixed","pss":101.705078125,"swap":0.0,"documents":100},
+{"time":1155.87,"label":"mixed","pss":101.705078125,"swap":0.0,"documents":100},
+{"time":1215.91,"label":"mixed","pss":101.705078125,"swap":0.0,"documents":100},
+{"time":1276.26,"label":"mixed","pss":101.705078125,"swap":0.0,"documents":100},
+{"time":1336.59,"label":"mixed","pss":101.7041015625,"swap":0.0,"documents":100},
+{"time":1397.04,"label":"mixed","pss":101.705078125,"swap":0.0,"documents":100},
+{"time":1455.33,"label":"mixed","pss":101.705078125,"swap":0.0,"documents":100},
+{"time":1515.92,"label":"mixed","pss":101.705078125,"swap":0.0,"documents":100},
+{"time":1576.96,"label":"mixed","pss":101.705078125,"swap":0.0,"documents":100},
+{"time":1636.55,"label":"mixed","pss":101.724609375,"swap":0.0,"documents":100},
+{"time":1696.93,"label":"mixed","pss":101.724609375,"swap":0.0,"documents":100},
+{"time":1755.15,"label":"mixed","pss":101.724609375,"swap":0.0,"documents":100},
+{"time":1815.34,"label":"mixed","pss":101.728515625,"swap":0.0,"documents":100},
+{"time":1875.77,"label":"mixed","pss":101.728515625,"swap":0.0,"documents":100},
+{"time":1936.52,"label":"mixed","pss":101.728515625,"swap":0.0,"documents":100},
+{"time":1995.14,"label":"mixed","pss":101.7314453125,"swap":0.0,"documents":100},
+{"time":2057.28,"label":"mixed","pss":101.732421875,"swap":0.0,"documents":100},
+{"time":2115.25,"label":"mixed","pss":101.732421875,"swap":0.0,"documents":100},
+{"time":2175.61,"label":"mixed","pss":101.755859375,"swap":0.0,"documents":100},
+{"time":2236.18,"label":"mixed","pss":101.755859375,"swap":0.0,"documents":100},
+{"time":2296.98,"label":"mixed","pss":101.7548828125,"swap":0.0,"documents":100},
+{"time":2355.54,"label":"mixed","pss":101.755859375,"swap":0.0,"documents":100},
+{"time":2415.43,"label":"mixed","pss":101.755859375,"swap":0.0,"documents":100},
+{"time":2475.72,"label":"mixed","pss":101.755859375,"swap":0.0,"documents":100},
+{"time":2535.91,"label":"mixed","pss":101.755859375,"swap":0.0,"documents":100},
+{"time":2596.08,"label":"mixed","pss":101.755859375,"swap":0.0,"documents":100},
+{"time":2656.58,"label":"mixed","pss":101.755859375,"swap":0.0,"documents":100},
+{"time":2717.37,"label":"mixed","pss":101.755859375,"swap":0.0,"documents":100},
+{"time":2776.05,"label":"mixed","pss":101.755859375,"swap":0.0,"documents":100},
+{"time":2835.7,"label":"mixed","pss":101.755859375,"swap":0.0,"documents":100},
+{"time":2895.9,"label":"mixed","pss":101.755859375,"swap":0.0,"documents":100},
+{"time":2956.08,"label":"mixed","pss":101.755859375,"swap":0.0,"documents":100},
+{"time":3016.52,"label":"mixed","pss":101.755859375,"swap":0.0,"documents":100},
+{"time":3077.13,"label":"mixed","pss":101.755859375,"swap":0.0,"documents":100},
+{"time":3135.68,"label":"mixed","pss":101.759765625,"swap":0.0,"documents":100},
+{"time":3195.82,"label":"mixed","pss":101.771484375,"swap":0.0,"documents":100},
+{"time":3256.21,"label":"mixed","pss":101.771484375,"swap":0.0,"documents":100},
+{"time":3316.58,"label":"mixed","pss":101.771484375,"swap":0.0,"documents":100},
+{"time":3376.79,"label":"mixed","pss":101.771484375,"swap":0.0,"documents":100},
+{"time":3437.3,"label":"mixed","pss":101.771484375,"swap":0.0,"documents":100},
+{"time":3495.61,"label":"mixed","pss":101.771484375,"swap":0.0,"documents":100},
+{"time":3556.67,"label":"mixed","pss":101.771484375,"swap":0.0,"documents":100},
+{"time":3616.4,"label":"mixed","pss":101.771484375,"swap":0.0,"documents":100},
+{"time":3676.53,"label":"mixed","pss":101.771484375,"swap":0.0,"documents":100},
+{"time":3736.66,"label":"mixed","pss":101.771484375,"swap":0.0,"documents":100},
+{"time":3797.05,"label":"mixed","pss":101.771484375,"swap":0.0,"documents":100},
+{"time":3855.19,"label":"mixed","pss":101.771484375,"swap":0.0,"documents":100},
+{"time":3915.98,"label":"mixed","pss":101.771484375,"swap":0.0,"documents":100},
+{"time":3975.9,"label":"mixed","pss":101.771484375,"swap":0.0,"documents":100},
+{"time":4035.99,"label":"mixed","pss":101.771484375,"swap":0.0,"documents":100},
+{"time":4096.18,"label":"mixed","pss":101.771484375,"swap":0.0,"documents":100},
+{"time":4156.31,"label":"mixed","pss":101.771484375,"swap":0.0,"documents":100},
+{"time":4216.82,"label":"mixed","pss":101.771484375,"swap":0.0,"documents":100},
+{"time":4277.58,"label":"mixed","pss":101.771484375,"swap":0.0,"documents":100},
+{"time":4336.2,"label":"mixed","pss":101.771484375,"swap":0.0,"documents":100},
+{"time":4395.85,"label":"mixed","pss":101.771484375,"swap":0.0,"documents":100},
+{"time":4456.06,"label":"mixed","pss":101.771484375,"swap":0.0,"documents":100},
+{"time":4516.02,"label":"mixed","pss":101.5234375,"swap":0.0,"documents":100},
+{"time":4576.31,"label":"mixed","pss":101.5234375,"swap":0.0,"documents":100},
+{"time":4636.93,"label":"mixed","pss":101.5234375,"swap":0.0,"documents":100},
+{"time":4697.07,"label":"mixed","pss":101.5234375,"swap":0.0,"documents":100},
+{"time":4755.58,"label":"mixed","pss":101.5234375,"swap":0.0,"documents":100},
+{"time":4815.29,"label":"mixed","pss":101.529296875,"swap":0.0,"documents":100},
+{"time":4875.42,"label":"mixed","pss":101.529296875,"swap":0.0,"documents":100},
+{"time":4935.56,"label":"mixed","pss":101.541015625,"swap":0.0,"documents":100},
+{"time":4995.85,"label":"mixed","pss":101.541015625,"swap":0.0,"documents":100},
+{"time":5056.28,"label":"mixed","pss":101.541015625,"swap":0.0,"documents":100},
+{"time":5117.29,"label":"mixed","pss":101.53515625,"swap":0.0,"documents":100},
+{"time":5176.96,"label":"mixed","pss":101.5361328125,"swap":0.0,"documents":100},
+{"time":5237.03,"label":"mixed","pss":101.53515625,"swap":0.0,"documents":100},
+{"time":5297.33,"label":"mixed","pss":101.53515625,"swap":0.0,"documents":100},
+{"time":5355.34,"label":"mixed","pss":101.53515625,"swap":0.0,"documents":100},
+{"time":5415.81,"label":"mixed","pss":101.541015625,"swap":0.0,"documents":100},
+{"time":5476.6,"label":"mixed","pss":101.537109375,"swap":0.0,"documents":100},
+{"time":5535.27,"label":"mixed","pss":101.537109375,"swap":0.0,"documents":100},
+{"time":5597.24,"label":"mixed","pss":101.537109375,"swap":0.0,"documents":100},
+{"time":5657.38,"label":"mixed","pss":101.537109375,"swap":0.0,"documents":100},
+{"time":5715.31,"label":"mixed","pss":101.537109375,"swap":0.0,"documents":100},
+{"time":5775.57,"label":"mixed","pss":101.537109375,"swap":0.0,"documents":100},
+{"time":5836.18,"label":"mixed","pss":101.537109375,"swap":0.0,"documents":100},
+{"time":5897.29,"label":"mixed","pss":101.537109375,"swap":0.0,"documents":100},
+{"time":5956.93,"label":"mixed","pss":101.537109375,"swap":0.0,"documents":100},
+{"time":6017.26,"label":"mixed","pss":101.537109375,"swap":0.0,"documents":100},
+{"time":6077.5,"label":"mixed","pss":101.541015625,"swap":0.0,"documents":100},
+{"time":6135.43,"label":"mixed","pss":101.541015625,"swap":0.0,"documents":100},
+{"time":6195.81,"label":"mixed","pss":101.541015625,"swap":0.0,"documents":100},
+{"time":6256.61,"label":"mixed","pss":101.5400390625,"swap":0.0,"documents":100},
+{"time":6316.41,"label":"mixed","pss":101.541015625,"swap":0.0,"documents":100},
+{"time":6376.67,"label":"mixed","pss":101.541015625,"swap":0.0,"documents":100},
+{"time":6436.94,"label":"mixed","pss":101.541015625,"swap":0.0,"documents":100},
+{"time":6497.13,"label":"mixed","pss":101.541015625,"swap":0.0,"documents":100},
+{"time":6555.28,"label":"mixed","pss":101.541015625,"swap":0.0,"documents":100},
+{"time":6615.78,"label":"mixed","pss":101.541015625,"swap":0.0,"documents":100},
+{"time":6677.01,"label":"mixed","pss":101.541015625,"swap":0.0,"documents":100},
+{"time":6736.71,"label":"mixed","pss":101.541015625,"swap":0.0,"documents":100},
+{"time":6796.99,"label":"mixed","pss":101.541015625,"swap":0.0,"documents":100},
+{"time":6857.38,"label":"mixed","pss":101.541015625,"swap":0.0,"documents":100},
+{"time":6915.31,"label":"mixed","pss":101.541015625,"swap":0.0,"documents":100},
+{"time":6975.75,"label":"mixed","pss":101.541015625,"swap":0.0,"documents":100},
+{"time":7036.56,"label":"mixed","pss":101.541015625,"swap":0.0,"documents":100},
+{"time":7095.15,"label":"mixed","pss":101.541015625,"swap":0.0,"documents":100},
+{"time":7157.23,"label":"mixed","pss":101.541015625,"swap":0.0,"documents":100},
+{"time":7215.16,"label":"mixed","pss":101.541015625,"swap":0.0,"documents":100},
+{"time":7216.44,"label":"end","pss":101.541015625,"swap":0.0,"documents":100},
+{"time":7227.08,"label":"closed","pss":60.5048828125,"swap":0.0,"documents":0},
+{"time":7230.88,"label":"closed-5s","pss":60.5048828125,"swap":0.0,"documents":0},
+{"time":7255.9,"label":"closed-30s","pss":60.5048828125,"swap":0.0,"documents":0}]},
+"development":{"cycles":3129,"seconds":7200.52,"rows":[{"time":1.14,"label":"opened","pss":155.615234375,"swap":0.0,"documents":100},
+{"time":14.28,"label":"visited","pss":152.130859375,"swap":0.0,"documents":100},
+{"time":75.59,"label":"mixed","pss":90.37890625,"swap":54.67578125,"documents":100},
+{"time":135.07,"label":"mixed","pss":72.4697265625,"swap":71.1328125,"documents":100},
+{"time":196.93,"label":"mixed","pss":65.74609375,"swap":77.21484375,"documents":100},
+{"time":256.75,"label":"mixed","pss":58.9580078125,"swap":77.3671875,"documents":100},
+{"time":317.23,"label":"mixed","pss":58.0673828125,"swap":77.328125,"documents":100},
+{"time":376.37,"label":"mixed","pss":57.892578125,"swap":77.6875,"documents":100},
+{"time":435.88,"label":"mixed","pss":58.216796875,"swap":77.35546875,"documents":100},
+{"time":495.53,"label":"mixed","pss":58.0986328125,"swap":77.31640625,"documents":100},
+{"time":555.37,"label":"mixed","pss":56.435546875,"swap":77.40234375,"documents":100},
+{"time":615.52,"label":"mixed","pss":56.3603515625,"swap":77.37890625,"documents":100},
+{"time":676.32,"label":"mixed","pss":56.7734375,"swap":77.43359375,"documents":100},
+{"time":735.66,"label":"mixed","pss":56.25,"swap":77.3984375,"documents":100},
+{"time":795.67,"label":"mixed","pss":56.0107421875,"swap":77.3984375,"documents":100},
+{"time":854.93,"label":"mixed","pss":53.515625,"swap":77.73828125,"documents":100},
+{"time":914.96,"label":"mixed","pss":53.9072265625,"swap":77.62890625,"documents":100},
+{"time":975.1,"label":"mixed","pss":54.2236328125,"swap":77.359375,"documents":100},
+{"time":1035.52,"label":"mixed","pss":54.4677734375,"swap":77.40234375,"documents":100},
+{"time":1095.15,"label":"mixed","pss":54.3642578125,"swap":77.375,"documents":100},
+{"time":1154.91,"label":"mixed","pss":53.2998046875,"swap":77.73828125,"documents":100},
+{"time":1214.75,"label":"mixed","pss":54.8623046875,"swap":77.4140625,"documents":100},
+{"time":1276.98,"label":"mixed","pss":52.9541015625,"swap":77.671875,"documents":100},
+{"time":1334.85,"label":"mixed","pss":53.1640625,"swap":77.453125,"documents":100},
+{"time":1395.59,"label":"mixed","pss":53.26953125,"swap":77.40625,"documents":100},
+{"time":1455.16,"label":"mixed","pss":53.240234375,"swap":77.421875,"documents":100},
+{"time":1514.94,"label":"mixed","pss":53.18359375,"swap":77.4140625,"documents":100},
+{"time":1574.79,"label":"mixed","pss":53.1162109375,"swap":77.75390625,"documents":100},
+{"time":1636.93,"label":"mixed","pss":51.8916015625,"swap":77.29296875,"documents":100},
+{"time":1696.75,"label":"mixed","pss":52.4521484375,"swap":77.26953125,"documents":100},
+{"time":1756.8,"label":"mixed","pss":53.4072265625,"swap":77.44921875,"documents":100},
+{"time":1815.67,"label":"mixed","pss":54.1435546875,"swap":77.359375,"documents":100},
+{"time":1876.37,"label":"mixed","pss":53.8427734375,"swap":77.3515625,"documents":100},
+{"time":1936.02,"label":"mixed","pss":55.38671875,"swap":77.3515625,"documents":100},
+{"time":1995.54,"label":"mixed","pss":54.443359375,"swap":77.3515625,"documents":100},
+{"time":2055.37,"label":"mixed","pss":52.849609375,"swap":77.6875,"documents":100},
+{"time":2115.69,"label":"mixed","pss":53.220703125,"swap":77.41796875,"documents":100},
+{"time":2176.82,"label":"mixed","pss":52.5732421875,"swap":77.703125,"documents":100},
+{"time":2236.43,"label":"mixed","pss":52.099609375,"swap":77.984375,"documents":100},
+{"time":2296.16,"label":"mixed","pss":51.421875,"swap":78.08984375,"documents":100},
+{"time":2355.93,"label":"mixed","pss":53.96484375,"swap":77.54296875,"documents":100},
+{"time":2416.07,"label":"mixed","pss":52.748046875,"swap":77.41796875,"documents":100},
+{"time":2475.36,"label":"mixed","pss":51.318359375,"swap":77.4609375,"documents":100},
+{"time":2534.98,"label":"mixed","pss":51.6337890625,"swap":77.4921875,"documents":100},
+{"time":2597.01,"label":"mixed","pss":51.791015625,"swap":77.50390625,"documents":100},
+{"time":2656.51,"label":"mixed","pss":51.5771484375,"swap":77.46875,"documents":100},
+{"time":2716.45,"label":"mixed","pss":50.2568359375,"swap":77.44921875,"documents":100},
+{"time":2776.66,"label":"mixed","pss":51.0888671875,"swap":77.44140625,"documents":100},
+{"time":2835.69,"label":"mixed","pss":51.15625,"swap":77.43359375,"documents":100},
+{"time":2894.87,"label":"mixed","pss":50.7919921875,"swap":77.43359375,"documents":100},
+{"time":2956.78,"label":"mixed","pss":50.1953125,"swap":77.4140625,"documents":100},
+{"time":3016.66,"label":"mixed","pss":50.3515625,"swap":77.42578125,"documents":100},
+{"time":3076.77,"label":"mixed","pss":49.02734375,"swap":77.8203125,"documents":100},
+{"time":3135.98,"label":"mixed","pss":49.5439453125,"swap":77.53125,"documents":100},
+{"time":3195.68,"label":"mixed","pss":50.0986328125,"swap":77.51171875,"documents":100},
+{"time":3255.31,"label":"mixed","pss":50.708984375,"swap":77.484375,"documents":100},
+{"time":3314.88,"label":"mixed","pss":50.220703125,"swap":77.33984375,"documents":100},
+{"time":3376.99,"label":"mixed","pss":50.357421875,"swap":77.33984375,"documents":100},
+{"time":3437.15,"label":"mixed","pss":50.5732421875,"swap":77.33203125,"documents":100},
+{"time":3496.25,"label":"mixed","pss":50.126953125,"swap":77.80078125,"documents":100},
+{"time":3555.91,"label":"mixed","pss":50.1103515625,"swap":77.51953125,"documents":100},
+{"time":3615.51,"label":"mixed","pss":50.0322265625,"swap":77.51171875,"documents":100},
+{"time":3675.21,"label":"mixed","pss":49.9775390625,"swap":77.51171875,"documents":100},
+{"time":3735.06,"label":"mixed","pss":49.9150390625,"swap":77.50390625,"documents":100},
+{"time":3795.21,"label":"mixed","pss":50.3955078125,"swap":77.5,"documents":100},
+{"time":3856.76,"label":"mixed","pss":49.8798828125,"swap":77.5390625,"documents":100},
+{"time":3916.4,"label":"mixed","pss":50.69140625,"swap":77.4921875,"documents":100},
+{"time":3976.26,"label":"mixed","pss":50.4423828125,"swap":77.359375,"documents":100},
+{"time":4035.94,"label":"mixed","pss":50.5009765625,"swap":77.34375,"documents":100},
+{"time":4095.95,"label":"mixed","pss":50.546875,"swap":77.3359375,"documents":100},
+{"time":4155.06,"label":"mixed","pss":50.0947265625,"swap":77.546875,"documents":100},
+{"time":4216.9,"label":"mixed","pss":50.31640625,"swap":77.51171875,"documents":100},
+{"time":4276.51,"label":"mixed","pss":50.388671875,"swap":77.49609375,"documents":100},
+{"time":4336.15,"label":"mixed","pss":49.5302734375,"swap":77.49609375,"documents":100},
+{"time":4396.06,"label":"mixed","pss":49.4296875,"swap":77.49609375,"documents":100},
+{"time":4456.33,"label":"mixed","pss":49.76953125,"swap":77.49609375,"documents":100},
+{"time":4515.46,"label":"mixed","pss":49.17578125,"swap":77.51953125,"documents":100},
+{"time":4575.15,"label":"mixed","pss":48.9326171875,"swap":77.53125,"documents":100},
+{"time":4634.74,"label":"mixed","pss":49.357421875,"swap":77.5390625,"documents":100},
+{"time":4694.74,"label":"mixed","pss":49.1044921875,"swap":77.53125,"documents":100},
+{"time":4754.81,"label":"mixed","pss":48.8125,"swap":77.5234375,"documents":100},
+{"time":4815.32,"label":"mixed","pss":49.4892578125,"swap":77.51953125,"documents":100},
+{"time":4876.78,"label":"mixed","pss":48.9248046875,"swap":77.53125,"documents":100},
+{"time":4936.36,"label":"mixed","pss":49.2626953125,"swap":77.5,"documents":100},
+{"time":4995.89,"label":"mixed","pss":49.1435546875,"swap":77.3671875,"documents":100},
+{"time":5055.48,"label":"mixed","pss":48.896484375,"swap":77.53515625,"documents":100},
+{"time":5115.5,"label":"mixed","pss":49.572265625,"swap":77.515625,"documents":100},
+{"time":5176.87,"label":"mixed","pss":50.103515625,"swap":77.515625,"documents":100},
+{"time":5236.37,"label":"mixed","pss":49.837890625,"swap":77.515625,"documents":100},
+{"time":5295.85,"label":"mixed","pss":50.73828125,"swap":77.4609375,"documents":100},
+{"time":5355.49,"label":"mixed","pss":50.56640625,"swap":77.453125,"documents":100},
+{"time":5415.41,"label":"mixed","pss":49.8330078125,"swap":77.453125,"documents":100},
+{"time":5475.71,"label":"mixed","pss":49.8232421875,"swap":77.51171875,"documents":100},
+{"time":5534.73,"label":"mixed","pss":49.7197265625,"swap":77.484375,"documents":100},
+{"time":5596.72,"label":"mixed","pss":51.103515625,"swap":77.46484375,"documents":100},
+{"time":5656.62,"label":"mixed","pss":50.091796875,"swap":77.33984375,"documents":100},
+{"time":5716.73,"label":"mixed","pss":50.654296875,"swap":77.33984375,"documents":100},
+{"time":5776.94,"label":"mixed","pss":50.169921875,"swap":77.32421875,"documents":100},
+{"time":5835.27,"label":"mixed","pss":51.080078125,"swap":77.28515625,"documents":100},
+{"time":5896.67,"label":"mixed","pss":51.0361328125,"swap":77.27734375,"documents":100},
+{"time":5956.3,"label":"mixed","pss":51.53125,"swap":77.27734375,"documents":100},
+{"time":6016.28,"label":"mixed","pss":51.73046875,"swap":77.27734375,"documents":100},
+{"time":6076.25,"label":"mixed","pss":51.45703125,"swap":77.27734375,"documents":100},
+{"time":6136.52,"label":"mixed","pss":51.36328125,"swap":77.27734375,"documents":100},
+{"time":6197.28,"label":"mixed","pss":51.828125,"swap":77.27734375,"documents":100},
+{"time":6256.86,"label":"mixed","pss":51.6484375,"swap":77.27734375,"documents":100},
+{"time":6316.91,"label":"mixed","pss":50.943359375,"swap":77.27734375,"documents":100},
+{"time":6376.71,"label":"mixed","pss":50.5,"swap":77.51171875,"documents":100},
+{"time":6436.52,"label":"mixed","pss":50.3818359375,"swap":77.5078125,"documents":100},
+{"time":6496.48,"label":"mixed","pss":49.6005859375,"swap":77.48046875,"documents":100},
+{"time":6556.89,"label":"mixed","pss":49.80078125,"swap":77.484375,"documents":100},
+{"time":6616.29,"label":"mixed","pss":49.7509765625,"swap":77.484375,"documents":100},
+{"time":6676.19,"label":"mixed","pss":49.7666015625,"swap":77.484375,"documents":100},
+{"time":6736.08,"label":"mixed","pss":49.8837890625,"swap":77.484375,"documents":100},
+{"time":6796.22,"label":"mixed","pss":49.412109375,"swap":77.484375,"documents":100},
+{"time":6856.5,"label":"mixed","pss":49.2568359375,"swap":77.484375,"documents":100},
+{"time":6917.11,"label":"mixed","pss":49.9013671875,"swap":77.4140625,"documents":100},
+{"time":6976.96,"label":"mixed","pss":49.6279296875,"swap":77.4140625,"documents":100},
+{"time":7036.79,"label":"mixed","pss":49.32421875,"swap":77.4140625,"documents":100},
+{"time":7096.81,"label":"mixed","pss":49.4931640625,"swap":77.4140625,"documents":100},
+{"time":7156.72,"label":"mixed","pss":49.5595703125,"swap":77.4140625,"documents":100},
+{"time":7214.8,"label":"mixed","pss":49.4697265625,"swap":77.41015625,"documents":100},
+{"time":7215.97,"label":"end","pss":49.3642578125,"swap":77.3984375,"documents":100},
+{"time":7226.19,"label":"closed","pss":44.828125,"swap":41.625,"documents":0}]}},
+"device":"Intel(R) Graphics (RPL-S) (Vulkan)","passed":3,"image":"352bad4fb66390c941f92d969b8623338f3ef80617cb55439b9eb8f0095b5b4c"}
+</script>
+<script>
+'use strict';
+const get=id=>document.getElementById(id);
+const data=JSON.parse(get('source').textContent);
+const number=n=>Number(n).toFixed(2);
+function part(tag,parent,text='',cls=''){
+    const e=document.createElement(tag);
+    e.textContent=text;e.className=cls;parent.append(e);return e;
+}
+get('date').textContent=data.date;
+get('score').textContent='达到 '+data.passed+' / '+data.metrics.length+' 项进阶目标';
+get('device').textContent='Full · 嵌套 Weston / '+data.device;
+get('hash').textContent=data.image;
+function table(){
+    const mode=get('stat').value;
+    const body=get('metrics').tBodies[0];body.replaceChildren();
+    const metric=m=>mode==='target'?m.stat:mode;
+    const max=Math.max(1.12,...data.metrics.map(m=>Math.max(m.current[metric(m)],m.baseline[metric(m)])/m.goal))*1.04;
+    get('metricNote').textContent='当前显示'+get('stat').selectedOptions[0].textContent;
+    for(const m of data.metrics){
+        const row=body.insertRow(),k=metric(m), old=m.baseline[k], now=m.current[k];
+        const cell=(key,val,cls='')=>{
+            const node=part('td',row,val,cls);node.dataset.k=key;return node;
+        };
+        part('th',row,m.label+' · '+m.unit).scope='row';
+        cell('0.1.2',number(old),'previous');cell('0.2.0',number(now),'current');
+        const lane=part('span',cell('','','track'),'','lane');
+        const marker=(z,cls)=>{const node=part('span',lane,'',cls);node.style.left=z/m.goal/max*100+'%';return node;};
+        const link=marker(Math.min(old,now),'link');
+        link.style.width=Math.abs(old-now)/m.goal/max*100+'%';
+        marker(m.goal,'limit');marker(old,'dot old');marker(now,'dot');
+        const change=now-old;
+        cell('变化',(change>0?'+':'')+number(change),change>0?'loss':change<0?'gain':'');
+        cell('目标 ≤',String(m.goal));
+        cell('单次达标',m.current.at_most_goal+' / '+m.current.n,'rate');
+        const pass=m.current[m.stat]<=m.goal;
+        cell('验收',(m.stat==='p99'?'P99 ':'')+(pass?'达到':'未达'),pass?'gain':'loss');
+    }
+}
+function scrolling(){
+    const key=get('activity').value, stats=data.scroll[key];
+    const body=get('scroll').tBodies[0];body.replaceChildren();
+    for(const [build,name] of [['baseline','0.1.2'],['current','0.2.0']]){
+        const values=stats[build],tr=body.insertRow();
+        part('th',tr,name).scope='row';
+        part('td',tr,values.n);
+        for(const field of ['median','p99','max']){
+            part('td',tr,Number(values[field]).toFixed(3),build==='current'?'current':'');
+        }
+    }
+    const conditions={content:'每 400 ms 向未打开的文件追加一次，文件名和目录结构不变。',inside:'恢复稿的父目录在工作区内首次创建，文件栏需要更新。',later:'先将恢复稿放在工作区外，再创建一个空目录。'};
+    get('watchHint').textContent='每版两轮，每轮滚动 650 次。'+conditions[key]+'表中计入全部帧，包括文件变动引发的绘制。与主测分开统计。';
+}
+function budget(){
+    const body=get('budget').tBodies[0];body.replaceChildren();
+    for(const entry of data.pressure){
+        const tr=body.insertRow();
+        part('th',tr,entry.mib).scope='row';
+        for(const value of [number(entry.pss),entry.evictions,number(entry.first.median),number(entry.first.p99)]){
+            part('td',tr,value);
+        }
+    }
+}
+function stages(){
+    const base=data.startup[get('mode').value];
+    const rates=get('original');rates.replaceChildren();
+    for(const [label,old,current] of base.goals){
+        const row=part('div',rates,'','limitrow');part('span',row,label);
+        const totals=part('span',row,'','totals');
+        part('strong',totals,'0.2.0　'+current.met+'/'+current.total);
+        part('small',totals,'0.1.2　'+old.met+'/'+old.total);
+    }
+    const [full,lite]=base.editions;
+    get('editionHint').textContent='另测两版空窗，同样按 25 MiB 和 60 ms 联合判定。Full 为 '+full.join('/')+'，未安装模块的 Lite 为 '+lite.join('/')+'。两批数据分别统计。';
+    const series=data.stages[get('mode').value],limit=Math.max(...series.map(r=>r[1]));
+    const holder=get('stages');holder.replaceChildren();
+    for(const [label,value] of series){
+        const row=part('div',holder,'','rowbar');
+        part('span',row,label);
+        part('i',part('div',row,'','bar')).style.width=value/limit*100+'%';
+        part('strong',row,number(value)+' ms');
+    }
+    const counts=series.map(r=>r[2]), n=Math.min(...counts);
+    get('stageHint').textContent='从启动起计，各项分别取中位数。'+(n===Math.max(...counts)?'每项 '+n+' 次。':'各项 '+n+' 至 '+Math.max(...counts)+' 次。')+'开启内部探针与外部像素观测，单独采样。合成器回执和屏幕文字可见是两个测量点。';
+}
+const names={'opened':'刚打开','visited':'访问全部标签','end':'编辑结束','closed':'全部关闭','closed-5s':'关闭后 5 秒','closed-30s':'关闭后 30 秒'};
+const rows=()=>data.sessions[get('session').value].rows;
+const lineData=()=>rows().filter(p=>['visited','mixed','end'].includes(p.label));
+function chart(){
+    const svg=get('trace'),w=svg.clientWidth,h=svg.clientHeight;
+    if(!w)return;
+    const list=lineData(), index=Number(get('time').value), current=list[index];
+    const max=Math.max(...list.map(p=>Math.max(p.pss,p.swap)));
+    const top=Math.ceil(max/20)*20,step=top>100?40:20;
+    const t0=list[0].time, duration=list[list.length-1].time-t0;
+    const x=t=>42+(w-61)*(t-t0)/duration,y=n=>h-31-(h-54)*n/top;
+    function append(name,attrs,text=''){
+        const el=document.createElementNS('http://www.w3.org/2000/svg',name);
+        for(const [key,v] of Object.entries(attrs))el.setAttribute(key,v);
+        el.textContent=text;svg.append(el);
+    }
+    svg.replaceChildren();
+    for(let a=0;a<=top;a+=step){
+        append('line',{x1:41,x2:w-19,y1:y(a),y2:y(a),stroke:'var(--line)'});
+        append('text',{x:33,y:y(a)+4,'text-anchor':'end'},String(a));
+    }
+    append('text',{x:1,y:12},'MiB');
+    for(let k=0;k<=120;k+=w<500?60:30){
+        append('text',{x:x(t0+duration*k/120),y:h-7,'text-anchor':'middle'},k===0?'0 分钟':k);
+    }
+    append('line',{x1:x(current.time),x2:x(current.time),y1:15,y2:y(0),stroke:'var(--muted)','stroke-dasharray':'2 3'});
+    for(const [key,color] of [['pss','var(--plot)'],['swap','var(--brand)']]){
+        append('polyline',{points:list.map(p=>x(p.time)+','+y(p[key])).join(' '),stroke:color,'stroke-width':2,'stroke-dasharray':key==='swap'?'6 4':'none',fill:'none'});
+        append('circle',{cx:x(current.time),cy:y(current[key]),r:4,fill:color});
+    }
+    const summary=get('reads');summary.replaceChildren();
+    part('strong',summary,((current.time-t0)/60).toFixed(1)+' 分钟');
+    part('span',summary,'PSS '+number(current.pss)+' MiB');
+    part('span',summary,'SwapPss '+number(current.swap)+' MiB');
+}
+function session(){
+    const id=get('session').value, trial=data.sessions[id];
+    get('cycles').textContent=trial.cycles.toLocaleString('zh-CN')+' 轮保存与撤销';
+    const slider=get('time');slider.max=lineData().length-1;slider.value=slider.max;
+    const body=get('events').tBodies[0];body.replaceChildren();
+    for(const d of trial.rows.filter(r=>names[r.label])){
+        const tr=body.insertRow();part('th',tr,names[d.label]).scope='row';
+        for(const v of [d.documents,number(d.pss),number(d.swap)])part('td',tr,v);
+    }
+    get('memo').textContent=(id==='release'?'核显在嵌套 Weston 中绘制。':'软件 Vulkan 下使用开发版，同时有编译任务，换出较多。')+'图中从访问完全部标签开始计时。关完标签后主窗口仍运行。PSS 是进程按比例分摊的驻留量，SwapPss 是换出的分摊量。两次环境不同，不宜直接比较绝对数值。';
+    chart();
+}
+get('stat').onchange=table;get('mode').onchange=stages;get('time').oninput=chart;get('session').onchange=session;
+get('activity').onchange=scrolling;
+table();stages();scrolling();budget();session();new ResizeObserver(chart).observe(get('trace'));
+</script>
+</body>
+</html>

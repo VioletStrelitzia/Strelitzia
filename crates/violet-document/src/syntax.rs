@@ -501,6 +501,91 @@ impl Document {
         }
     }
 }
+/// A navigation request needs declaration positions, not highlighting, folds,
+/// or a retained tree. This uses the same declaration rules as the outline.
+pub fn declarations(
+    lang: &str,
+    text: &Rope,
+    stop: impl Fn() -> bool,
+) -> Vec<std::ops::Range<usize>> {
+    let Some(tree) = grammar(lang).and_then(|g| parse(g, text.slice(..), None, &stop)) else {
+        return vec![];
+    };
+    let mut ranges = vec![];
+    let mut cursor = tree.walk();
+    loop {
+        if stop() || ranges.len() >= MAX_SYMBOLS {
+            break;
+        }
+        let node = cursor.node();
+        if let Some(name) = declaration(node)
+            && !name.is_missing()
+            && name.end_byte() > name.start_byte()
+        {
+            ranges.push(name.byte_range());
+        }
+        if cursor.goto_first_child() {
+            continue;
+        }
+        while !cursor.goto_next_sibling() {
+            if !cursor.goto_parent() {
+                return ranges;
+            }
+        }
+    }
+    ranges
+}
+
+impl Document {
+    pub fn matching_brackets(&self, t: &Rope, at: usize) -> Option<[usize; 2]> {
+        if let Some(syntax) = &self.syntax
+            && t.is_instance(&syntax.source)
+        {
+            for pos in [at, at.saturating_sub(1)] {
+                let Some(c) = t.get_byte(pos) else { continue };
+                if !b"(){}[]".contains(&c) {
+                    continue;
+                }
+                let node = syntax
+                    .tree
+                    .root_node()
+                    .descendant_for_byte_range(pos, pos + 1)?;
+                if node.byte_range() != (pos..pos + 1) || node.is_named() {
+                    continue;
+                }
+                let Some(parent) = node.parent() else {
+                    continue;
+                };
+                let mut walk = parent.walk();
+                let mut stack = Vec::new();
+                for child in parent.children(&mut walk) {
+                    if child.is_named() || child.is_missing() || child.byte_range().len() != 1 {
+                        continue;
+                    }
+                    let byte = t.byte(child.start_byte());
+                    if let Some(k) = b"()[]{}".iter().position(|b| *b == byte) {
+                        if k % 2 == 0 {
+                            stack.push((k, child.start_byte()));
+                        } else if let Some((j, start)) = stack.pop()
+                            && k == j + 1
+                        {
+                            let end = child.start_byte();
+                            if pos == start {
+                                return Some([start, end]);
+                            }
+                            if pos == end {
+                                return Some([end, start]);
+                            }
+                        }
+                    }
+                }
+            }
+            return None;
+        }
+        violet_core::bracket_pair(t, at)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

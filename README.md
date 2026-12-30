@@ -1,14 +1,18 @@
-> [**Violet 0.1.2**](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.1.2) · [Source record](SOURCE.md) · [MITNC-1.0](LICENSE) · [Latest release](https://github.com/VioletStrelitzia/Strelitzia/releases/latest)
+> [**Violet 0.2.0**](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.0) · [Source record](SOURCE.md) · [MITNC-1.0](LICENSE) · [Latest release](https://github.com/VioletStrelitzia/Strelitzia/releases/latest)
 >
 > This is an archived tag. Use the public SHA-256 list on the release page for downloads.
 
-# Violet
+# Violet 0.2.0
 
 Violet 是面向 Ubuntu 和 Windows x64 的原生个人文件工作台，使用 Rust 和 GPUI。可在同一个窗口浏览本地与 SSH 目录，编辑 Markdown、表格、配置文件、代码、Agent 轨迹、TeX 和普通文本，查看图片与本地 PDF。所有视图共用同一份可撤销的文本。编辑只在手动保存时写回原文件。
 
+[日常编辑与跨文件替换](docs/workspace.md) · [离线模块](docs/modules.md) · [构建空间和恢复](docs/storage.md) · [Windows](docs/windows.md) · [性能与验证](docs/performance.md) · [交互报告](docs/performance-0.2.0.html) · [维护指南](docs/development.md) · [更新记录](CHANGELOG.md)
+
 ## 运行
 
-**Windows x64** 可完整解压 `Violet-0.1.2-windows-x64.zip` 后运行 `Violet.exe`，或运行 `Violet-0.1.2-windows-x64-setup.exe` 安装到当前用户。ZIP 的 `Examples` 目录包含排版、数据和轨迹示例。详见 [Windows 使用与构建说明](docs/windows.md)。
+**Full** 内置轨迹与 SSH。**Lite** 保留完整本地工作区、Markdown、TeX/PDF、代码和数据编辑，可分别安装同一次构建的轨迹与 SSH 离线包。`Ctrl+Shift+M` 管理模块，安装后当前窗口即可使用。Linux 目录内可直接运行 `dist/violet` 和 `dist/violet-lite`，或解压对应的 `.tar.xz`。
+
+**Windows x64** 可完整解压 `Violet-0.2.0-windows-x64.zip` 或 `Violet-0.2.0-windows-x64-lite.zip` 后运行 `Violet.exe`，或运行相应的 `-setup.exe` 安装到当前用户。ZIP 的 `Examples` 目录包含排版、数据和轨迹示例。详见 [Windows 使用与构建说明](docs/windows.md)。
 
 **Ubuntu** 可在本项目目录执行以下命令打开随附示例，也可以直接运行 `dist/violet`。
 
@@ -21,14 +25,22 @@ Violet 是面向 Ubuntu 和 Windows x64 的原生个人文件工作台，使用 
 
 ## 阅读和编辑
 
+![Violet 在笔记库中按匹配项预览跨文件替换的窗口](docs/daily/review.png)
+
 1. 打开示例文档，按 `Ctrl+E` 切换原位编辑和源码，按 `Ctrl+Shift+E` 切换只读阅读。`Alt+W` 切换自由宽度、860 px 专注栏和全宽。
 2. 在文档中按住 `Ctrl` 单击“训练循环”，打开 `train.py` 第 6 行。`Alt+Left` 回原文，`Alt+Right` 前进。`Ctrl+Alt` 单击在另一栏打开。普通文件路径也支持 `:行号` 与 `#L行号`。
-3. `Ctrl+P` 按文件名定位，优先显示本次会话最近访问的 64 个文件，可加 `:行号`。`Ctrl+Shift+F` 在工作区检索，`Ctrl+Alt+F` 只搜已打开的文本，包括未保存内容和已加载的远程文本。右键目录选择 `Find in folder` 可以限定搜索范围。`Ctrl+G` 跳到当前文档的行号，`Ctrl+Shift+P` 打开命令面板。
+3. `Ctrl+P` 按文件名定位，先显示本次会话最近文件，再合并全局排序结果，可加 `:行号`。`Ctrl+Shift+F` 在工作区检索，`Ctrl+Alt+F` 只搜已打开的文本，包括未保存内容和已加载的远程文本。右键目录选择 `Find in folder` 可以限定搜索范围。`Ctrl+G` 跳到当前文档的行号，`Ctrl+Shift+P` 打开命令面板。
 4. `Ctrl+F` 查找，`Ctrl+H` 替换。用上下键浏览匹配行，按 `Enter` 跳转。关闭面板后按 `F3` 或 `Shift+F3` 循环跳到下一处或上一处。
 5. `Alt` 单击增加光标，`Ctrl+D` 选择词或下一处同样文本。`Ctrl+S` 保存，`Ctrl+Shift+S` 另存为新文件，`Ctrl+W` 关闭标签。单击树中的文件临时预览，双击或修改后保留标签。
 
 | 操作 | 默认快捷键 |
 | --- | --- |
+| 工作区替换、在缓冲区应用所选 | `Ctrl+Shift+H`、`Ctrl+Enter`，之后逐文件手动保存 |
+| 固定或取消固定标签、重开已关闭标签 | `Ctrl+Shift+I`、`Ctrl+Shift+Y` |
+| 最近工作区、文档内存 | `Ctrl+Alt+P`、`Ctrl+Alt+M` |
+| 任务勾选、表格插入行或列 | `Ctrl+Enter`、`Ctrl+Alt+Down`、`Ctrl+Alt+Right` |
+| 查看反向链接、工作区符号 | `Ctrl+Shift+L`、`Ctrl+T` |
+| 离线模块 | `Ctrl+Shift+M` |
 | 分屏、关闭当前分屏 | `Ctrl+\`、`Ctrl+Shift+\` |
 | 切换标签 | `Ctrl+Tab`、`Ctrl+Shift+Tab` |
 | 文件树、Git 状态、标题大纲 | `Ctrl+1`、`Ctrl+2`、`Ctrl+Shift+B` |
@@ -43,6 +55,8 @@ Violet 是面向 Ubuntu 和 Windows x64 的原生个人文件工作台，使用 
 | PDF 前后页、关闭预览 | `Ctrl+Alt+PageUp/PageDown`、`Ctrl+Alt+W` |
 
 ## Agent 轨迹
+
+在 Full 或已安装轨迹模块的 Lite 中，`Ctrl+K` 支持 `role:assistant turn:2-5 error:no` 等组合筛选，`Ctrl+Enter` 保留全部匹配事件。`Ctrl+Alt+K` 查看统计和有明确关联的调用，`Ctrl+Shift+K` 对照最近另一份轨迹。命令 `trace-redact` 在新缓冲区生成只保留结构的 JSONL 副本。
 
 可直接拖入 Codex 和 Claude Code 的 JSONL、DSH 的压缩会话、AGY 的完整转录、Kimi Code 的 wire 日志和 ZCode 的模型请求日志。还支持 ATIF、OpenAI 风格消息与工具调用、ShareGPT 和常见聊天数组。普通 JSON 保持原来的源码和结构视图。
 
@@ -60,7 +74,7 @@ Violet 是面向 Ubuntu 和 Windows x64 的原生个人文件工作台，使用 
 
 ## 轻量代码编辑
 
-打开 [Python 示例](docs/code/measure.py)，按 `Ctrl+Shift+B` 查看类和函数，或按 `Ctrl+R` 输入符号名。代码导航复用 Tree-sitter 的语法树，适用于 Python、Rust、C、C++ 和 Bash。Violet 不启动语言服务器，不扫描整个仓库建立补全索引。
+打开 [Python 示例](docs/code/measure.py)，按 `Ctrl+Shift+B` 查看类和函数，或按 `Ctrl+R` 输入符号名。代码导航复用 Tree-sitter 的语法树，适用于 Python、Rust、C、C++ 和 Bash。默认不启动语言服务器。按需运行 `language-definition` 可以查询用户明确配置的本地语言服务，详见[设置与工作范围](docs/workspace.md#代码)。
 
 [代码大纲](docs/code/outline.png) · [文件内符号导航](docs/code/symbols.png)
 
@@ -68,9 +82,11 @@ Violet 是面向 Ubuntu 和 Windows x64 的原生个人文件工作台，使用 
 | --- | --- |
 | 文件内符号 | `Ctrl+R` 搜索当前大纲，最多列出 4,096 个代码声明 |
 | 查找声明 | `F12` 按当前标识符查找本文件最近的同名声明。无法区分所有同名作用域，也不跨文件解析引用 |
+| 跨文件定位 | `Ctrl+T` 查看工作区符号，`Ctrl+F12` 查看同名声明候选，`Shift+F12` 按整词找引用位置 |
+| 格式化 | 源码模式 `Ctrl+Alt+I` 处理选区或全文件。内置 JSON 格式化，代码按文件类型调用本地工具 |
 | 补全 | `Alt+/` 读取光标附近单词与大纲，最多 128 个候选，Enter 确认 |
 | 注释与缩进 | `Ctrl+/` 逐行切换注释，`Tab` 或 `Shift+Tab` 缩进或反缩进。一次最多 16,384 行，整次修改可一步撤销 |
-| 括号 | 键入左括号可配对圆括号、方括号和花括号，选区会被包裹。`Ctrl+M` 在配对位置间跳转，按字符扫描，最多 32 KiB |
+| 括号 | 键入左括号可配对圆括号、方括号和花括号，选区会被包裹。`Ctrl+M` 优先按当前语法树跳转，缺少树时以最多 32 KiB 的字符扫描回退 |
 | 语法提示 | `F8` 跳至 Tree-sitter 首个语法恢复位置。此提示不检查类型和编译结果 |
 
 源码模式按附近文本推断制表符或空格缩进。Enter 按光标分别插入缩进，在成对括号内会给右括号另起一行。在设置顶层写入 `auto_pairs = false` 可关闭直接输入的括号配对。粘贴、输入法组合内容和 Markdown 正文沿用原来的输入行为。
@@ -114,15 +130,21 @@ Violet 是面向 Ubuntu 和 Windows x64 的原生个人文件工作台，使用 
 
 ## Markdown 表格
 
+在正文列表中按 `Enter` 续项，空项时退出。`Tab` 和 `Shift+Tab` 调整嵌套。任务行支持点击标记和 `Ctrl+Enter`。`[[笔记#标题|别名]]` 支持跳转，`Ctrl+Shift+L` 查回链，`broken-links` 查失效链接。文件树改名后可勾选更新引用。
+
 打开[坐标与公式示例](docs/typography.md)，可以对照行内公式、列表、矩阵和含公式的表格。
 
 阅读与原位编辑共用原生表格。各列按采样行中的文字、行内代码和公式宽度分配空间。公式加载完成后会更新列宽。长单元格独立折行，表头与正文共用列边界。窄分屏会收紧内边距，尽量保留完整的英文词和相邻标点。分隔行中的冒号可指定左对齐、居中或右对齐。支持粗体、行内代码、链接、公式、转义竖线和 `<br>` 换行。
 
-原位编辑时可直接点击单元格中的文字。用方向键移入格式标记可编辑标记。修改列结构时建议用 `Ctrl+E` 查看完整源码。超窄窗口可按住 `Shift` 滚轮横向浏览。复制、保存和撤销仍以原始 Markdown 为准。
+原位编辑时可直接点击单元格中的文字。用方向键移入格式标记可编辑标记。`Ctrl+Alt+Down` 在下方插入行，`Ctrl+Alt+Right` 在右侧插入列，命令面板可删除当前行或列。超窄窗口可按住 `Shift` 滚轮横向浏览。复制、保存和撤销仍以原始 Markdown 为准。
 
 [公式与表格示例](docs/typography.md)
 
 ## 工作区与 Git
+
+`Ctrl+Shift+H` 打开工作区替换。在搜索栏用 `Alt+R` 切换正则，`Alt+I`、`Alt+E` 编辑文件筛选规则。勾选文件或匹配项后，`Ctrl+Enter` 只修改本地缓冲区。一份文件内的修改可以一次撤销。保存前会再检查磁盘变化。详见[搜索与预览的边界](docs/workspace.md#预览的边界)。
+
+`Ctrl+Alt+D` 和 `Ctrl+Alt+Shift+D` 显示工作树与暂存区差异。在差异行按 `Enter` 跳回文件，点提交可查看当前文件的历史内容。本地保存冲突可打开磁盘副本对照。
 
 右键单击目录可新建文件或文件夹、重命名、复制路径、刷新和删除空目录。文件菜单支持打开到另一栏。删除需要确认，直接删除且不进回收站。移除工作区根目录只移除侧栏入口。重命名不覆盖同名目标，带有未保存改动的文件和上级目录会受保护。
 
@@ -139,6 +161,8 @@ Violet 是面向 Ubuntu 和 Windows x64 的原生个人文件工作台，使用 
 `Ctrl+Alt+F` 使用发起搜索时的内存快照，不访问磁盘或重新连接远端。分块只读文件只搜已加载内容，最多展示 10,000 个匹配。输入含大写字母时区分大小写。
 
 ## TeX 与 PDF
+
+打开独立 PDF 后用 `Ctrl+F` 搜索文字，`Ctrl+Shift+B` 查看目录，`Ctrl+Alt+Q` 切换文字选择，拖选后 `Ctrl+C` 复制。文字层需要 PATH 中的 `pdftotext`，目录依赖 `mutool`，命名目标还需要 `pdfinfo`。仅处理 PDF 自带文字，按页匹配，扫描上限 2,048 页、512 条结果。Linux 的 TeX 错误提示带可解析的行号时可点击跳转。
 
 Windows 版通过系统组件预览 PDF。独立 TeX 文件需先在外部编译，在源码中按 `Ctrl+Alt+B` 打开同目录的同名 PDF。Windows 版暂不提供内置编译和 SyncTeX。两种平台的 Markdown 公式均可离线排版。
 
@@ -161,11 +185,13 @@ Linux 版的 PDF 预览依赖 Poppler 的 `pdfinfo` 和 `pdftocairo`。先显示
 - Markdown、代码、配置和普通文本在源码模式下默认随窗格宽度软换行。续行跟随原有缩进，列表对齐标记后的正文，缩进最多占可用宽度的 40%。软换行只改变显示，保留原始行号、复制内容和文件换行符。`Alt+Z` 或右上角折行按钮可单独切换当前窗格。要默认关闭，在 [settings.toml](docs/settings.example.toml) 顶层设置 `source_wrap = false`。
 - 单行超过 16 KiB 时使用局部显示，保留横向滚动以限制排版开销。拖动底部滑块、单击轨道或按住 `Shift` 滚轮横向浏览，`Home` / `End` 定位行首和行尾。
 - 普通文件超过 20 MiB 默认源码。普通文本和远程文件的编辑上限为 100 MiB，首块识别为轨迹的本地 JSON 或 JSONL 上限为 256 MiB。超限的未压缩文件使用 1 MiB 分块只读。滚动时按方向预取，最多保留相邻三块，连续浏览时行号跨页延续。可用 `Alt+PageUp/PageDown` 翻页，发现外部变化时用 `Ctrl+Alt+R` 重载。尚不支持直接定位到任意未读取的全局行号。超长单行按局部窗口加载。二进制或无效 UTF-8 保护性只读。支持本地 PNG、JPEG、WebP、GIF 首帧及基础 SVG 预览。
-- 普通文件写回前检查内容摘要，在同目录写临时文件、同步并替换，保留权限、UTF-8 BOM 和既有换行符。符号链接解析到目标。硬链接、不可写文件不自动替换。外部冲突可取消、重载、另存或确认覆盖。请避免多个实例同时编辑同一文件。
+- 普通文件写回前检查内容摘要，在同目录写临时文件、同步并替换，保留权限、UTF-8 BOM 和既有换行符。符号链接解析到目标。硬链接、不可写文件不自动替换。外部冲突可取消、对照、重载、另存或确认覆盖。Windows 的同卷备份与错误恢复见[大文件保存说明](docs/windows.md#大文件保存与恢复)。请避免多个实例同时编辑同一文件。
 - 本地文件保存期间仍可编辑。再次按 `Ctrl+S` 时，Violet 记住最后一次按键时的内容，等上一次写入成功后核对磁盘摘要再保存。之后继续输入的内容仍会标为未保存。若其他程序在此期间修改了文件，Violet 会重新检查磁盘内容，有本地改动时提示冲突。另存为和远程保存请等当前操作完成。
 - Windows 恢复稿在 `%LOCALAPPDATA%\Violet\State`。Linux 恢复稿在 `$XDG_STATE_HOME/violet/`，未设置时位于 `~/.local/state/violet/`。快照为本地明文，只在编辑后异步写入。停止输入后通常约 1 至 2 秒，连续输入时约 5 秒一次。强制退出可能丢失最后一小段输入。重新打开对应文件或无参数启动可恢复，原文件仍需手动保存。
 
 ## 会话与缓存
+
+Linux 调优版编辑折行源码时会在后台准备当前行光标后的部分字形。只使用已有线程，单批像素数据最多 128 KiB。没有准备好的字形仍按原路径绘制。需要对照时，可用 `VIOLET_GLYPH_OFFSETS=0` 启动程序。详见[长行输入测量与边界](docs/performance.md#长行编辑时的后台字形准备)。
 
 直接打开单个本地文档时，读取与窗口初始化并行进行。表格和轨迹的索引在后台完成。修改文本、换用另一套轨迹规则或关闭标签时，过期的索引结果不能覆盖新内容。批量打开仍走常规文件队列，恢复会话时优先加载活动标签和草稿。
 
@@ -175,11 +201,13 @@ Markdown 会跨文档记住最近选择的阅读模式或实时预览（`Ctrl+Sh
 
 在配置文件的顶层（放在 `[formats]`、`[fonts]` 和 `[keys]` 之前）设置 `restore_session = true`，正常退出后，下次无参数启动会恢复本地目录、标签顺序、活动文件、光标和阅读位置。默认关闭。指定文件或目录启动时直接打开参数指定的内容。已恢复的草稿优先显示；其余标签首次切入时才加载正文。`Ctrl+Alt+F` 只搜索已经加载的文本，查找尚未加载的标签内容可用工作区搜索。
 
-会话文件为状态目录下的 `session-v1.toml`，存放本地路径和视图信息，不保存正文。最多保留 16 个目录、64 个标签，跳过临时预览、远程路径、未命名文件和日志跟随视图。不恢复分屏布局、跨进程撤销历史或大文件分块位置。未保存内容由恢复稿单独保护。
+会话文件为状态目录下的 `session-v1.toml`，存放本地路径和视图信息，不保存正文。最多保留 16 个目录、256 个标签，跳过临时预览、远程路径、未命名文件和日志跟随视图。可恢复两个本地窗格、分隔位置、折行和固定标签。撤销历史和大文件分块位置只在当前进程内有效。未保存内容由恢复稿单独保护。
 
-`cache_mib = 32` 控制非活动文档解析结果和已解码媒体的共享预算（32–512 MiB）。文档按估算权重回收，媒体仍有独立上限。已加载的正文、撤销记录、可见窗格、驱动和 GPU 资源不在这项预算内。
+`cache_mib = 32` 控制非活动文档解析结果和已解码媒体的共享预算（32–512 MiB）。`Ctrl+Alt+M` 可查看分项估算。文档按估算权重回收，媒体仍有独立上限。已加载的正文、撤销记录、可见窗格、驱动和 GPU 资源不在这项预算内。
 
 ## 配置和构建
+
+已有发布源码和校验清单时，可直接按[在新目录复现发布程序](docs/storage.md#在新目录复现发布程序)核对裸程序、启动排序与离线模块。在项目根目录运行 `python3 -B tools/storage.py --overview` 可查看实际存储占用，不会删除文件。
 
 Linux 在检测到可访问的 Intel 核显主显示设备及对应 Vulkan 驱动时，优先用核显，跳过多余的 EGL 驱动初始化。glibc 确认单线程且未检测到预加载或审计库时，启动阶段直接在当前进程设置加载选项。其他情况保留原来的重执行路径，可设置 `VIOLET_GPU_REEXEC=1` 复测。窗口创建失败后自动按系统方式重试一次。已有独显、其他 Vulkan 驱动或软件渲染设置时保留对应选择。可用 `VIOLET_GPU=system ./dist/violet` 关闭优化，`VIOLET_TRACE=1` 查看实际选卡和启动各阶段。不会修改系统图形配置。
 
@@ -201,7 +229,9 @@ sh tools/cargo-local build --release --locked --offline
 
 全新环境需 Rust 1.100 或更新版本、C/C++ 工具链、pkg-config、Fontconfig、XKB、Wayland 和 XCB 开发文件，以及可用的 Vulkan 或 OpenGL 驱动。安装 Git 可启用仓库状态。首次构建用 `cargo build --release --locked`。`target` 包含这台机器专用的工具链和缓存，请勿把它当作源码分发。
 
-`sh tools/verify` 离线测试并普通链接。`sh tools/verify packed` 启用 ELF 相对重定位压缩，链接器和目标系统加载器需支持该格式。当前本机发行版额外按启动轨迹排列函数，`sh tools/verify profiled PROFILE` 会核对实际链接顺序。两种发行构建会在链接及顺序校验后，将静态符号保存到 `target/release/violet.debug`，剥离 `target/release/violet`，并把不含 sidecar 的单文件复制到 `dist/violet`。需要 GDB 函数符号时，使用 `target/release/violet` 并让 sidecar 留在同目录。当前 release profile 不含源码行调试信息。该步骤需要 GNU binutils 和 GNU coreutils。采集与对照步骤见下方测量记录。
+`sh tools/verify` 离线测试并普通链接。发布构建区分[交互热路径](tools/interactive.toml)和低频依赖的优化级别。加入 [Tree-sitter 稠密表分块](tools/grammar_tables.py)、[Rope 叶节点复用](tools/rope_profile.py)、[表面配置复用](tools/surface.patch)和[可选首帧呈现观测](tools/first-frame.patch)。Full 为默认版本，Lite 和两份配套离线包使用 `VIOLET_EDITION=lite sh tools/verify packed`。两版都完成后用 `python3 -B tools/package-linux.py` 生成版本化归档和校验清单。
+
+`sh tools/verify packed` 启用 ELF 相对重定位压缩，链接器和目标系统加载器需支持该格式。当前本机发行版额外按启动轨迹排列函数，`sh tools/verify profiled PROFILE` 会核对实际链接顺序。两种发行构建会在链接及顺序校验后，将静态符号保存到 `target/release/violet.debug`，剥离 `target/release/violet`，并把不含 sidecar 的单文件复制到 `dist/violet`。需要 GDB 函数符号时，使用 `target/release/violet` 并让 sidecar 留在同目录。当前 release profile 不含源码行调试信息。该步骤需要 GNU binutils 和 GNU coreutils。采集与对照步骤见下方测量记录。
 
 Linux 发布脚本会把最终程序按 4 KiB 分块写进临时目录，核对内容后再原子替换 `dist/violet`。本机实测这能减少刚发布时映入进程的程序页。它不改变可执行文件的字节，复制到其他位置或重新读盘后，驻留量会随内核和文件系统变化。
 
@@ -213,7 +243,15 @@ Linux 发行构建（`packed`、`profiled`）默认使用[图形与文字补丁]
 
 Linux 发行构建按绘制需求建立 Vulkan 管线。在支持预编译着色器的多核环境中，默认用已有的后台线程提前准备一条矩形绘制管线。设置 `VIOLET_PIPELINE_PREPARE=0` 可关闭这项预备工作。WGPU 在首次创建间接调用缓冲区时准备相应校验资源，初始化失败会拒绝创建缓冲区。可用 [Vulkan 离屏测试](crates/violet-app/tests/indirect.rs)检查普通与间接绘制、计算派发和结果回读。
 
-训练前使用 `VIOLET_PUBLISH=0 sh tools/verify packed` 保留已安装版本。源码、工具链、构建参数或补丁发生变化时要重新训练。排序脚本会校验采集时的程序摘要，主程序已剥离时通过构建 ID 和 GNU debug link 校验码读取对应的符号文件。通过验证后才会替换发行文件。
+在 Linux x86-64 环境可用 [train-linux.py](tools/train-linux.py) 串起一次完整训练，需要 Valgrind 的 Callgrind、Weston、Xvfb 和可用的图形驱动。默认先检查三次链接结果，在 `target/bench-*/training.json` 记录程序和代码段的摘要。只有显式加 `--publish` 才会更新 `dist`。`--native-order` 可另试基于两份相同文件驻留页的[补充排序](tools/native_order.py)，它会增加一次链接，当前发行版没有启用。下面的两次构建共用 Cargo 缓存，按顺序运行。
+
+~~~sh
+VIOLET_GL=1 python3 -B tools/train-linux.py --edition full --publish
+VIOLET_GL=1 python3 -B tools/train-linux.py --edition lite --publish
+python3 -B tools/package-linux.py
+~~~
+
+手动训练前使用 `VIOLET_PUBLISH=0 sh tools/verify packed` 保留已安装版本。源码、工具链、构建参数或补丁发生变化时要重新训练。排序脚本会校验采集时的程序摘要，主程序已剥离时通过构建 ID 和 GNU debug link 校验码读取对应的符号文件。通过验证后才会替换发行文件。
 
 Linux 发行构建会复用[字体、样式、文字和方向都相同的短片段](tools/word_cache.rs)。缓存最多保留 256 项，字体库变化时清空。源码续行共用原始字形位置。表格里位置、裁剪和排版都没变的左对齐单行单元格可以复用上一帧的文字，选区与光标独立重绘。`sh tools/smoke reuse` 对照开关缓存时的窗口像素。
 

@@ -1,0 +1,715 @@
+{
+  "version": "0.2.0",
+  "scope": "This Violet checkout only. Bytes unless indicated. Live build caches, new local archives and release assets are distinct from the retired pre-existing files.",
+  "counting": "Allocated blocks. Hard-linked names still retained elsewhere are excluded. Existing input archives are charged at their size on disk including the member index. Reports and source files remain in place. Filesystem-wide free-space deltas may include unrelated activity.",
+  "safety": "No global Cargo or desktop caches, notes, recovery drafts, personal trajectories, Windows system directories or sibling checkouts were selected.",
+  "original_baseline": {
+    "files": 313,
+    "experiments": 44,
+    "assets": {
+      "Violet-0.1.2-linux-x64": {
+        "bytes": 61208392,
+        "sha256": "9729f60cfdae32798d9b00101c712f0a9642e299ac1fd3f7b1f7f9ed105d8b66"
+      },
+      "Violet-0.1.2-source.tar.gz": {
+        "bytes": 15274294,
+        "sha256": "a826fa553fa0235fca71f5aeec6aa024e359a2f3e41c9c3746313a82a2c26cdd"
+      },
+      "Violet-0.1.2-windows-x64-SHA256SUMS.txt": {
+        "bytes": 196,
+        "sha256": "286de99d8ad8b2bc9e6823f157fbff60650d2dac391bc36f98fbcb39bf6ac1b0"
+      },
+      "Violet-0.1.2-windows-x64-setup.exe": {
+        "bytes": 20471980,
+        "sha256": "1649333a8772ce3cfc9270fb9b84c63cddc00600606cce3a01f38ff7881e838d"
+      },
+      "Violet-0.1.2-windows-x64.zip": {
+        "bytes": 27811433,
+        "sha256": "b267a336c93c719b22e19eb3c52735f53f7d2a156241873bad4a70cd934f4e3a"
+      },
+      "local-profile-and-experiments.tar.gz": {
+        "bytes": 384461,
+        "sha256": "351a9eac35ebc3fbcb4e75a10c0d1ca4fbc263f01b95e83da06a9662f61b9251"
+      }
+    },
+    "verified_sha256": true,
+    "independent_regular_tests": 124
+  },
+  "before_and_after": {
+    "cargo": {
+      "paths": {
+        "target/debug/build": {
+          "files": 22795,
+          "unique_bytes": 8798367744
+        },
+        "target/debug/.fingerprint": {
+          "files": 3202,
+          "unique_bytes": 18239488
+        },
+        "target/debug/deps": {
+          "files": 1770,
+          "unique_bytes": 1562124288
+        },
+        "target/debug/incremental": {
+          "files": 22279,
+          "unique_bytes": 3377397760
+        },
+        "target/release/build": {
+          "files": 20694,
+          "unique_bytes": 22457241600
+        },
+        "target/release/.fingerprint": {
+          "files": 2336,
+          "unique_bytes": 12935168
+        },
+        "target/release/deps": {
+          "files": 1410,
+          "unique_bytes": 1509109760
+        },
+        "target/release/incremental": {
+          "files": 0,
+          "unique_bytes": 4096
+        }
+      },
+      "hardlink_bytes_with_all_links_selected": 244985856,
+      "hardlink_bytes_retained_elsewhere": 309473280,
+      "exclusive_bytes": 37980405760,
+      "before_free_bytes": 10630991872,
+      "pruned": true,
+      "after_free_bytes": 48611397632
+    },
+    "test_caches": {
+      "directories": 2024,
+      "bytes": 985325568,
+      "pruned": true
+    }
+  },
+  "archives": {
+    "bench": {
+      "selected": 569,
+      "allocated_bytes": 4826882048,
+      "verified_10MiB": 380,
+      "applied": true,
+      "archive": "target/archives/verified-3shbami4/inputs.tar.zst",
+      "sha256": "5a94365493394d548d417d1253667ef1ba408a5abcacbf4c0e40663827d222ac",
+      "retained_bytes": 42389504,
+      "before_free_bytes": 48159584256,
+      "after_free_bytes": 52921421824,
+      "index": {
+        "bytes": 106364,
+        "sha256": "0b3178644b06c16bd37dc837b980aae254f3e3dbde3d15c9b4a9608ed7aa75b7"
+      },
+      "verified_members": 569,
+      "description": "Fixed large benchmark inputs and raw call traces",
+      "net_reclaimed": 4784492544
+    },
+    "legacy": {
+      "selected": 121,
+      "allocated_bytes": 5705920512,
+      "applied": true,
+      "archive": "target/archives/verified-box2asj5/inputs.tar.zst",
+      "sha256": "43dd876dc264a36883a37e86ac57199eefd69a9d51396dea6390b255bb92df83",
+      "retained_bytes": 745156608,
+      "before_free_bytes": 52711661568,
+      "after_free_bytes": 57515843584,
+      "index": {
+        "bytes": 23417,
+        "sha256": "c517521cf6a123618895f5bfc4e5dbd10534c7a398b7bd8360000bf85f54cdd1"
+      },
+      "verified_members": 121,
+      "description": "Old development executables and symbols",
+      "net_reclaimed": 4960763904
+    },
+    "synthetic": {
+      "selected": 865,
+      "allocated_bytes": 701218816,
+      "applied": true,
+      "archive": "target/archives/verified-g5oghzy9/inputs.tar.zst",
+      "sha256": "8221c86cdc54ec5b7d4dda1a20ed3910cbed58b3711a3dfff1767256385807f6",
+      "retained_bytes": 2027520,
+      "before_free_bytes": 57673654272,
+      "after_free_bytes": 58370236416,
+      "index": {
+        "bytes": 168408,
+        "sha256": "fcf5bd80a0207d9d9819896aa8e627b4478d9ce730f24739469d09012d186378"
+      },
+      "verified_members": 865,
+      "description": "Regenerable benchmark documents",
+      "net_reclaimed": 699191296
+    },
+    "tabs": {
+      "selected": 156,
+      "allocated_bytes": 229785600,
+      "applied": true,
+      "archive": "target/archives/verified-4uc_aaox/inputs.tar.zst",
+      "sha256": "af0f54b7a9c5124fb3ae3d6df7c49af06feae8634976fa15444c1015c0cc5352",
+      "retained_bytes": 73728,
+      "before_free_bytes": 56417374208,
+      "after_free_bytes": 56646959104,
+      "index": {
+        "bytes": 30372,
+        "sha256": "f0a885d126a84c3d85f549f9b67f8ead1c53f7867b088b0487e5e60f678230fb"
+      },
+      "verified_members": 156,
+      "description": "Generated notes from earlier completed desktop runs",
+      "net_reclaimed": 229711872
+    },
+    "gpui": {
+      "selected": 14967,
+      "allocated_bytes": 763015168,
+      "applied": true,
+      "archive": "target/archives/verified-dcpi0e27/inputs.tar.zst",
+      "sha256": "8a0fe3b1bc611d19f07ade1f4e2fd7a999d5b3bb418272ad7f28c08668914a8b",
+      "retained_bytes": 25731072,
+      "before_free_bytes": 58199601152,
+      "after_free_bytes": 58933727232,
+      "index": {
+        "bytes": 3299206,
+        "sha256": "0f947b5dcfe8a6e706139d8a6f5c88d1b84e112542e742253baa5dd3a1c50e40"
+      },
+      "verified_members": 14967,
+      "description": "Superseded expanded framework sources",
+      "net_reclaimed": 737284096
+    }
+  },
+  "desktop_cache_cleanup": [
+    {
+      "scope": "Only private Xvfb Mesa cache directories with a complete recognized layout, older than 1h. Check test result markers before and after. No recovery directories or global caches.",
+      "modes": {
+        "offline": 7,
+        "ime": 47,
+        "search": 13,
+        "soak": 6
+      },
+      "total": 73,
+      "bytes": 176472064,
+      "allocated_by_origin": {
+        "new": 77443072,
+        "existing": 99028992
+      },
+      "markers": 151,
+      "preview_sha256": "32212f7c4560066bdcdf799fa8cfb86bb4a98d2c7ec20e95aafe5af93af5092e",
+      "result_markers_unchanged": true
+    },
+    {
+      "scope": "Only private Xvfb Mesa cache directories with a complete recognized layout, older than 1h. Check test result markers before and after. No recovery directories or global caches.",
+      "modes": {
+        "search": 4,
+        "ime": 2,
+        "offline": 2
+      },
+      "total": 8,
+      "bytes": 19333120,
+      "allocated_by_origin": {
+        "new": 19333120
+      },
+      "markers": 20,
+      "preview_sha256": "2b375f66b98faa59efc24f577611e19110fa03e7049b636d4d564147c7dec1e2",
+      "result_markers_unchanged": true
+    }
+  ],
+  "net_preexisting_bytes": 50476204032,
+  "net_preexisting_GiB": 47.00963,
+  "extracted_checks": [
+    {
+      "index": "target/archives/verified-3shbami4/index.json",
+      "members": 569,
+      "payload": "target/bench-VmLWGm/TenMiB.txt",
+      "bytes": 10485760,
+      "content_and_mode": true
+    },
+    {
+      "index": "target/archives/verified-box2asj5/index.json",
+      "members": 121,
+      "payload": "target/qa/math-tex-HPHD2X/ship/violet",
+      "bytes": 61222408,
+      "content_and_mode": true
+    },
+    {
+      "index": "target/archives/verified-dcpi0e27/index.json",
+      "members": 14967,
+      "payload": "target/gpui/6cc847452bf428a35b5f/wgpu-hal/src/auxil/dxgi/mod.rs",
+      "bytes": 1916,
+      "content_and_mode": true
+    },
+    {
+      "index": "target/archives/verified-g5oghzy9/index.json",
+      "members": 865,
+      "payload": "target/bench-ZfzYKG/notes-150/note-6.md",
+      "bytes": 9989,
+      "content_and_mode": true
+    },
+    {
+      "index": "target/archives/verified-4uc_aaox/index.json",
+      "members": 156,
+      "payload": "target/qa/tabs-17noQ4/notes/note-10.md",
+      "bytes": 2088011,
+      "content_and_mode": true
+    }
+  ],
+  "private_cross_environment": {
+    "archive": {
+      "bytes": 192566630,
+      "sha256": "bf4eac185793bbc93b2d56b308fc290576344dce8e7775acb0afd7fd1dabe0ca"
+    },
+    "shared_package_records": 1335,
+    "restore_verified": true,
+    "probe": {
+      "restored": {
+        "bytes": 922112,
+        "sha256": "35e69f18eb5e8f3b882d75e87de1e4a0eb2ba97ad69be1449ca95723b7835dc1",
+        "excluding_timestamp_and_checksum": "82a66bfd9555177ae1acb60d0569b4267af26b9b3235db4f25ea348fc50d82c0"
+      },
+      "delivered": {
+        "bytes": 922112,
+        "sha256": "684fbd437c8deead4c411bd959cd508023a705459fc9f3c07406a2e195104ce8",
+        "excluding_timestamp_and_checksum": "82a66bfd9555177ae1acb60d0569b4267af26b9b3235db4f25ea348fc50d82c0"
+      }
+    },
+    "scoped_cleanup": "No Cargo cache tag in the cross target. Only the host and target release/build directories were eligible after verification; no blanket removal or override."
+  },
+  "transient": {
+    "win": {
+      "scope": "isolated temporary Windows cross builds, extracted tools and superseded packages only",
+      "allocated_before": 6764183552,
+      "allocated_after": 2318336,
+      "private_archive_bytes": 192566630,
+      "test_restore": true
+    },
+    "linux": {
+      "scope": "temporary checkout Cargo build and validation scratch only",
+      "allocated_before": 4218306560,
+      "allocated_after": 92565504
+    },
+    "candidates": {
+      "scope": "unlinked superseded intermediate builds and checks from the 0.2.0 trial directory only",
+      "files": 30,
+      "allocated_before": 1118720000,
+      "allocated_after": 0
+    },
+    "quality": {
+      "scope": "temporary checkout Cargo build and validation scratch only",
+      "allocated_before": 1219063808,
+      "allocated_after": 0
+    },
+    "prototypes": {
+      "scope": "isolated prototype ELFs, initial temporary unpack/build area and incomplete packaging dry-run only",
+      "paths": [
+        "early",
+        "encode",
+        "id-probe",
+        "full4b",
+        "layout4k",
+        "native-order",
+        "check-write",
+        "check-native",
+        "check-final-alt",
+        "check-final-old",
+        "snapshot-rc3",
+        "final-build",
+        "inventory-rc",
+        "strip-stage"
+      ],
+      "items": 1705,
+      "allocated_before": 829661184,
+      "allocated_after": 0,
+      "inventory_sha256": "89507cc73b71322ee87aea485915343e92e38f9f1e4c22853ec9525950e5e238"
+    },
+    "first": {
+      "scope": "earlier Linux 0.2.0 candidate, candidate source snapshot and symbols in this task only",
+      "allocated_before": 278691840,
+      "allocated_after": 84586496,
+      "archive": "target/archives/first-package-0.2.0/inputs.tar.zst",
+      "sha256": "090ef960079e1a3dcaa90f02f2780d249d1acf3e5114effe5f40dd7110459e9d",
+      "member_verifications": 18,
+      "verified_aliases": 13
+    },
+    "follow": {
+      "scope": "final release, isolated tagged Cargo scratch only",
+      "allocated_before": 5070454784,
+      "allocated_after": 0
+    },
+    "layers": {
+      "scope": "final release, isolated tagged Cargo scratch only",
+      "allocated_before": 4033212416,
+      "allocated_after": 0
+    },
+    "closing": {
+      "scope": "this task: 0.1.2 test extraction, cached staged dependency sources and nine temporary program/symbol copies only",
+      "allocated_before": 524746752,
+      "allocated_after": 0,
+      "files": 4100,
+      "inventory_sha256": "e7b462d4525c28265b6195c3b8e512c6e63ffae987af95d6e4871c3c4e2e28c3"
+    },
+    "additional": {
+      "scope": "Windows clean rebuild from private cross-tool archive, completed in this checkout",
+      "allocated_before": 1844129792,
+      "allocated_after": 0
+    },
+    "r21": {
+      "scope": "previous Linux 0.2.0 candidate, changed source files and symbols in this task only",
+      "allocated_before": 263921664,
+      "allocated_after": 67878912,
+      "archive": "target/archives/reference-0.2.0/inputs.tar.zst",
+      "sha256": "32196135d50a07a494a61e81daeb87dae7b8b9a378456fc917ade275a54ab31e",
+      "member_verifications": 18,
+      "verified_aliases": 16
+    },
+    "pe": {
+      "scope": "Windows reproducibility trial and isolated target-path confirmation plus copied candidate PEs",
+      "allocated_before": 3768283136,
+      "allocated_after": 0
+    },
+    "runtime": {
+      "scope": "two independent Linux compiler trees and isolated release-replay diagnostics",
+      "allocated_before": 4550144000,
+      "allocated_after": 0
+    },
+    "steady": {
+      "scope": "final release, isolated tagged Cargo scratch only",
+      "allocated_before": 4033843200,
+      "allocated_after": 0
+    },
+    "r22": {
+      "scope": "previous Linux 0.2.0 candidate, changed source files and symbols in this task only",
+      "allocated_before": 298942464,
+      "allocated_after": 87891968,
+      "archive": "target/archives/glyph-reference-0.2.0/inputs.tar.zst",
+      "sha256": "7dbd457bb318ff89cf26eacc6ec6992f5dff3eca9573ed3f06cf2900a4ce4537",
+      "member_verifications": 27,
+      "verified_aliases": 50
+    },
+    "verified-environment": {
+      "scope": "Final Windows replay. Private toolchain extraction from the verified local archive. Shared registry sources excluded.",
+      "allocated_before": 1767456768,
+      "allocated_after": 0
+    },
+    "test-inputs": {
+      "scope": "This run only, generated 10 MiB documents and raw Callgrind files. Two independent extractions verified. Shared training inputs excluded.",
+      "allocated_before": 290455552,
+      "allocated_after": 3096576,
+      "supplement": {
+        "archive": "target/archives/verified-pshi3yuq/inputs.tar.zst",
+        "selected": 41,
+        "verified_10MiB": 21,
+        "sha256": "dd4a1724eb9a03d4ae508b75c74689a3b97a2936ddbe0efe8d0645446140e8cf"
+      },
+      "preserved_files": 90
+    },
+    "last": {
+      "scope": "Three disposable clean build source copies. Exact members verified against retained snapshots. Additional source edits and generated GPUI dependencies independently archived and checked. Benchmark logs and training inputs remain in place. File allocation only.",
+      "allocated_before": 201961472,
+      "allocated_after": 12169216,
+      "source_snapshots": {
+        "target/qa/violet-020/feedback/Violet-0.2.0-source.tar.gz": "8b5ffebeebc0e54faee389735683022b1cb3d918d3dbb7a97135634d3be39d2e",
+        "target/qa/violet-020/layers/Violet-0.2.0-source.tar.gz": "d9188d2dbff60606f7e6e7e6defbec3125d3f5ef055f060e97414710b51191ec",
+        "target/qa/violet-020/steady/Violet-0.2.0-source.tar.gz": "04f702417c0c93c4c15d93b92a85fa8054491329971dee25b82758d7a50db1a9"
+      },
+      "verified_snapshot_members": 1251,
+      "local_changes_retained": {
+        "feedback": [
+          "benchmarks/continuous.mjs",
+          "benchmarks/viewport.mjs",
+          "benchmarks/wayland.mjs",
+          "crates/violet-editor/src/viewport/text.rs",
+          "tools/cargo-map",
+          "tools/cargo-offset",
+          "tools/cargo-shape",
+          "tools/first-frame.patch",
+          "tools/glyph-variants.patch",
+          "tools/glyph_masks.rs",
+          "tools/glyph_variants.rs",
+          "tools/gpui.py",
+          "tools/speed-glyph.toml",
+          "tools/verify-map",
+          "tools/verify-offset",
+          "tools/verify-shape"
+        ],
+        "layers": [
+          "tools/cargo-xim",
+          "tools/verify-xim"
+        ],
+        "steady": []
+      },
+      "supplement": {
+        "selected": 1846,
+        "archive": "target/archives/verified-t2j3rmdc/inputs.tar.zst",
+        "sha256": "f411f8131f7c9c27a9882dc04108f60e3748ed5732e010c6150dc4936d069247",
+        "retained_bytes": 12169216
+      }
+    },
+    "dispatch": {
+      "scope": "Notification prototype. Verified program, symbols, experimental sources and regenerated dependency sources in local archive. Retired only its own tag-checked Cargo output.",
+      "allocated_before": 2750660608,
+      "allocated_after": 35291136,
+      "supplement": {
+        "archive": "target/archives/verified-epemx2zk/inputs.tar.zst",
+        "sha256": "f6d48c3395c980533394ddc48fc2c13b93322326e53b47dd2ad08ac89d180aed",
+        "selected": 926
+      }
+    },
+    "fixture-modules": {
+      "scope": "Only pre-existing test installations made during this 0.2.0 run, all verified against release-module records. No drafts or settings.",
+      "allocated_before": 53227520,
+      "allocated_after": 311296,
+      "other_files_intact": 515,
+      "supplement": {
+        "archive": "target/archives/verified-_se0d2_y/inputs.tar.zst",
+        "sha256": "19d06dc40742546e32e7c26cf468d49bc5461b734b99e379e3a1727fa7a28f20",
+        "selected": 115
+      }
+    },
+    "watched": {
+      "scope": "final release, isolated tagged Cargo scratch only",
+      "allocated_before": 4034134016,
+      "allocated_after": 0
+    },
+    "watched-windows-build": {
+      "scope": "Only the two release/build directories in the private 0.2.0 Windows tree. Full-directory cleaning was ineligible because Cargo did not create a cache marker. All remaining paths and hashes rechecked, including separately retained programs and test manifest.",
+      "allocated_before": 1938665472,
+      "allocated_after": 1032192,
+      "retained_files": 719,
+      "cargo_units": 635
+    },
+    "watched-environment": {
+      "scope": "Final Windows replay. Private toolchain extraction from the verified local archive. Shared registry sources excluded.",
+      "allocated_before": 1767440384,
+      "allocated_after": 0
+    },
+    "r23": {
+      "scope": "previous Linux + Windows 0.2.0 candidate, changed source files and symbols in this task only",
+      "allocated_before": 349880320,
+      "allocated_after": 150253568,
+      "archive": "target/archives/notification-reference-0.2.0/inputs.tar.zst",
+      "sha256": "02ecfca1187745f77d1954c5251c69ec3778699986e51b95ae01618c0df62978",
+      "member_verifications": 49,
+      "verified_aliases": 17
+    },
+    "mirrors": {
+      "scope": "Only decoded source copies, previously archived generated code and exact trial copies of tested ZIP executables. All selected paths and hashes verified twice. No benchmark, source tree, state folder or release file removed.",
+      "files": 3096,
+      "verified_sources": {
+        "target/qa/violet-020/watched/Violet-0.2.0-source.tar.gz": "36b7aefba895a85a31facc4e228891de9665f565cd5233d6da8a2f674962cd85",
+        "target/qa/violet-020/dispatch/Violet-0.2.0-source.tar.gz": "051ad4704877af30023c9d07c5a619c7030b608b4571f4088d2632d4a1ed23e7",
+        "target/archives/verified-t2j3rmdc/inputs.tar.zst": "f411f8131f7c9c27a9882dc04108f60e3748ed5732e010c6150dc4936d069247",
+        "dist/Violet-0.2.0-windows-x64.zip": "ba2a41ffe58a1b1910fd08c840968c556707791e272bfeb1e0bf01cda0e5cf56",
+        "dist/Violet-0.2.0-windows-x64-lite.zip": "effadf73c8e3cfc8bb9f1f56c3a2f58cd273334b93abb942bc24090d55642fbf"
+      },
+      "allocated_before": 227184640,
+      "allocated_after": 884736,
+      "local_index_sha256": "3e9a128f9fd8831ef67ff5bfc2a1030d0ca880e1fcb1183d9ba3cec6d89d4649"
+    },
+    "duplicate-captures": {
+      "scope": "Only generated inputs and identical duplicates in completed private desktop tests from this task. Excludes release test folders, failures, reports, drafts and every final image. Each selected image still has a verified byte-identical local counterpart.",
+      "allocated_before": 67121152,
+      "allocated_after": 2957312,
+      "unchanged_counterparts": 43,
+      "generated_documents": 14,
+      "duplicate_captures": 226,
+      "supplement": {
+        "archive": "target/archives/verified-6ezflo3i/inputs.tar.zst",
+        "selected": 240,
+        "sha256": "cb2f24845fbc6fab685efafedde852f97a2ece653ee051b1b7989e5853205778"
+      }
+    }
+  },
+  "smoke": {
+    "tabs": {
+      "binary": {
+        "bytes": 49815040,
+        "sha256": "798cb73c4dfaed90134457c7a842219d8bf99d8fc1e51ef4a4c1228f1c928b26"
+      },
+      "run": "tabs-j4XjLd",
+      "removed_private_inputs": 12,
+      "results": [
+        {
+          "round": 0,
+          "build": "current",
+          "pssKiB": 152428,
+          "anonKiB": 74484,
+          "swapPssKiB": 0,
+          "peakRssKiB": 222016,
+          "cpuMs": 480,
+          "switchMs": 14.23,
+          "afterSwitchKiB": 155708,
+          "fullCycleKiB": 174192,
+          "fullCycleAnonKiB": 95608,
+          "fullCycleSwapPssKiB": 0,
+          "fullCyclePeakRssKiB": 250932,
+          "evictions": 4,
+          "dirtyEvictions": 1
+        }
+      ]
+    },
+    "reuse": {
+      "binary": {
+        "bytes": 49815040,
+        "sha256": "798cb73c4dfaed90134457c7a842219d8bf99d8fc1e51ef4a4c1228f1c928b26"
+      },
+      "run": "glyphs-IcJNyc",
+      "removed_private_inputs": 34,
+      "results": [
+        {
+          "name": "table.md",
+          "frames": [
+            [
+              "live",
+              "da9f056906cde93de39132ae59da14b4a6ba249cfaf31cc274e08edf114e85bb",
+              "4cea4a8d2baf52128ab4f303245a961bfad0e2ebe52d8a6f1d0bee9df92b94b0"
+            ],
+            [
+              "wheel0",
+              "5a5aed9b224ae8755cf1b3af9c6a0a23bc4f975210d4f7eecdd66cdaa3535c44",
+              "99d65125e235441674668374eff037eb2e00446a951587a642b13f1b9102e2ab"
+            ],
+            [
+              "wheel1",
+              "e48453fbb02ceafbe3b13c30476253d39506aed6f26552743b7de9e3c734aaa6",
+              "b4c2c1d29c19c19851473bac1159834ad3d234015a37e9d81011c79a24160e5a"
+            ],
+            [
+              "wheel2",
+              "a01595af99c7d22febfcd2c6b47ca0f64649b446fe12cb57f68ebf857c4ebe34",
+              "669151a45dc9980038a74e6c09bcf425d3c1ef469ea6292f247a7c45ca9fa48f"
+            ],
+            [
+              "wheel3",
+              "42caf71e3fde868e18fb3dac54e20d5caa822dd092d2e4c192824dd176a9533d",
+              "b4c2c1d29c19c19851473bac1159834ad3d234015a37e9d81011c79a24160e5a"
+            ],
+            [
+              "wheel4",
+              "e25dfb200e2cc8b615f7dd59973f0cde0fe86268d4b14ebab2d5555da5b0a0d8",
+              "99d65125e235441674668374eff037eb2e00446a951587a642b13f1b9102e2ab"
+            ],
+            [
+              "wheel5",
+              "e99b6491e638d3e619c166bbd9cfa36eeb8f1f07c923cb28b93918b3dd72a170",
+              "4cea4a8d2baf52128ab4f303245a961bfad0e2ebe52d8a6f1d0bee9df92b94b0"
+            ]
+          ]
+        },
+        {
+          "name": "mixed.md",
+          "frames": [
+            [
+              "live",
+              "cd0c29b32fae4965a07f1c82b71fa0a1c19bb44ca68d3abb7e722c6e420d587b",
+              "38873d37f911ce8d36268359be3d3ea61895174745048452b21d9006eea4c7a4"
+            ],
+            [
+              "reading",
+              "ec8e892888e3c0ce4cb6d95947651899148bd1505fc5c7996e3cc47246fddfc2",
+              "7a5c5fb4e2eaaf104082d2ea1c5f3ea40379c44cac548f638a104e67a3c2306c"
+            ],
+            [
+              "source",
+              "38b17e06aeee0f201aa886e7250cbda0e1cc7cd483cbf93ddf93d7c304d47b67",
+              "fe721ab29d5ae8fc11c1799d0d12e94e8e85db0ec7c6b6f474455dca399d084c"
+            ],
+            [
+              "selection",
+              "a3c6c7d79fcc65bd0904c22e7f5b77fabf41182ed4f8cd5e59d034d436776a31",
+              "e62138f793a7603b5c3d4040f704449671b72d08c59722a7074e1c72cecbd770"
+            ],
+            [
+              "input",
+              "e6c600b125110ac4640e9b08d3a5787595e1afb1267991dea8b33470f7f9628d",
+              "6958d0b40b552989415c1883d1a219a62fb822b5e1f0450c591c8f306e132e85"
+            ]
+          ]
+        },
+        {
+          "name": "links.md",
+          "frames": [
+            [
+              "live",
+              "6ca21fe0d759aaa1cfd167a576833ee3f4a1ddfe40ddd6fbee66bf74cbc18952",
+              "5208b61e2765b08d2d1102de511e6229578b6476b183c3ee2fcb1db77c52faa7"
+            ],
+            [
+              "reading",
+              "009e292c7119e012248313bb82b25ac7c5869251f875ca395120cfeb9bc3dcae",
+              "3b27dc3e315a057a922db1f23647f3430f86e7587571c205416a3c18fcf63e90"
+            ],
+            [
+              "source",
+              "059f1008f5ee6679972b341d2022860b84f064788a48bbe1f18699c635567840",
+              "fabf699056c791ca9da08eed57a02fa1468f675433d1e889157d1f060ba3d51d"
+            ],
+            [
+              "selection",
+              "a6b30a5fe70c8622d90726a84a69aae7508a4ba5f79a1fdbc031932d1b66ea5f",
+              "6ff1e3e7a98d6c1512ff74ebca1e5c3e2c7c0bacae60fc31c2ae498dd5902d59"
+            ],
+            [
+              "input",
+              "4242728c0e8b7ee6f0949692b77d5f62909d500032d446d32d8ed250c8bbd71a",
+              "f12fcf0a87b35c1a6c582d8e1cbd92e5c88876304d4affc1636775d708659c69"
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "temporary_module_recheck": {
+    "trajectory": {
+      "cases": 13,
+      "installed_libraries_left": 0
+    },
+    "authoring": {
+      "cases": 10,
+      "installed_libraries_left": 0
+    }
+  },
+  "historical_distributions": {
+    "Violet-0.1.0-linux-x64": {
+      "bytes": 61222408,
+      "sha256": "e7369196f797c1cfd9b8d94dfebbcd32f25acd159486d2fe6dca220ad7f71c79"
+    },
+    "Violet-0.1.0-windows-x64-SHA256SUMS.txt": {
+      "bytes": 196,
+      "sha256": "ada1a7ee1446b6566927e3eb47ce60ec3875e088ef00171bce9b7756d0e9e61f"
+    },
+    "Violet-0.1.0-windows-x64-setup.exe": {
+      "bytes": 20455451,
+      "sha256": "5566e38279b9f1a5779384ad2f264018bf3c4900d853b0fcae51de0389a6a96a"
+    },
+    "Violet-0.1.0-windows-x64.zip": {
+      "bytes": 27788121,
+      "sha256": "45bc7a28785e212e6e14119b69d0ed3e2b2c9867b2d3b6d5d36aa47e3fe423d0"
+    },
+    "Violet-0.1.1-linux-x64": {
+      "bytes": 61205544,
+      "sha256": "a43e3fa1d69836da938e5ce53ad9f9bc3ee7d1a4354e04bfbd945a099f7f29d2"
+    },
+    "Violet-0.1.1-windows-x64-SHA256SUMS.txt": {
+      "bytes": 196,
+      "sha256": "eea41293cd7e10b71960f8fc0a6115c14749e589ff7c0f5b0accd833c3fd7ff2"
+    },
+    "Violet-0.1.1-windows-x64-setup.exe": {
+      "bytes": 20467203,
+      "sha256": "8ac4daa963af46e8a3ed68e25734c0eb7392645bee20b3bc3996c514130828e7"
+    },
+    "Violet-0.1.1-windows-x64.zip": {
+      "bytes": 27804289,
+      "sha256": "c0e52a63b24ab401d4c7577a40ac1bba29926bdb1fb04260ef0fc1efdf4ab5fe"
+    },
+    "Violet-0.1.2-linux-x64": {
+      "bytes": 61208392,
+      "sha256": "9729f60cfdae32798d9b00101c712f0a9642e299ac1fd3f7b1f7f9ed105d8b66"
+    },
+    "Violet-0.1.2-windows-x64-SHA256SUMS.txt": {
+      "bytes": 196,
+      "sha256": "286de99d8ad8b2bc9e6823f157fbff60650d2dac391bc36f98fbcb39bf6ac1b0"
+    },
+    "Violet-0.1.2-windows-x64-setup.exe": {
+      "bytes": 20471980,
+      "sha256": "1649333a8772ce3cfc9270fb9b84c63cddc00600606cce3a01f38ff7881e838d"
+    },
+    "Violet-0.1.2-windows-x64.zip": {
+      "bytes": 27811433,
+      "sha256": "b267a336c93c719b22e19eb3c52735f53f7d2a156241873bad4a70cd934f4e3a"
+    }
+  }
+}

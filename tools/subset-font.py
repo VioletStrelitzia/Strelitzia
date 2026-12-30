@@ -5,7 +5,6 @@ from pathlib import Path
 from fontTools import subset
 from fontTools.ttLib import TTFont
 
-
 out = Path(__file__).resolve().parents[1] / 'assets/fonts'
 out.mkdir(exist_ok=True)
 source = Path('/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc')

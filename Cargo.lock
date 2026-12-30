@@ -6137,20 +6137,23 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "violet-app"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "async-channel",
  "async-process",
+ "blake3",
  "embed-resource",
  "gpui",
  "gpui_platform",
+ "jiff 1.1.1",
  "libc",
  "lucide-icons",
  "mermaid-rs-renderer",
  "open",
  "resvg",
  "serde",
+ "serde_json",
  "tempfile",
  "toml 0.9.12+spec-1.1.0",
  "tracing",
@@ -6158,6 +6161,7 @@ dependencies = [
  "violet-core",
  "violet-document",
  "violet-editor",
+ "violet-modules",
  "violet-workspace",
  "wgpu",
  "windows 0.62.2",
@@ -6165,7 +6169,7 @@ dependencies = [
 
 [[package]]
 name = "violet-core"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "criterion",
  "memchr",
@@ -6176,7 +6180,7 @@ dependencies = [
 
 [[package]]
 name = "violet-document"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "codebook-tree-sitter-latex",
  "pulldown-cmark",
@@ -6197,11 +6201,13 @@ dependencies = [
  "tree-sitter-toml-ng",
  "tree-sitter-yaml",
  "violet-core",
+ "violet-modules",
+ "violet-records",
 ]
 
 [[package]]
 name = "violet-editor"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "gpui",
@@ -6217,25 +6223,64 @@ dependencies = [
 ]
 
 [[package]]
+name = "violet-modules"
+version = "0.2.0"
+dependencies = [
+ "anyhow",
+ "blake3",
+ "libloading",
+ "tempfile",
+]
+
+[[package]]
+name = "violet-records"
+version = "0.2.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "violet-core",
+ "violet-modules",
+]
+
+[[package]]
+name = "violet-ssh-module"
+version = "0.2.0"
+dependencies = [
+ "violet-workspace",
+]
+
+[[package]]
+name = "violet-trajectory-module"
+version = "0.2.0"
+dependencies = [
+ "violet-records",
+]
+
+[[package]]
 name = "violet-workspace"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "blake3",
  "dunce",
  "futures-util",
+ "globset",
  "grep-regex",
  "grep-searcher",
  "ignore",
  "memchr",
  "notify",
  "nucleo-matcher",
+ "regex",
  "russh-sftp",
  "rustix",
+ "serde_json",
  "simdutf8",
  "tempfile",
  "tokio",
+ "url",
  "violet-core",
+ "violet-modules",
  "windows-sys 0.61.2",
  "zstd",
 ]

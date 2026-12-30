@@ -33,6 +33,13 @@ source_wrap = true
 # path = "$"
 # body = ["data.text"]
 
+# Optional, invoked only by the language-definition command. Violet sends
+# the active local buffer, including unsaved edits, to this executable.
+# [language_servers.py]
+# executable = "/absolute/path/to/pyright-langserver"
+# args = ["--stdio"]
+# language = "python"
+
 [fonts]
 serif = "Anthropic Serif Web"
 mono = "Anthropic Mono Variable"
@@ -55,6 +62,25 @@ trajectory = "ctrl-shift-t"
 events = "ctrl-k"
 search = "ctrl-shift-f"
 search-open = "ctrl-alt-f"
+workspace-replace = "ctrl-shift-h"
+workspace-symbols = "ctrl-t"
+declarations = "ctrl-f12"
+references = "shift-f12"
+format = "ctrl-alt-i"
+backlinks = "ctrl-shift-l"
+task = "ctrl-enter"
+table-insert-row = "ctrl-alt-down"
+table-insert-column = "ctrl-alt-right"
+git-diff = "ctrl-alt-d"
+git-staged = "ctrl-alt-shift-d"
+pin = "ctrl-shift-i"
+reopen = "ctrl-shift-y"
+workspaces = "ctrl-alt-p"
+memory = "ctrl-alt-m"
+modules = "ctrl-shift-m"
+trace-summary = "ctrl-alt-k"
+trace-compare = "ctrl-shift-k"
+pdf-select = "ctrl-alt-q"
 open = "ctrl-o"
 folder = "ctrl-shift-o"
 ssh = "ctrl-alt-o"

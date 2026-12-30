@@ -68,13 +68,7 @@ pub struct Cell {
     pub col: usize,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Issue {
-    Empty,
-    Invalid(usize),
-    Limit,
-    Cancelled,
-}
+pub use violet_records::Issue;
 
 #[derive(Debug)]
 pub enum Model {

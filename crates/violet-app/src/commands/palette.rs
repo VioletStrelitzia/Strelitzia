@@ -5,15 +5,22 @@ use gpui::ScrollStrategy;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     Connect,
+    Install(violet_modules::Kind),
     Value(data::Edit),
     Entry(ws::Action),
     Quick,
     Search,
     SearchOpen,
     SearchFolder,
+    Batch,
+    ProjectSymbols,
+    PdfFind,
+    PdfOutline,
+    Workspaces,
     Commands,
     Schemas,
-    Events(u64, u64),
+    Events(ws::review::Version),
+    TraceDiff(ws::review::Version, ws::review::Version),
     Symbols,
     Complete(code::Completion),
     Find,
@@ -21,11 +28,22 @@ pub enum Kind {
     Line,
 }
 impl Kind {
+    pub fn review(self) -> bool {
+        matches!(
+            self,
+            Self::Search
+                | Self::SearchOpen
+                | Self::SearchFolder
+                | Self::Batch
+                | Self::ProjectSymbols
+        )
+    }
     pub fn is_find(self) -> bool {
         matches!(self, Self::Find | Self::Replace)
     }
     pub fn title(self) -> &'static str {
         match self {
+            Self::Install(_) => "Full path to .vmod",
             Self::Connect => "SSH workspace",
             Self::Value(_) => "Edit value",
             Self::Entry(ws::Action::NewFile) => "New file",
@@ -35,9 +53,15 @@ impl Kind {
             Self::Quick => "Open file",
             Self::Search => "Search workspace",
             Self::SearchOpen => "Search open files",
+            Self::Workspaces => "Recent workspaces",
+            Self::PdfFind => "Find PDF text",
+            Self::PdfOutline => "PDF contents",
+            Self::ProjectSymbols => "Workspace symbols",
+            Self::Batch => "Replace in workspace",
             Self::SearchFolder => "Search folder",
             Self::Commands => "Command",
             Self::Schemas => "Trajectory schema",
+            Self::TraceDiff(..) => "Compare by turn and role",
             Self::Events(..) => "Search messages or #event",
             Self::Symbols => "Go to symbol in file",
             Self::Complete(_) => "Complete local word",
@@ -57,11 +81,12 @@ pub struct Palette {
     pub message: Option<Box<trajectory::Body>>,
     pub target: Option<PathBuf>,
     pub kind: Kind,
-    pub fields: [Buffer; 2],
-    pub sel: [Selection; 2],
+    pub fields: [Buffer; 4],
+    pub sel: [Selection; 4],
     pub field: usize,
     pub index: usize,
     pub items: Vec<Choice>,
+    pub events: Vec<u32>,
     quick_prefix: usize,
     pub busy: bool,
     pub note: String,
@@ -121,6 +146,10 @@ impl Violet {
         self.show_palette(Kind::SearchFolder, Some(folder), cx);
     }
     fn show_palette(&mut self, kind: Kind, target: Option<PathBuf>, cx: &mut Context<Self>) {
+        if kind.review() {
+            self.begin_review(kind, target, cx);
+            return;
+        }
         let mut s = String::new();
         if kind == Kind::Connect {
             s = "ssh://".into()
@@ -144,7 +173,13 @@ impl Violet {
             message: None,
             target,
             kind,
-            fields: [Buffer::new(Rope::from_str(&s)), Buffer::new(Rope::new())],
+            fields: std::array::from_fn(|i| {
+                Buffer::new(if i == 0 {
+                    Rope::from_str(&s)
+                } else {
+                    Rope::new()
+                })
+            }),
             sel: [
                 Selection {
                     anchor: if matches!(kind, Kind::Connect | Kind::Complete(_)) {
@@ -155,15 +190,44 @@ impl Violet {
                     head: s.len(),
                 },
                 Selection::at(0),
+                Selection::at(0),
+                Selection::at(0),
             ],
             field: 0,
             index: 0,
             items: vec![],
+            events: vec![],
             quick_prefix: 0,
             busy: false,
             note: String::new(),
         });
         self.update_query(cx);
+    }
+    pub(crate) fn restore_review_input(&mut self, kind: Kind, field: usize) {
+        let q = &self.review.query;
+        let values = [
+            q.needle.as_str(),
+            q.replacement.as_deref().unwrap_or_default(),
+            &q.include,
+            &q.exclude,
+        ];
+        self.palette = Some(Palette {
+            message: None,
+            target: self.review.folder.clone(),
+            kind,
+            fields: values.map(|s| Buffer::new(Rope::from_str(s))),
+            sel: values.map(|s| Selection {
+                anchor: 0,
+                head: s.len(),
+            }),
+            field,
+            index: 0,
+            items: vec![],
+            events: vec![],
+            quick_prefix: 0,
+            busy: false,
+            note: String::new(),
+        });
     }
     pub fn update_query(&mut self, cx: &mut Context<Self>) {
         let Some(p) = &mut self.palette else { return };
@@ -172,13 +236,28 @@ impl Violet {
         let id = self.search_id;
         p.index = 0;
         p.items.clear();
+        p.events.clear();
         p.quick_prefix = 0;
         p.note.clear();
         p.busy = false;
         self.query_scroll = Default::default();
         let q = p.query();
         match p.kind {
+            Kind::Workspaces => {
+                p.items = ws::quick_hits(&[], self.navigation.recent_roots.iter(), &q)
+                    .into_iter()
+                    .map(Choice::Open)
+                    .collect();
+            }
+            Kind::PdfFind | Kind::PdfOutline => {
+                let contents = p.kind == Kind::PdfOutline;
+                self.pdf_query(id, contents, q);
+            }
             Kind::Schemas => p.items = self.config.schema_choices(&q),
+            Kind::TraceDiff(_, other) => {
+                p.busy = true;
+                self.trace_diff(other, id, q)
+            }
             Kind::Events(..) => {
                 p.busy = true;
                 self.search_events(q, id);
@@ -202,7 +281,7 @@ impl Violet {
                     .map(|(id, name, _)| Choice::Command(id, name))
                     .collect()
             }
-            Kind::Line | Kind::Entry(_) | Kind::Connect | Kind::Value(_) => {}
+            Kind::Line | Kind::Entry(_) | Kind::Connect | Kind::Install(_) | Kind::Value(_) => {}
             Kind::Find | Kind::Replace => {
                 if self.find.query != q {
                     self.find.query = q;
@@ -212,38 +291,38 @@ impl Violet {
                     self.start_search(SearchAction::List);
                 }
             }
-            Kind::SearchOpen => {
-                if !q.is_empty() {
-                    p.busy = true;
-                    self.search_open_files(q, id);
-                }
+            Kind::SearchOpen
+            | Kind::Search
+            | Kind::SearchFolder
+            | Kind::Batch
+            | Kind::ProjectSymbols => {
+                self.run_review(cx);
+                return;
             }
-            Kind::Quick | Kind::Search | Kind::SearchFolder => {
-                let full = p.kind != Kind::Quick;
+            Kind::Quick => {
+                let cache = self.review.paths.clone();
                 if q.is_empty() {
-                    if !full {
-                        p.items = self
-                            .recent
-                            .iter()
-                            .chain(
-                                self.tabs
-                                    .iter()
-                                    .filter(|p| !untitled(p) && !self.recent.contains(p)),
-                            )
-                            .map(|p| {
-                                Choice::Open(Hit {
-                                    path: p.clone(),
-                                    line: 0,
-                                    label: filename(p),
-                                    score: 0,
-                                })
+                    p.items = self
+                        .recent
+                        .iter()
+                        .chain(
+                            self.tabs
+                                .iter()
+                                .filter(|p| !untitled(p) && !self.recent.contains(p)),
+                        )
+                        .map(|p| {
+                            Choice::Open(Hit {
+                                path: p.clone(),
+                                line: 0,
+                                label: filename(p),
+                                score: 0,
                             })
-                            .collect();
-                    }
+                        })
+                        .collect();
                     cx.notify();
                     return;
                 }
-                if !full && !self.recent.is_empty() {
+                if !self.recent.is_empty() {
                     p.items = ws::quick_hits(&self.roots, self.recent.iter(), &q)
                         .into_iter()
                         .map(Choice::Open)
@@ -257,7 +336,7 @@ impl Violet {
                 self.search = Cancel::default();
                 let token = self.search.clone();
                 p.busy = true;
-                let wait = cx.background_executor().timer(Duration::from_millis(70));
+                let wait = cx.background_executor().timer(Duration::from_millis(28));
                 cx.spawn(async move |this, cx| {
                     wait.await;
                     if token.stopped() {
@@ -268,15 +347,13 @@ impl Violet {
                             roots.iter().any(|p| ws::remote(p)),
                             false,
                             move |files, s| {
-                                let result =
-                                    ws::search_workspace(files, &roots, &q, full, &token, |hits| {
-                                        let _ = s.send_blocking(Event::Hits(id, hits, false));
-                                    });
+                                let result = cache.best(files, &roots, &q, &token, 10_000);
                                 if !token.stopped() {
-                                    if let Err(e) = result {
+                                    let hits = result.unwrap_or_else(|e| {
                                         let _ = s.send_blocking(Event::Message(e.to_string()));
-                                    }
-                                    let _ = s.send_blocking(Event::Hits(id, vec![], true));
+                                        vec![]
+                                    });
+                                    let _ = s.send_blocking(Event::Hits(id, hits, true));
                                 }
                             },
                         ) {
@@ -297,7 +374,7 @@ impl Violet {
         if let Some(p) = &mut self.palette {
             p.busy = !done;
             let (recent, rest) = p.items.split_at(p.quick_prefix);
-            let remaining = 10_000usize.saturating_sub(recent.len() + rest.len());
+            let remaining = 10_000usize.saturating_sub(rest.len());
             let mut items = items;
             if !recent.is_empty() {
                 items.retain(|h| {
@@ -313,13 +390,17 @@ impl Violet {
                     Choice::Open(h) if p.index > 0 => Some(h.path.clone()),
                     _ => None,
                 });
-                p.items[p.quick_prefix..].sort_by_key(|h| {
+                // Keep the instant recent order on ties. Once traversal
+                // completes, a fuzzy recent match cannot hide an exact hit.
+                p.items.sort_by_key(|h| {
                     if let Choice::Open(h) = h {
                         std::cmp::Reverse(h.score)
                     } else {
                         std::cmp::Reverse(0)
                     }
                 });
+                p.items.truncate(10_000);
+                p.quick_prefix = 0;
                 if let Some(path) = selected
                     && let Some(i) = p
                         .items
@@ -336,6 +417,14 @@ impl Violet {
         let Some(p) = self.palette.as_ref() else {
             return;
         };
+        if let Kind::Events(version) = p.kind {
+            if let Some(&index) = p.events.get(p.index) {
+                self.dismiss();
+                self.choose_event(version, index as usize);
+                cx.notify();
+            }
+            return;
+        }
         if p.kind.is_find() {
             self.select_match(p.index);
             cx.notify();
@@ -349,6 +438,12 @@ impl Violet {
         let q = p.query();
         match p.items.get(p.index).cloned() {
             Some(Choice::Schema(id, _)) => self.set_schema(&id, cx),
+            None if matches!(p.kind, Kind::Install(_)) => {
+                if let Kind::Install(kind) = p.kind {
+                    let path = PathBuf::from(q.trim().trim_matches('"'));
+                    self.change_module(kind, modules::Action::Install(path), cx);
+                }
+            }
             None if p.kind == Kind::Connect => match ws::remote_root(&q) {
                 Ok(root) => {
                     self.dismiss();
@@ -364,21 +459,35 @@ impl Violet {
                 }
             }
             Some(Choice::Open(h)) => {
-                if let Kind::Events(generation, revision) = p.kind {
-                    self.dismiss();
-                    if self.data_mode()
-                        && self.current().generation == generation
-                        && self.current().buffer.revision() == revision
-                    {
-                        self.trace_row(h.line.saturating_sub(1));
-                    } else {
-                        self.message = "Document changed".into();
-                    }
+                if matches!(p.kind, Kind::PdfFind | Kind::PdfOutline) {
+                    self.pdf_visit(h, w);
                     cx.notify();
+                    return;
+                }
+                if let Kind::TraceDiff(a, b) = p.kind {
+                    self.choose_comparison(a, b, h, cx);
                     return;
                 }
                 if let Kind::Complete(target) = p.kind {
                     self.apply_completion(target, h.label, cx);
+                    return;
+                }
+                if p.kind == Kind::Workspaces {
+                    self.dismiss();
+                    if h.path.is_dir() {
+                        self.navigation.track(&h.path);
+                        self.sidebar = true;
+                        self.side = Side::Files;
+                        self.tree_focus = Some(h.path.clone());
+                        if self.roots.contains(&h.path) {
+                            self.read_dir(h.path)
+                        } else {
+                            self.add_resolved_root(h.path)
+                        }
+                    } else {
+                        self.message = "Directory unavailable".into()
+                    }
+                    cx.notify();
                     return;
                 }
                 let in_memory = p.kind == Kind::SearchOpen;

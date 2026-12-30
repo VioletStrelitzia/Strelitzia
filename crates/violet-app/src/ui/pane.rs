@@ -104,6 +104,7 @@ impl Violet {
         head
     }
 
+    // hygiene: allow-long(reason="The GPUI canvas, input handler and scroll hitbox must use the same pane and clipping bounds.")
     pub(super) fn pane_ui(&self, i: usize, cx: &Context<Self>) -> Div {
         let t = self.theme;
         let pane = &self.panes[i];
@@ -151,6 +152,23 @@ impl Violet {
                         );
                         pending
                     });
+                    pane.view.diff =
+                        doc.comparison
+                            .as_ref()
+                            .map(|c| c.colors.clone())
+                            .or_else(|| {
+                                v.navigation
+                                    .gutter
+                                    .as_ref()
+                                    .filter(|g| {
+                                        ime.is_none()
+                                            && g.version == doc.version()
+                                            && g.path == pane.path
+                                            && !doc.conflict
+                                            && !doc.unsaved()
+                                    })
+                                    .map(|g| g.colors.clone())
+                            });
                     let page = Page {
                         first_line: doc.first_line(),
                         revision: doc.buffer.revision(),

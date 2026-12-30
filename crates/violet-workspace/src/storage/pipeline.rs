@@ -74,6 +74,7 @@ pub(super) fn load(
     len: u64,
     protected: bool,
     file: &mut File,
+    progress: &mut dyn FnMut(u64, &Rope),
 ) -> Option<Result<Loaded>> {
     let lanes = decoder_threads(len);
     if lanes == 0 || BUSY.swap(true, Ordering::Acquire) {
@@ -85,7 +86,7 @@ pub(super) fn load(
         let workers = (0..lanes)
             .map(|_| Worker::start(scope))
             .collect::<Option<Vec<_>>>()?;
-        Some(build(path, len, protected, file, &workers))
+        Some(build(path, len, protected, file, &workers, progress))
     })
 }
 
@@ -95,6 +96,7 @@ fn build(
     protected: bool,
     file: &mut File,
     workers: &[Worker],
+    progress: &mut dyn FnMut(u64, &Rope),
 ) -> Result<Loaded> {
     let mut rope = Rope::new();
     let mut invalid = false;
@@ -116,7 +118,11 @@ fn build(
             let replacement = if sent < slots {
                 vec![0; capacity]
             } else {
-                worker.receive(&mut rope, &mut invalid)?
+                let bytes = worker.receive(&mut rope, &mut invalid)?;
+                if !invalid {
+                    progress(len, &rope)
+                }
+                bytes
             };
             let block = std::mem::replace(bytes, replacement);
             worker
@@ -166,7 +172,7 @@ mod tests {
                     let workers = (0..lanes)
                         .map(|_| Worker::start(scope).unwrap())
                         .collect::<Vec<_>>();
-                    let new = build(path, len, false, &mut f, &workers)?;
+                    let new = build(path, len, false, &mut f, &workers, &mut |_, _| {})?;
                     assert!(old.rope == new.rope);
                     assert_eq!(old.rope.len_lines(), new.rope.len_lines());
                     assert_eq!(old.rope.len_utf16_cu(), new.rope.len_utf16_cu());
@@ -174,7 +180,7 @@ mod tests {
                     assert_eq!(new.readonly, malformed);
                     assert!(new.bom);
                     f.rewind()?;
-                    assert!(build(path, len + 1, false, &mut f, &workers).is_err());
+                    assert!(build(path, len + 1, false, &mut f, &workers, &mut |_, _| {}).is_err());
                     Ok(())
                 })?;
             }

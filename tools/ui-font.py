@@ -1,5 +1,6 @@
 """Create the UI fallback from Violet's embedded OFL font using fontTools."""
 from pathlib import Path
+
 from fontTools import subset
 from fontTools.ttLib import TTFont
 

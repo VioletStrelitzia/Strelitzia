@@ -7,7 +7,8 @@ import {tmpdir} from 'node:os';
 import {setTimeout as wait} from 'node:timers/promises';
 import assert from 'node:assert/strict';
 assert(process.env.XAUTHORITY?.includes('xvfb-run'));
-const suite = process.argv[2]==='--trajectory'?'trajectory':process.argv[2]==='--code'?'code':'data';
+const which = process.argv[2]?.replace(/^--/,'');
+const suite = ['daily','authoring','trajectory','code','watch'].includes(which) ? which : 'data';
 const base = fs.mkdtempSync(path.resolve('target/qa/'+suite+'-'));
 console.log(suite[0].toUpperCase()+suite.slice(1)+' checks', base);
 const x = (...args)=>execFileSync('xdotool', args,{encoding:'utf8',timeout:3000}).trim();
@@ -22,7 +23,7 @@ async function check(name, original, test, settings = '', example = false, sibli
     const root=fs.mkdtempSync(path.join(base,'case-'));
     // Show a clean, named workspace in examples, independent of the parent Git checkout.
     const temporary=example ? fs.mkdtempSync(path.join(tmpdir(),'violet-example-')) : null;
-    const workspace=temporary ? path.join(temporary,suite==='trajectory'?'Agent 记录':suite==='code'?'性能实验':'湖区观测') : root;
+    const workspace=temporary ? path.join(temporary,suite==='trajectory'?'Agent 记录':suite==='code'?'性能实验':suite==='daily'?'北岸观测站':'湖区观测') : root;
     if (temporary) fs.mkdirSync(workspace);
     const file=path.join(workspace,name);
     fs.mkdirSync(path.join(root,'violet'));
@@ -35,7 +36,14 @@ async function check(name, original, test, settings = '', example = false, sibli
         VK_DRIVER_FILES:'/usr/share/vulkan/icd.d/lvp_icd.json',VIOLET_TRACE:'1'};
     delete env.WAYLAND_DISPLAY;
     const args=[file,...Object.keys(siblings).filter(n=>n.endsWith('.md')).map(n=>path.join(workspace,n))];
-    const child=spawn(path.resolve(process.env.VIOLET_BINARY||'target/release/violet'),args,{env,cwd:root});
+    const exe=path.resolve(process.env.VIOLET_BINARY||'target/release/violet');
+    const installs = process.env.VIOLET_MODULES && ['trajectory','authoring'].includes(suite);
+    if(installs){
+        execFileSync(exe,['--install-module','trajectory',path.resolve(process.env.VIOLET_MODULES,'trajectory.vmod')],{env,cwd:root,timeout:8000});
+        assert.match(execFileSync(exe,['--modules'],{env,cwd:root,encoding:'utf8'}),/trajectory=Installed.*ssh=Not installed/);
+    }
+    let passed=false;
+    const child=spawn(exe,args,{env,cwd:root});
     let log='';
     for(const s of [child.stdout,child.stderr]) s.on('data',b=>log+=b.toString().replace(/\x1b\[[\d;]*m/g,''));
     const until=async fn=>{
@@ -72,6 +80,7 @@ async function check(name, original, test, settings = '', example = false, sibli
         await test({id,shot,save,checkEdit,data,file,until,log:()=>log});
         assert.equal(child.exitCode,null);
         assert(!log.includes('panicked'),log.slice(-1000));
+        passed=true;
         console.log('PASS', name);
     } catch(e) {
         const id = x('search','--onlyvisible','--name','Violet').split('\n')[0];
@@ -82,6 +91,12 @@ async function check(name, original, test, settings = '', example = false, sibli
     } finally {
         if(child.exitCode===null && !child.signalCode) {const done=once(child,'exit');child.kill();await done;}
         if(temporary) fs.rmSync(temporary,{recursive:true});
+        // Only this case's private installation. Keep failed fixtures intact.
+        if (passed && installs && process.env.VIOLET_EPHEMERAL_FIXTURES!=='0') {
+            const opts={env,cwd:root,encoding:'utf8',timeout:8000};
+            execFileSync(exe,['--uninstall-module','trajectory'],opts);
+            assert.match(execFileSync(exe,['--modules'],opts),/trajectory=Not installed.*ssh=Not installed/);
+        }
     }
 }
 export {check, x, key, clip, copy, paste};

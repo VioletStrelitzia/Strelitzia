@@ -1,6 +1,9 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
+# Keep the raw data and startup profiles. Disposable inputs are generated
+# only for the requested workload. Use 0 to retain fixtures for debugging.
+export VIOLET_EPHEMERAL_FIXTURES="${VIOLET_EPHEMERAL_FIXTURES:-1}"
 export VIOLET_FONT_CACHE="${VIOLET_FONT_CACHE:-$PWD/target/qa/font-cache}"
 export PATH="$PWD/target/qa/sys/usr/bin:$PATH"
 export LD_LIBRARY_PATH="$PWD/target/qa/sys/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"

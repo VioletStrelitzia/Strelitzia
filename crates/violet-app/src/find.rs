@@ -7,11 +7,7 @@ use violet_core::{
     find::{self as matcher, Options},
 };
 
-#[derive(Clone, Copy, Eq, PartialEq)]
-struct Version {
-    generation: u64,
-    revision: u64,
-}
+use ws::review::Version;
 
 #[derive(Default)]
 pub(super) struct DocumentSearch {
@@ -43,68 +39,6 @@ pub(super) struct SearchResult {
 }
 
 impl Violet {
-    pub(super) fn search_open_files(&mut self, query: String, id: u64) {
-        // Snapshot ropes, not paths on disk: unsaved and remote edits must be visible.
-        let buffers: Vec<_> = self
-            .tabs
-            .iter()
-            .filter_map(|path| {
-                let d = self.docs.get(path)?;
-                (!tex::is_pdf(path) && !image(path))
-                    .then(|| (path.clone(), d.buffer.text().clone(), d.first_line()))
-            })
-            .collect();
-        self.search = Cancel::default();
-        let token = self.search.clone();
-        if !self.jobs.submit(false, move |out| {
-            let options = Options {
-                ignore_case: !query.chars().any(char::is_uppercase),
-                whole_word: false,
-            };
-            if token.stopped() {
-                return;
-            }
-            let mut query = match matcher::Query::new(&query, options) {
-                Ok(query) => query,
-                Err(reason) => {
-                    let _ = out.send_blocking(Event::Message(reason.into()));
-                    let _ = out.send_blocking(Event::Hits(id, Vec::new(), true));
-                    return;
-                }
-            };
-            let mut batch = Vec::new();
-            let mut count = 0;
-            'files: for (path, text, base) in buffers {
-                if token.stopped() {
-                    return;
-                }
-                for hit in query.matches(&text, || token.stopped()) {
-                    if token.stopped() {
-                        return;
-                    }
-                    let (label, line, _) = matcher::preview(&text, &hit);
-                    batch.push(Hit {
-                        path: path.clone(),
-                        line: base + line,
-                        label,
-                        score: 0,
-                    });
-                    count += 1;
-                    if count == matcher::LIMIT {
-                        break 'files;
-                    }
-                    if count == 1 || batch.len() == 64 {
-                        let _ =
-                            out.send_blocking(Event::Hits(id, std::mem::take(&mut batch), false));
-                    }
-                }
-            }
-            let _ = out.send_blocking(Event::Hits(id, batch, true));
-        }) {
-            self.search_error("Search queue busy");
-        }
-    }
-
     pub(super) fn select_next_occurrence(&mut self, cx: &mut Context<Self>) {
         let pane = self.pane();
         let selected = pane.sel.last().unwrap().range();
@@ -163,10 +97,7 @@ impl Violet {
 
     fn search_version(&self) -> Option<Version> {
         let file = self.docs.get(&self.panes.get(self.active)?.path)?;
-        Some(Version {
-            generation: file.generation,
-            revision: file.buffer.revision(),
-        })
+        Some(file.version())
     }
 
     fn current_hits(&self) -> &[Range<usize>] {
@@ -180,6 +111,7 @@ impl Violet {
     pub(super) fn result_count(&self) -> usize {
         match &self.palette {
             Some(p) if p.kind.is_find() => self.current_hits().len().min(matcher::LIMIT),
+            Some(p) if matches!(p.kind, Kind::Events(..)) => p.events.len(),
             Some(p) => p.items.len(),
             None => 0,
         }
@@ -311,6 +243,9 @@ impl Violet {
         let Some(range) = self.current_hits().get(index).cloned() else {
             return;
         };
+        let Some(location) = self.active_location(self.find.version, range.clone()) else {
+            return;
+        };
         let line = self.current().buffer.text().byte_to_line(range.start);
         let pane = self.pane_mut();
         if pane.sel.last().unwrap().range() != range {
@@ -320,12 +255,8 @@ impl Violet {
             }
             pane.forward.clear();
         }
-        pane.sel = vec![Selection {
-            anchor: range.start,
-            head: range.end,
-        }];
         pane.view.jump(line);
-        pane.highlight = Some(range);
+        self.select_location(location);
         self.message = if self.find.hits.len() > matcher::LIMIT {
             format!("{} / 10,000+", index + 1)
         } else {
@@ -350,7 +281,7 @@ impl Violet {
         }
         let selected = if all { hits } else { &hits[p.index..=p.index] };
         let value = p.fields[1].text();
-        if value.len_bytes().saturating_mul(selected.len()) > 16 << 20 {
+        if value.len_bytes().saturating_mul(selected.len()) > ws::review::OUTPUT_LIMIT {
             self.search_error("Replacement exceeds 16 MiB");
             cx.notify();
             return;

@@ -1,0 +1,24 @@
+Violet · Linux x86-64
+
+解压后运行 ./violet，或在终端执行 ./violet /path/to/notes。程序可独立移动。
+需要支持 RELR 的系统加载器、Wayland 或 X11 会话以及 Vulkan 或 OpenGL 驱动。
+Examples 下提供八份合成样本。
+
+按 Ctrl+O 打开文件，Ctrl+Shift+O 打开目录，Ctrl+P 查找文件。
+按 Ctrl+E 切换原位编辑与源码，Ctrl+Shift+E 切换只读阅读，Alt+Z 切换折行。
+按 Ctrl+Shift+F 搜索工作区，Ctrl+Shift+H 按文件或匹配项预览替换。
+Ctrl+Enter 应用勾选修改。每份文档可以独立撤销，Ctrl+S 手动保存当前文件。
+按 Ctrl+Shift+P 搜索更多命令，Ctrl+, 打开设置。
+
+Full 内置轨迹与 SSH。Lite 可在设置的“离线模块”中分别安装同版本、同平台的
+trajectory 和 ssh 模块。也可使用 ./violet --install-module trajectory /path/to/file.vmod
+或 ./violet --install-module ssh /path/to/file.vmod。安装后可直接在原窗口使用。
+使用 ./violet --modules 检查状态。
+
+Git 操作依赖系统 Git。SSH 需预配置系统 OpenSSH。Zstandard 压缩轨迹需 /usr/bin/zstd。
+PDF 预览和文字层需要 Poppler 工具，书签需要 mutool。TeX 编译依赖本机的 TeX Live、
+latexmk、Bubblewrap、timeout 与 prlimit。Markdown 公式与 Mermaid 可离线渲染。
+
+配置位于 XDG_CONFIG_HOME/violet/settings.toml，恢复草稿位于 XDG_STATE_HOME/violet。
+未设置时，分别使用 ~/.config 和 ~/.local/state。恢复稿可能包含明文。
+请用副本编辑重要实验记录，分享前检查导出结果。

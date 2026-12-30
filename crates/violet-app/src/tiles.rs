@@ -68,6 +68,9 @@ impl Tile {
 }
 
 impl Tiles {
+    pub(super) fn raster_bytes(&self) -> usize {
+        self.cached.iter().map(|(_, v)| v.raster_bytes()).sum()
+    }
     pub fn clear(&mut self, w: &mut Window) {
         if self.cached.is_empty() && self.delay.is_none() && self.wanted.is_none() && !self.running
         {

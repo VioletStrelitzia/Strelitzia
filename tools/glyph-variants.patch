@@ -1,0 +1,138 @@
+--- a/gpui/src/platform.rs
++++ b/gpui/src/platform.rs
+@@ -1678,6 +1678,7 @@
+     fn font_id(&self, descriptor: &Font) -> Result<FontId>;
+     /// Prewarm any system font caches needed to shape text.
+     fn prewarm_fonts(&self, _font_ids: &[FontId]) {}
++    fn prepare_glyph_variants(&self, _keys: Vec<RenderGlyphParams>) {}
+     /// Get metrics for a font.
+     fn font_metrics(&self, font_id: FontId) -> FontMetrics;
+     /// Get typographic bounds for a glyph.
+--- a/gpui/src/text_system.rs
++++ b/gpui/src/text_system.rs
+@@ -360,6 +360,10 @@
+         self.resolve_font_uncached(font)
+     }
+ 
++    pub(crate) fn prepare_glyph_variants(&self, keys: Vec<RenderGlyphParams>) {
++        self.platform_text_system.prepare_glyph_variants(keys);
++    }
++
+     /// Prewarm any system font caches needed to shape text.
+     ///
+     /// This may be expensive, so callers should generally invoke it on a
+--- a/gpui/src/window.rs
++++ b/gpui/src/window.rs
+@@ -1462,6 +1462,9 @@
+     Touch,
+ }
+ 
++#[path = "glyph_variants.rs"]
++mod glyph_variants;
++
+ const MAX_GLYPH_CACHE_ENTRIES: usize = 16_384;
+ 
+ #[derive(Clone, Copy)]
+@@ -1476,17 +1479,20 @@
+ /// changes or when [`PlatformAtlas::take_glyphs_invalidated`] reports that the
+ /// atlas was cleared or glyph tiles were removed.
+ struct WindowGlyphCache {
++    requests: glyph_variants::Requests,
+     entries: FxHashMap<RenderGlyphParams, CachedGlyph>,
+ }
+ 
+ impl WindowGlyphCache {
+     fn new() -> Self {
+         Self {
++            requests: glyph_variants::Requests::default(),
+             entries: FxHashMap::default(),
+         }
+     }
+ 
+     fn clear(&mut self) {
++        self.requests.reset();
+         self.entries.clear();
+     }
+ 
+@@ -1515,7 +1521,7 @@
+         };
+ 
+         if self.entries.len() >= MAX_GLYPH_CACHE_ENTRIES {
+-            self.entries.clear();
++            self.clear();
+         }
+         self.entries.insert(
+             params,
+--- a/gpui_renderer_wgpu/src/cosmic_text_system.rs
++++ b/gpui_renderer_wgpu/src/cosmic_text_system.rs
+@@ -49,7 +49,11 @@
+     font: FontKey,
+ }
+ 
++#[path = "glyph_masks.rs"]
++mod glyph_masks;
++
+ struct CosmicTextSystemState {
++    variants: glyph_masks::Masks,
+     // Violet registers its bundled faces on a worker while the window opens.
+     font_system: std::sync::LazyLock<FontSystem>,
+     scratch: ShapeBuffer,
+@@ -145,6 +149,7 @@
+         Self(RwLock::new(CosmicTextSystemState {
+             font_system: std::sync::LazyLock::new(FontSystem::new),
+             scratch: ShapeBuffer::default(),
++            variants: glyph_masks::Masks::default(),
+             swash_scale_context: ScaleContext::new(),
+             pending_glyph_images: FxHashMap::default(),
+             loaded_fonts: Vec::new(),
+@@ -164,6 +169,7 @@
+                 )
+             }),
+             scratch: ShapeBuffer::default(),
++            variants: glyph_masks::Masks::default(),
+             swash_scale_context: ScaleContext::new(),
+             pending_glyph_images: FxHashMap::default(),
+             loaded_fonts: Vec::new(),
+@@ -268,6 +274,10 @@
+ 
+     fn glyph_for_char(&self, font_id: FontId, ch: char) -> Option<GlyphId> {
+         self.0.read().glyph_for_char(font_id, ch)
++    }
++
++    fn prepare_glyph_variants(&self, keys: Vec<RenderGlyphParams>) {
++        glyph_masks::prepare(self, keys);
+     }
+ 
+     fn glyph_raster_bounds(&self, params: &RenderGlyphParams) -> Result<Bounds<DevicePixels>> {
+@@ -559,8 +569,19 @@
+         &mut self,
+         params: &RenderGlyphParams,
+     ) -> Result<Option<swash::scale::image::Image>> {
+-        let loaded_font = &self.loaded_fonts[params.font_id.0];
+-        let font_ref = loaded_font.font.as_swash();
++        if let Some(image) = self.variants.take(params) {
++            return Ok(Some(image));
++        }
++        let face = &self.loaded_fonts[params.font_id.0].font;
++        Self::draw_glyph(&mut self.swash_scale_context, face, params)
++    }
++
++    fn draw_glyph(
++        context: &mut ScaleContext,
++        font: &CosmicTextFont,
++        params: &RenderGlyphParams,
++    ) -> Result<Option<swash::scale::image::Image>> {
++        let font_ref = font.as_swash();
+         let pixel_size = f32::from(params.font_size);
+ 
+         let subpixel_offset = Vector::new(
+@@ -568,8 +589,7 @@
+             params.subpixel_variant.y as f32 / SUBPIXEL_VARIANTS_Y as f32 / params.scale_factor,
+         );
+ 
+-        let mut scaler = self
+-            .swash_scale_context
++        let mut scaler = context
+             .builder(font_ref)
+             .size(pixel_size * params.scale_factor)
+             .hint(true)

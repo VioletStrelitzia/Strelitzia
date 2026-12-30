@@ -7,17 +7,21 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {setTimeout as wait} from 'node:timers/promises';
 import {memory} from './residency.mjs';
+import {Fixtures} from './fixtures.mjs';
 
 assert(process.env.XAUTHORITY?.includes('xvfb-run'));
 const root = fs.mkdtempSync(path.resolve('target/qa/tabs-'));
 const dir = path.join(root, 'notes');
+const generated = new Fixtures(root);
 // Twelve notes must exceed the inactive cache budget even with compact inline marks.
 const paragraphs = process.env.VIOLET_SWEEP ? 36000 : 6000;
 fs.mkdirSync(dir);
 const note = i => `# Note ${i}\n\n` + '正文 **粗体** 和 [链接](example.md) 与 `code`。\n\n'.repeat(paragraphs);
 const files = Array.from({length: 12}, (_, i) => {
     const p = path.join(dir, `note-${i}.md`);
-    fs.writeFileSync(p, note(i));
+    const contents = note(i);
+    fs.writeFileSync(p, contents, {flag:'wx'});
+    generated.input(p, contents);
     return p;
 });
 const env = {...process.env, XDG_STATE_HOME:root, XDG_CONFIG_HOME:root, XDG_RUNTIME_DIR:root,
@@ -91,3 +95,4 @@ for (let round=0; round<Number(process.env.VIOLET_ROUNDS || 1); round++) {
     }
 }
 fs.writeFileSync(path.join(root,'results.json'),JSON.stringify(results,null,2));
+console.log('Released synthetic notes', generated.finish());

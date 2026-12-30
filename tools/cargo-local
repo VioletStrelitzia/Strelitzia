@@ -9,8 +9,25 @@ if [ -d "$PWD/target/cargo-home/registry" ]; then
 fi
 export LIBRARY_PATH="$PWD/target/native${LIBRARY_PATH:+:$LIBRARY_PATH}"
 export RUST_FONTCONFIG_DLOPEN=1 CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-3}
+if [ "${VIOLET_RELEASE:-0}" = 1 ]; then
+    # Preserve paths containing spaces when passing rustc arguments.
+    sep=$(printf '\037')
+    home=${CARGO_HOME:-$HOME/.cargo}
+    export CARGO_ENCODED_RUSTFLAGS="${CARGO_ENCODED_RUSTFLAGS:+$CARGO_ENCODED_RUSTFLAGS$sep}--remap-path-prefix=$PWD=violet${sep}--remap-path-prefix=$home=registry"
+    export CC_SHELL_ESCAPED_FLAGS=1
+    export CFLAGS="${CFLAGS:-} '-ffile-prefix-map=$home=registry' '-ffile-prefix-map=$PWD=violet'"
+fi
 if [ "${VIOLET_TUNED_GPUI:-0}" = 1 ]; then
-    config=$(python3 tools/gpui.py)
+    config=$(python3 -B tools/gpui.py)
+    if [ "${VIOLET_ROPE_BYTES:-1024}" != 1024 ] || [ "${VIOLET_SHARE_LEAVES:-1}" = 1 ]; then
+        config=$(python3 -B tools/rope_profile.py "$config" "${CARGO_HOME:-$HOME/.cargo}/registry/cache" "${VIOLET_ROPE_BYTES:-1024}" "${VIOLET_SHARE_LEAVES:-1}")
+    fi
+    if [ "${VIOLET_DESKTOP_TRIM:-1}" = 1 ]; then
+        config=$(python3 -B tools/desktop_profile.py "$config")
+    fi
+    if [ "${VIOLET_INTERACTIVE:-1}" = 1 ]; then
+        set -- --config "$PWD/tools/interactive.toml" "$@"
+    fi
     set -- --config "$config" "$@"
 fi
 exec cargo "$@"

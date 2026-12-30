@@ -124,7 +124,9 @@ fn upstream_counts_are_optional() {
 }
 
 mod history;
+mod view;
 pub use history::*;
+pub use view::{GitView, PatchLine, patch_lines, read_view};
 
 fn git_output(root: &Path, mut command: Command, options: &str) -> Result<Vec<u8>> {
     #[cfg(windows)]
@@ -153,6 +155,13 @@ fn git_output(root: &Path, mut command: Command, options: &str) -> Result<Vec<u8
             .args(["--no-optional-locks", "-c", "core.fsmonitor=false"])
             .args(options.split_ascii_whitespace());
     }
+    read_git_bytes(command)
+}
+fn read_git_bytes(mut command: Command) -> Result<Vec<u8>> {
+    command
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .env("GIT_NO_LAZY_FETCH", "1")
+        .stderr(Stdio::null());
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?;

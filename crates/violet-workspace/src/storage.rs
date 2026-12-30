@@ -53,19 +53,33 @@ fn utf8_boundary(bytes: &[u8], index: usize) -> usize {
 }
 
 pub fn load(path: &Path, offset: u64) -> Result<Loaded> {
-    open(path, offset, None)
+    open(path, offset, None, &mut |_, _| {})
 }
 
 /// Only probe the first page when the file would normally be paged. Rewind
 /// the same descriptor on a match so replacing a path cannot swap in a
 /// different, unbounded file between detection and decoding.
 pub fn load_document(path: &Path, trace: &dyn Fn(&Path, &Rope) -> bool) -> Result<Loaded> {
-    open(path, 0, Some(trace))
+    open(path, 0, Some(trace), &mut |_, _| {})
 }
 
 type Probe<'a> = &'a dyn Fn(&Path, &Rope) -> bool;
 
-fn open(path: &Path, offset: u64, trace: Option<Probe<'_>>) -> Result<Loaded> {
+/// Observe completed, append-only UTF-8 prefixes on the parallel, local
+/// decoder path. The consumer must still validate the final source identity.
+pub fn load_progress(
+    path: &Path,
+    trace: &dyn Fn(&Path, &Rope) -> bool,
+    mut progress: impl FnMut(u64, &Rope),
+) -> Result<Loaded> {
+    open(path, 0, Some(trace), &mut progress)
+}
+fn open(
+    path: &Path,
+    offset: u64,
+    trace: Option<Probe<'_>>,
+    progress: &mut dyn FnMut(u64, &Rope),
+) -> Result<Loaded> {
     let path = platform::canonicalize(path)?;
     ensure!(path.is_file(), "Not a regular file");
     let mut file = File::open(&path)?;
@@ -83,13 +97,19 @@ fn open(path: &Path, offset: u64, trace: Option<Probe<'_>>) -> Result<Loaded> {
             return Ok(page);
         }
         file.rewind()?;
-        return whole(page.path, len, protected, file);
+        return whole(page.path, len, protected, file, progress);
     }
-    whole(path, len, protected, file)
+    whole(path, len, protected, file, progress)
 }
 
-fn whole(path: PathBuf, len: u64, protected: bool, mut file: File) -> Result<Loaded> {
-    if let Some(result) = pipeline::load(&path, len, protected, &mut file) {
+fn whole(
+    path: PathBuf,
+    len: u64,
+    protected: bool,
+    mut file: File,
+    progress: &mut dyn FnMut(u64, &Rope),
+) -> Result<Loaded> {
+    if let Some(result) = pipeline::load(&path, len, protected, &mut file, progress) {
         return result;
     }
     decode_range(path, len, None, protected, file)

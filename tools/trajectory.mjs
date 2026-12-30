@@ -173,3 +173,19 @@ if (process.env.VIOLET_DROP_TEST) {
         }
     },'',false,{[name]:rollout});
 }
+
+const group=['{"role":"user","content":"input"}\n','{"role":"assistant","content":"value"}\n'].join('');
+const filters=group.repeat(6000)+'{"role":"assistant","content":"结果 #6001"}\n';
+await check('filters.jsonl',filters,async ctx=>{
+    await ready(ctx,12001);
+    await key('ctrl+k');await paste('role:assistant error:no');
+    await ctx.until(()=>ctx.log().includes('event results count=6001'));
+    await key('ctrl+Return');await key('ctrl+End');await wait(350);
+    assert.equal(await copy(),'结果 #6001');
+    await ctx.shot('last');
+    await key('ctrl+k');await paste('#1');
+    await ctx.until(()=>ctx.log().includes('event results count=1\n'));
+    await key('Return');await wait(280);
+    assert.equal(await copy(),'input');
+    assert.equal(fs.readFileSync(ctx.file,'utf8'),filters);
+});

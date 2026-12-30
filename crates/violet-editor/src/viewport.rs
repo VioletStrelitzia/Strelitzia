@@ -164,6 +164,7 @@ impl Visible {
 }
 #[derive(Default)]
 pub struct Viewport {
+    pub diff: Option<std::sync::Arc<[u8]>>,
     cache: cache::LayoutCache,
     data: Option<Box<data::Layout>>,
     revealed: Option<usize>,
@@ -369,6 +370,7 @@ pub struct Page<'a> {
     pub highlight: Option<Range<usize>>,
 }
 impl Viewport {
+    // hygiene: allow-long(reason="A single ordered viewport pass computes clipping, visible rows, cursor and hit targets.")
     pub fn paint(
         &mut self,
         bounds: Bounds<Pixels>,
@@ -640,6 +642,16 @@ impl Viewport {
                 let mask = rect(left + pad - 2., top, available + 4., height);
                 self.caret = row.paint(&page, mask, pair, w, cx).or(self.caret);
                 if src {
+                    if let Some(sign) = self.diff.as_ref().and_then(|lines| lines.get(n))
+                        && let Some(color) = match sign {
+                            b'+' => Some(theme.literal),
+                            b'-' => Some(theme.accent),
+                            b'@' => Some(theme.link),
+                            _ => None,
+                        }
+                    {
+                        w.paint_quad(fill(rect(left + 2., y, 3., row_h), rgb(color)));
+                    }
                     let label = format!("{}", page.first_line + n + 1);
                     let run = fonts.run(
                         label.len(),

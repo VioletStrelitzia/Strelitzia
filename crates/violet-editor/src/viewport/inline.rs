@@ -1,3 +1,4 @@
+// hygiene: allow-long(reason="Inline layout, painting and hit testing share one geometry model and its regression tests.")
 //! Mixed-size Markdown and continuation indents. GPUI shapes text once. The
 //! adjusted advances drive wrapping and hit testing. Plain rows use GPUI directly.
 use super::*;

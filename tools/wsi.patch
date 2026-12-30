@@ -1,0 +1,67 @@
+--- a/src/vulkan/swapchain/native.rs
++++ b/src/vulkan/swapchain/native.rs
+@@ -67,6 +67,30 @@
+         unsafe {
+             self.functor.destroy_surface(self.raw, None);
+         }
++    }
++}
++
++// A count-only Vulkan call can create its own Wayland round trips.
++// Start with bounded, initialized output storage. INCOMPLETE requires
++// a fresh full enumeration; never advertise a truncated capability list.
++fn query_list<T: Copy + Default, const N: usize>(
++    query: impl FnOnce(&mut u32, &mut [T; N]) -> vk::Result,
++    full: impl FnOnce() -> Result<Vec<T>, vk::Result>,
++) -> Result<Vec<T>, vk::Result> {
++    let mode = std::env::var_os("VIOLET_WSI_DIRECT");
++    if mode.as_deref() == Some(std::ffi::OsStr::new("0")) {
++        return full();
++    }
++    let mut entries = [T::default(); N];
++    let mut count = if mode.as_deref() == Some(std::ffi::OsStr::new("single")) {
++        1 // exercise the retry on a multi-format surface
++    } else {
++        N as u32
++    };
++    match query(&mut count, &mut entries) {
++        vk::Result::SUCCESS if (count as usize) <= N => Ok(entries[..count as usize].to_vec()),
++        vk::Result::SUCCESS | vk::Result::INCOMPLETE => full(),
++        error => Err(error),
+     }
+ }
+ 
+@@ -133,8 +157,14 @@
+         let raw_present_modes = {
+             profiling::scope!("vkGetPhysicalDeviceSurfacePresentModesKHR");
+             match unsafe {
+-                self.functor
+-                    .get_physical_device_surface_present_modes(adapter.raw, self.raw)
++                // SAFETY: same live physical device and surface as the full
++                // query. The count never exceeds the provided array capacity.
++                query_list::<vk::PresentModeKHR, 8>(
++                    |count, entries| (self.functor.fp().get_physical_device_surface_present_modes_khr)(
++                        adapter.raw, self.raw, count, entries.as_mut_ptr(),
++                    ),
++                    || self.functor.get_physical_device_surface_present_modes(adapter.raw, self.raw),
++                )
+             } {
+                 Ok(present_modes) => present_modes,
+                 Err(e) => {
+@@ -148,8 +178,14 @@
+         let raw_surface_formats = {
+             profiling::scope!("vkGetPhysicalDeviceSurfaceFormatsKHR");
+             match unsafe {
+-                self.functor
+-                    .get_physical_device_surface_formats(adapter.raw, self.raw)
++                // SAFETY: same live physical device and surface as the full
++                // query. The count never exceeds the provided array capacity.
++                query_list::<vk::SurfaceFormatKHR, 32>(
++                    |count, entries| (self.functor.fp().get_physical_device_surface_formats_khr)(
++                        adapter.raw, self.raw, count, entries.as_mut_ptr(),
++                    ),
++                    || self.functor.get_physical_device_surface_formats(adapter.raw, self.raw),
++                )
+             } {
+                 Ok(formats) => formats,
+                 Err(e) => {

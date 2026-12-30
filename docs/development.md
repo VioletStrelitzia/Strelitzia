@@ -1,0 +1,46 @@
+# 维护 Violet 0.2
+
+## 从问题定位到代码
+
+| 现象 | 首先检查 | 关联检查 |
+| --- | --- | --- |
+| 选区、中文输入或撤销偏移 | [编辑内核](../crates/violet-core/src/lib.rs)、[平台输入](../crates/violet-app/src/input.rs) | [输入法](../tools/ime.mjs)、[保存](../tools/save.mjs) |
+| 搜到旧文本、替换中有文件过期 | [搜索范围](../crates/violet-workspace/src/review.rs)、[后台准备](../crates/violet-workspace/src/review/changes.rs)、[窗口提交](../crates/violet-app/src/review.rs) | [事务测试](../crates/violet-workspace/src/review/tests.rs)、[界面恢复](../tools/search.mjs)、[大目录](../benchmarks/workspace.mjs) |
+| 笔记链接、表格、代码符号错误 | [笔记目标](../crates/violet-document/src/notes.rs)、[写作命令](../crates/violet-document/src/writing.rs)、[代码投影](../crates/violet-document/src/code.rs) | [日常操作](../tools/daily.mjs)、[写作](../tools/authoring.mjs)、[代码](../tools/code.mjs) |
+| 数学排版、折行或点击位置不一致 | [公式](../crates/violet-document/src/math.rs)、[行内排版](../crates/violet-editor/src/viewport/inline.rs)、[像素覆盖](../crates/violet-editor/src/media/coverage.rs) | [几何参考](typography.md)、[画面对照](../tools/paint-reuse.mjs) |
+| 长会话漏掉事件、字段修改后顺序变化 | [映射](../crates/violet-records/src/mapping.rs)、[格式](../crates/violet-records/src/schema.rs)、[窗口](../crates/violet-app/src/trajectory.rs) | [轨迹](../tools/trajectory.mjs)、[支持范围](trajectories.md) |
+| 模块安装或升级失败 | [接口与加载](../crates/violet-modules/src/lib.rs)、[轨迹模块](../modules/trajectory/src/lib.rs)、[SSH 模块](../modules/ssh/src/lib.rs) | [安装状态](../tools/offline.mjs)、[升级与草稿](../tools/test-module-upgrade.py) |
+| 空窗内存或长时间使用后驻留增加 | [保留和回收](../crates/violet-app/src/residency.rs)、[后台队列](../crates/violet-app/src/jobs/queue.rs) | [长期编辑](../benchmarks/soak.mjs)、[外部采样](../benchmarks/residency.mjs) |
+
+## 一次替换的边界
+
+1. `snapshot_for_search` 借助 Rope 快照固定已打开文档的文本、版本和写入资格。工作区遍历使用同一条路径对应的内存内容。磁盘文件和缓冲区都提供 `Source`。`Location` 持有共享的来源和原文的字节区间。行列供显示，不能反过来替代字节区间。
+2. `SearchHit` 保存局部预览、替换文本和勾选状态。结果分批交还窗口，过期查询用编号和取消标志丢弃。预览可以截短，实际替换始终使用原文范围。
+3. `ChangeSet::selected` 仅收集勾选项。`stage` 在后台检查磁盘与打开状态，构造每个文件的编辑。发现任一所选文件不可修改或已变化时，窗口收到整批失败。
+4. `commit_review` 在同一次前台回调里检查所有文件是否仍是预期的版本、当前输入法组合是否结束、是否正在进行其他操作。全部通过后才更新标签和缓冲区。每份文档的全部替换只增加一次撤销。撤销与保存的操作单位都是一份文档。
+5. [手动保存](../crates/violet-app/src/jobs/saving.rs)独立检测磁盘冲突。[恢复稿](../crates/violet-workspace/src/storage.rs)使用单独的状态目录。不可根据后台已经完成预览断定后续保存一定成功。
+
+搜索和恢复的回归检查应保留已经修改且尚未保存的文档、BOM、CRLF、中文、表情、同一行多个命中，以及输入法组合中途取消的情形。涉及用户数据时只在私有副本上写入，检查原始身份和字节，不向报告写入会话正文。
+
+## 后台工作与性能基准
+
+前台 I/O 与后台解析各有一个有界队列，当前容量各为 64。每个队列按需启动至多两个工作线程。一次输入会让后台任务在开始前至多等 12 ms，每项任务只等一次。提交通道已满时，调用方要处理提交失败并释放对应的等待状态。后台结果还需校验版本。解析结果和视口内容允许失效，回收时需保留用户的文本与撤销历史。
+
+文件系统监听使用[待处理路径集合](../crates/violet-app/src/jobs/watch.rs)保存通知。后台回调先登记路径，再尝试唤醒窗口。结果通道满时，下一次处理其他结果也会检查是否需要启动计时。80 ms 内的新变更加入同一批，超过 512 个不同路径时请求重新扫描。F5 走同一入口。监听路径包括用户主动打开的 `.tmp` 前缀文件。
+
+文件内容变化仍要检查冲突和 Git 状态。只有目录列表或加载状态发生可见变化时才需要更新文件栏。为避免长目录逐项比较拖慢前台，最多比较 2,048 项，超出时直接更新列表。可用 `VIOLET_BINARY="$PWD/dist/violet" sh tools/smoke watch` 复核文件栏增删、外部重载、冲突和突发变动。
+
+更新平台补丁后，先在独立目标目录运行[构建和验证](storage.md)，再分别检查两版程序与各模块。更改训练输入、链接布局或依赖路径时，旧排序记录可能失效。保留原记录，给新程序建立对应的训练清单。发布摘要、调试符号和实测数据须指向同一组输入。
+
+首绘回调、可编辑确认、合成器呈现和屏幕文字探针各有独立的观测点。[性能报告](performance.md)说明了计时边界、输入采样与冷副本条件。以可执行文件的摘要区分构建，单独记录额外日志、CPU 调度限制和后台构建负载。不要把带诊断开销的结果混入验收。
+
+## 较长实现的复核记录
+
+| 位置 | 保留在同一处的原因 | 修改时的检查点 |
+| --- | --- | --- |
+| [主窗口](../crates/violet-app/src/main.rs)、[输入适配](../crates/violet-app/src/input.rs) | 前者集中声明窗口与文档的共同状态，后者实现完整的平台输入约定。文件读写、命令和恢复已各有模块。 | 新状态应先判断归属文档、窗格或窗口。平台 UTF-16 与缓冲区 UTF-8 位置需能往返。 |
+| [行内对象](../crates/violet-editor/src/viewport/inline.rs)、[视口绘制](../crates/violet-editor/src/viewport.rs) | 排版、折行和命中测试共享同一组几何数据。`paint` 在一次绘制中顺序产生裁剪、行位置和悬浮对象。 | 不能在绘制与命中路径各算一份偏移。改动后检查四档缩放及折行后的选区。 |
+| [Markdown 解析](../crates/violet-document/src/lib.rs) | `markdown` 按事件顺序维护块与行内状态，交错的进入、退出事件依赖同一栈。 | 检查嵌套列表、表格、链接和代码块结束后的状态恢复。 |
+| [文案](../crates/violet-app/src/language.rs)、[命令](../crates/violet-app/src/commands.rs)、[任务回送](../crates/violet-app/src/jobs.rs) | 三个位置各自按语言、命令或事件平铺分派。耗时操作已有独立实现。 | 增加分支时覆盖禁用、队列满和过期结果路径，保留键盘入口。 |
+| [窗口](../crates/violet-app/src/ui.rs)、[覆盖层](../crates/violet-app/src/ui/overlay.rs)、[侧栏](../crates/violet-app/src/ui/sidebar.rs)、[替换面板](../crates/violet-app/src/ui/review_panel.rs)、[窗格](../crates/violet-app/src/ui/pane.rs) | 每个函数组装一棵 GPUI 视图。业务逻辑与数据准备已经从视图中分离。 | 更新视图时检查焦点、滚动位置和虚拟列表复用。避免在绘制时遍历整个工作区。 |
+| [热路径样例](../crates/violet-app/examples/hot_paths.rs)、[汇总](../benchmarks/scorecard.py) | 单独的基准驱动和同一轮测量的统计过程需要统一设置与样本顺序。 | 新负载需保存原始慢样本并单独测试过滤和分位数规则。 |

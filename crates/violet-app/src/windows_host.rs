@@ -8,6 +8,28 @@ use windows::{
     core::{HSTRING, PCWSTR, w},
 };
 
+pub(super) fn set_formula_rendering() {
+    use windows::Win32::Graphics::DirectWrite::{
+        DWRITE_FACTORY_TYPE_SHARED, DWriteCreateFactory, IDWriteFactory, IDWriteRenderingParams1,
+    };
+    use windows::core::Interface as _;
+    // SAFETY: GPUI initialized DirectWrite for this window. Read only the
+    // same process-wide parameters used by the D3D11 text shader. No COM
+    // object crosses threads or outlives this call.
+    unsafe {
+        let Ok(factory) = DWriteCreateFactory::<IDWriteFactory>(DWRITE_FACTORY_TYPE_SHARED) else {
+            return;
+        };
+        let Ok(params) = factory
+            .CreateRenderingParams()
+            .and_then(|p| p.cast::<IDWriteRenderingParams1>())
+        else {
+            return;
+        };
+        violet_editor::set_text_transfer(params.GetGamma(), params.GetGrayscaleEnhancedContrast());
+    }
+}
+
 pub(super) fn startup_error(error: &str) {
     let text = HSTRING::from(format!("Violet could not open a window.\n\n{error}"));
     // SAFETY: no parent is needed when window creation failed. Both strings

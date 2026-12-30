@@ -38,6 +38,7 @@ fn init() -> Result<()> {
 }
 
 pub(crate) struct Pdf {
+    pub path: PathBuf,
     document: PdfDocument,
     pub pages: usize,
 }
@@ -63,7 +64,11 @@ impl Pdf {
             .context("Cannot open PDF. Check the file and its password protection.")?;
         let pages = document.PageCount()? as usize;
         ensure!(pages > 0, "Empty PDF");
-        Ok(Self { document, pages })
+        Ok(Self {
+            document,
+            pages,
+            path,
+        })
     }
 
     fn render_region(&self, page: usize, scale: u32, tile: Option<Tile>) -> Result<Rendered> {

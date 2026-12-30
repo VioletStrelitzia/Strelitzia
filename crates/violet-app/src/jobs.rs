@@ -7,10 +7,13 @@ use std::{
 };
 use violet_editor::Bitmap;
 use ws::SaveOutcome;
+mod edits;
 mod initial;
 mod loading;
+mod project;
 mod queue;
 mod saving;
+mod watch;
 pub(super) use loading::Launch;
 pub(super) use saving::{Save, Unconfirmed};
 
@@ -47,7 +50,15 @@ impl OpenRequest {
     }
 }
 
+type LoadResult = Result<(ws::Loaded, Option<(Rope, Digest)>), String>;
 pub enum Event {
+    TraceAnalysis(trajectory::AnalysisResult),
+    TraceMatches(u64, Result<Vec<u32>, &'static str>),
+    FirstTrace(u64, PathBuf, Vec<String>),
+    Formatted(format::ResultText),
+    Module(violet_modules::Kind, bool, Result<(), String>),
+    Inspection(Box<compare::ResultView>),
+    Review(u64, review::Reply),
     Session(Option<session::Session>),
     Dropped(Vec<(PathBuf, bool)>, usize),
     History(u64, Result<ws::HistoryPage, String>),
@@ -58,10 +69,7 @@ pub enum Event {
     Refresh(PathBuf, u64, u64, Result<ws::Loaded, String>),
     Matches(find::SearchResult),
     Reload(PathBuf, u64, u64, Result<ws::Loaded, String>),
-    Loaded(
-        OpenRequest,
-        Result<(ws::Loaded, Option<(Rope, Digest)>), String>,
-    ),
+    Loaded(OpenRequest, LoadResult),
     Dir(PathBuf, Cancel, Vec<Entry>, bool),
     Parsed {
         path: PathBuf,
@@ -74,7 +82,7 @@ pub enum Event {
     Hits(u64, Vec<Hit>, bool),
     GitRoot(PathBuf, Option<PathBuf>),
     Git(PathBuf, Option<Repo>),
-    Changed(Vec<PathBuf>),
+    WatchReady,
     Saved(PathBuf, PathBuf, u64, u64, Result<SaveOutcome, String>),
     Settings(bool, Result<(), &'static str>),
     Verified(PathBuf, u64, Result<Digest, String>),
@@ -119,6 +127,7 @@ fn child_environment(command: &mut std::process::Command) {
 
 pub struct Jobs {
     pub out: Sender<Event>,
+    inbox: watch::Inbox,
     high: OnceLock<queue::Queue>,
     low: OnceLock<queue::Queue>,
     writer: OnceLock<Sender<Write>>,
@@ -130,6 +139,7 @@ impl Jobs {
         (
             Self {
                 out,
+                inbox: watch::Inbox::default(),
                 high: OnceLock::new(),
                 low: OnceLock::new(),
                 writer: OnceLock::new(),
@@ -240,6 +250,11 @@ impl Jobs {
         });
         queue.try_send(Box::new(job)).is_ok()
     }
+    pub(super) fn input_started(&self) {
+        if let Some(low) = self.low.get() {
+            low.input()
+        }
+    }
     pub fn submit(&self, high: bool, job: impl FnOnce(&Sender<Event>) + Send + 'static) -> bool {
         let q = if high { &self.high } else { &self.low };
         q.get_or_init(|| queue::Queue::new(high))
@@ -304,341 +319,6 @@ impl Violet {
             }
         });
     }
-    pub fn add_root(&mut self, p: PathBuf) {
-        let p = if ws::remote(&p) {
-            p
-        } else {
-            ws::canonicalize(&p).unwrap_or(p)
-        };
-        self.add_resolved_root(p);
-    }
-    pub(super) fn add_resolved_root(&mut self, p: PathBuf) {
-        if self.roots.contains(&p) {
-            return;
-        }
-        if self.tree_focus.is_none() {
-            self.tree_focus = Some(p.clone());
-        }
-        self.roots.push(p.clone());
-        self.read_dir(p);
-    }
-    pub fn read_dir(&mut self, p: PathBuf) {
-        let refresh = self.dirs.contains_key(&p);
-        let token = Cancel::default();
-        let path = p.clone();
-        let worker = token.clone();
-        if !self.jobs.files(ws::remote(&path), true, move |fs, s| {
-            let mut all = Vec::new();
-            let by_name =
-                |a: &Entry, b: &Entry| b.dir.cmp(&a.dir).then_with(|| a.name.cmp(&b.name));
-            if let Err(e) = fs.children(&path, &worker, |mut items| {
-                if !refresh && all.is_empty() && (items.len() >= 256 || ws::remote(&path)) {
-                    items.sort_unstable_by(by_name);
-                    let _ = s.send_blocking(Event::Dir(
-                        path.clone(),
-                        worker.clone(),
-                        items.clone(),
-                        false,
-                    ));
-                }
-                all.extend(items);
-            }) && !worker.stopped()
-            {
-                let _ = s.send_blocking(Event::Message(format!("{}: {e}", filename(&path))));
-            }
-            if worker.stopped() {
-                return;
-            }
-            all.sort_unstable_by(by_name);
-            let _ = s.send_blocking(Event::Dir(path, worker, all, true));
-        }) {
-            self.message = "Folder queue busy".into();
-            return;
-        }
-        if let Some(folder) = self.dirs.get_mut(&p) {
-            folder.token.stop();
-            folder.token = token;
-            folder.loading = true;
-        } else {
-            self.dirs.insert(
-                p.clone(),
-                Folder {
-                    token,
-                    children: vec![],
-                    loading: true,
-                },
-            );
-            self.sync_watch();
-            self.tree.rebuild(&self.roots, &self.dirs);
-        }
-        self.refresh_git(p);
-    }
-    pub fn toggle_dir(&mut self, p: PathBuf) {
-        if self.dirs.contains_key(&p) {
-            self.dirs.retain(|k, v| {
-                if k.starts_with(&p) {
-                    v.token.stop();
-                    false
-                } else {
-                    true
-                }
-            });
-            self.sync_watch();
-            self.tree.rebuild(&self.roots, &self.dirs);
-        } else {
-            self.read_dir(p)
-        }
-    }
-    pub fn show_history(&mut self, root: PathBuf, page: usize) {
-        let cursor = if page == 0 {
-            ws::HistoryCursor::default()
-        } else {
-            let Some(state) = self.history.as_ref().filter(|s| s.root == root) else {
-                return;
-            };
-            let Some(cursor) = state
-                .cursors
-                .iter()
-                .chain(&state.data.next)
-                .find(|c| c.page == page)
-            else {
-                return;
-            };
-            cursor.clone()
-        };
-        let start = cursor.clone();
-        let remote = ws::remote(&root);
-        self.serial += 1;
-        let request = self.serial;
-        let path = root.clone();
-        if self.jobs.files(remote, false, move |_, out| {
-            let mut cmd = std::process::Command::new(if remote { "ssh" } else { "git" });
-            child_environment(&mut cmd);
-            let result = ws::history(&path, cmd, start).map_err(|e| e.to_string());
-            let _ = out.send_blocking(Event::History(request, result));
-        }) {
-            self.side = Side::History;
-            let mut cursors = self
-                .history
-                .take()
-                .filter(|s| s.root == root && page != 0)
-                .map(|s| s.cursors)
-                .unwrap_or_default();
-            cursors.retain(|c| c.page < page);
-            if cursors.len() == 64 {
-                cursors.pop_front();
-            }
-            cursors.push_back(cursor);
-            self.history = Some(History {
-                root,
-                page,
-                data: Default::default(),
-                request,
-                cursors,
-                loading: true,
-            });
-        } else {
-            self.message = "Git queue busy".into()
-        }
-    }
-    pub fn refresh_git(&mut self, path: PathBuf) {
-        let remote = ws::remote(&path);
-        if remote && self.side != Side::Git {
-            return;
-        }
-        if !self.git_refresh.discovering.insert(path.clone()) {
-            return;
-        }
-        let key = path.clone();
-        if !self.jobs.submit(false, move |s| {
-            let root = if remote {
-                Some(path.clone())
-            } else {
-                ws::repo_root(&path)
-            };
-            let _ = s.send_blocking(Event::GitRoot(path, root));
-        }) {
-            self.git_refresh.discovering.remove(&key);
-        }
-    }
-    fn schedule_git(&mut self, cx: &mut Context<Self>) {
-        if self.git_refresh.scheduled || self.git_refresh.queued.is_empty() {
-            return;
-        }
-        self.git_refresh.scheduled = true;
-        let delay = 40 << self.git_refresh.retries;
-        let timer = cx.background_executor().timer(Duration::from_millis(delay));
-        cx.spawn(async move |this, cx| {
-            timer.await;
-            let _ = this.update(cx, |v, cx| {
-                v.flush_git();
-                // If both job queues are busy, back off and let the next refresh
-                // trigger retry after the last attempt instead of spinning forever.
-                if v.git_refresh.running.is_empty()
-                    && !v.git_refresh.queued.is_empty()
-                    && v.git_refresh.retries < 5
-                {
-                    v.git_refresh.retries += 1;
-                    v.schedule_git(cx);
-                } else {
-                    v.git_refresh.retries = 0;
-                }
-            });
-        })
-        .detach();
-    }
-    fn flush_git(&mut self) {
-        self.git_refresh.scheduled = false;
-        // Window creation can split the initial directory results across
-        // several event-loop turns. Coalesce them before starting any status
-        // command. The existing retry timer bounds the wait for a slow path.
-        if !self.git_refresh.discovering.is_empty()
-            && self.git_refresh.running.is_empty()
-            && self.git_refresh.retries < 2
-        {
-            return;
-        }
-        for root in std::mem::take(&mut self.git_refresh.queued) {
-            let remote = ws::remote(&root);
-            if remote && self.side != Side::Git {
-                continue;
-            }
-            // A change during a status command needs exactly one follow-up query.
-            if !self.git_refresh.running.insert(root.clone()) {
-                self.git_refresh.queued.insert(root);
-                continue;
-            }
-            let path = root.clone();
-            if !self.jobs.files(remote, false, move |_, s| {
-                let mut command = std::process::Command::new(if remote { "ssh" } else { "git" });
-                child_environment(&mut command);
-                let result = ws::git_status(&path, command).ok();
-                let _ = s.send_blocking(Event::Git(path, result));
-            }) {
-                self.git_refresh.running.remove(&root);
-                self.git_refresh.queued.insert(root);
-            }
-        }
-    }
-    pub fn repo(&self, p: &Path) -> Option<&Repo> {
-        p.ancestors().find_map(|ancestor| self.repos.get(ancestor))
-    }
-    pub fn sync_watch(&mut self) {
-        let Some(w) = &mut self.watcher else { return };
-        let mut needed: HashSet<_> = self.dirs.keys().cloned().collect();
-        needed.extend(
-            self.docs
-                .keys()
-                .filter_map(|p| p.parent().map(Path::to_owned)),
-        );
-        needed.extend(self.repos.keys().map(|p| p.join(".git")));
-        needed.extend(
-            self.docs
-                .values()
-                .filter_map(|d| d.log.as_ref()?.source.parent().map(Path::to_owned)),
-        );
-        needed.retain(|p| p.is_absolute());
-        let previous = std::mem::take(&mut self.watched);
-        let mut active = HashSet::with_capacity(needed.len());
-        for path in previous.difference(&needed) {
-            if let Err(error) = ws::subscribe(w, path, false) {
-                tracing::warn!(path = %path.display(), %error, "Failed to remove file watch");
-                active.insert(path.clone());
-            }
-        }
-        for path in needed {
-            if previous.contains(&path) {
-                active.insert(path);
-            } else if let Err(error) = ws::subscribe(w, &path, true) {
-                tracing::warn!(path = %path.display(), %error, "Failed to add file watch");
-            } else {
-                active.insert(path);
-            }
-        }
-        self.watched = active;
-    }
-    pub(super) fn check_external(&mut self, path: &Path) {
-        let Some(doc) = self.docs.get_mut(path) else {
-            return;
-        };
-        // A notification between rename and directory sync can be our own
-        // write, an external edit, or both. Compare once the final save has
-        // supplied the correct base hash, even if this tab remains visible.
-        if doc.save.is_some() {
-            doc.pending_external_check = true;
-            return;
-        }
-        let generation = doc.generation;
-        let base = doc.hash;
-        let p = path.to_owned();
-        doc.pending_external_check = !self.jobs.files(ws::remote(&p), true, move |fs, s| {
-            let hash = fs.fingerprint(&p).ok();
-            let _ = s.send_blocking(Event::External(p, generation, base, hash));
-        });
-    }
-    fn flush_watch(&mut self, cx: &mut Context<Self>) {
-        let paths = std::mem::take(&mut self.pending_paths);
-        let all = paths.contains(Path::new(""));
-        let mut dirs = BTreeSet::new();
-        let mut git = BTreeSet::new();
-        for p in &paths {
-            if let Some(parent) = p.parent()
-                && self.dirs.contains_key(parent)
-            {
-                dirs.insert(parent.to_owned());
-            }
-            if let Some(r) = self.repo(p) {
-                git.insert(r.root.clone());
-            }
-        }
-        if all {
-            dirs.extend(self.dirs.keys().cloned())
-        }
-        for p in dirs {
-            self.read_dir(p)
-        }
-        for p in git {
-            self.refresh_git(p)
-        }
-        let mut check = Vec::new();
-        let following: HashSet<_> = self
-            .docs
-            .values()
-            .filter_map(|d| d.log.as_ref().map(|l| l.source.clone()))
-            .collect();
-        let chinese = self.chinese();
-        for (p, d) in &mut self.docs {
-            if d.pages.is_some() && p.is_absolute() && paths.contains(p) {
-                d.conflict = true;
-                self.message = if chinese {
-                    format!("{} 已更改，请重新加载", filename(p))
-                } else {
-                    format!("{} changed · reload to continue", filename(p))
-                };
-            }
-            if !untitled(p)
-                && !tex::is_pdf(p)
-                && d.log.is_none()
-                && d.unknown.is_none()
-                && d.pages.is_none()
-                && (all || paths.contains(p))
-            {
-                if !all
-                    && !d.unsaved()
-                    && following.contains(p)
-                    && !self.panes.iter().any(|pane| pane.path == *p)
-                {
-                    d.pending_external_check = true;
-                } else {
-                    check.push(p.clone());
-                }
-            }
-        }
-        for path in check {
-            self.check_external(&path);
-        }
-        self.wake_logs(&paths, cx);
-    }
     pub fn open(&mut self, p: PathBuf, line: Option<usize>, split: bool, preview: bool) {
         let (p, line) = if line.is_none()
             && !ws::remote(&p)
@@ -668,6 +348,7 @@ impl Violet {
             return;
         }
         self.open_id += 1;
+        self.first_trace = None;
         if self.docs.contains_key(&path) {
             if !preview && self.preview.as_ref() == Some(&path) {
                 self.preview = None;
@@ -723,286 +404,6 @@ impl Violet {
         }
         cx.notify();
     }
-    /// Only after explicit sequential navigation. Never open a dormant tab,
-    /// touch the filesystem, or displace a cached document for a prediction.
-    pub(super) fn prepare_neighbor(&mut self, index: usize, cx: &mut Context<Self>) {
-        let path = &self.tabs[index];
-        let Some(next) = self.docs.get(path) else {
-            return;
-        };
-        if !matches!(next.analysis, Analysis::Markdown)
-            || next.parsed != 0
-            || next.buffer.text().len_bytes() > 768 << 10
-            || !matches!(next.parse, ParseState::Deferred)
-            || next.unsaved()
-            || image(path)
-        {
-            return;
-        }
-        let path = path.clone();
-        let serial = self.view_serial;
-        let generation = next.generation;
-        let timer = cx.background_executor().timer(Duration::from_millis(60));
-        cx.spawn(async move |this, cx| {
-            timer.await;
-            let _ = this.update(cx, |v, _| {
-                if v.view_serial == serial
-                    && v.jobs.low.get().is_none_or(queue::Queue::is_empty)
-                    && let Some(next) = v.docs.get(&path)
-                    && next.generation == generation
-                    && next.parsed == 0
-                    && !next.unsaved()
-                    && matches!(next.parse, ParseState::Deferred)
-                    && !v.panes.iter().any(|p| p.path == path)
-                    && v.spare_cache() >= next.buffer.text().len_bytes().saturating_mul(6)
-                {
-                    v.schedule_parse(&path, true);
-                }
-            });
-        })
-        .detach();
-    }
-
-    pub(super) fn start_parse(&mut self, path: &Path) {
-        self.schedule_parse(path, false)
-    }
-
-    fn schedule_parse(&mut self, path: &Path, speculative: bool) {
-        let Some(file) = self.docs.get_mut(path) else {
-            return;
-        };
-        file.parse_due = None;
-        file.parse = ParseState::Deferred;
-        if !file.can_parse() || (!speculative && !self.panes.iter().any(|p| p.path == path)) {
-            return;
-        }
-        let text = file.buffer.text().clone();
-        let revision = file.buffer.revision();
-        let generation = file.generation;
-        let path = path.to_owned();
-        let analysis = file.analysis.clone();
-        let schema = file.schema.clone();
-        let source_visible = schema.is_some()
-            && self
-                .panes
-                .iter()
-                .any(|p| p.path == path && p.mode == Mode::Source);
-        let structured = matches!(analysis, Analysis::Data(_))
-            && self
-                .panes
-                .iter()
-                .any(|p| p.path == path && p.mode != Mode::Source);
-        let previous = file.doc.clone();
-        let pending = file.pending.clone();
-        let token = Cancel::default();
-        file.parse = ParseState::Running(token.clone());
-        if !self.jobs.submit(!speculative, move |events| {
-            if token.stopped() {
-                return;
-            }
-            let mut projection_unchanged = false;
-            let parsed = match analysis {
-                Analysis::Plain => return,
-                Analysis::Mermaid => Document::mermaid(&text),
-                Analysis::Data(template)
-                    if schema.is_some()
-                        && (structured
-                            || previous
-                                .snapshot()
-                                .is_some_and(|s| s.source.is_instance(&text))) =>
-                {
-                    Document::for_trajectory(
-                        template.format,
-                        &text,
-                        schema.as_ref().unwrap(),
-                        Some((&previous, &pending)),
-                        source_visible,
-                        || token.stopped(),
-                    )
-                }
-                Analysis::Data(template) => Document::for_template(
-                    template,
-                    &text,
-                    Some((&previous, &pending)),
-                    structured,
-                    || token.stopped(),
-                ),
-                Analysis::Markdown => {
-                    let update = previous.update_markdown(&text, &pending, || token.stopped());
-                    projection_unchanged = update.projection_unchanged;
-                    update.document
-                }
-                Analysis::Code(language) => {
-                    let updated =
-                        Document::code(&language, &text, Some((&previous, &pending)), || {
-                            token.stopped()
-                        });
-                    projection_unchanged = updated.matches_pending_code(&previous, &pending);
-                    updated
-                }
-            };
-            if !token.stopped() {
-                let _ = events.send_blocking(Event::Parsed {
-                    path,
-                    token,
-                    generation,
-                    revision,
-                    document: Arc::new(parsed),
-                    projection_unchanged,
-                });
-            }
-        }) {
-            file.parse = ParseState::Deferred;
-            if !speculative {
-                self.message = "Parsing queue busy".into();
-            }
-        }
-    }
-    // Each document owns at most one sleeping task. Typing moves its deadline.
-    fn debounce_parse(&mut self, path: &Path, cx: &mut Context<Self>) {
-        let file = self.docs.get_mut(path).unwrap();
-        let generation = file.generation;
-        let mut delay = Duration::from_millis(if matches!(file.analysis, Analysis::Mermaid) {
-            180
-        } else if file.buffer.text().len_bytes() < 2 << 20 {
-            12
-        } else {
-            100
-        });
-        if file.parse_due.replace(Instant::now() + delay).is_some() {
-            return;
-        }
-        let path = path.to_owned();
-        let executor = cx.background_executor().clone();
-        cx.spawn(async move |this, cx| {
-            loop {
-                executor.timer(delay).await;
-                let next = this.update(cx, |app, _| {
-                    let file = app.docs.get(&path)?;
-                    if file.generation != generation {
-                        return None;
-                    }
-                    let remaining = file.parse_due?.saturating_duration_since(Instant::now());
-                    if !remaining.is_zero() {
-                        return Some(remaining);
-                    }
-                    app.start_parse(&path);
-                    None
-                });
-                let Ok(Some(remaining)) = next else { break };
-                delay = remaining;
-            }
-        })
-        .detach();
-    }
-    pub fn after_edit(&mut self, changes: Vec<Change>, cx: &mut Context<Self>) {
-        self.finish_edit(changes, false, cx);
-    }
-
-    pub(super) fn finish_edit(
-        &mut self,
-        changes: Vec<Change>,
-        typing: bool,
-        cx: &mut Context<Self>,
-    ) {
-        if changes.is_empty() {
-            return;
-        }
-        let path = self.pane().path.clone();
-        let typing = typing && self.preview.as_ref() != Some(&path);
-        if self.preview.as_ref() == Some(&path) {
-            self.preview = None;
-        }
-        let f = self.docs.get_mut(&path).unwrap();
-        let now = Instant::now();
-        let generation = f.generation;
-        let needs_parse = f.can_parse();
-        f.cache_weight = 0;
-        if needs_parse {
-            f.parse = ParseState::Deferred;
-            f.pending.record(f.buffer.text(), f.lines, &changes);
-        } else if !matches!(f.analysis, Analysis::Plain)
-            && (f.parse_due.is_some() || !matches!(f.parse, ParseState::Deferred) || f.parsed != 0)
-        {
-            f.parse = ParseState::Deferred;
-            f.parsed = 0;
-            f.parse_due = None;
-            f.doc = Default::default();
-            f.pending = Default::default();
-        }
-        f.lines = f.buffer.text().len_lines();
-        for (i, p) in self.panes.iter_mut().enumerate() {
-            if p.path == path {
-                if i != self.active {
-                    for s in &mut p.sel {
-                        s.adjust(&changes)
-                    }
-                }
-                p.highlight = None;
-                p.view.folded.clear();
-                p.view.anchor = translate(p.view.anchor, &changes);
-                p.view.top = f.buffer.text().byte_to_line(p.view.anchor);
-                p.view.follow = i == self.active;
-            }
-            for loc in p.back.iter_mut().chain(&mut p.forward) {
-                if loc.path == path {
-                    loc.adjust(&changes)
-                }
-            }
-        }
-        if let Some(loc) = self.places.get_mut(&path) {
-            loc.adjust(&changes)
-        }
-        let timer = f.changed.is_none();
-        f.changed.get_or_insert(now);
-        f.last_input = Some(now);
-        if needs_parse && self.data_mode() {
-            // A field commit already represents a complete transaction. It
-            // does not need the typing debounce, even for a multi-MiB table.
-            self.start_parse(&path);
-        } else if needs_parse {
-            self.debounce_parse(&path, cx);
-        }
-        if timer {
-            self.draft_timer(path, generation, cx);
-        }
-        self.message.clear();
-        self.debounce_tex(cx);
-        if typing && let Some(chrome) = &self.chrome {
-            chrome.editor_changed(self.side == Side::Outline, cx);
-        } else {
-            cx.notify();
-        }
-    }
-    fn draft_timer(&self, path: PathBuf, generation: u64, cx: &mut Context<Self>) {
-        let wait = cx.background_executor().timer(Duration::from_secs(1));
-        cx.spawn(async move |this, cx| {
-            wait.await;
-            let _ = this.update(cx, |v, cx| {
-                let Some(d) = v.docs.get_mut(&path) else {
-                    return;
-                };
-                if d.generation != generation {
-                    return;
-                }
-                let Some(start) = d.changed else { return };
-                if d.save.is_some() && !ws::remote(&path)
-                    || (start.elapsed() < Duration::from_secs(5)
-                        && d.last_input.unwrap().elapsed() < Duration::from_millis(990))
-                {
-                    v.draft_timer(path, generation, cx);
-                    return;
-                }
-                let draft = d.unsaved().then(|| (d.buffer.text().clone(), d.hash));
-                if v.jobs.write(Write::Journal(path.clone(), draft)) {
-                    d.changed = None
-                } else {
-                    v.draft_timer(path, generation, cx)
-                }
-            });
-        })
-        .detach();
-    }
     pub fn submit_media(&mut self) {
         if self.cache.pending.is_empty() {
             return;
@@ -1052,16 +453,36 @@ impl Violet {
             && self.panes.get(self.active).is_some_and(|p| p.path == path)
     }
 
+    // hygiene: allow-long(reason="One exhaustive event match routes worker results and coordinates UI invalidation. Workers live in jobs/ modules.")
     pub fn receive(&mut self, event: Event, w: &mut Window, cx: &mut Context<Self>) {
+        // Inspect this latch even for unrelated events: the result channel
+        // can be full when a workspace change is published.
+        self.watch_if_pending(cx);
         // GPUI coalesces notifications within this update. A parse can be silent.
         if !matches!(
             event,
-            Event::Parsed { .. } | Event::GitRoot(..) | Event::Git(..) | Event::Log(..)
+            Event::Parsed { .. }
+                | Event::GitRoot(..)
+                | Event::Git(..)
+                | Event::Log(..)
+                | Event::WatchReady
+                | Event::Dir(..)
+                | Event::External(..)
         ) {
             cx.notify();
         }
         match event {
             Event::Settings(open, result) => self.settings_written(open, result, w),
+            Event::Module(kind, install, result) => self.module_ready(kind, install, result, cx),
+            Event::FirstTrace(id, path, items) => {
+                if self.open_id == id && self.panes.is_empty() {
+                    self.first_trace = Some((path, items));
+                }
+            }
+            Event::TraceAnalysis(report) => self.analysis_ready(report, cx),
+            Event::Formatted(value) => self.formatted(value, cx),
+            Event::Inspection(result) => self.show_inspection(*result),
+            Event::Review(id, reply) => self.receive_review(id, reply, cx),
             Event::Session(session) => self.resume_session(session),
             Event::Dropped(entries, skipped) => {
                 if self.dialog.is_some()
@@ -1103,7 +524,28 @@ impl Violet {
             Event::Page(path, generation, id, index, result) => {
                 self.page_ready(path, generation, id, index, result)
             }
-            Event::Tree(change, result) => self.finish_tree_action(change, result),
+            Event::Tree(change, result) => {
+                let rename = change
+                    .destination
+                    .as_ref()
+                    .filter(|dest| {
+                        result.is_ok()
+                            && change.action == ws::Action::Rename
+                            && change.path.is_absolute()
+                            && markdown(&change.path)
+                            && markdown(dest)
+                            && dest.is_file()
+                    })
+                    .map(|dest| navigation::Request::Rename(change.path.clone(), dest.clone()));
+                self.finish_tree_action(change, result);
+                self.review.paths.invalidate();
+                if let Some(req) = rename
+                    && self.palette.is_none()
+                    && self.ime.is_none()
+                {
+                    self.navigate_notes(req, cx)
+                }
+            }
             Event::Refresh(path, generation, revision, result) => {
                 // A preedit targets the current buffer but has not advanced its revision.
                 let composing = self.composing_in(&path);
@@ -1153,128 +595,20 @@ impl Violet {
                     }
                 }
             }
-            Event::Loaded(request, result) => {
-                let OpenRequest {
-                    id,
-                    key,
-                    line,
-                    split,
-                    preview,
-                    resume_view,
-                    prepared,
-                } = request;
-                if let Some(view) = resume_view
-                    && (view != self.view_serial
-                        || id & !(1 << 63) != self.open_id
-                        || !self.tabs.contains(&key)
-                        || self.ime.is_some()
-                        || self.dialog.is_some())
-                {
-                    return;
-                }
-                if preview && id != self.open_id {
-                    return;
-                }
-                if id == 0
-                    && !self
-                        .docs
-                        .get(&key)
-                        .is_some_and(|d| !d.unsaved() && d.save.is_none())
-                {
-                    return;
-                }
-                let (f, draft) = match result {
-                    Ok(pair) => pair,
-                    Err(e) => {
-                        self.message = format!("{}: {e}", filename(&key));
-                        return;
-                    }
-                };
-                let p = f.path.clone();
-                if resume_view.is_some() && p != key {
-                    self.message = "File location changed · reopen it from the file tree".into();
-                    return;
-                }
-                if id != 0 && self.docs.contains_key(&p) {
-                    self.switch(p, line, split, true);
-                    return;
-                }
-                let generation = prepared.as_ref().map_or_else(
-                    || {
-                        self.serial += 1;
-                        self.serial
-                    },
-                    |ticket| ticket.generation,
-                );
-                let mut d = FileDoc::new(f, generation, &self.config);
-                if let Some(ticket) = prepared {
-                    ticket.attach(&mut d);
-                }
-                let mut recovered = false;
-                if let Some((text, hash)) = draft
-                    && text != *d.buffer.text()
-                {
-                    recovered = true;
-                    d.conflict = hash != d.hash;
-                    d.hash = hash;
-                    d.lines = text.len_lines();
-                    d.buffer = Buffer::new(text);
-                    d.buffer.recovered();
-                    // Detect the format from the restored content. It may
-                    // be a complete conversation over a previously empty file.
-                    d.analysis = Analysis::for_path(&p, &self.config);
-                    d.schema = self
-                        .config
-                        .detect_trajectory(&mut d.analysis, &p, d.buffer.text());
-                }
-                if id == 0 {
-                    for pane in &mut self.panes {
-                        if pane.path == p {
-                            for sel in &mut pane.sel {
-                                sel.head = boundary(d.buffer.text(), sel.head);
-                                sel.anchor = boundary(d.buffer.text(), sel.anchor);
-                            }
-                            pane.view.invalidate();
-                            pane.highlight = None;
-                        }
-                    }
-                }
-                self.docs.insert(p.clone(), d);
-                if id != 0 {
-                    let old = self.preview.clone();
-                    self.switch(p.clone(), line, split, id & (1 << 63) == 0);
-                    if preview && !recovered {
-                        self.preview = Some(p.clone());
-                        if let Some(old) = old
-                            && old != p
-                            && !self.panes.iter().any(|v| v.path == old)
-                        {
-                            self.close(&old, false)
-                        }
-                    }
-                    if image(&p) {
-                        self.pane_mut().mode = Mode::Reading;
-                    }
-                    if recovered {
-                        self.message = "Recovered draft · original unchanged".into();
-                    }
-                    if let Some(parent) = p.parent().filter(|p| p.is_absolute()) {
-                        self.refresh_git(parent.into());
-                    }
-                    tracing::info!(
-                        elapsed_ms = self.start.elapsed().as_millis(),
-                        "buffer ready"
-                    );
-                }
-            }
+            Event::Loaded(request, result) => self.receive_document(request, result),
             Event::Dir(p, token, entries, done) => {
                 if token.stopped() {
                     return;
                 }
-                if let Some(dir) = self.dirs.get_mut(&p) {
-                    dir.children = entries;
-                    dir.loading = !done;
-                    self.tree.rebuild(&self.roots, &self.dirs)
+                if let Some(dir) = self.dirs.get_mut(&p)
+                    && dir.replace(entries, done)
+                {
+                    self.tree.rebuild(&self.roots, &self.dirs);
+                    if let Some(cache) = &self.chrome {
+                        cache.folder_changed(cx);
+                    } else {
+                        cx.notify();
+                    }
                 }
             }
             Event::Parsed {
@@ -1285,6 +619,9 @@ impl Violet {
                 document,
                 projection_unchanged,
             } => {
+                if self.first_trace.as_ref().is_some_and(|(p, _)| *p == path) {
+                    self.first_trace = None
+                }
                 let visible = self.panes.iter().any(|pane| pane.path == path);
                 let spare = (!visible).then(|| self.spare_cache());
                 if let Some(d) = self.docs.get_mut(&path)
@@ -1347,6 +684,14 @@ impl Violet {
                     .any(|root| p.starts_with(root) || root.starts_with(&p))
                     || self.docs.keys().any(|d| d.starts_with(&p));
                 if relevant && self.repos.get(&p) != r.as_ref() {
+                    if self
+                        .navigation
+                        .gutter
+                        .as_ref()
+                        .is_some_and(|g| g.path.starts_with(&p))
+                    {
+                        self.navigation.gutter = None;
+                    }
                     let membership_changed = r.is_none() || !self.repos.contains_key(&p);
                     if let Some(r) = r {
                         self.repos.insert(p, r);
@@ -1359,25 +704,7 @@ impl Violet {
                     cx.notify();
                 }
             }
-            Event::Changed(paths) => {
-                let first = self.pending_paths.is_empty();
-                if paths.is_empty() {
-                    self.pending_paths.insert(PathBuf::new());
-                } else {
-                    self.pending_paths.extend(paths.into_iter().filter(|p| {
-                        !p.file_name()
-                            .is_some_and(|f| f.to_string_lossy().starts_with(".tmp"))
-                    }));
-                }
-                if first && !self.pending_paths.is_empty() {
-                    let wait = cx.background_executor().timer(Duration::from_millis(80));
-                    cx.spawn(async move |this, cx| {
-                        wait.await;
-                        let _ = this.update(cx, |v, cx| v.flush_watch(cx));
-                    })
-                    .detach();
-                }
-            }
+            Event::WatchReady => {}
             Event::External(p, g, base, actual) => {
                 let composing = self.composing_in(&p);
                 if let Some(d) = self.docs.get_mut(&p)
@@ -1388,6 +715,7 @@ impl Violet {
                     if d.save.is_some() {
                         d.pending_external_check = true;
                     } else if d.unsaved() || composing || actual.is_none() {
+                        cx.notify();
                         d.conflict = true;
                         self.message = if self.chinese() {
                             format!("{} 已在磁盘上更改", filename(&p))
@@ -1395,6 +723,7 @@ impl Violet {
                             format!("{} changed on disk", filename(&p))
                         };
                     } else {
+                        cx.notify();
                         self.load_file(p, None, false, false, 0)
                     }
                 }
@@ -1413,6 +742,7 @@ impl Violet {
                     self.dialog = Some(Dialog::Conflict(p, actual))
                 }
             }
+            Event::TraceMatches(id, items) => self.receive_events(id, items),
             Event::Hits(id, items, done) => self.add_hits(id, items, done),
             Event::Message(s) => self.message = s,
         }

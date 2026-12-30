@@ -12,6 +12,7 @@ pub(super) struct Queue {
     outstanding: Arc<AtomicUsize>,
     first_id: usize,
     workers: [OnceLock<()>; 2],
+    input: Option<Arc<std::sync::Mutex<Option<std::time::Instant>>>>,
 }
 
 impl Queue {
@@ -21,11 +22,21 @@ impl Queue {
             send,
             receive,
             first_id: if high { 0 } else { 2 },
+            input: (!high).then(Default::default),
             workers: Default::default(),
             outstanding: Default::default(),
         }
     }
 
+    /// Background churn should not compete with input and preedit. Wait
+    /// once per task so even sustained typing cannot starve the queue.
+    pub(super) fn input(&self) {
+        if let Some(slot) = &self.input
+            && let Ok(mut t) = slot.try_lock()
+        {
+            *t = Some(std::time::Instant::now())
+        }
+    }
     pub fn is_empty(&self) -> bool {
         self.send.is_empty()
     }
@@ -39,11 +50,21 @@ impl Queue {
             let events = events.clone();
             let jobs = self.receive.clone();
             let outstanding = self.outstanding.clone();
+            let input = self.input.clone();
             std::thread::Builder::new()
                 .name(format!("violet-worker-{}", self.first_id + index))
                 .stack_size(8 << 20)
                 .spawn(move || {
                     while let Ok(job) = jobs.recv_blocking() {
+                        if let Some(last) =
+                            input.as_ref().and_then(|s| s.lock().ok().and_then(|v| *v))
+                        {
+                            let delay =
+                                std::time::Duration::from_millis(12).saturating_sub(last.elapsed());
+                            if !delay.is_zero() {
+                                std::thread::sleep(delay)
+                            }
+                        }
                         let failed =
                             std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| job(&events)))
                                 .is_err();

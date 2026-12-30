@@ -27,6 +27,11 @@ pub(super) struct Layout {
 }
 
 impl Layout {
+    pub(super) fn layout_bytes(&self) -> usize {
+        self.folds.capacity() * size_of::<Fold>()
+            + self.closed.len() * size_of::<usize>()
+            + self.edges.capacity() * size_of::<f32>()
+    }
     fn line(&self, row: usize) -> usize {
         let end = self.folds.partition_point(|f| f.head <= row);
         if let Some(f) = self.folds[..end].last() {

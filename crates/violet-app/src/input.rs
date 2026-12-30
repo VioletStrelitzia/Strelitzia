@@ -1,6 +1,8 @@
+// hygiene: allow-long(reason="Keep the platform input handler together so IME composition and UTF-16 conversions use the same selection.")
 use super::*;
 use commands::Kind;
 mod dispatch;
+mod writing;
 use gpui::{
     ClipboardItem, EntityInputHandler, KeyDownEvent, MouseDownEvent, MouseMoveEvent, UTF16Selection,
 };
@@ -212,7 +214,7 @@ impl Violet {
                 p.select(select(r))
             }
             p.edit(s);
-            if p.field == 0 && !matches!(p.kind, Kind::Value(_)) {
+            if p.kind.review() || (p.field == 0 && !matches!(p.kind, Kind::Value(_))) {
                 self.update_query(cx);
             } else {
                 cx.notify();
@@ -238,6 +240,7 @@ impl Violet {
         }
         self.dismiss();
         self.active = i;
+        self.clear_pdf_selection();
         self.focus.focus(w, cx);
         if self.pane().view.bounds.contains(&e.position)
             && let Some(drag) = self.pane_mut().view.press_scrollbar(e.position)
@@ -286,6 +289,29 @@ impl Violet {
                 cx.open_url(&target);
                 return;
             }
+            let wiki = target.strip_prefix("\0wiki");
+            if !ws::remote(&p.path)
+                && (wiki.is_some()
+                    || target.split_once('#').is_some_and(|(_, h)| {
+                        !h.strip_prefix('L')
+                            .is_some_and(|n| n.parse::<usize>().is_ok())
+                    }))
+            {
+                self.navigate_notes(
+                    navigation::Request::Link(
+                        p.path.clone(),
+                        wiki.unwrap_or(&target).to_owned(),
+                        wiki.is_some(),
+                        e.modifiers.alt,
+                    ),
+                    cx,
+                );
+                return;
+            }
+            if wiki.is_some() {
+                self.message = "Local notes only".into();
+                return;
+            }
             let (file, line) = ws::split_line(&target);
             let file = file.replace("%20", " ");
             if ws::remote(&p.path) {
@@ -331,6 +357,19 @@ impl Violet {
         };
         let t = self.current().buffer.text();
         let pos = boundary(t, pos);
+        if p.mode == Mode::Live
+            && self.writable()
+            && markdown(&p.path)
+            && e.click_count == 1
+            && !e.modifiers.shift
+            && !e.modifiers.alt
+            && self.current().doc.task_at(t, pos)
+        {
+            self.pane_mut().sel = vec![Selection::at(pos)];
+            self.writing_command("task", cx);
+            cx.notify();
+            return;
+        }
         let sel = match e.click_count {
             2 => word(t, pos),
             3.. => select(line_range(t, t.byte_to_line(pos))),
@@ -368,6 +407,9 @@ impl Violet {
         let Some(drag) = self.drag else { return };
         let x = f32::from(e.position.x);
         match drag {
+            Drag::Pdf => {
+                self.pdf_select(e.position, false);
+            }
             Drag::Trace(i) => {
                 let Some(r) = self.panes.get_mut(i).and_then(|p| p.reader.as_mut()) else {
                     return;
@@ -446,6 +488,18 @@ impl Violet {
             && matches!(chord.as_ref(), "alt-c" | "alt-w")
         {
             self.toggle_find_option(if key == "c" { "case" } else { "word" }, cx);
+        } else if m.control
+            && key == "enter"
+            && self
+                .palette
+                .as_ref()
+                .is_some_and(|p| matches!(p.kind, Kind::Events(..)))
+        {
+            self.filter_results(cx);
+        } else if self.palette.is_none() && chord == "ctrl-c" && self.pdf_copy(cx) {
+            // Clipboard belongs to the visible PDF selection.
+        } else if self.review_key(key, m.control, m.shift, m.alt, cx) {
+            // Sidebar navigation leaves the result set alive.
         } else if let Some(id) = self.binding(&chord) {
             self.command(id, w, cx)
         } else if key == "escape" {
@@ -475,6 +529,8 @@ impl Violet {
                 "enter" => self.choose(m.alt, w, cx),
                 _ => self.cycle_result(key != "up"),
             }
+        } else if key == "enter" && self.comparison_jump(m.alt) {
+            // Read-only comparison selects the corresponding source line.
         } else if self.palette.is_none() && self.data_mode() {
             if self.trace_move(key, m.shift) {
                 if let Some(chrome) = &self.chrome {
@@ -487,7 +543,14 @@ impl Violet {
         } else if !m.control
             && !m.alt
             && matches!(key, "tab" | "enter" | "backspace")
-            && self.code_key(key, m.shift, cx)
+            && (self.writing_command(
+                if key == "tab" && m.shift {
+                    "outdent"
+                } else {
+                    key
+                },
+                cx,
+            ) || self.code_key(key, m.shift, cx))
         {
             // The complete per-caret transaction has already been applied.
         } else if let Some((t, s)) = self.input_base() {
@@ -693,6 +756,7 @@ impl EntityInputHandler for Violet {
         w: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.jobs.input_started();
         let old = self.ime.take();
         if s.is_empty() {
             cx.notify();

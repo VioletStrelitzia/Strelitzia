@@ -5,7 +5,7 @@ use serde::Deserialize;
 use std::collections::BTreeMap;
 use violet_core::{Rope, boundary};
 
-#[derive(Debug, Deserialize, Hash)]
+#[derive(Debug, Deserialize, serde::Serialize, Hash)]
 #[serde(deny_unknown_fields)]
 pub struct Schema {
     pub title: String,
@@ -30,7 +30,7 @@ pub struct Schema {
     pub parts: Vec<Part>,
 }
 
-#[derive(Debug, Deserialize, Hash)]
+#[derive(Debug, Deserialize, serde::Serialize, Hash)]
 #[serde(deny_unknown_fields)]
 pub struct Part {
     pub path: String,
@@ -57,7 +57,7 @@ pub struct Part {
 }
 
 impl Schema {
-    pub(super) fn identity(&self) -> u64 {
+    pub fn identity(&self) -> u64 {
         use std::hash::{DefaultHasher, Hash, Hasher};
         let mut hasher = DefaultHasher::new();
         self.hash(&mut hasher);
@@ -199,6 +199,7 @@ impl Schema {
             }
     }
 
+    #[cfg(feature = "trajectory")]
     pub(super) fn classify(&self, s: &str) -> Option<Role> {
         self.aliases.get(s).copied().or_else(|| Role::known(s))
     }

@@ -62,6 +62,17 @@ try {
     assert.equal(fs.readFileSync(a,'utf8'),'w甲x乙丙\n');await stop();
     console.log('PASS session, lazy tabs, Unicode caret, undo, external rewrite, draft priority, explicit file');
 
+    await launch([dir,a,b],2);
+    await key('ctrl+shift+i');await key('ctrl+backslash');await key('ctrl+Tab');await wait(300);
+    await stop();
+    const split=fs.readFileSync(session,'utf8');
+    assert(split.includes('pinned = true')&&split.includes('[split]'),split);
+    await launch([],2);
+    assert(logs.includes('split restored'),logs.slice(-600));
+    await key('ctrl+shift+backslash');await key('ctrl+w');await key('ctrl+shift+y');
+    await wait(350);assert.equal(count(),3);
+    await stop();
+    console.log('PASS pin, split with two files, close and reopen');
     const first=path.join(dir,'one.md'), second=path.join(dir,'two.markdown');
     for (const file of [first,second]) fs.writeFileSync(file,'# sample\n');
     fs.writeFileSync(path.join(state,'settings.toml'),'restore_session = false\n');

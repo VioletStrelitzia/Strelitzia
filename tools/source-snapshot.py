@@ -1,0 +1,203 @@
+"""Create a restorable Violet source tree without relying on historical build output."""
+
+import argparse
+import json
+import os
+import subprocess
+import tarfile
+import tempfile
+import tomllib
+from gzip import GzipFile
+from hashlib import sha256
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text("utf-8"))["workspace"][
+    "package"
+]["version"]
+STEM = f"Violet-{VERSION}"
+SOURCES = [
+    "Cargo.toml",
+    "Cargo.lock",
+    ".gitignore",
+    "README.md",
+    "LICENSE",
+    "SOURCE.md",
+    "THIRD_PARTY_NOTICES.md",
+    "CHANGELOG.md",
+    "crates",
+    "modules",
+    "assets",
+    "tools",
+    "benchmarks",
+    "docs",
+]
+PROFILE_FILES = ["startup.order", "startup.pages", "data-pages.json", "images.json"]
+
+
+def stamp(path):
+    with path.open("rb") as f:
+        digest = sha256()
+        while data := f.read(1 << 20):
+            digest.update(data)
+    return {"sha256": digest.hexdigest(), "bytes": path.stat().st_size}
+
+
+def command(*args):
+    return subprocess.check_output(args, cwd=ROOT, text=True).strip()
+
+
+def sources():
+    # The deployed baseline included untracked assets. An archive of HEAD
+    # alone is insufficient. Only include the project's explicit source roots.
+    listed = subprocess.check_output(
+        [
+            "git",
+            "ls-files",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+            "-z",
+            "--",
+            *SOURCES,
+        ],
+        cwd=ROOT,
+    )
+    files = {}
+    for raw in sorted(set(listed.split(b"\0")) - {b""}):
+        rel = os.fsdecode(raw)
+        p = ROOT / rel
+        if p.is_symlink() or p.resolve() != p:
+            raise ValueError(f"Symlink in source tree: {rel}")
+        if not p.exists():  # tracked file removed in the working tree
+            continue
+        if not p.is_file() or rel.split("/")[0] not in SOURCES:
+            raise ValueError(f"Unexpected source {rel}")
+        files[rel] = p
+    for required in SOURCES:
+        if not any(name.split("/")[0] == required for name in files):
+            raise ValueError(f"Missing source {required}")
+    return files
+
+
+def archive(dest, files):
+    recorded = {name: stamp(p) for name, p in files.items()}
+    with (
+        dest.open("xb") as raw,
+        GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as gz,
+        tarfile.open(fileobj=gz, mode="w") as tar,
+    ):
+        for name, p in files.items():
+            item = tar.gettarinfo(str(p), arcname=f"{STEM}/{name}")
+            item.uid = item.gid = item.mtime = 0
+            item.uname = item.gname = ""
+            item.mode = 0o755 if item.mode & 0o111 else 0o644
+            with p.open("rb") as src:
+                tar.addfile(item, src)
+    with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
+        with tarfile.open(dest, mode="r:gz") as tar:
+            tar.extractall(tmp, filter="data")
+        base = Path(tmp) / STEM
+        restored = {
+            p.relative_to(base).as_posix(): stamp(p)
+            for p in base.rglob("*")
+            if p.is_file()
+        }
+        if recorded != restored:
+            raise ValueError("Archive verification failed")
+    return recorded
+
+
+def build(out, profiles, extra):
+    out.mkdir(exist_ok=True, parents=True)
+    with tempfile.TemporaryDirectory(dir=out) as tmp:
+        stage = Path(tmp)
+        sources_manifest = archive(stage / (STEM + "-source.tar.gz"), sources())
+        report = {
+            "version": VERSION,
+            "source": sources_manifest,
+            "git_parent": command("git", "rev-parse", "HEAD"),
+            "dirty": bool(command("git", "status", "--porcelain", "--", *SOURCES)),
+            "toolchain": {
+                name: command(name, *args)
+                for name, args in [
+                    ("rustc", ["-vV"]),
+                    ("cargo", ["-V"]),
+                    ("node", ["--version"]),
+                    ("python3", ["--version"]),
+                ]
+            },
+        }
+        if profiles:
+            files = {}
+            for edition, directory in zip(("full", "lite"), profiles, strict=True):
+                for name in PROFILE_FILES:
+                    p = directory / name
+                    if p.is_symlink() or not p.is_file():
+                        raise ValueError(f"Missing {edition} {name}")
+                    files[f"profiles/{edition}/{name}"] = p
+                training = directory / "training.json"
+                if training.exists():
+                    if training.is_symlink() or not training.is_file():
+                        raise ValueError("Expected a regular profile record")
+                    row = json.loads(training.read_bytes())
+                    ordered = json.loads((directory / "images.json").read_bytes())[
+                        "current"
+                    ]
+                    if (
+                        row["edition"] != edition
+                        or row["sha256"]["ordered"] != ordered["sha256"]
+                    ):
+                        raise ValueError(f"Stale {edition} training metadata")
+                    fingerprint = row["sha256"].get("published")
+                    suffix = "-lite" if edition == "lite" else ""
+                    for name in ("violet" + suffix, STEM + "-linux-x64" + suffix):
+                        if (out / name).is_file() and stamp(out / name)[
+                            "sha256"
+                        ] != fingerprint:
+                            raise ValueError(f"Wrong training metadata for {name}")
+                    files[f"profiles/{edition}/training.json"] = training
+            report["profiles"] = archive(stage / (STEM + "-startup.tar.gz"), files)
+        packages = []
+        for f in sorted(out.glob(STEM + "-*-x64*")):
+            if f.is_file() and not f.is_symlink():
+                packages.append(f)
+        for f in extra:
+            if not f.is_file() or f.parent.resolve() != out.resolve() or f.is_symlink():
+                raise ValueError("Can only include a file in the output directory")
+            if f not in packages:
+                packages.append(f)
+        report["files"] = {
+            p.name: stamp(p) for p in [*packages, *sorted(stage.iterdir())]
+        }
+        manifest = stage / (STEM + "-manifest.json")
+        manifest.write_text(
+            json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+        sums = stage / (STEM + "-SHA256SUMS.txt")
+        entries = {**report["files"], manifest.name: stamp(manifest)}
+        sums.write_text(
+            "".join(f"{v['sha256']}  {k}\n" for k, v in sorted(entries.items())),
+            encoding="utf-8",
+        )
+        for f in stage.iterdir():
+            if (out / f.name).exists():
+                raise FileExistsError(out / f.name)
+        for f in stage.iterdir():
+            f.rename(out / f.name)
+        print(
+            len(sources_manifest),
+            "verified source files,",
+            len(entries),
+            "manifest entries",
+        )
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, default=ROOT / "dist")
+    parser.add_argument("--profiles", type=Path, nargs=2, metavar=("FULL", "LITE"))
+    parser.add_argument("--include", type=Path, action="append", default=[])
+    opt = parser.parse_args()
+    build(opt.out, opt.profiles, opt.include)

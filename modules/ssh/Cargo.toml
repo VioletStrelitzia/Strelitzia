@@ -1,0 +1,14 @@
+[package]
+name = "violet-ssh-module"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "violet_ssh"
+crate-type = ["cdylib"]
+test = false
+doctest = false
+
+[dependencies]
+violet-workspace = { workspace = true, features = ["module-export"] }

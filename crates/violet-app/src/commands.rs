@@ -15,9 +15,19 @@ pub use palette::{Choice, Kind, Palette};
 pub const COMMANDS: &[(&str, &str, &str)] = &[
     ("quick", "Open file by name", "ctrl-p"),
     ("search", "Search in workspace", "ctrl-shift-f"),
+    ("workspace-replace", "Replace in workspace", "ctrl-shift-h"),
     ("search-open", "Search in open files", "ctrl-alt-f"),
     ("open", "Open file…", "ctrl-o"),
     ("folder", "Add folder…", "ctrl-shift-o"),
+    ("modules", "Offline modules", "ctrl-shift-m"),
+    #[cfg(not(feature = "full"))]
+    ("install-ssh", "Install SSH from path", "ctrl-alt-2"),
+    #[cfg(not(feature = "full"))]
+    (
+        "install-trajectory",
+        "Install trajectory from path",
+        "ctrl-alt-1",
+    ),
     ("ssh", "Add SSH workspace…", "ctrl-alt-o"),
     ("new", "New file in focused folder", "ctrl-n"),
     ("new-folder", "New folder in focused folder", ""),
@@ -25,6 +35,9 @@ pub const COMMANDS: &[(&str, &str, &str)] = &[
     ("save", "Save", "ctrl-s"),
     ("save-as", "Save as…", "ctrl-shift-s"),
     ("close", "Close tab", "ctrl-w"),
+    ("reopen", "Reopen closed tab", "ctrl-shift-y"),
+    ("pin", "Pin or unpin tab", "ctrl-shift-i"),
+    ("workspaces", "Recent workspaces", "ctrl-alt-p"),
     ("find", "Find in document", "ctrl-f"),
     ("find-next", "Find next match", "f3"),
     ("find-previous", "Find previous match", "shift-f3"),
@@ -34,6 +47,13 @@ pub const COMMANDS: &[(&str, &str, &str)] = &[
     ("read", "Toggle reading mode", "ctrl-shift-e"),
     ("data", "Table / structure view", ""),
     ("trajectory", "Trajectory schema", "ctrl-shift-t"),
+    ("trace-summary", "Trajectory statistics", "ctrl-alt-k"),
+    ("trace-redact", "Redacted trajectory copy", ""),
+    (
+        "trace-compare",
+        "Compare with previous trajectory",
+        "ctrl-shift-k",
+    ),
     ("events", "Search messages or #event", "ctrl-k"),
     ("split", "Split right", "ctrl-\\"),
     ("unsplit", "Close split", "ctrl-shift-\\"),
@@ -41,9 +61,20 @@ pub const COMMANDS: &[(&str, &str, &str)] = &[
     ("forward", "Go forward", "alt-right"),
     ("sidebar", "Toggle sidebar", "ctrl-b"),
     ("outline", "Document outline", "ctrl-shift-b"),
+    ("workspace-symbols", "Workspace symbols", "ctrl-t"),
+    (
+        "language-definition",
+        "Ask configured server for definition",
+        "",
+    ),
+    ("declarations", "Declaration candidates", "ctrl-f12"),
+    ("references", "Find symbol references", "shift-f12"),
+    ("backlinks", "Backlinks", "ctrl-shift-l"),
+    ("broken-links", "Broken links", ""),
     ("symbols", "Go to symbol in file", "ctrl-r"),
     ("definition", "Find declaration in file", "f12"),
     ("complete", "Complete local word", "alt-/"),
+    ("format", "Format selection or file", "ctrl-alt-i"),
     ("comment", "Toggle line comment", "ctrl-/"),
     ("bracket", "Jump to matching bracket", "ctrl-m"),
     ("syntax", "First syntax issue", "f8"),
@@ -57,12 +88,29 @@ pub const COMMANDS: &[(&str, &str, &str)] = &[
     ),
     ("focus", "Toggle focus mode", "f11"),
     ("fold", "Fold / unfold block", "ctrl-shift-["),
+    ("task", "Toggle Markdown task", "ctrl-enter"),
+    (
+        "table-insert-row",
+        "Table: insert row below",
+        "ctrl-alt-down",
+    ),
+    ("table-delete-row", "Table: remove current row", ""),
+    (
+        "table-insert-column",
+        "Table: insert column right",
+        "ctrl-alt-right",
+    ),
+    ("table-delete-column", "Table: remove current column", ""),
     ("undo", "Undo", "ctrl-z"),
     ("redo", "Redo", "ctrl-shift-z"),
     ("next", "Next tab", "ctrl-tab"),
     ("previous", "Previous tab", "ctrl-shift-tab"),
     ("files", "Files", "ctrl-1"),
+    ("memory", "Document memory", "ctrl-alt-m"),
     ("git", "Git status", "ctrl-2"),
+    ("git-diff", "Working changes", "ctrl-alt-d"),
+    ("git-staged", "Staged changes", "ctrl-alt-shift-d"),
+    ("disk-copy", "Compare with disk", ""),
     ("refresh", "Refresh workspace", "f5"),
     ("follow", "Follow log in a read-only tab", "ctrl-alt-l"),
     ("pause-log", "Pause / resume log", "ctrl-alt-space"),
@@ -72,6 +120,9 @@ pub const COMMANDS: &[(&str, &str, &str)] = &[
     ("typeset", "Open companion PDF / reload PDF", "ctrl-alt-b"),
     #[cfg(not(windows))]
     ("sync-pdf", "Locate source in PDF", "ctrl-alt-j"),
+    ("pdf-find", "Find PDF text", ""),
+    ("pdf-contents", "PDF contents", ""),
+    ("pdf-select", "Select PDF text", "ctrl-alt-q"),
     ("pdf-prev", "Previous PDF page", "ctrl-alt-pageup"),
     ("pdf-next", "Next PDF page", "ctrl-alt-pagedown"),
     ("pdf-out", "Zoom out PDF", "ctrl-alt--"),
@@ -130,7 +181,11 @@ impl Violet {
             .or_else(|| self.roots.iter().find(|r| r.is_absolute()).cloned())
             .unwrap_or_else(root_dir);
         let name = if untitled(&path) {
-            "Untitled.md".into()
+            self.docs
+                .get(&path)
+                .and_then(|d| d.suggestion)
+                .unwrap_or("Untitled.md")
+                .into()
         } else {
             filename(ws::archive_name(&path).unwrap_or(&path))
         };
@@ -184,6 +239,7 @@ impl Violet {
             (Dialog::Conflict(p, Some(hash)), "Overwrite") => {
                 self.save_file(p.clone(), p, Some(hash))
             }
+            (Dialog::Conflict(p, _), "Compare") => self.inspection(p, ws::GitView::Disk),
             (Dialog::Conflict(p, _), "Save as…") => self.save_as(p, cx),
             (Dialog::Conflict(p, _), "Reload") => self.reload_discard(p),
             (Dialog::Quit, "Discard all") => {
@@ -210,6 +266,7 @@ impl Violet {
             let _ = s.send_blocking(Event::Reload(p, generation, rev, result));
         });
     }
+    // hygiene: allow-long(reason="The command dispatcher maps a single command to one handler, with common focus and menu cleanup.")
     pub fn command(&mut self, id: &str, w: &mut Window, cx: &mut Context<Self>) {
         if self.dialog.is_some() {
             return;
@@ -257,12 +314,22 @@ impl Violet {
             "scratch" => self.blank(),
             "open" => self.picker(false, cx),
             "folder" => self.picker(true, cx),
+            "modules" => self.open_modules(),
+            "install-ssh" => self.palette(Kind::Install(violet_modules::Kind::Ssh), cx),
+            "install-trajectory" => {
+                self.palette(Kind::Install(violet_modules::Kind::Trajectory), cx)
+            }
+            "ssh" if !modules::available(violet_modules::Kind::Ssh) => self.open_modules(),
+            "trajectory" if !modules::available(violet_modules::Kind::Trajectory) => {
+                self.open_modules()
+            }
             "ssh" => self.palette(Kind::Connect, cx),
             "quit" => {
                 if self.may_quit(cx) {
                     w.remove_window()
                 }
             }
+            "memory" => self.show_memory(),
             "settings" => {
                 self.drag = None;
                 self.settings.row = Some(0);
@@ -270,6 +337,36 @@ impl Violet {
             "theme" => self.set_theme(if self.theme.dark { "light" } else { "dark" }, w),
             "back" | "forward" => self.return_to(id == "forward"),
             "sidebar" => self.sidebar = !self.sidebar,
+            "find" | "outline"
+                if self
+                    .panes
+                    .get(self.active)
+                    .is_some_and(|p| tex::is_pdf(&p.path)) =>
+            {
+                self.palette(
+                    if id == "find" {
+                        Kind::PdfFind
+                    } else {
+                        Kind::PdfOutline
+                    },
+                    cx,
+                );
+            }
+            "pdf-find" | "pdf-contents"
+                if self
+                    .panes
+                    .get(self.active)
+                    .is_some_and(|p| self.showing_pdf(&p.path)) =>
+            {
+                self.palette(
+                    if id == "pdf-find" {
+                        Kind::PdfFind
+                    } else {
+                        Kind::PdfOutline
+                    },
+                    cx,
+                );
+            }
             "files" | "git" | "outline" => {
                 self.sidebar = true;
                 self.history = None;
@@ -289,27 +386,63 @@ impl Violet {
                 w.toggle_fullscreen()
             }
             "refresh" => {
-                let _ = self.jobs.out.try_send(Event::Changed(vec![]));
+                self.jobs.rescan();
             }
             "quick" => self.palette(Kind::Quick, cx),
+            "workspaces" => self.palette(Kind::Workspaces, cx),
+            "reopen" => self.reopen_closed(),
+            "pin" if !self.panes.is_empty() => self.pin_tab(self.pane().path.clone()),
             "search" => self.palette(Kind::Search, cx),
+            "workspace-replace" => self.palette(Kind::Batch, cx),
             "search-open" => self.palette(Kind::SearchOpen, cx),
             "commands" => self.palette(Kind::Commands, cx),
+            "workspace-symbols" => self.symbols_query(false, cx),
+            "broken-links" => self.navigate_notes(navigation::Request::Broken, cx),
             _ if self.panes.is_empty() => {}
+            "language-definition" => self.language_definition(cx),
+            "declarations" => self.symbols_query(true, cx),
+            "git-diff" => self.inspect_file(ws::GitView::Changes),
+            "git-staged" => self.inspect_file(ws::GitView::Staged),
+            "disk-copy" => self.inspect_file(ws::GitView::Disk),
+            "backlinks" => {
+                self.navigate_notes(navigation::Request::Backlinks(self.pane().path.clone()), cx)
+            }
+            "references" => {
+                let text = self.current().buffer.text();
+                let name = text
+                    .byte_slice(violet_document::code::identifier_at(
+                        text,
+                        self.pane().cursor(),
+                    ))
+                    .to_string();
+                if !name.is_empty() {
+                    self.review.query = ws::review::Query {
+                        needle: name,
+                        word: true,
+                        ..Default::default()
+                    };
+                    self.review.case_override = Some(true);
+                    self.begin_review(Kind::Search, None, cx);
+                }
+            }
+            "trace-redact" | "trace-summary" if self.data_mode() => {
+                self.summarize_trace(id == "trace-redact")
+            }
+            "trace-compare" if self.data_mode() && self.current().timeline().is_some() => {
+                self.compare_trace(cx)
+            }
             "events" if self.data_mode() && self.current().timeline().is_some() => {
-                self.palette(
-                    Kind::Events(self.current().generation, self.current().buffer.revision()),
-                    cx,
-                );
+                self.palette(Kind::Events(self.current().version()), cx);
             }
             "trajectory" if self.current().supports_traces() => self.palette(Kind::Schemas, cx),
             "symbols" | "definition" | "complete" | "comment" | "bracket" | "syntax" => {
                 self.code_action(id, cx)
             }
+            "format" => self.format_selection(),
             "follow" => self.follow_log(cx),
             "pause-log" => self.pause_log(),
-            "typeset" | "sync-pdf" | "pdf-prev" | "pdf-next" | "pdf-out" | "pdf-in" | "pdf-fit"
-            | "pdf-close" => self.pdf_command(id, w),
+            "pdf-select" | "typeset" | "sync-pdf" | "pdf-prev" | "pdf-next" | "pdf-out"
+            | "pdf-in" | "pdf-fit" | "pdf-close" => self.pdf_command(id, w),
             "find-next" | "find-previous" if self.find.query.is_empty() => {
                 self.palette(Kind::Find, cx)
             }
@@ -385,6 +518,15 @@ impl Violet {
                     Width::Fluid => "Fluid width",
                 }
                 .into()
+            }
+            "task"
+            | "table-insert-row"
+            | "table-delete-row"
+            | "table-insert-column"
+            | "table-delete-column" => {
+                if !self.writing_command(id, cx) {
+                    self.message = "Place the caret on a list item".into()
+                }
             }
             "fold" => {
                 let n = self

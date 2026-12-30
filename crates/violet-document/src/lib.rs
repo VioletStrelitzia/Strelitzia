@@ -3,6 +3,7 @@ pub mod code;
 pub mod data;
 mod incremental;
 mod math;
+pub mod notes;
 mod projection;
 pub use math::{
     FormulaMetrics, FormulaStyle, InlineMetrics, RenderedFormula, formula, render_formula,
@@ -11,9 +12,10 @@ pub use projection::{OBJECT_ANCHOR, Part, Projection};
 mod syntax;
 pub use incremental::{MarkdownUpdate, Rows};
 mod table;
+pub mod writing;
 use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
 use std::{borrow::Cow, collections::BTreeMap, ops::Range, sync::Arc};
-pub use syntax::supported;
+pub use syntax::{declarations, supported};
 pub use table::{Alignment, Table};
 use violet_core::{Change, Rope, line_range};
 
@@ -270,14 +272,11 @@ impl Document {
             .and_then(|(n, _)| self.rows.block(&n))
             .is_some_and(|r| r.group.is_some())
     }
+    // hygiene: allow-long(reason="The Markdown event stream uses a single block and inline stack to produce source ranges in order.")
     pub fn markdown(rope: &Rope, cancelled: impl Fn() -> bool) -> Self {
         let source: Cow<'_, str> = rope.slice(..).into();
         let mut d = Self::default();
-        let opts = Options::ENABLE_TABLES
-            | Options::ENABLE_STRIKETHROUGH
-            | Options::ENABLE_TASKLISTS
-            | Options::ENABLE_FOOTNOTES
-            | Options::ENABLE_MATH;
+        let opts = notes::options();
         let mut depth = 0usize;
         // Several adjacent marks usually refer to the same physical line.
         let mut line = 0;
@@ -482,10 +481,27 @@ impl Document {
                     }
                     let mut m = mark(r.clone(), r.start + cut..r.end - cut, ink);
                     match ev {
-                        Event::Start(Tag::Link { dest_url, .. }) => {
-                            m.link = Some(dest_url.as_ref().into());
-                            if let Some(at) = raw.find(']') {
-                                m.inner.end = r.start + at;
+                        Event::Start(Tag::Link {
+                            dest_url,
+                            link_type,
+                            ..
+                        }) => {
+                            if let pulldown_cmark::LinkType::WikiLink { has_pothole } = link_type {
+                                let skip = if has_pothole {
+                                    raw.find('|').map_or(2, |i| i + 1)
+                                } else {
+                                    2
+                                };
+                                if raw.len() < skip + 2 {
+                                    continue;
+                                }
+                                m.inner = r.start + skip..r.end - 2;
+                                m.link = Some(format!("\0wiki{dest_url}").into());
+                            } else {
+                                m.link = Some(dest_url.as_ref().into());
+                                if let Some(at) = raw.find(']') {
+                                    m.inner.end = r.start + at;
+                                }
                             }
                         }
                         Event::Start(Tag::Image { dest_url, .. }) => {

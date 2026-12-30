@@ -4,6 +4,7 @@ use violet_core::{Buffer, Edit, Rope, Selection, Transaction, find};
 use violet_document::{Document, Mode, Pending};
 use violet_workspace::{load, save};
 
+// hygiene: allow-long(reason="The benchmark runs each fixture against the same timing and allocation setup.")
 fn main() -> anyhow::Result<()> {
     let task = std::env::args().nth(1).unwrap_or_default();
     let elapsed = match task.as_str() {

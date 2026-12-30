@@ -1,0 +1,26 @@
+# Keep storage, IPC and infrequent utilities on the small release profile.
+# These crates participate in every edit or shaped frame. Rebuild both the
+# startup order and native page plan when switching this file on or off.
+[profile.release.package.gpui]
+opt-level = 3
+
+[profile.release.package.gpui_platform_linux]
+opt-level = 2
+
+[profile.release.package.violet-app]
+opt-level = 2
+
+[profile.release.package.taffy]
+opt-level = 3
+
+[profile.release.package."harfrust:0.5.2"]
+opt-level = 3
+
+[profile.release.package.swash]
+opt-level = 3
+
+[profile.release.package.unicode-bidi]
+opt-level = 3
+
+[profile.release.package.unicode-linebreak]
+opt-level = 3

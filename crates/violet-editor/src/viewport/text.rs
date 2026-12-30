@@ -282,6 +282,7 @@ impl Visible {
                     && *LABELS;
                 if row.cell.is_none() || label {
                     w.paint_cached_text(&row.layout, origin, first_height, glyphs);
+                    row.prepare_after_edit(page, w, cx);
                 } else {
                     glyphs(w);
                 }
@@ -314,5 +315,26 @@ impl Visible {
             }
         });
         caret
+    }
+}
+
+#[cfg(violet_text_layers)]
+impl Visible {
+    fn prepare_after_edit(&self, page: &Page<'_>, window: &mut Window, cx: &App) {
+        if page.mode == Mode::Source
+            && page.focus
+            && page.marked.is_none()
+            && !self.layout.wrap_boundaries.is_empty()
+            && page.pending.single_line() == Some(self.n)
+            && let Some(caret) = page.selections.last().map(|s| s.head)
+            && self.contains(caret)
+        {
+            window.prepare_glyph_variants(
+                &self.layout.unwrapped_layout,
+                &self.content.text,
+                self.content.visible(caret),
+                cx,
+            );
+        }
     }
 }

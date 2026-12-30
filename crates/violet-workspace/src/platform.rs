@@ -26,8 +26,7 @@ use std::os::unix::fs::MetadataExt;
 use std::os::windows::{ffi::OsStrExt, io::AsRawHandle};
 #[cfg(windows)]
 use windows_sys::Win32::Storage::FileSystem::{
-    BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_NORMAL, GetFileInformationByHandle,
-    MOVEFILE_WRITE_THROUGH, MoveFileExW, ReplaceFileW, SetFileAttributesW,
+    BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle, MOVEFILE_WRITE_THROUGH, MoveFileExW,
 };
 
 pub(crate) struct FileInfo {
@@ -133,29 +132,9 @@ pub(crate) fn rename_new(from: &Path, to: &Path) -> io::Result<()> {
 }
 
 #[cfg(windows)]
-pub(crate) fn replace(file: tempfile::NamedTempFile, path: &Path) -> io::Result<()> {
-    let mut tmp = file.into_temp_path();
-    let (from, to) = (wide(&tmp)?, wide(path)?);
-    // SAFETY: valid UTF-16 buffers live until both calls return. ReplaceFile
-    // preserves the destination's ACL and alternate streams. Never fall back
-    // to truncating the original if it is locked or the filesystem refuses.
-    unsafe {
-        if SetFileAttributesW(from.as_ptr(), FILE_ATTRIBUTE_NORMAL) == 0
-            || ReplaceFileW(
-                to.as_ptr(),
-                from.as_ptr(),
-                std::ptr::null(),
-                0,
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-            ) == 0
-        {
-            return Err(io::Error::last_os_error());
-        }
-    }
-    tmp.disable_cleanup(true);
-    Ok(())
-}
+mod replace;
+#[cfg(windows)]
+pub(crate) use replace::replace;
 
 #[cfg(unix)]
 pub(crate) fn replace(file: tempfile::NamedTempFile, path: &Path) -> io::Result<()> {

@@ -13,19 +13,27 @@ export async function viewport(root, env, candidates) {
     const typing = process.env.VIOLET_TYPING;
     if (typing) assert(['links','table','plain'].includes(typing),'Invalid typing workload');
     const math = process.env.VIOLET_VIEWPORT==='math';
+    const stateMode = process.env.VIOLET_SCROLL_STATE;
+    assert(!stateMode || (!math && !typing), 'State diagnostics require a scrolling table');
+    const ScrollState = stateMode ? (await import('./scroll-state.mjs')).ScrollState : null;
     assert(!math || !typing,'Use separate scroll and typing runs');
-    const file = path.join(root, math ? 'coordinates.md' : 'table.md');
+    const filename = math ? 'coordinates.md' : 'table.md';
+    const shared = path.join(root, filename);
     const data = math ? '坐标序列\n\n'+Array.from({length:800},(_,i)=>'点'+(i+1)+' $P(x,y)$ ').join('')+'\n\n末行' :
         typing === 'links' ? 'Plain text.\n\n' + Array.from({length:100}, (_,i) =>
         `[中文${i}](https://example.org/${'long/'.repeat(8)}) **重点** *text* \`code\` `.repeat(3)).join('\n') :
         typing === 'plain' ? 'Plain text.\n\n' + ('中文正文 plain text '.repeat(3)+'\n').repeat(100) :
         'Plain text.\n\n| Name | 任务 | 说明 |\n| --- | --- | --- |\n' +
         Array.from({length: 10000}, (_, i) => `| **R${i}** | 文件 | Test sample ${i} and more text. |\n`).join('');
-    fs.writeFileSync(file, data);
+    if (!stateMode) fs.writeFileSync(shared, data);
     const x = (...args) => execFileSync('xdotool', args, {encoding:'utf8'}).trim();
     const results = [];
     for (const [build, binary] of candidates) {
-        const app = spawn(binary, [file], {env:{...env, GPUI_MEASUREMENTS:'1', XDG_STATE_HOME:path.join(root,build)}});
+        const state = ScrollState ? new ScrollState(root, stateMode) : null;
+        const file = state ? path.join(state.workspace, filename) : shared;
+        if (state) fs.writeFileSync(file, data, {flag:'wx'});
+        const app = spawn(binary, [file], {env:{...env, GPUI_MEASUREMENTS:'1', XDG_STATE_HOME:state?.state ?? path.join(root,build)}});
+        if (state) for (const stream of [app.stdout, app.stderr]) state.observe(stream);
         let log = '';
         for (const stream of [app.stdout, app.stderr]) stream.on('data', chunk => log += chunk);
         const frames = () => [...log.matchAll(/viewport shaped=(\d+) grids=(\d+) paint_us=(\d+)/g)].map(m => m.slice(1).map(Number));
@@ -53,6 +61,7 @@ export async function viewport(root, env, candidates) {
                 const start = frames().length;
                 const firstFrame = durations().length;
                 // Drain frame logs while scrolling, even when the pipe fills.
+                if (name === 'scroll') state?.begin();
                 const input = spawn('xdotool',args);
                 const [code] = await once(input,'exit');
                 assert.equal(code,0);
@@ -67,6 +76,7 @@ export async function viewport(root, env, candidates) {
                 }
                 if(name==='scroll') {
                     result.frame_us = durations().slice(firstFrame);
+                    if (state) result.state_diagnostic=state.finish(samples, result.frame_us);
                     const frame = [...result.frame_us].sort((a,b)=>a-b);
                     assert(frame.length>=100,`Too few frame timings: ${frame.length}`);
                     console.log(build,'GPUI draw + present (us)',frame.length,frame[frame.length>>1],frame[Math.ceil(frame.length*.99)-1]);
@@ -91,9 +101,13 @@ export async function viewport(root, env, candidates) {
             result.final_pss_kib=pss();
             results.push(result);
         } finally {
+            state?.close();
             if (app.exitCode === null) { const end=once(app,'exit'); app.kill(); await end; }
         }
+        if (state && process.env.VIOLET_EPHEMERAL_FIXTURES==='1' && fs.readFileSync(file,'utf8')===data)
+            fs.unlinkSync(file);
     }
     fs.writeFileSync(path.join(root,'viewport.json'),JSON.stringify(results));
+    if(!stateMode && process.env.VIOLET_EPHEMERAL_FIXTURES==='1' && fs.readFileSync(shared,'utf8')===data)fs.unlinkSync(shared);
     console.log('Viewport',root);
 }

@@ -69,7 +69,7 @@ export async function dataView(root,env,candidates,rounds) {
                 const sample={name,build,round,adapter,bytes:Buffer.byteLength(text),entries:count,ready_ms:+ready.toFixed(2),
                     stage_ms:stages,minor_faults:before.minor_faults,major_faults:before.major_faults,swap_pss_kib:before.swap,
                     pss_kib:before.pss,anon_kib:before.anon,scrolled_pss_kib:memory(app.pid).pss,
-                    max_labels:Math.max(...rows.map(r=>+r[2])),frames:frames.length,
+                    max_labels:Math.max(...rows.map(r=>+r[2])),frames:frames.length,frame_us:frames,paint_us:times,
                     paint_p50_us:percentile(times,.5),paint_p99_us:percentile(times,.99),frame_p99_us:percentile(frames,.99)};
                 assert.equal(fs.readFileSync(file,'utf8'),text);
                 out.push(sample);
@@ -80,5 +80,9 @@ export async function dataView(root,env,candidates,rounds) {
         }
     }
     fs.writeFileSync(path.join(root,'data-view.json'),JSON.stringify({images:JSON.parse(fs.readFileSync(path.join(root,'images.json'))),samples:out},null,2)+'\n');
+    if(process.env.VIOLET_EPHEMERAL_FIXTURES==='1')for(const [name,,text] of tasks){
+        const file=path.join(root,name);
+        if(fs.readFileSync(file,'utf8')===text)fs.unlinkSync(file);
+    }
     console.log('Results',root);
 }

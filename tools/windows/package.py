@@ -1,15 +1,15 @@
 """Stage only the approved release files and verify the package before publication."""
-from collections import defaultdict
-from hashlib import sha256
 import json
 import os
-from pathlib import Path
 import shutil
 import struct
 import subprocess
 import tempfile
 import tomllib
 import zipfile
+from collections import defaultdict
+from hashlib import sha256
+from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
@@ -70,8 +70,14 @@ def dependencies(target):
 
 def notices(target):
     text = ["Violet · Third-party notices", "",
-            "The GPUI Windows and Direct3D backends include local changes to font selection,",
-            "window creation, optional touchpad support and graphics compatibility.", ""]
+            "Violet uses local changes to GPUI, Ropey and Tree-sitter. The release can include",
+            "offline trajectory and SSH extensions built from the same workspace.", ""]
+    if "windows" in target:
+        text += ["The Windows and Direct3D backends include local changes to font selection,",
+                 "window creation, optional touchpad support and graphics compatibility.", ""]
+    else:
+        text += ["The Linux build includes local font, shaping, rendering and scheduling changes.",
+                 "Patched dependencies are described in the accompanying build instructions.", ""]
     # Deduplicate license bodies across releases of the same crate.
     bodies = defaultdict(list)
     for pkg in dependencies(target):
@@ -99,7 +105,7 @@ def notices(target):
         path = rust / "share/doc/rust/licenses" / filename
         if path.is_file():
             bodies[path.read_text(encoding="utf-8").strip()].append("Rust toolchain / " + filename)
-    if target.endswith("-gnu"):
+    if target.endswith("-windows-gnu"):
         for name in ("mingw-w64-common", "gcc-mingw-w64-base", "nsis"):
             compiler = shutil.which("x86_64-w64-mingw32-gcc")
             if compiler:
@@ -139,31 +145,52 @@ def stage(binary, target, folder):
         encoding="utf-8", newline="\r\n")
 
 
-def publish(binary, target, out):
+def sign(path, certificate, timestamp_url):
+    if not certificate:
+        return
+    if len(certificate)!=40 or any(c not in "0123456789abcdefABCDEF" for c in certificate):
+        raise ValueError("Expected a certificate thumbprint")
+    args = ["signtool", "sign", "/fd", "SHA256", "/sha1", certificate]
+    if timestamp_url:
+        args.extend(["/tr", timestamp_url, "/td", "SHA256"])
+    subprocess.run([*args, path], check=True)
+    subprocess.run(["signtool", "verify", "/pa", path], check=True)
+
+
+def publish(binary, target, out, module_dir=None, certificate=None, timestamp_url=None):
+    stem = STEM + ("-lite" if module_dir else "")
     out.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=out) as tmp:
         tmp = Path(tmp)
         folder = tmp / "Violet"
         stage(binary, target, folder)
-        archive, setup = tmp / (STEM + ".zip"), tmp / (STEM + "-setup.exe")
+        sign(folder/"Violet.exe", certificate, timestamp_url)
+        archive, setup = tmp / (stem + ".zip"), tmp / (stem + "-setup.exe")
+        modules = []
+        if module_dir:
+            for kind in ("trajectory", "ssh"):
+                module = tmp / (stem + "-" + kind + ".vmod")
+                shutil.copyfile(module_dir / (kind + ".vmod"), module)
+                modules.append(module)
         with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
             for path in sorted(folder.rglob("*")):
                 if path.is_file():
                     z.write(path, path.relative_to(tmp))
         with zipfile.ZipFile(archive) as z:
-            if z.testzip() or z.read("Violet/Violet.exe") != binary.read_bytes():
+            if z.testzip() or z.read("Violet/Violet.exe") != (folder/"Violet.exe").read_bytes():
                 raise ValueError("ZIP verification failed")
         size = sum(f.stat().st_size for f in folder.iterdir() if f.is_file())
         prefix = "/" if os.name == "nt" else "-"
-        defines = dict(VERSION=VERSION, OUTPUT=setup, SOURCE=folder, SIZE_KIB=(size+1023)//1024)
+        defines = {"VERSION": VERSION, "OUTPUT": setup, "SOURCE": folder, "SIZE_KIB": (size+1023)//1024}
         subprocess.run(["makensis", prefix+"V2", prefix+"INPUTCHARSET", "UTF8",
                         *(f"{prefix}D{k}={v}" for k, v in defines.items()), "setup.nsi"],
                        check=True, cwd=HERE)
+        sign(setup, certificate, timestamp_url)
         if setup.read_bytes()[:2] != b"MZ":
             raise ValueError("Invalid installer")
-        sums = tmp / (STEM + "-SHA256SUMS.txt")
+        sums = tmp / (stem + "-SHA256SUMS.txt")
         sums.write_text("".join(f"{sha256(p.read_bytes()).hexdigest()}  {p.name}\n"
-                                for p in (archive, setup)), encoding="ascii", newline="\n")
-        for file in (archive, setup, sums):
+                                for p in (archive, setup, *modules)), encoding="ascii", newline="\n")
+        for file in (archive, setup, *modules, sums):
             file.replace(out / file.name)
             print(out / file.name)

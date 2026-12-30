@@ -28,6 +28,14 @@ impl Violet {
         COMMANDS
             .iter()
             .find(|(id, _, default)| {
+                if *id == "task"
+                    && (self.palette.is_some()
+                        || self.data_mode()
+                        || self.panes.is_empty()
+                        || !markdown(&self.pane().path))
+                {
+                    return false;
+                }
                 // XKB returns shifted punctuation without a separate Shift modifier.
                 let binding = self.config.keys.get(*id).map_or(*default, String::as_str);
                 binding == chord

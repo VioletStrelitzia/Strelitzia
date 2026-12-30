@@ -4,6 +4,7 @@ No images are written. Compare the same patch across time against the final
 render, using signed horizontal edge contrast to tolerate compositor fading.
 """
 import ctypes as c
+import itertools
 import json
 import os
 import select
@@ -92,11 +93,15 @@ def measure():
             settled = instant
     if first is None or settled is None or first < start:
         raise RuntimeError('Invalid capture boundaries')
-    gaps = sorted((b-a)/1e6 for a, b in zip(times, times[1:]))
-    return dict(visible_ms=round((first-start)/1e6, 3),
-                settled_ms=round((settled-start)/1e6, 3),
-                edge_count=len(edges), sample_count=len(times),
-                period_ms=round(gaps[len(gaps)//2], 3), max_gap_ms=round(max(gaps), 3))
+    gaps = sorted((b - a) / 1e6 for a, b in itertools.pairwise(times))
+    return {
+        'visible_ms': round((first - start) / 1e6, 3),
+        'settled_ms': round((settled - start) / 1e6, 3),
+        'edge_count': len(edges),
+        'sample_count': len(times),
+        'period_ms': round(gaps[len(gaps) // 2], 3),
+        'max_gap_ms': round(max(gaps), 3),
+    }
 
 
 if __name__ == '__main__':

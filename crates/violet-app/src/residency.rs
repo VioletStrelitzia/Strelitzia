@@ -126,3 +126,118 @@ impl Violet {
         }
     }
 }
+
+#[derive(Default)]
+pub(crate) struct MemoryEstimate {
+    pub text: usize,
+    pub history: usize,
+    pub derived: usize,
+    pub layout: usize,
+    pub images: usize,
+    pub tiles: usize,
+}
+
+impl Violet {
+    pub(crate) fn memory_for(&self, path: &Path, doc: &FileDoc) -> MemoryEstimate {
+        let text = doc.buffer.text().len_bytes();
+        let layout = self
+            .panes
+            .iter()
+            .filter(|p| p.path == path)
+            .map(|p| {
+                p.view.layout_bytes()
+                    + p.reader
+                        .as_ref()
+                        .map_or(0, |r| r.body.view.layout_bytes() + r.text.len_bytes())
+            })
+            .sum();
+        MemoryEstimate {
+            text,
+            history: doc.buffer.history_bytes(),
+            layout,
+            derived: doc.doc.cache_weight(text).saturating_sub(text)
+                + self
+                    .navigation
+                    .gutter
+                    .as_ref()
+                    .filter(|g| g.path == path)
+                    .map_or(0, |g| g.colors.len())
+                + doc.comparison.as_ref().map_or(0, |view| {
+                    view.lines.capacity() * size_of::<ws::PatchLine>() + view.colors.len()
+                }),
+            images: self.cache.image_bytes(path),
+            tiles: 0,
+        }
+    }
+    pub(crate) fn memory_totals(&self) -> MemoryEstimate {
+        let mut m = MemoryEstimate {
+            images: self.cache.decoded_bytes(),
+            tiles: self.tex.raster_bytes() + self.diagram_tiles.raster_bytes(),
+            ..Default::default()
+        };
+        for (path, d) in &self.docs {
+            let w = self.memory_for(path, d);
+            m.text += w.text;
+            m.history += w.history;
+            m.derived += w.derived;
+            m.layout += w.layout;
+        }
+        m
+    }
+    pub(crate) fn show_memory(&mut self) {
+        let n = self.memory_totals();
+        tracing::info!(
+            tabs = self.tabs.len(),
+            loaded = self.docs.len(),
+            text = n.text,
+            history = n.history,
+            derived = n.derived,
+            layout = n.layout,
+            images = n.images,
+            tiles = n.tiles,
+            "memory ledger"
+        );
+        self.sidebar = true;
+        self.side = Side::Memory;
+        self.side_width = self.side_width.max(315.);
+    }
+}
+
+impl Violet {
+    pub(crate) fn release_closed(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        if self.cache.decoded_bytes() > 0 {
+            self.cache.release_unused(w)
+        }
+        if !std::mem::take(&mut self.reclaim_after_close) {
+            return;
+        }
+        // Leave user tuning alone. Reclaim free arenas after the final close
+        // of a large batch, never during an edit, redraw or program launch.
+        #[cfg(all(target_os = "linux", target_env = "gnu"))]
+        if std::env::var_os("VIOLET_IDLE_TRIM").as_deref() != Some(std::ffi::OsStr::new("0"))
+            && !std::env::vars_os().any(|(k, _)| {
+                k.as_encoded_bytes().starts_with(b"MALLOC_")
+                    || k == "GLIBC_TUNABLES"
+                    || k == "LD_PRELOAD"
+            })
+        {
+            let wait = cx.background_executor().timer(Duration::from_millis(350));
+            cx.spawn(async move |this, cx| {
+                wait.await;
+                let _ = this.update(cx, |v, _| {
+                    if v.docs.is_empty() && v.bulk.is_empty() {
+                        v.jobs.submit(false, move |_| {
+                            // SAFETY: glibc owns all memory it considers. No
+                            // allocated object or shared mapping is invalidated.
+                            let trimmed = unsafe { libc::malloc_trim(0) };
+                            tracing::info!(trimmed, "released idle arenas");
+                        });
+                    }
+                });
+            })
+            .detach();
+        }
+        #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
+        let _ = cx;
+    }
+}

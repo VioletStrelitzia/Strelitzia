@@ -1,67 +1,9 @@
 //! Local JSONL edits. Re-prove the record's binding to the schema before
 //! keeping old event identities. A changed structure always takes the full path.
-use super::{Event, Format, Kind, Model, Schema, Span, Timeline};
+use super::{Format, Kind, Model, Schema, Timeline};
 use crate::Pending;
 use crate::data::Snapshot;
 use violet_core::{Rope, line_range};
-
-impl Span {
-    fn adjust(&mut self, end: u32, delta: i32) -> Option<()> {
-        if self.a >= end {
-            self.a = self.a.checked_add_signed(delta)?
-        }
-        if self.b >= end {
-            self.b = self.b.checked_add_signed(delta)?
-        }
-        Some(())
-    }
-}
-
-impl Event {
-    fn shift(&mut self, end: u32, delta: i32) -> Option<()> {
-        if self.start >= end {
-            self.start = self.start.checked_add_signed(delta)?
-        }
-        self.body.adjust(end, delta)?;
-        self.name.adjust(end, delta)?;
-        self.link.adjust(end, delta)?;
-        self.time.adjust(end, delta)
-    }
-
-    fn matches_local(&self, local: &Self, offset: u32, edited: Span, delta: i32) -> Option<()> {
-        let mut shifted = self.clone();
-        shifted.shift(edited.b, delta)?;
-        if self.fallback != local.fallback
-            || self.kind != local.kind
-            || self.role != local.role
-            || shifted.start != local.start.checked_add(offset)?
-            || shifted.body.a != local.body.a.checked_add(offset)?
-            || shifted.body.b != local.body.b.checked_add(offset)?
-        {
-            return None;
-        }
-        for (field, moved, relative) in [
-            (self.link, shifted.link, local.link),
-            (self.name, shifted.name, local.name),
-            (self.time, shifted.time, local.time),
-        ] {
-            // A result can inherit a name from a call on an earlier line.
-            if field.b != 0 && field.b <= offset && relative.b == 0 {
-                continue;
-            }
-            if field.a < edited.b && field.b > edited.a {
-                return None;
-            }
-            let base = if relative.b == 0 { 0 } else { offset };
-            if moved.a != relative.a.checked_add(base)?
-                || moved.b != relative.b.checked_add(base)?
-            {
-                return None;
-            }
-        }
-        Some(())
-    }
-}
 
 impl Timeline {
     pub(super) fn update_line(
@@ -118,20 +60,17 @@ impl Timeline {
         let offset = u32::try_from(line.start).ok()?;
         // A sibling earlier in the row can refer to metadata after this field.
         // Check every binding, then move all spans starting at the row boundary.
-        for (prior, local) in old.events[first..last].iter().zip(&parsed.events) {
+        for (prior, local) in old
+            .events
+            .iter()
+            .skip(first)
+            .take(last - first)
+            .zip(&parsed.events)
+        {
             prior.matches_local(local, offset, event.body, delta)?;
         }
         let mut next = old.clone();
-        if delta != 0 {
-            for block in next.events[first..].chunks_mut(1024) {
-                if cancelled() {
-                    return None;
-                }
-                for e in block {
-                    e.shift(event.body.b, delta)?;
-                }
-            }
-        }
+        next.events = old.events.moved(first, event.body.b, delta, cancelled)?;
         Some(next)
     }
 }

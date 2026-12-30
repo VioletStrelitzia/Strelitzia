@@ -1,6 +1,6 @@
 //! Shared text, selection and undo state.
 pub mod find;
-pub use ropey::{Rope, RopeBuilder, RopeSlice};
+pub use ropey::{Rope, RopeBuilder, RopeSlice, iter::Chunks};
 use std::{borrow::Cow, collections::VecDeque, ops::Range};
 use unicode_segmentation::{GraphemeCursor, GraphemeIncomplete};
 
@@ -188,6 +188,43 @@ fn apply_edits(text: &mut Rope, edits: &[Edit<'_>]) {
     *text = builder.finish();
 }
 
+pub struct Prepared {
+    before: Rope,
+    after: Rope,
+    revision: u64,
+    changes: Vec<Change>,
+    cost: usize,
+}
+fn validate_batch(text: &Rope, tx: &Transaction<'_>) -> Result<(Vec<Change>, usize), &'static str> {
+    let mut end = 0;
+    let mut cost = 0;
+    let mut changes = Vec::with_capacity(tx.edits.len());
+    for e in &tx.edits {
+        if e.range.start < end
+            || e.range.end < e.range.start
+            || boundary(text, e.range.start) != e.range.start
+            || boundary(text, e.range.end) != e.range.end
+        {
+            return Err("invalid edit range");
+        }
+        end = e.range.end;
+        cost += e.range.len() + e.replacement.len() + EDIT_OVERHEAD;
+        changes.push(Change {
+            range: e.range.clone(),
+            inserted: e.replacement.len(),
+        });
+    }
+    if changes.is_empty()
+        || tx
+            .edits
+            .iter()
+            .all(|e| e.range.is_empty() && e.replacement.is_empty())
+    {
+        changes.clear();
+    }
+    Ok((changes, cost))
+}
+
 struct State {
     text: Rope,
     serial: u64,
@@ -239,6 +276,10 @@ impl Buffer {
     }
     pub fn serial(&self) -> u64 {
         self.serial
+    }
+    /// Logical edit cost, including redo. Shared Rope nodes are not re-counted.
+    pub fn history_bytes(&self) -> usize {
+        self.cost + self.redo.iter().map(|h| h.cost).sum::<usize>()
     }
     pub fn dirty(&self) -> bool {
         self.saved != Some(self.serial)
@@ -296,45 +337,64 @@ impl Buffer {
         if self.revision != tx.base_revision {
             return Err("stale revision");
         }
-        let mut end = 0;
-        let mut cost = 0;
-        let mut changes = Vec::with_capacity(tx.edits.len());
-        for e in &tx.edits {
-            if e.range.start < end
-                || e.range.end < e.range.start
-                || boundary(&self.text, e.range.start) != e.range.start
-                || boundary(&self.text, e.range.end) != e.range.end
-            {
-                return Err("invalid edit range");
-            }
-            end = e.range.end;
-            cost += e.range.len() + e.replacement.len() + EDIT_OVERHEAD;
-            changes.push(Change {
-                range: e.range.clone(),
-                inserted: e.replacement.len(),
-            });
+        let (changes, cost) = validate_batch(&self.text, &tx)?;
+        if changes.is_empty() {
+            return Ok(changes);
         }
-        if changes.is_empty()
-            || tx
-                .edits
-                .iter()
-                .all(|e| e.range.is_empty() && e.replacement.is_empty())
-        {
-            return Ok(vec![]);
-        }
+        self.record_history(sel, &changes, cost);
+        apply_edits(&mut self.text, &tx.edits);
+        self.advance();
+        Ok(Self::result_selections(sel, changes))
+    }
+    fn record_history(&mut self, sel: &[Selection], changes: &[Change], cost: usize) {
         self.redo.clear();
         self.undo.push_back(History {
             state: self.state(sel),
-            changes: changes.clone(),
+            changes: changes.to_vec(),
             cost,
         });
         self.cost += cost;
         while self.undo.len() > 1 && (self.cost > 16 * 1024 * 1024 || self.undo.len() > 2048) {
             self.cost -= self.undo.pop_front().unwrap().cost;
         }
-        apply_edits(&mut self.text, &tx.edits);
+    }
+    fn advance(&mut self) {
         self.revision += 1;
         self.serial = self.revision;
+    }
+    /// Build a copy-on-write result off the UI thread. No undo stack is touched.
+    pub fn prepare(text: &Rope, tx: Transaction<'_>) -> Result<Prepared, &'static str> {
+        let (changes, cost) = validate_batch(text, &tx)?;
+        let mut after = text.clone();
+        apply_edits(&mut after, &tx.edits);
+        Ok(Prepared {
+            before: text.clone(),
+            revision: tx.base_revision,
+            after,
+            changes,
+            cost,
+        })
+    }
+    pub fn accepts(&self, edit: &Prepared) -> bool {
+        self.revision == edit.revision && self.text.is_instance(&edit.before)
+    }
+    pub fn commit(
+        &mut self,
+        sel: &mut Vec<Selection>,
+        edit: Prepared,
+    ) -> Result<Vec<Change>, &'static str> {
+        if !self.accepts(&edit) {
+            return Err("stale revision");
+        }
+        if edit.changes.is_empty() {
+            return Ok(vec![]);
+        }
+        self.record_history(sel, &edit.changes, edit.cost);
+        self.text = edit.after;
+        self.advance();
+        Ok(Self::result_selections(sel, edit.changes))
+    }
+    fn result_selections(sel: &mut Vec<Selection>, changes: Vec<Change>) -> Vec<Change> {
         let mut delta = 0isize;
         *sel = changes
             .iter()
@@ -343,7 +403,7 @@ impl Buffer {
                 Selection::at(c.range.end.saturating_add_signed(delta))
             })
             .collect();
-        Ok(changes)
+        changes
     }
     pub fn history(&mut self, sel: &mut Vec<Selection>, redo: bool) -> Vec<Change> {
         let Some(h) = (if redo {
@@ -469,6 +529,42 @@ mod tests {
         buffer.history(&mut selection, true);
         assert_eq!(buffer.text(), expected.as_str());
     }
+    #[test]
+    fn repeated_and_colliding_leaves_are_independently_editable() {
+        // Similar records deliberately have identical prefixes, middles and
+        // suffixes. A cache candidate is never evidence of source equality.
+        let mut raw = String::new();
+        for i in 0..800 {
+            raw.push_str(&"same".repeat(42));
+            raw.push_str(&format!("{:03}", i % 13));
+            raw.push_str(&"aaaa".repeat(196));
+            raw.push_str("中🪶\r\n");
+        }
+        let mut buf = Buffer::new(Rope::from_str(&raw));
+        let before = buf.text().clone();
+        assert_eq!(before, raw.as_str());
+        for n in [0, 1, 47, 134, 323, 798] {
+            let pos = buf.text().line_to_byte(n) + 169;
+            let mut sel = vec![Selection::at(pos)];
+            buf.replace(&mut sel, "新");
+            let mut expected = raw.clone();
+            expected.insert(pos, '新');
+            assert_eq!(buf.text(), expected.as_str());
+            buf.history(&mut sel, false);
+            assert_eq!(buf.text(), raw.as_str());
+            assert_eq!(before, raw.as_str());
+        }
+        let text = "aaaaaaaaaaaaaaaa".repeat(32768);
+        let mut body = Rope::from_str(&text);
+        let original = body.clone();
+        for pos in [0, 1000, 8000, 200000, 520000] {
+            body.insert(pos, "b");
+            assert_eq!(body.byte(pos), b'b');
+            body.remove(pos..pos + 1);
+            assert_eq!(body, original);
+        }
+    }
+
     #[test]
     fn preserves_mixed_endings() {
         let mut b = Buffer::new(Rope::from_str("a\r\nb\nc"));

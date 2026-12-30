@@ -1,0 +1,176 @@
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -144,17 +144,6 @@
+ features = ["std"]
+ default-features = false
+ 
+-[target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies.notify-rust]
+-version = "4"
+-
+-[target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies.oo7]
+-version = "0.7.3"
+-features = [
+-    "async-std",
+-    "native_crypto",
+-]
+-default-features = false
+-
+ [target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies.open]
+ version = "5.2.0"
+ optional = true
+--- a/src/linux.rs
++++ b/src/linux.rs
+@@ -5,7 +5,6 @@
+ mod platform;
+ #[cfg(any(feature = "wayland", feature = "x11"))]
+ mod power;
+-mod system_notifications;
+ #[cfg(any(feature = "wayland", feature = "x11"))]
+ mod text_system;
+ #[cfg(feature = "wayland")]
+--- a/src/linux/platform.rs
++++ b/src/linux/platform.rs
+@@ -50,7 +50,6 @@
+ pub(crate) const DOUBLE_CLICK_INTERVAL: Duration = Duration::from_millis(400);
+ #[cfg(any(feature = "wayland", feature = "x11"))]
+ pub(crate) const DOUBLE_CLICK_DISTANCE: Pixels = px(5.0);
+-pub(crate) const KEYRING_LABEL: &str = "zed-github-account";
+ 
+ #[cfg(any(feature = "wayland", feature = "x11"))]
+ const FILE_PICKER_PORTAL_MISSING: &str =
+@@ -95,8 +94,6 @@
+     pub(crate) callbacks: PlatformHandlers,
+     pub(crate) signal: LoopSignal,
+     pub(crate) menus: Vec<OwnedMenu>,
+-    app_name: Option<String>,
+-    system_notifications: crate::linux::system_notifications::SystemNotificationState,
+     #[cfg_attr(
+         not(all(target_os = "linux", any(feature = "wayland", feature = "x11"))),
+         allow(dead_code)
+@@ -154,9 +151,6 @@
+             callbacks,
+             signal,
+             menus: Vec::new(),
+-            app_name: None,
+-            system_notifications: crate::linux::system_notifications::SystemNotificationState::new(
+-            ),
+             power_sender,
+             power_listener_started: false,
+             #[cfg(any(feature = "wayland", feature = "x11"))]
+@@ -1007,33 +1001,6 @@
+         });
+     }
+ 
+-    fn set_app_identity(&self, _identifier: &str, name: &str) {
+-        self.with_common(|common| common.app_name = Some(name.to_string()));
+-    }
+-
+-    fn show_system_notification(&self, notification: gpui::SystemNotification) {
+-        self.with_common(|common| {
+-            common
+-                .system_notifications
+-                .show(common.app_name.as_deref(), notification)
+-        });
+-    }
+-
+-    fn dismiss_system_notification(&self, tag: &str) -> Task<()> {
+-        self.with_common(|common| common.system_notifications.dismiss(tag));
+-        Task::ready(())
+-    }
+-
+-    fn on_system_notification_response(
+-        &self,
+-        callback: Box<dyn FnMut(gpui::SystemNotificationResponse)>,
+-    ) {
+-        self.with_common(|common| {
+-            let executor = common.foreground_executor.clone();
+-            common.system_notifications.on_response(&executor, callback)
+-        });
+-    }
+-
+     fn on_app_menu_action(&self, callback: Box<dyn FnMut(&dyn Action)>) {
+         self.with_common(|common| {
+             common.callbacks.app_menu_action = Some(callback);
+@@ -1094,70 +1061,18 @@
+         self.with_common(|common| common.auto_hide_scrollbars)
+     }
+ 
+-    fn write_credentials(&self, url: &str, username: &str, password: &[u8]) -> Task<Result<()>> {
+-        let url = url.to_string();
+-        let username = username.to_string();
+-        let password = password.to_vec();
+-        self.background_executor().spawn(async move {
+-            let keyring = oo7::Keyring::new().await?;
+-            keyring.unlock().await?;
+-            keyring
+-                .create_item(
+-                    KEYRING_LABEL,
+-                    &vec![("url", &url), ("username", &username)],
+-                    password,
+-                    true,
+-                )
+-                .await?;
+-            Ok(())
+-        })
+-    }
+-
+-    fn read_credentials(&self, url: &str) -> Task<Result<Option<(String, Vec<u8>)>>> {
+-        let url = url.to_string();
+-        self.background_executor().spawn(async move {
+-            let keyring = oo7::Keyring::new().await?;
+-            keyring.unlock().await?;
+-
+-            let items = keyring.search_items(&vec![("url", &url)]).await?;
+-
+-            for item in items.into_iter() {
+-                if item.label().await.is_ok_and(|label| label == KEYRING_LABEL) {
+-                    let attributes = item.attributes().await?;
+-                    let username = attributes
+-                        .get("username")
+-                        .context("Cannot find username in stored credentials")?;
+-                    item.unlock().await?;
+-                    let secret = item.secret().await?;
+-
+-                    // we lose the zeroizing capabilities at this boundary,
+-                    // a current limitation GPUI's credentials api
+-                    return Ok(Some((username.to_string(), secret.to_vec())));
+-                } else {
+-                    continue;
+-                }
+-            }
+-            Ok(None)
+-        })
+-    }
+-
+-    fn delete_credentials(&self, url: &str) -> Task<Result<()>> {
+-        let url = url.to_string();
+-        self.background_executor().spawn(async move {
+-            let keyring = oo7::Keyring::new().await?;
+-            keyring.unlock().await?;
+-
+-            let items = keyring.search_items(&vec![("url", &url)]).await?;
+-
+-            for item in items.into_iter() {
+-                if item.label().await.is_ok_and(|label| label == KEYRING_LABEL) {
+-                    item.delete().await?;
+-                    return Ok(());
+-                }
+-            }
+-
+-            Ok(())
+-        })
++    // Violet has no keyring integration. OpenSSH owns agent authentication.
++    // Report unsupported use explicitly without ever accepting a secret.
++    fn write_credentials(&self, _: &str, _: &str, _: &[u8]) -> Task<Result<()>> {
++        Task::ready(Err(anyhow!("GPUI keyring is not part of this build")))
++    }
++
++    fn read_credentials(&self, _: &str) -> Task<Result<Option<(String, Vec<u8>)>>> {
++        Task::ready(Err(anyhow!("GPUI keyring is not part of this build")))
++    }
++
++    fn delete_credentials(&self, _: &str) -> Task<Result<()>> {
++        Task::ready(Err(anyhow!("GPUI keyring is not part of this build")))
+     }
+ 
+     fn window_appearance(&self) -> WindowAppearance {

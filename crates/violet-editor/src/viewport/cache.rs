@@ -138,6 +138,17 @@ fn tab_history_is_bounded_by_both_count_and_bytes() {
 }
 
 impl Viewport {
+    pub fn layout_bytes(&self) -> usize {
+        self.cache.layout_bytes
+            + self.cache.projected_bytes
+            + self.cache.recent.as_ref().map_or(0, |r| r.bytes)
+            + self.cache.projections.capacity() * size_of::<Option<Projected>>()
+            + self.cache.layouts.capacity() * size_of::<Option<Layout>>()
+            + self.heights.known.capacity() * size_of::<(usize, f32)>()
+            + self.heights.delta.capacity() * size_of::<(usize, f64)>()
+            + self.visible.capacity() * size_of::<Visible>()
+            + self.data.as_ref().map_or(0, |v| v.layout_bytes())
+    }
     /// Only shaped glyphs may be shared across ordinary tab switches. The
     /// projection, link targets, offsets, selections and hit map are rebuilt
     /// for the incoming document even when its revision numbers coincide.

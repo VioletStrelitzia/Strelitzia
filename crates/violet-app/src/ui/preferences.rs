@@ -137,6 +137,21 @@ impl Violet {
                 self.settings.error.is_some() && self.settings.pending == 0,
                 |d| d.child(self.tr("Only applied to this window")),
             )
+            .child(
+                row()
+                    .id("modules-link")
+                    .gap_1()
+                    .px_1()
+                    .h(px(28.))
+                    .text_color(rgb(t.link))
+                    .cursor_pointer()
+                    .child(icon(Icon::Package, 14.))
+                    .child(self.tr("Offline modules"))
+                    .on_click(cx.listener(|v, _, _, cx| {
+                        v.open_modules();
+                        cx.notify()
+                    })),
+            )
             .child(space())
             .child(
                 row()

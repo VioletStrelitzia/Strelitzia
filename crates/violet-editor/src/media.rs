@@ -20,6 +20,9 @@ pub fn svg_options() -> resvg::usvg::Options<'static> {
 }
 
 pub const DIAGRAM_FONT: &str = "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc";
+mod coverage;
+#[cfg(windows)]
+pub use coverage::set_text_transfer;
 const PREVIEW_PIXELS: u64 = 8 << 20;
 
 // Limit the layout library's font enumeration to the same face family as resvg.
@@ -153,15 +156,19 @@ impl Asset {
                 .render(input)
                 .map_err(anyhow::Error::msg)?;
                 let pixels = image::load_from_memory(&formula.png)?.into_rgba8();
-                let mut image = if formula.supersampled {
+                let (mut pixels, ratio) = if formula.supersampled {
                     ensure!(
                         u64::from(pixels.width()) * u64::from(pixels.height()) <= PREVIEW_PIXELS,
                         "Preview too large"
                     );
-                    Bitmap::from_rgba(resolve_coverage(&pixels), formula.pixel_ratio / 2.)?
+                    (resolve_coverage(&pixels), formula.pixel_ratio / 2.)
                 } else {
-                    Bitmap::from_rgba(pixels, formula.pixel_ratio)?
+                    (pixels, formula.pixel_ratio)
                 };
+                if self.inline.is_some() {
+                    coverage::apply(&mut pixels);
+                }
+                let mut image = Bitmap::from_rgba(pixels, ratio)?;
                 if self.inline.is_some() {
                     image.formula = Some(InlineFormula {
                         metrics: formula.metrics,
@@ -303,7 +310,35 @@ pub struct MediaCache {
     revision: u64,
     pub pending: Vec<Asset>,
 }
+impl Bitmap {
+    pub fn raster_bytes(&self) -> usize {
+        self.bytes
+    }
+}
 impl MediaCache {
+    /// Paths for external images only. Formula and diagram keys are shared
+    /// across documents and accounted for once in decoded_bytes.
+    pub fn image_bytes(&self, file: &Path) -> usize {
+        self.map
+            .iter()
+            .filter(|(key, _)| key.path == file)
+            .filter_map(|(_, bitmap)| bitmap.as_ref())
+            .map(|b| b.bytes)
+            .sum()
+    }
+    pub fn release_unused(&mut self, w: &mut Window) {
+        self.map.retain(|_, image| {
+            if let Some(b) = image {
+                if Arc::strong_count(&b.image) > 1 {
+                    return true;
+                }
+                self.bytes -= b.bytes;
+                let _ = w.drop_image(b.image.clone());
+            }
+            false
+        });
+        self.order.retain(|key| self.map.contains_key(key));
+    }
     pub(crate) fn revision(&self) -> u64 {
         self.revision
     }
@@ -382,9 +417,14 @@ fn thin_strokes_retain_their_color_at_pixel_boundaries() {
 fn coordinate_descenders_across_supported_sizes() {
     // Split the raster at the independent TeX advances for "P(x," and
     // "P(x,y". Include the thin space that TeX inserts after the comma.
-    for size in 12..=42 {
+    // Also exercise the cap heights of Liberation Serif and DejaVu Serif.
+    // At 1x the last row of the parentheses can be only partly covered.
+    for (size, ratio) in (12..=42)
+        .map(|n| (n, 0.72))
+        .chain([(19, 1341. / 2048.), (19, 1493. / 2048.)])
+    {
         let size = size as f32;
-        let cap = size * 0.72;
+        let cap = size * ratio;
         for density in [1., 1.25, 1.5, 1.75, 2.] {
             let bitmap = Asset::new(
                 &Media::Formula("P(x,y)".into(), false),
@@ -421,7 +461,7 @@ fn coordinate_descenders_across_supported_sizes() {
                 "size={size} scale={density} y={y} close={close}"
             );
             if size == 19. {
-                assert!(close > y, "scale={density}");
+                assert!(close > y, "cap={cap} scale={density} y={y} close={close}");
             }
         }
     }

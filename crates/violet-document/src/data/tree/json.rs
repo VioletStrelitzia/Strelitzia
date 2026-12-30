@@ -21,6 +21,51 @@ fn plain_prefix(bytes: [u8; 8]) -> usize {
     ((flags & (ONE * 128)).trailing_zeros() / 8) as usize
 }
 
+// Both Linux and Windows x86-64 guarantee SSE2. Only skip plain runs;
+// escape and control handling remain in the same scalar JSON parser.
+#[cfg(target_arch = "x86_64")]
+#[inline]
+fn long_prefix(s: &[u8]) -> usize {
+    use std::arch::x86_64::*;
+    let mut n = 0;
+    // SAFETY: chunks_exact produces complete unaligned 16-byte blocks.
+    unsafe {
+        let control = _mm_set1_epi8(31);
+        for block in s.as_chunks::<16>().0 {
+            let a = _mm_loadu_si128(block.as_ptr().cast());
+            let special = _mm_or_si128(
+                _mm_cmpeq_epi8(a, _mm_set1_epi8(b'"' as i8)),
+                _mm_cmpeq_epi8(a, _mm_set1_epi8(b'\\' as i8)),
+            );
+            let bits = _mm_movemask_epi8(_mm_or_si128(
+                special,
+                _mm_cmpeq_epi8(a, _mm_min_epu8(a, control)),
+            ));
+            if bits != 0 {
+                return n + bits.trailing_zeros() as usize;
+            }
+            n += 16;
+        }
+    }
+    n
+}
+
+#[cfg(target_arch = "x86_64")]
+#[test]
+fn vector_scan_stops_before_each_control_and_escape() {
+    for i in 0..64 {
+        for value in 0u8..=255 {
+            let mut sample = [b'a'; 64];
+            sample[i] = value;
+            let expected = sample
+                .iter()
+                .position(|&c| c < 32 || c == b'"' || c == b'\\')
+                .unwrap_or(64);
+            assert_eq!(long_prefix(&sample), expected);
+        }
+    }
+}
+
 #[test]
 fn scan_prefix_stops_on_the_same_byte_as_the_scalar_reader() {
     for lane in 0..8 {
@@ -45,6 +90,7 @@ struct Reader<'a, 'v> {
     visit: Option<&'v mut Visit<'v>>,
     streamed: bool,
     text: &'a Rope,
+    chunks: violet_core::Chunks<'a>,
     rest: &'a [u8],
     at: usize,
     line: usize,
@@ -79,6 +125,7 @@ impl Tree {
             streamed: false,
             text,
             rest: &[],
+            chunks: text.chunks(),
             at: 0,
             line: 0,
             cancelled,
@@ -122,10 +169,7 @@ impl Reader<'_, '_> {
         if (self.cancelled)() {
             return Err(Issue::Cancelled);
         }
-        if self.at < self.text.len_bytes() {
-            let (chunk, offset, ..) = self.text.chunk_at_byte(self.at);
-            self.rest = &chunk.as_bytes()[self.at - offset..];
-        }
+        self.rest = self.chunks.next().unwrap_or_default().as_bytes();
         Ok(())
     }
     fn peek(&self) -> Option<u8> {
@@ -182,6 +226,12 @@ impl Reader<'_, '_> {
             // The rope already guarantees UTF-8. Skip runs that cannot end
             // the string, start an escape or contain an unescaped control.
             // Never cross a chunk here: refill also checks cancellation.
+            #[cfg(target_arch = "x86_64")]
+            if self.rest.len() >= 32 {
+                let bytes = long_prefix(self.rest);
+                self.at += bytes;
+                self.rest = &self.rest[bytes..];
+            }
             while let Some(bytes) = self.rest.first_chunk::<8>() {
                 let n = plain_prefix(*bytes);
                 self.rest = &self.rest[n..];

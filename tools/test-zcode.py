@@ -1,11 +1,10 @@
 """Offline fixture for the optional ZCode exporter."""
 import importlib.util
 import json
-from pathlib import Path
 import sqlite3
 import tempfile
 import unittest
-
+from pathlib import Path
 
 spec = importlib.util.spec_from_file_location("zcode", Path(__file__).with_name("export-zcode.py"))
 zcode = importlib.util.module_from_spec(spec)

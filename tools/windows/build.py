@@ -3,14 +3,19 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
 import subprocess
+import sys
 import tarfile
 import tempfile
 import tomllib
+from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
+sys.path.insert(0, str(HERE.parent))
+import grammar_tables
+import rope_profile
+
 BACKENDS = ("gpui_platform_windows", "gpui_renderer_d3d11")
 GNU = "x86_64-pc-windows-gnu"
 MSVC = "x86_64-pc-windows-msvc"
@@ -23,7 +28,7 @@ def prepare(target_dir, registry):
     patch = (HERE / "gpui.patch").read_bytes().replace(b"\r\n", b"\n")
     cache = target_dir / "violet-windows"
     cache.mkdir(parents=True, exist_ok=True)
-    key = hashlib.sha256(lock + patch + Path(__file__).read_bytes() + bytes(cache)).hexdigest()[:20]
+    key = hashlib.sha256(grammar_tables.KEY + lock + patch + Path(__file__).read_bytes() + bytes(cache)).hexdigest()[:20]
     root = cache / key
     config = root / "config.toml"
     if config.is_file():
@@ -33,7 +38,7 @@ def prepare(target_dir, registry):
         stage = Path(scratch)
         options = ["[resolver]", f"lockfile-path = {json.dumps(str(root / 'Cargo.lock'))}",
                    "[patch.crates-io]"]
-        for name in BACKENDS:
+        for name in BACKENDS + grammar_tables.NAMES:
             pkg, = (p for p in packages if p["name"] == name)
             folder = f"{name}-{pkg['version']}"
             archive = next((p for p in registry.glob(f"*/{folder}.crate")
@@ -48,6 +53,7 @@ def prepare(target_dir, registry):
             if lock.count(record.encode()) != 1:
                 raise SystemExit(f"Unexpected lock entry for {name}")
             lock = lock.replace(record.encode(), record.split("source = ")[0].encode())
+        grammar_tables.apply(stage)
         env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(cache))
         subprocess.run(["git", "apply", "--whitespace=nowarn"], input=patch,
                        check=True, cwd=stage, env=env)
@@ -83,13 +89,22 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--target", choices=(GNU, MSVC), default=MSVC if os.name == "nt" else GNU)
     parser.add_argument("--offline", action="store_true")
+    parser.add_argument("--edition", choices=("full","lite"),default="full")
     parser.add_argument("--tests", action="store_true", help="Run native tests or cross-build test binaries")
+    parser.add_argument("--certificate", help="Windows certificate-store thumbprint for SignTool")
+    parser.add_argument("--timestamp-url", help="Optional RFC 3161 signing service")
     parser.add_argument("--package", action="store_true", help="Build the ZIP and per-user installer")
     parser.add_argument("--out", type=Path, default=ROOT / "dist")
     args = parser.parse_args()
+    if args.timestamp_url and (not args.certificate or not args.timestamp_url.startswith("https://")):
+        parser.error("Use --certificate and an HTTPS timestamp URL")
+    if args.certificate and (not args.package or os.name!="nt"):
+        parser.error("Signing requires --package on Windows")
     out = args.out.resolve()
     os.chdir(ROOT)
     validate_shaders()
+    os.environ.setdefault("CARGO_PROFILE_RELEASE_OPT_LEVEL", "s")
+    os.environ.setdefault("CARGO_PROFILE_RELEASE_LTO", "thin")
     target_dir = Path(os.environ.get("CARGO_TARGET_DIR", "target")).resolve()
     registry = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo")) / "registry/cache"
     flags = ["--locked", "--target", args.target]
@@ -97,6 +112,8 @@ def main():
         flags.append("--offline")
     subprocess.run(["cargo", "fetch", *flags], check=True)
     config = prepare(target_dir, registry)
+    config = rope_profile.tune(config, registry, int(os.getenv("VIOLET_ROPE_BYTES","1024")),
+                               os.getenv("VIOLET_SHARE_LEAVES","1")=="1")
     # Encode individual flags so paths with spaces (notably Windows user
     # profiles) stay intact. Do not ship the build user's absolute paths.
     key = "CARGO_TARGET_" + args.target.upper().replace("-", "_") + "_RUSTFLAGS"
@@ -111,22 +128,56 @@ def main():
     if args.target == GNU:
         rustflags += ["-Clink-arg=-static", "-Clink-arg=-Wl,--no-insert-timestamp,-s"]
         for var in ("CFLAGS_x86_64_pc_windows_gnu", "CXXFLAGS_x86_64_pc_windows_gnu"):
-            os.environ[var] = (os.environ.get(var, "") + f' "-ffile-prefix-map={registry.parent}=registry"').strip()
+            os.environ[var] = (os.environ.get(var, "") + f' "-ffile-prefix-map={ROOT}=violet" "-ffile-prefix-map={registry.parent}=registry" "-ffile-prefix-map={target_dir}=target"').strip()
         os.environ["CC_SHELL_ESCAPED_FLAGS"] = "1"
     else:
         rustflags += ["-Ctarget-feature=+crt-static"]
     os.environ["CARGO_ENCODED_RUSTFLAGS"] = "\x1f".join(rustflags)
     cargo = ["cargo", "--config", str(config)]
+    if os.getenv("VIOLET_INTERACTIVE", "1")=="1":
+        cargo += ["--config", str(HERE.parent / "interactive.toml")]
+    edition = []
+    module_dir = None
+    if args.edition == "lite":
+        from modules import stage
+        # Cross-crate reachability cuts the DLLs down to the exported ABI.
+        # Do not make the host or test binaries repeat this work.
+        module_env = os.environ.copy()
+        module_env["CARGO_PROFILE_RELEASE_LTO"] = os.getenv("VIOLET_MODULE_LTO", "thin")
+        subprocess.run([*cargo,"build","--release","-p","violet-trajectory-module",
+                        "-p","violet-ssh-module",*flags],check=True,env=module_env)
+        module_dir = stage(target_dir / args.target / "release", True)
+        os.environ["VIOLET_MODULES"] = str(module_dir)
+        edition = ["--no-default-features"]
     if args.tests:
-        compile_only = [] if os.name == "nt" else ["--no-run"]
-        subprocess.run([*cargo, "test", "--workspace", "--release", *compile_only, *flags], check=True)
-    subprocess.run([*cargo, "build", "-p", "violet-app", "--bin", "violet", "--release", *flags],
+        cmd = [*cargo, "test", "--workspace", "--release", *flags]
+        if os.name == "nt":
+            subprocess.run(cmd, check=True)
+        else:
+            # Do not guess which hash-suffixed executable belongs to a
+            # build by listing the entire (potentially shared) target tree.
+            out_dir = target_dir / args.target / "release"
+            data = subprocess.check_output([*cmd, "--no-run", "--message-format=json-render-diagnostics"])
+            tests = []
+            for row in map(json.loads, data.splitlines()):
+                if row["reason"] != "compiler-artifact" or not row.get("executable") or not row["profile"]["test"]:
+                    continue
+                exe = Path(row["executable"]).resolve()
+                tests.append({"name":row["target"]["name"], "kind":row["target"]["kind"],
+                              "path":exe.relative_to(out_dir).as_posix(),
+                              "sha256":hashlib.sha256(exe.read_bytes()).hexdigest()})
+            if not tests:
+                raise ValueError("Cargo emitted no Windows tests")
+            manifest = out_dir / "violet-tests.json"
+            manifest.write_text(json.dumps(tests,indent=2)+"\n",encoding="utf-8")
+            print("Cross-compiled tests:",manifest,flush=True)
+    subprocess.run([*cargo, "build", "-p", "violet-app", "--bin", "violet", "--release", *edition, *flags],
                    check=True)
     binary = target_dir / args.target / "release/violet.exe"
     print(f"Executable: {binary}", flush=True)
     if args.package:
         from package import publish
-        publish(binary, args.target, out)
+        publish(binary, args.target, out, module_dir, args.certificate, args.timestamp_url)
 
 
 if __name__ == "__main__":

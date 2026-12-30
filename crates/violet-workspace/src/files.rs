@@ -41,6 +41,7 @@ fn valid_name(name: &str) -> bool {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
 pub enum Action {
     NewFile,
     NewFolder,

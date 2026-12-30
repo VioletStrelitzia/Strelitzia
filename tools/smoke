@@ -9,6 +9,18 @@ case "${1:-}" in
     exec xvfb-run -a -s '-screen 0 1540x990x24 -nolisten tcp' \
       dbus-run-session -- /usr/bin/python3 -B tools/test-power.py
     ;;
+  windows-review)
+    exec xvfb-run -a -s '-screen 0 1640x1070x24 -noreset -nolisten tcp +extension GLX' \
+      dbus-run-session -- python3 -B tools/windows/smoke.py --review "${2:-dist}"
+    ;;
+  windows-measure)
+    exec xvfb-run -a -s '-screen 0 1640x1070x24 -noreset -nolisten tcp +extension GLX' \
+      dbus-run-session -- python3 -B tools/windows/smoke.py --measure "${2:-dist}"
+    ;;
+  windows-tests)
+    exec xvfb-run -a -s '-screen 0 1640x1070x24 -noreset -nolisten tcp +extension GLX' \
+      dbus-run-session -- python3 -B tools/windows/smoke.py --units "${2:-target/x86_64-pc-windows-gnu/release}"
+    ;;
   windows)
     exec xvfb-run -a -s '-screen 0 1640x1070x24 -nolisten tcp +extension GLX' \
       dbus-run-session -- python3 -B tools/windows/smoke.py "${2:-dist}"
@@ -19,7 +31,13 @@ case "${1:-}" in
   diagrams|standalone) script=tools/diagrams.mjs ;;
   paging) script=tools/paging.mjs ;;
   git-refresh) script=benchmarks/git-refresh.mjs ;;
+  modules) script=tools/offline.mjs ;;
+  authoring) script=tools/authoring.mjs ;;
+  daily) script=tools/daily.mjs ;;
+  soak) script=benchmarks/soak.mjs ;;
   search) script=tools/search.mjs ;;
+  watch) script=tools/watch.mjs ;;
+  workspace) script=benchmarks/workspace.mjs ;;
   tabs) script=benchmarks/tabs.mjs ;;
   session) script=tools/session.mjs ;;
   save) script=tools/save.mjs ;;
@@ -30,4 +48,4 @@ case "${1:-}" in
   trajectory) script=tools/trajectory.mjs ;;
   *) script=tools/smoke.mjs ;;
 esac
-exec xvfb-run -a -s '-screen 0 1440x1000x24 -nolisten tcp' dbus-run-session -- node "$script" "--${1:-default}"
+exec xvfb-run -a -s '-screen 0 1440x1000x24 -noreset -nolisten tcp' dbus-run-session -- node "$script" "--${1:-default}"

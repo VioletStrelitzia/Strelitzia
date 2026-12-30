@@ -10,6 +10,19 @@ pub(super) struct Folder {
     pub loading: bool,
 }
 
+impl Folder {
+    pub fn replace(&mut self, entries: Vec<Entry>, done: bool) -> bool {
+        // A content notification often has no effect on the file tree.
+        // Bound the comparison so a huge directory cannot stall the UI.
+        if self.loading != done && entries.len() <= 2048 && self.children == entries {
+            return false;
+        }
+        self.children = entries;
+        self.loading = !done;
+        true
+    }
+}
+
 // A run ends at the next expanded directory. A flat directory needs one
 // run regardless of how many files it contains. Depth zero denotes a root.
 struct Run {
@@ -100,6 +113,30 @@ impl FileTree {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn silent_rescan_preserves_rows_until_names_or_state_change() {
+        let entry = |name: &str, dir| {
+            vec![Entry {
+                name: name.into(),
+                dir,
+            }]
+        };
+        let mut folder = Folder {
+            children: vec![],
+            token: Cancel::default(),
+            loading: true,
+        };
+        assert!(folder.replace(vec![], true));
+        assert!(!folder.replace(vec![], true));
+        assert!(folder.replace(entry("课.md", false), true));
+        assert!(!folder.replace(entry("课.md", false), true));
+        assert!(folder.replace(entry("课.md", true), true));
+        assert!(folder.replace(entry("课表", true), false));
+        assert!(folder.loading);
+        assert!(folder.replace(entry("课表", true), true));
+        assert!(!folder.loading);
+    }
 
     #[test]
     fn nested_rows_keep_siblings_and_roots_after_collapse() {

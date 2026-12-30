@@ -6,10 +6,10 @@ other tables are included. Messages and tool payloads can still be sensitive.
 import argparse
 import json
 import os
-from pathlib import Path
 import sqlite3
 import sys
 from contextlib import closing
+from pathlib import Path
 
 
 def project(db, session):

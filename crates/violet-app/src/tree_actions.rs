@@ -293,6 +293,9 @@ impl Violet {
             self.message = "Destination already open · original tab retained".into();
             return;
         }
+        if self.navigation.pins.remove(old) {
+            self.navigation.pins.insert(new.to_owned());
+        }
         if let Some(mut d) = self.docs.remove(old) {
             if let Some(pages) = &mut d.pages {
                 pages.cancel_request();

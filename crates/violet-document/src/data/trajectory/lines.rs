@@ -1,6 +1,6 @@
 //! JSONL can be scanned in independent ranges. Turn numbering, caller names
 //! and call/result links must still be resolved once, in file order.
-use super::{Format, Issue, MAX_EVENTS, Schema, Span, Timeline};
+use super::{Format, Issue, MAX_EVENTS, Schema, Timeline};
 use std::{
     sync::atomic::{AtomicBool, Ordering},
     thread,
@@ -14,15 +14,6 @@ struct Permit;
 impl Drop for Permit {
     fn drop(&mut self) {
         BUSY.store(false, Ordering::Release);
-    }
-}
-
-impl Span {
-    fn rebase(&mut self, offset: u32) {
-        if self.b != 0 {
-            self.a += offset;
-            self.b += offset;
-        }
     }
 }
 
@@ -115,9 +106,10 @@ impl Timeline {
         let mut parts = parts.into_iter();
         let mut all = parts.next().ok_or(Issue::Empty)?;
         all.schema = schema.identity();
-        all.events.reserve_exact(count - all.events.len());
+        let initial = all.events.len();
+        all.events.building().reserve_exact(count - initial);
         for (offset, mut part) in cuts.into_iter().skip(1).zip(parts) {
-            for block in part.events.chunks_mut(1024) {
+            for block in part.events.building().chunks_mut(1024) {
                 if cancel() {
                     return Err(Issue::Cancelled);
                 }
@@ -132,9 +124,176 @@ impl Timeline {
             }
             all.records += part.records;
             all.turns += part.turns;
-            all.events.append(&mut part.events);
+            all.events.building().append(part.events.building());
         }
         all.finish(text, cancel)
+    }
+}
+
+// A bounded producer/consumer overlap for the initial load only. Workers
+// share an immutable prefix of the very same Rope used for edit and save.
+use std::sync::{Arc, Mutex, mpsc};
+type Segment = (usize, Result<Timeline, Issue>);
+pub struct Progressive {
+    input: Option<mpsc::SyncSender<(usize, Rope)>>,
+    output: mpsc::Receiver<Segment>,
+    threads: Vec<thread::JoinHandle<()>>,
+    stopped: Arc<AtomicBool>,
+    offset: usize,
+    expected: usize,
+    schema: Arc<Schema>,
+    _permit: Permit,
+}
+
+impl Drop for Progressive {
+    fn drop(&mut self) {
+        self.stopped.store(true, Ordering::Release);
+        self.input.take();
+        for h in self.threads.drain(..) {
+            let _ = h.join();
+        }
+    }
+}
+impl Progressive {
+    pub fn start(
+        schema: Arc<Schema>,
+        preview: impl Fn(Vec<String>) + Send + Sync + 'static,
+    ) -> Option<Self> {
+        if thread::available_parallelism().ok()?.get() < 8 || BUSY.swap(true, Ordering::Acquire) {
+            return None;
+        }
+        Self::begin(schema, Arc::new(preview), Permit)
+    }
+    fn begin(
+        schema: Arc<Schema>,
+        preview: Arc<dyn Fn(Vec<String>) + Send + Sync>,
+        permit: Permit,
+    ) -> Option<Self> {
+        use std::sync::atomic::AtomicUsize;
+        let (tx, rx) = mpsc::sync_channel::<(usize, Rope)>(LANES);
+        let work = Arc::new(Mutex::new(rx));
+        let (send, output) = mpsc::channel();
+        let budget = Arc::new(AtomicUsize::new(0));
+        let stopped = Arc::new(AtomicBool::new(false));
+        let mut p = Self {
+            input: Some(tx),
+            output,
+            threads: vec![],
+            stopped: stopped.clone(),
+            offset: 0,
+            expected: 0,
+            schema: schema.clone(),
+            _permit: permit,
+        };
+        for lane in 0..LANES {
+            let (work, stopped, send, schema, preview, budget) = (
+                work.clone(),
+                stopped.clone(),
+                send.clone(),
+                schema.clone(),
+                preview.clone(),
+                budget.clone(),
+            );
+            let h = thread::Builder::new()
+                .name(format!("violet-stream-{lane}"))
+                .spawn(move || {
+                    let cancelled = || stopped.load(Ordering::Relaxed);
+                    loop {
+                        let item = work.lock().unwrap().recv();
+                        let Ok((start, t)) = item else { break };
+                        if cancelled() {
+                            break;
+                        }
+                        let segment =
+                            match Timeline::scan(&t, Format::JsonLines, &schema, &cancelled) {
+                                Ok(part) => {
+                                    let n = part.events.len();
+                                    if budget.fetch_add(n, Ordering::Relaxed) + n > MAX_EVENTS {
+                                        Err(Issue::Limit)
+                                    } else {
+                                        if start == 0 && n > 0 && !cancelled() {
+                                            preview(
+                                                part.events
+                                                    .iter()
+                                                    .take(10)
+                                                    .map(|e| e.preview(&t, 110))
+                                                    .collect(),
+                                            );
+                                        }
+                                        Ok(part)
+                                    }
+                                }
+                                Err(Issue::Invalid(pos)) => Err(Issue::Invalid(start + pos)),
+                                Err(Issue::Empty) => Ok(Timeline::default()),
+                                Err(e) => Err(e),
+                            };
+                        if send.send((start, segment)).is_err() {
+                            break;
+                        }
+                    }
+                })
+                .ok()?;
+            p.threads.push(h);
+        }
+        Some(p)
+    }
+    pub fn matches(&self, schema: &Arc<Schema>) -> bool {
+        Arc::ptr_eq(&self.schema, schema)
+    }
+    fn submit(&mut self, t: &Rope, end: usize) {
+        if end <= self.offset {
+            return;
+        }
+        let part = Rope::from(t.byte_slice(self.offset..end));
+        if self
+            .input
+            .as_ref()
+            .is_some_and(|q| q.send((self.offset, part)).is_ok())
+        {
+            self.expected += 1;
+            self.offset = end;
+        }
+    }
+    pub fn feed(&mut self, t: &Rope) {
+        let step = if self.offset == 0 { 256 << 10 } else { 2 << 20 };
+        if t.len_bytes() < self.offset + step {
+            return;
+        }
+        let end = t.line_to_byte(t.len_lines() - 1);
+        if end > self.offset && t.byte(end - 1) == b'\n' {
+            self.submit(t, end)
+        }
+    }
+    pub fn finish(mut self, t: &Rope, stop: impl Fn() -> bool) -> super::Document {
+        let mut doc = super::Document::default();
+        if stop() {
+            return doc;
+        }
+        self.submit(t, t.len_bytes());
+        self.input.take();
+        let mut items = Vec::new();
+        while items.len() < self.expected {
+            if stop() {
+                return doc;
+            }
+            match self
+                .output
+                .recv_timeout(std::time::Duration::from_millis(8))
+            {
+                Ok(item) => items.push(item),
+                Err(mpsc::RecvTimeoutError::Timeout) => continue,
+                Err(_) => break,
+            }
+        }
+        let result = if items.len() != self.expected || self.offset != t.len_bytes() {
+            Timeline::parse(t, Format::JsonLines, &self.schema, &stop)
+        } else {
+            items.sort_unstable_by_key(|x| x.0);
+            let (cuts, parts) = items.into_iter().unzip();
+            Timeline::merge(t, &self.schema, &stop, cuts, parts)
+        };
+        doc.set_data(t, result.map(super::Model::Timeline));
+        doc
     }
 }
 
@@ -204,6 +363,87 @@ mod tests {
     }
 
     #[test]
+    fn progressive_matches_complete_index_width_edits_and_malformed_tail() {
+        use super::super::super::Model;
+        use crate::{Document, Pending};
+        use violet_core::{Buffer, Selection};
+        let schema = Arc::new(schema());
+        let src = (0..7000)
+            .map(|i| {
+                format!(
+                    r#"{{"role":"user","content":"row{i} 🪶 \u2028 more"}}{}"#,
+                    "\r\n"
+                )
+            })
+            .collect::<String>();
+        let mut text = Rope::new();
+        let seen = Arc::new(AtomicBool::new(false));
+        let seen_in = seen.clone();
+        let Some(mut stream) = Progressive::start(schema.clone(), move |preview| {
+            seen_in.store(!preview.is_empty(), Ordering::Release)
+        }) else {
+            return;
+        };
+        for group in src.lines().collect::<Vec<_>>().chunks(670) {
+            text.append(Rope::from_str(&(group.join("\r\n") + "\r\n")));
+            stream.feed(&text);
+        }
+        let mut doc = stream.finish(&text, || false);
+        assert!(seen.load(Ordering::Acquire));
+        let mut buf = Buffer::new(text);
+        let original = doc.snapshot().unwrap();
+        let Model::Timeline(t) = &original.model else {
+            panic!()
+        };
+        assert_eq!(
+            t,
+            &Timeline::parse(buf.text(), Format::JsonLines, &schema, &|| false).unwrap()
+        );
+        for i in 0..17 {
+            let Model::Timeline(t) = &doc.snapshot().unwrap().model else {
+                panic!()
+            };
+            let e = &t.events[i * 397];
+            let range = e.range();
+            let mut sel = vec![Selection {
+                anchor: range.start,
+                head: range.end,
+            }];
+            let lines = buf.text().len_lines();
+            let edits = buf.replace(&mut sel, &format!("\"{}\"", "好".repeat(i + 1)));
+            let mut pending = Pending::default();
+            pending.record(buf.text(), lines, &edits);
+            doc = Document::for_trajectory(
+                Format::JsonLines,
+                buf.text(),
+                &schema,
+                Some((&doc, &pending)),
+                false,
+                || false,
+            );
+            let Model::Timeline(now) = &doc.snapshot().unwrap().model else {
+                panic!()
+            };
+            assert_eq!(
+                now,
+                &Timeline::parse(buf.text(), Format::JsonLines, &schema, &|| false).unwrap()
+            );
+        }
+        if let Some(mut stream) = Progressive::start(schema.clone(), |_| {}) {
+            stream.feed(buf.text());
+            let mut broken = buf.text().clone();
+            broken.insert(broken.len_chars(), "{\"role\":}");
+            let doc = stream.finish(&broken, || false);
+            let Err(err) = doc.data.as_deref().unwrap() else {
+                panic!("invalid tail accepted")
+            };
+            assert_eq!(
+                *err,
+                Timeline::parse(&broken, Format::JsonLines, &schema, &|| false).unwrap_err()
+            );
+        }
+    }
+    #[test]
     fn ambiguous_ids_release_their_budget_before_later_pairs() {
         // Two calls share the largest permitted ID. A result consumes the
         // ambiguity without associating either call. Repeat past MAX_IDS.
@@ -216,16 +456,16 @@ mod tests {
         );
         let text = Rope::from_str(&input);
         let mut trace = Timeline::scan(&text, Format::JsonLines, &schema(), &|| false).unwrap();
-        let suffix = trace.events.split_off(3);
-        let duplicate = trace.events.clone();
+        let suffix = trace.events.building().split_off(3);
+        let duplicate = trace.events.building().clone();
         // Reuse spans in this association-only test to avoid a large fixture.
         for _ in 0..super::super::MAX_IDS / id.len() {
-            trace.events.extend_from_slice(&duplicate);
+            trace.events.building().extend_from_slice(&duplicate);
         }
         let tail = trace.events.len();
-        trace.events.extend(suffix);
+        trace.events.building().extend(suffix);
         trace.associate(&text, &|| false).unwrap();
-        assert!(trace.events[..tail].iter().all(|e| e.pair.is_none()));
+        assert!(trace.events.iter().take(tail).all(|e| e.pair.is_none()));
         assert_eq!(trace.events[tail + 1].pair, Some(tail as u32));
         assert_eq!(trace.pairs, 1);
     }

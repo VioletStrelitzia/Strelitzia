@@ -6,7 +6,7 @@ use std::io::{Read, Write};
 const NAME: &str = "session-v1.toml";
 const MARKDOWN_MODE: &str = "markdown-mode";
 const MAX_BYTES: usize = 512 << 10;
-const MAX_TABS: usize = 64;
+const MAX_TABS: usize = 256;
 const MAX_ROOTS: usize = 16;
 
 #[derive(Default)]
@@ -44,6 +44,35 @@ pub(super) struct Session {
     roots: Vec<PathBuf>,
     tabs: Vec<Tab>,
     active: Option<PathBuf>,
+    #[serde(default)]
+    split: Option<Split>,
+    #[serde(default)]
+    recent: Vec<PathBuf>,
+}
+#[derive(Deserialize, Serialize)]
+struct Split {
+    other: Tab,
+    focus: usize,
+    ratio: f32,
+}
+#[derive(Default)]
+pub(super) struct Navigation {
+    pub strip: ui::TabStrip,
+    pub gutter: Option<compare::Gutter>,
+    pub pins: HashSet<PathBuf>,
+    pub closed: Vec<PathBuf>,
+    pub recent_roots: Vec<PathBuf>,
+    pending: Option<(u64, Split)>,
+}
+impl Navigation {
+    pub fn track(&mut self, p: &Path) {
+        if !local(p) {
+            return;
+        }
+        self.recent_roots.retain(|item| item != p);
+        self.recent_roots.insert(0, p.into());
+        self.recent_roots.truncate(MAX_ROOTS);
+    }
 }
 
 #[derive(Deserialize, Serialize)]
@@ -53,6 +82,10 @@ struct Tab {
     anchor: usize,
     offset: f32,
     mode: String,
+    #[serde(default)]
+    pinned: bool,
+    #[serde(default)]
+    wrap: Option<bool>,
 }
 
 fn local(path: &Path) -> bool {
@@ -81,6 +114,15 @@ impl Session {
                     .metadata()
                     .is_ok_and(|m| m.is_file() && !is_running_binary(&t.path, &m))
                 && seen.insert(t.path.clone())
+        });
+        session.recent.truncate(MAX_ROOTS);
+        session.recent.retain(|p| local(p) && p.is_dir());
+        session.split = session.split.filter(|s| {
+            s.focus <= 1
+                && s.ratio.is_finite()
+                && s.other.offset.is_finite()
+                && seen.contains(&s.other.path)
+                && session.active.as_ref().is_some_and(|p| seen.contains(p))
         });
         Some(session)
     }
@@ -161,12 +203,34 @@ impl Violet {
                 anchor: if paged { 0 } else { anchor },
                 offset: if paged { 0. } else { offset },
                 mode: mode.name().into(),
+                pinned: self.navigation.pins.contains(path),
+                wrap: pane.map(|p| p.view.wrap).or_else(|| saved.map(|s| s.wrap)),
             });
         }
         let active = active
             .filter(|p| tabs.iter().any(|t| t.path == **p))
             .cloned();
+        let split = if self.panes.len() == 2 && active.is_some() {
+            let pane = &self.panes[1 - self.active];
+            tabs.iter().any(|t| t.path == pane.path).then(|| Split {
+                focus: self.active,
+                ratio: self.split,
+                other: Tab {
+                    path: pane.path.clone(),
+                    cursor: pane.cursor(),
+                    anchor: pane.view.anchor,
+                    offset: pane.view.offset,
+                    mode: pane.mode.name().into(),
+                    pinned: self.navigation.pins.contains(&pane.path),
+                    wrap: Some(pane.view.wrap),
+                },
+            })
+        } else {
+            None
+        };
         if let Err(err) = (Session {
+            split,
+            recent: self.navigation.recent_roots.clone(),
             roots,
             tabs,
             active,
@@ -189,6 +253,8 @@ impl Violet {
         }
         let mut active = None;
         if let Some(session) = session {
+            self.navigation.recent_roots = session.recent;
+            self.navigation.pending = session.split.map(|s| (self.open_id + 1, s));
             for root in session.roots {
                 self.add_resolved_root(root);
             }
@@ -207,6 +273,12 @@ impl Violet {
                     "Live" => Mode::Live,
                     _ => Mode::Source,
                 };
+                if tab.pinned {
+                    self.navigation.pins.insert(tab.path.clone());
+                }
+                if let Some(wrap) = tab.wrap {
+                    place.wrap = wrap;
+                }
                 place.sel[0] = Selection::at(tab.cursor);
                 place.anchor = tab.anchor;
                 if tab.offset.is_finite() {
@@ -229,6 +301,92 @@ impl Violet {
         {
             self.open_resolved(p, None, false, false);
         }
+    }
+}
+
+impl Violet {
+    pub(super) fn pin_tab(&mut self, path: PathBuf) {
+        if !self.tabs.contains(&path) {
+            return;
+        }
+        if !self.navigation.pins.remove(&path) {
+            self.navigation.pins.insert(path.clone());
+            if self.preview.as_ref() == Some(&path) {
+                self.preview = None
+            }
+        }
+        self.tabs.sort_by_key(|p| !self.navigation.pins.contains(p));
+    }
+    pub(super) fn reopen_closed(&mut self) {
+        while !self.navigation.closed.is_empty() {
+            let path = self.navigation.closed.remove(0);
+            if !self.tabs.contains(&path) && path.is_file() {
+                self.open_resolved(path, None, false, false);
+                return;
+            }
+        }
+        self.message = "No closed files".into();
+    }
+    pub(super) fn restore_split(&mut self, id: u64) {
+        let Some((expected, split)) = self.navigation.pending.take() else {
+            return;
+        };
+        if expected != id
+            || id != self.open_id
+            || self.ime.is_some()
+            || self.dialog.is_some()
+            || self.panes.is_empty()
+        {
+            return;
+        }
+        if self.panes.len() == 1 {
+            let other = &split.other.path;
+            if !self.tabs.contains(other) {
+                return;
+            }
+            if !self.docs.contains_key(other) {
+                self.navigation.pending = Some((id + 1, split));
+                let path = self
+                    .navigation
+                    .pending
+                    .as_ref()
+                    .unwrap()
+                    .1
+                    .other
+                    .path
+                    .clone();
+                self.open_resolved(path, None, true, false);
+                return;
+            }
+            self.switch(other.clone(), None, true, false);
+        }
+        if self.panes.len() != 2 || self.panes[1].path != split.other.path {
+            return;
+        }
+        let t = split.other;
+        let d = &self.docs[&t.path];
+        let second = &mut self.panes[1];
+        if d.pages.is_none() {
+            let text = d.buffer.text();
+            second.sel = vec![Selection::at(boundary(text, t.cursor))];
+            second.view.anchor = boundary(text, t.anchor);
+            second.view.top = text.byte_to_line(second.view.anchor);
+            second.view.offset = t.offset.clamp(-8192., 8192.);
+            second.view.wrap = t.wrap.unwrap_or(second.view.wrap);
+            if d.rich(&second.path) && !image(&second.path) {
+                second.mode = match t.mode.as_str() {
+                    "Reading" => Mode::Reading,
+                    "Live" => Mode::Live,
+                    _ => Mode::Source,
+                };
+            }
+        }
+        self.split = split.ratio.clamp(0.25, 0.75);
+        if split.focus == 1 {
+            self.panes.swap(0, 1)
+        }
+        self.active = split.focus;
+        tracing::info!(active = self.active, "split restored");
     }
 }
 
@@ -255,16 +413,22 @@ mod tests {
             anchor: 0,
             offset: 0.,
             mode: "Live".into(),
+            pinned: true,
+            wrap: Some(false),
         })
         .collect();
         Session {
             roots: vec![dir.into()],
             tabs,
             active: Some(path.clone()),
+            split: None,
+            recent: vec![dir.into()],
         }
         .save(dir)?;
         let saved = Session::read(dir).unwrap();
         assert_eq!(saved.tabs.len(), 1);
+        assert!(saved.tabs[0].pinned);
+        assert_eq!(saved.tabs[0].wrap, Some(false));
         assert_eq!(saved.tabs[0].path, path);
         fs::File::create(dir.join(NAME))?.set_len(MAX_BYTES as u64 + 1)?;
         assert!(Session::read(dir).is_none());

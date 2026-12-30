@@ -1,5 +1,6 @@
 #[cfg(not(windows))]
 mod engine;
+mod text;
 #[cfg(windows)]
 mod windows_pdf;
 use super::*;
@@ -29,6 +30,13 @@ pub(super) struct State {
     request: u64,
 }
 
+impl State {
+    pub(super) fn raster_bytes(&self) -> usize {
+        self.preview.as_ref().map_or(0, |p| {
+            p.tiles.raster_bytes() + p.bitmap.as_ref().map_or(0, |b| b.image.raster_bytes())
+        })
+    }
+}
 struct Preview {
     source: PathBuf,
     pdf: Option<Arc<Pdf>>,
@@ -39,11 +47,14 @@ struct Preview {
     zoom: f32,
     scroll: Point<Pixels>,
     marker: Option<(f32, f32)>,
+    text: text::Layer,
     error: Option<String>,
     revision: Option<(u64, u64)>,
 }
 
 pub(super) enum Update {
+    Results(u64, Result<Vec<Hit>, String>),
+    Text(u64, Result<Vec<text::Word>, String>),
     Built(PathBuf, (u64, u64), Result<Arc<Pdf>, String>),
     Page(u64, Result<Rendered, String>),
     Tile(u64, tiles::Tile, Result<violet_editor::Bitmap, String>),
@@ -150,6 +161,8 @@ impl Violet {
         };
         let Some(pdf) = p.pdf.clone() else { return };
         p.release(w);
+        p.text.reset();
+        let load_text = p.text.enabled;
         p.scroll = Default::default();
         let page = p.page;
         self.tex.request += 1;
@@ -160,9 +173,49 @@ impl Violet {
         }) {
             p.error = Some("Page queue busy".into())
         }
+        if load_text {
+            self.load_text()
+        }
     }
     pub(super) fn typeset_result(&mut self, update: Update, w: &mut Window) {
         match update {
+            Update::Results(id, result) if id == self.search_id => {
+                match result {
+                    Ok(mut hits) => {
+                        let contents = self
+                            .palette
+                            .as_ref()
+                            .is_some_and(|p| p.kind == commands::Kind::PdfOutline);
+                        let count = hits.len();
+                        tracing::info!(count, contents, "PDF results");
+                        // PDF contents have their own 4096-item bound.
+                        self.add_hits(id, std::mem::take(&mut hits), true);
+                        if let Some(p) = self.palette.as_mut() {
+                            if count == 0 {
+                                p.note = "No results".into()
+                            } else if (!contents
+                                && (count >= 512
+                                    || self
+                                        .tex
+                                        .preview
+                                        .as_ref()
+                                        .and_then(|p| p.pdf.as_ref())
+                                        .is_some_and(|f| f.pages > 2048)))
+                                || (contents && count >= 4096)
+                            {
+                                p.note = "Limited results".into()
+                            }
+                        }
+                    }
+                    Err(e) => {
+                        if let Some(p) = &mut self.palette {
+                            p.note = e;
+                            p.busy = false;
+                        }
+                    }
+                }
+            }
+            Update::Text(id, result) if id == self.tex.request => self.set_text(result),
             Update::Built(path, version, result) => {
                 self.tex.running = false;
                 if let Some(next) = self.tex.queued.take() {
@@ -312,6 +365,7 @@ impl Violet {
                     zoom: 1.,
                     scroll: Default::default(),
                     marker: None,
+                    text: Default::default(),
                     error: None,
                     revision: None,
                 });
@@ -327,6 +381,15 @@ impl Violet {
             self.close_preview(w);
             if is_pdf(&path) {
                 self.close(&path, false)
+            }
+            return;
+        }
+        if id == "pdf-select" {
+            let p = self.tex.preview.as_mut().unwrap();
+            p.text.enabled ^= true;
+            p.text.reset();
+            if p.text.enabled {
+                self.load_text()
             }
             return;
         }
@@ -382,6 +445,10 @@ impl Violet {
                     .truncate()
                     .child(if self.tex.running { "Building…" } else { "" }),
             );
+        bar = bar
+            .child(self.tool("pdf-find", Icon::Search, false, cx))
+            .child(self.tool("pdf-contents", Icon::ListTree, false, cx))
+            .child(self.tool("pdf-select", Icon::TextSelect, preview.text.enabled, cx));
         for (id, sym) in [
             ("pdf-out", Icon::Minus),
             ("pdf-fit", Icon::Maximize),
@@ -443,6 +510,7 @@ impl Violet {
                                     Event::Typeset(Update::Tile(request, key, tile))
                                 });
                             });
+                        p.text.paint(rect, w);
                         if let Some((x, y)) = p.marker {
                             let (width, height) = rendered.points;
                             let pos = rect.origin
@@ -515,7 +583,17 @@ impl Violet {
                         cx.notify();
                     }
                 }))
-                .when(!standalone, |d| {
+                .when(preview.text.enabled, |d| {
+                    d.cursor_text().on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|v, e: &gpui::MouseDownEvent, _, cx| {
+                            if v.pdf_select(e.position, true) {
+                                cx.notify();
+                            }
+                        }),
+                    )
+                })
+                .when(!standalone && !preview.text.enabled, |d| {
                     d.cursor_pointer().on_mouse_down(
                         MouseButton::Left,
                         cx.listener(|v, e: &gpui::MouseDownEvent, _, cx| {

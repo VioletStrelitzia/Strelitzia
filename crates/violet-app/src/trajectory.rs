@@ -1,10 +1,13 @@
 //! Match a file to a declarative schema. Only user settings and built-in
 //! schemas are consulted. Opening a trace never loads tools from the project.
 use super::*;
+mod insights;
+mod search;
 #[cfg(test)]
 mod tests;
 use commands::Choice;
 use gpui::ScrollStrategy;
+pub(crate) use insights::AnalysisResult;
 use violet_document::data::{
     Cell, Format, Model,
     trajectory::{Event as Item, Role, Schema, Timeline},
@@ -43,12 +46,15 @@ impl TryFrom<BTreeMap<String, Schema>> for Registry {
 }
 
 static BUILTINS: LazyLock<Registry> = LazyLock::new(|| {
-    toml::from_str(include_str!("../../../assets/trajectories.toml"))
-        .expect("bundled trajectory schemas")
+    toml::from_str(
+        violet_document::data::trajectory::bundled_schemas().expect("installed trajectory module"),
+    )
+    .expect("bundled trajectory schemas")
 });
 
 impl Registry {
     fn select(&self, id: &str, text: &Rope) -> Option<Arc<Schema>> {
+        violet_document::data::trajectory::bundled_schemas()?;
         match id {
             AUTO => self.detect(text),
             RAW => None,
@@ -57,6 +63,7 @@ impl Registry {
     }
 
     fn detect(&self, t: &Rope) -> Option<Arc<Schema>> {
+        violet_document::data::trajectory::bundled_schemas()?;
         let probe = Schema::probe(t);
         if self.0.is_empty()
             && !["\"role\"", "\"steps\"", "\"type\"", "\"from\""]
@@ -141,6 +148,9 @@ impl Config {
     }
 
     pub(super) fn schema_choices(&self, query: &str) -> Vec<Choice> {
+        if violet_document::data::trajectory::bundled_schemas().is_none() {
+            return Vec::new();
+        }
         let q = query.to_lowercase();
         let tr = |s: &'static str| {
             if self.language == language::Language::Chinese {
@@ -191,12 +201,16 @@ pub(super) enum Filter {
     Tools,
     Turns,
     Other,
+    Errors,
+    Matching,
 }
 
 impl Filter {
     fn matches(self, role: Role) -> bool {
         match self {
             Self::All => true,
+            Self::Matching => false,
+            Self::Errors => role == Role::Error,
             Self::Chat => matches!(role, Role::User | Role::Assistant | Role::System),
             Self::Turns => role == Role::User,
             Self::Tools => matches!(role, Role::Call | Role::Result | Role::Error),
@@ -338,75 +352,6 @@ impl Reader {
 }
 
 impl Violet {
-    /// Search decoded text and tool IDs with the existing cancellable worker
-    /// queue. Hits are event numbers, never external locations to open.
-    pub(super) fn search_events(&mut self, query: String, id: u64) {
-        if self.panes.is_empty() || self.current().timeline().is_none() {
-            self.add_hits(id, vec![], true);
-            return;
-        }
-        let doc = self.current().doc.clone();
-        self.search = Cancel::default();
-        let stop = self.search.clone();
-        if !self.jobs.submit(false, move |sender| {
-            let Some(s) = doc.snapshot() else { return };
-            let Model::Timeline(trace) = &s.model else {
-                return;
-            };
-            let number = query
-                .strip_prefix('#')
-                .and_then(|n| n.parse::<usize>().ok());
-            let query = query.to_lowercase();
-            let mut found = vec![];
-            let range = match number {
-                Some(k) if k > 0 && k <= trace.events.len() => k - 1..k,
-                Some(_) => 0..0,
-                None => 0..trace.events.len(),
-            };
-            for n in range {
-                if stop.stopped() {
-                    return;
-                }
-                let e = &trace.events[n];
-                let name = e.name(&s.source).unwrap_or_default();
-                let preview = e.preview(&s.source, 112);
-                if number.is_none()
-                    && !query.is_empty()
-                    && !name.to_lowercase().contains(&query)
-                    && !preview.to_lowercase().contains(&query)
-                    && !e
-                        .id(&s.source)
-                        .is_some_and(|v| v.to_lowercase().contains(&query))
-                    && (e.range().len() > DISPLAY
-                        || !e
-                            .value(&s.source)
-                            .is_some_and(|v| v.to_lowercase().contains(&query)))
-                {
-                    continue;
-                }
-                let label = if name.is_empty() {
-                    preview
-                } else {
-                    format!("{name}  ·  {preview}")
-                };
-                found.push(Hit {
-                    path: PathBuf::new(),
-                    line: n + 1,
-                    label,
-                    score: 0,
-                });
-                if found.len() == 512 || number.is_some() {
-                    break;
-                }
-            }
-            if !stop.stopped() {
-                let _ = sender.send_blocking(Event::Hits(id, found, true));
-            }
-        }) {
-            self.add_hits(id, vec![], true)
-        }
-    }
-
     pub(super) fn set_schema(&mut self, id: &str, cx: &mut Context<Self>) {
         self.dismiss();
         if self.panes.is_empty() || !self.current().supports_traces() {

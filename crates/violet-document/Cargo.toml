@@ -4,7 +4,13 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 
+[features]
+default = ["trajectory"]
+trajectory = ["violet-records/trajectory"]
+
 [dependencies]
+violet-modules.workspace = true
+violet-records.workspace = true
 ratex-font = "0.1.16"
 ratex-parser = {version="0.1.16",default-features=false}
 ratex-layout = {version="0.1.16",default-features=false}

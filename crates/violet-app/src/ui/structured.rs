@@ -224,6 +224,15 @@ impl Violet {
 
     pub(super) fn data_notice(&self, i: usize, doc: &FileDoc, cx: &Context<Self>) -> Div {
         let t = self.theme;
+        if doc.schema.is_some()
+            && doc.buffer.revision() == 0
+            && self
+                .first_trace
+                .as_ref()
+                .is_some_and(|(p, _)| *p == self.panes[i].path)
+        {
+            return self.trace_preview();
+        }
         let message = if matches!(doc.parse, ParseState::Ready) {
             match doc.doc.data.as_deref() {
                 Some(Err(Issue::Invalid(pos))) => {

@@ -1,0 +1,14 @@
+[package]
+name = "violet-trajectory-module"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "violet_trajectory"
+crate-type = ["cdylib"]
+test = false
+doctest = false
+
+[dependencies]
+violet-records = { workspace = true, features = ["module-export"] }

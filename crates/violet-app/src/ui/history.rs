@@ -61,7 +61,7 @@ impl Violet {
             uniform_list(
                 ("history", state.request as usize),
                 state.data.rows.len(),
-                cx.processor(move |v, range: Range<usize>, _, _| {
+                cx.processor(move |v, range: Range<usize>, _, cx| {
                     let Some(state) = &v.history else {
                         return vec![];
                     };
@@ -70,7 +70,13 @@ impl Violet {
                             let commit = state.data.rows.get(i)?;
                             let t = v.theme;
                             let detail = format!("{}  {}", &commit.id[..8], commit.refs);
-                            let tip = format!("{}\n{}", detail, commit.subject);
+                            let id = commit.id.to_string();
+                            let tip = format!(
+                                "{}\n{}\n{}",
+                                detail,
+                                commit.subject,
+                                v.tr("View active file at this revision")
+                            );
                             let lane = commit.lane;
                             let incoming = commit.incoming;
                             let through = commit.through;
@@ -87,6 +93,11 @@ impl Violet {
                             Some(
                                 row()
                                     .id(("commit", i))
+                                    .cursor_pointer()
+                                    .on_click(cx.listener(move |v, _, _, cx| {
+                                        v.inspect_file(ws::GitView::Revision(id.clone()));
+                                        cx.notify()
+                                    }))
                                     .h(px(44.))
                                     .w(px(item_width))
                                     .gap_1()

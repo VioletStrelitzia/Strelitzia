@@ -59,6 +59,8 @@ impl OpenRequest {
         jobs.files(ws::remote(&self.key), true, move |fs, s| {
             let queue_us = queued.map(|t| t.elapsed().as_micros());
             let path = &self.key;
+            let mut stream = None;
+            let mut probed = false;
             let result = (|| -> anyhow::Result<_> {
                 let f = if tex::is_pdf(path) {
                     anyhow::ensure!(path.is_absolute() && path.is_file(), "Select a local PDF");
@@ -86,6 +88,42 @@ impl OpenRequest {
                     };
                     f.hash = fs.fingerprint(path)?;
                     f
+                } else if initial
+                    .is_some_and(|(t, _)| t.format == violet_document::data::Format::JsonLines)
+                    && !ws::remote(path)
+                    && std::env::var_os("VIOLET_SERIAL_TRACE").is_none()
+                    && !ws::journal_path(&ws::state_dir(), path)
+                        .try_exists()
+                        .unwrap_or(true)
+                {
+                    ws::load_progress(path, &|p, t| select(p, t).is_some(), |len, t| {
+                        if len < 8 << 20 {
+                            return;
+                        }
+                        if !probed {
+                            probed = true;
+                            if let Some(schema) = select(path, t) {
+                                let id = self.id;
+                                let key = path.clone();
+                                let events = s.clone();
+                                let start = Instant::now();
+                                stream = violet_document::data::trajectory::Progressive::start(
+                                    schema,
+                                    move |items| {
+                                        let _ = events.try_send(Event::FirstTrace(
+                                            id,
+                                            key.clone(),
+                                            items,
+                                        ));
+                                    },
+                                )
+                                .map(|v| (start, v));
+                            }
+                        }
+                        if let Some((_, state)) = &mut stream {
+                            state.feed(t)
+                        }
+                    })?
                 } else {
                     fs.load_document(path, &token, &|p, t| select(p, t).is_some())?
                 };
@@ -120,7 +158,9 @@ impl OpenRequest {
                 if draft.is_some() || &f.path != path || token.stopped() {
                     return None;
                 }
-                initial::Index::plan(f, template, generation, &select)
+                let mut job = initial::Index::plan(f, template, generation, &select)?;
+                job.stream = stream.take();
+                Some(job)
             });
             self.prepared = indexing.as_ref().map(initial::Index::ticket);
             // Always send the editable buffer first. The index is optional
@@ -177,6 +217,139 @@ impl Violet {
         };
         if !request.submit(&self.jobs, &self.config, base_generation, None, token) {
             self.message = "File queue busy".into()
+        }
+    }
+}
+
+impl Violet {
+    pub(super) fn receive_document(&mut self, request: OpenRequest, result: LoadResult) {
+        if request.prepared.is_none() || result.is_err() {
+            self.first_trace = None
+        }
+        if let Some(next) = self.bulk.pop_front() {
+            self.open(next, None, false, false);
+        }
+        let OpenRequest {
+            id,
+            key,
+            line,
+            split,
+            preview,
+            resume_view,
+            prepared,
+        } = request;
+        if let Some(view) = resume_view
+            && (view != self.view_serial
+                || id & !(1 << 63) != self.open_id
+                || !self.tabs.contains(&key)
+                || self.ime.is_some()
+                || self.dialog.is_some())
+        {
+            return;
+        }
+        if preview && id != self.open_id {
+            return;
+        }
+        if id == 0
+            && !self
+                .docs
+                .get(&key)
+                .is_some_and(|d| !d.unsaved() && d.save.is_none())
+        {
+            return;
+        }
+        let (f, draft) = match result {
+            Ok(pair) => pair,
+            Err(e) => {
+                self.message = format!("{}: {e}", filename(&key));
+                return;
+            }
+        };
+        let p = f.path.clone();
+        if resume_view.is_some() && p != key {
+            self.message = "File location changed · reopen it from the file tree".into();
+            return;
+        }
+        if id != 0 && self.docs.contains_key(&p) {
+            self.switch(p, line, split, true);
+            return;
+        }
+        let generation = prepared.as_ref().map_or_else(
+            || {
+                self.serial += 1;
+                self.serial
+            },
+            |ticket| ticket.generation,
+        );
+        let mut d = FileDoc::new(f, generation, &self.config);
+        if let Some(ticket) = prepared {
+            ticket.attach(&mut d);
+        }
+        let mut recovered = false;
+        if let Some((text, hash)) = draft
+            && text != *d.buffer.text()
+        {
+            recovered = true;
+            d.conflict = hash != d.hash;
+            d.hash = hash;
+            d.lines = text.len_lines();
+            d.buffer = Buffer::new(text);
+            d.buffer.recovered();
+            // Detect the format from the restored content. It may
+            // be a complete conversation over a previously empty file.
+            d.analysis = Analysis::for_path(&p, &self.config);
+            d.schema = self
+                .config
+                .detect_trajectory(&mut d.analysis, &p, d.buffer.text());
+        }
+        if id == 0 {
+            for pane in &mut self.panes {
+                if pane.path == p {
+                    for sel in &mut pane.sel {
+                        sel.head = boundary(d.buffer.text(), sel.head);
+                        sel.anchor = boundary(d.buffer.text(), sel.anchor);
+                    }
+                    pane.view.invalidate();
+                    pane.highlight = None;
+                }
+            }
+        }
+        self.docs.insert(p.clone(), d);
+        if id != 0 {
+            let old = self.preview.clone();
+            self.switch(p.clone(), line, split, id & (1 << 63) == 0);
+            if self
+                .review
+                .pending
+                .as_ref()
+                .is_some_and(|(expected, _)| *expected == id)
+            {
+                let (_, loc) = self.review.pending.take().unwrap();
+                self.select_location(loc);
+            }
+            self.restore_split(id);
+            if preview && !recovered {
+                self.preview = Some(p.clone());
+                if let Some(old) = old
+                    && old != p
+                    && !self.panes.iter().any(|v| v.path == old)
+                {
+                    self.close(&old, false)
+                }
+            }
+            if image(&p) {
+                self.pane_mut().mode = Mode::Reading;
+            }
+            if recovered {
+                self.message = "Recovered draft · original unchanged".into();
+            }
+            if let Some(parent) = p.parent().filter(|p| p.is_absolute()) {
+                self.refresh_git(parent.into());
+            }
+            tracing::info!(
+                elapsed_ms = self.start.elapsed().as_millis(),
+                "buffer ready"
+            );
         }
     }
 }
