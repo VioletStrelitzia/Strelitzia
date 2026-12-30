@@ -1,0 +1,87 @@
+//! Keep command and overlay dispatch separate from text transactions.
+use super::*;
+use commands::COMMANDS;
+use std::borrow::Cow;
+
+pub(super) fn chord(e: &KeyDownEvent) -> Cow<'_, str> {
+    let key = e.keystroke.key.as_str();
+    let m = e.keystroke.modifiers;
+    if !m.control && !m.alt && !m.shift {
+        return Cow::Borrowed(key);
+    }
+    let mut chord = String::with_capacity(key.len() + 15);
+    if m.control {
+        chord.push_str("ctrl-")
+    }
+    if m.alt {
+        chord.push_str("alt-")
+    }
+    if m.shift {
+        chord.push_str("shift-")
+    }
+    chord.push_str(key);
+    Cow::Owned(chord)
+}
+
+impl Violet {
+    pub(super) fn binding(&self, chord: &str) -> Option<&'static str> {
+        COMMANDS
+            .iter()
+            .find(|(id, _, default)| {
+                // XKB returns shifted punctuation without a separate Shift modifier.
+                let binding = self.config.keys.get(*id).map_or(*default, String::as_str);
+                binding == chord
+                    || matches!(
+                        (binding, chord),
+                        ("ctrl-shift-\\", "ctrl-|") | ("ctrl-shift-[", "ctrl-{")
+                    )
+            })
+            .map(|item| item.0)
+    }
+    pub(super) fn modal_key(&mut self, key: &str, cx: &mut Context<Self>) -> bool {
+        if let Some(view) = &mut self.enlarged
+            && self.dialog.is_none()
+        {
+            match key {
+                "escape" => self.enlarged = None,
+                "+" | "=" => view.zoom(1.25),
+                "-" => view.zoom(0.8),
+                "0" => view.zoom(0.),
+                _ => (),
+            }
+            cx.notify();
+            return true;
+        }
+        if let Some(menu) = &self.tree_menu {
+            let items = self.menu_items(menu);
+            let n = items.len();
+            let selected = menu.selected;
+            match key {
+                "up" | "down" => {
+                    let i = if key == "up" {
+                        (selected.unwrap_or(0) + n - 1) % n
+                    } else {
+                        (selected.unwrap_or(n - 1) + 1) % n
+                    };
+                    self.tree_menu.as_mut().unwrap().selected = Some(i);
+                }
+                "enter" => {
+                    if let Some(i) = selected {
+                        self.choose_tree_item(items[i], cx)
+                    }
+                }
+                _ => self.tree_menu = None,
+            }
+            cx.notify();
+            return true;
+        }
+        if self.dialog.is_some() {
+            if key == "escape" {
+                self.dialog = None;
+                cx.notify();
+            }
+            return true;
+        }
+        false
+    }
+}

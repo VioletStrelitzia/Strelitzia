@@ -1,0 +1,23 @@
+{
+  "bytes": 4290000,
+  "unit": "us",
+  "test": "local OpenSSH sftp-server, 5 ms per DATA packet, 16 ms every eighth packet",
+  "baseline": [
+    282308,
+    292326,
+    302672,
+    295051
+  ],
+  "sliding": [
+    151974,
+    144669,
+    156244,
+    148669
+  ],
+  "short_reads_no_delay": [
+    22779,
+    13400,
+    10394,
+    7990
+  ]
+}

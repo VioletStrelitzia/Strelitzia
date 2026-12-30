@@ -1,0 +1,529 @@
+#[cfg(not(windows))]
+mod engine;
+#[cfg(windows)]
+mod windows_pdf;
+use super::*;
+use engine::{Pdf, Rendered};
+use gpui::{
+    ContentMask, Div, MouseButton, ScrollEvent, canvas, div, fill, point, relative, rgb, rgba,
+};
+use lucide_icons::Icon;
+#[cfg(windows)]
+use windows_pdf as engine;
+
+pub(super) fn is_pdf(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|s| s.eq_ignore_ascii_case("pdf"))
+}
+pub(super) fn is_tex(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|s| s.eq_ignore_ascii_case("tex") || s.eq_ignore_ascii_case("latex"))
+}
+
+#[derive(Default)]
+pub(super) struct State {
+    preview: Option<Preview>,
+    running: bool,
+    queued: Option<PathBuf>,
+    delay: Option<gpui::Task<()>>,
+    request: u64,
+}
+
+struct Preview {
+    source: PathBuf,
+    pdf: Option<Arc<Pdf>>,
+    page: usize,
+    bitmap: Option<Rendered>,
+    tiles: tiles::Tiles,
+    bounds: Bounds<Pixels>,
+    zoom: f32,
+    scroll: Point<Pixels>,
+    marker: Option<(f32, f32)>,
+    error: Option<String>,
+    revision: Option<(u64, u64)>,
+}
+
+pub(super) enum Update {
+    Built(PathBuf, (u64, u64), Result<Arc<Pdf>, String>),
+    Page(u64, Result<Rendered, String>),
+    Tile(u64, tiles::Tile, Result<violet_editor::Bitmap, String>),
+    Source(u64, Result<usize, String>),
+    Position(u64, Result<(usize, f32, f32), String>),
+}
+
+impl Preview {
+    fn release(&mut self, w: &mut Window) {
+        self.tiles.clear(w);
+        if let Some(old) = self.bitmap.take() {
+            let _ = w.drop_image(old.image.image);
+        }
+    }
+    fn position(&self, p: Point<Pixels>) -> Option<(f32, f32)> {
+        let bounds = self.bounds;
+        let (x, y) = self.bitmap.as_ref()?.points;
+        let local = p - bounds.origin;
+        bounds.contains(&p).then(|| {
+            (
+                local.x / bounds.size.width * x,
+                local.y / bounds.size.height * y,
+            )
+        })
+    }
+}
+
+impl Violet {
+    pub(super) fn showing_pdf(&self, path: &Path) -> bool {
+        self.tex.preview.as_ref().is_some_and(|p| p.source == path)
+    }
+    pub(super) fn check_pdf(&mut self, w: &mut Window) {
+        if let Some(p) = &self.tex.preview
+            && !self.docs.contains_key(&p.source)
+        {
+            self.close_preview(w);
+        }
+        if let Some(p) = self.panes.get(self.active)
+            && is_pdf(&p.path)
+            && !self.showing_pdf(&p.path)
+        {
+            self.pdf_command("typeset", w);
+        }
+    }
+    fn close_preview(&mut self, w: &mut Window) {
+        if let Some(mut p) = self.tex.preview.take() {
+            p.release(w)
+        }
+        self.tex.request += 1;
+        self.tex.queued = None;
+        self.tex.delay = None;
+    }
+    pub(super) fn debounce_tex(&mut self, cx: &mut Context<Self>) {
+        let source = &self.pane().path;
+        if !self.showing_pdf(source) || !is_tex(source) {
+            return;
+        }
+        let source = source.clone();
+        let wait = cx.background_executor().timer(Duration::from_millis(650));
+        self.tex.delay = Some(cx.spawn(async move |this, cx| {
+            wait.await;
+            let _ = this.update(cx, |v, cx| {
+                if v.showing_pdf(&source) && v.docs.contains_key(&source) {
+                    v.queue_build(source);
+                    cx.notify()
+                }
+            });
+        }));
+    }
+    fn queue_build(&mut self, path: PathBuf) {
+        if self.tex.running {
+            self.tex.queued = Some(path);
+            return;
+        }
+        let Some(d) = self.docs.get(&path) else {
+            return;
+        };
+        let version = (d.generation, d.buffer.revision());
+        let text = d.buffer.text().clone();
+        let engine = self
+            .config
+            .tex_engine
+            .clone()
+            .unwrap_or_else(|| "pdflatex".into());
+        self.tex.running = self.jobs.submit(false, move |events| {
+            let result = if is_pdf(&path) {
+                Pdf::open(path.clone())
+            } else {
+                Pdf::compile(&path, &text, &engine)
+            };
+            let _ = events.send_blocking(Event::Typeset(Update::Built(
+                path,
+                version,
+                result.map(Arc::new).map_err(|e| e.to_string()),
+            )));
+        });
+        if !self.tex.running {
+            self.message = "Build queue busy".into();
+        }
+    }
+    fn request_page(&mut self, w: &mut Window) {
+        let Some(p) = &mut self.tex.preview else {
+            return;
+        };
+        let Some(pdf) = p.pdf.clone() else { return };
+        p.release(w);
+        p.scroll = Default::default();
+        let page = p.page;
+        self.tex.request += 1;
+        let id = self.tex.request;
+        if !self.jobs.submit(false, move |out| {
+            let image = pdf.render(page, 1200).map_err(|e| e.to_string());
+            let _ = out.send_blocking(Event::Typeset(Update::Page(id, image)));
+        }) {
+            p.error = Some("Page queue busy".into())
+        }
+    }
+    pub(super) fn typeset_result(&mut self, update: Update, w: &mut Window) {
+        match update {
+            Update::Built(path, version, result) => {
+                self.tex.running = false;
+                if let Some(next) = self.tex.queued.take() {
+                    self.queue_build(next);
+                    return;
+                }
+                if !self
+                    .docs
+                    .get(&path)
+                    .is_some_and(|d| (d.generation, d.buffer.revision()) == version)
+                {
+                    return;
+                }
+                #[cfg(windows)]
+                let result = result.map_err(|message| self.tr(&message).to_owned());
+                let Some(p) = self.tex.preview.as_mut().filter(|p| p.source == path) else {
+                    return;
+                };
+                match result {
+                    Ok(pdf) => {
+                        p.page = p.page.min(pdf.pages);
+                        p.revision = Some(version);
+                        p.pdf = Some(pdf);
+                        p.error = None;
+                        p.marker = None;
+                        self.request_page(w);
+                    }
+                    Err(e) => {
+                        let error = e.replacen("./main.tex:", &format!("{}:", filename(&path)), 1);
+                        p.error = Some(error.clone());
+                        self.message = error;
+                    }
+                }
+            }
+            Update::Page(id, result) if id == self.tex.request => {
+                if let Some(p) = &mut self.tex.preview {
+                    match result {
+                        Ok(image) => p.bitmap = Some(image),
+                        Err(e) => p.error = Some(e),
+                    }
+                }
+            }
+            Update::Tile(id, key, result) if id == self.tex.request => {
+                if let Some(p) = &mut self.tex.preview {
+                    p.tiles.ready(key, result, w, "PDF");
+                }
+            }
+            Update::Source(id, result) if id == self.tex.request => {
+                if let Some(p) = &self.tex.preview
+                    && self.sync_available()
+                {
+                    match result {
+                        Ok(line) => self.switch(p.source.clone(), Some(line), false, true),
+                        Err(e) => self.message = e,
+                    }
+                }
+            }
+            Update::Position(id, result) if id == self.tex.request && self.sync_available() => {
+                match result {
+                    Ok((page, x, y)) => {
+                        let p = self.tex.preview.as_mut().unwrap();
+                        p.marker = Some((x, y));
+                        p.zoom = 1.;
+                        p.scroll = Default::default();
+                        if page != p.page {
+                            p.page = page;
+                            self.request_page(w)
+                        }
+                    }
+                    Err(e) => self.message = e,
+                }
+            }
+            _ => {}
+        }
+    }
+    fn sync_available(&self) -> bool {
+        let Some(p) = &self.tex.preview else {
+            return false;
+        };
+        self.panes
+            .get(self.active)
+            .is_some_and(|pane| pane.path == p.source)
+            && is_tex(&p.source)
+            && p.revision == Some((self.current().generation, self.current().buffer.revision()))
+    }
+    fn sync_pdf(&mut self, at: Option<Point<Pixels>>) {
+        if !self.sync_available() {
+            self.message = "Compile the current revision first".into();
+            return;
+        }
+        let p = self.tex.preview.as_ref().unwrap();
+        let Some(pdf) = p.pdf.clone() else { return };
+        let point = at.and_then(|pos| p.position(pos));
+        if at.is_some() && point.is_none() {
+            return;
+        }
+        let page = p.page;
+        let line = self
+            .current()
+            .buffer
+            .text()
+            .byte_to_line(self.pane().cursor())
+            + 1;
+        let id = self.tex.request;
+        if !self.jobs.submit(false, move |events| {
+            let update = if let Some((x, y)) = point {
+                Update::Source(id, pdf.reverse(page, x, y).map_err(|e| e.to_string()))
+            } else {
+                Update::Position(id, pdf.forward(line).map_err(|e| e.to_string()))
+            };
+            let _ = events.send_blocking(Event::Typeset(update));
+        }) {
+            self.message = "Sync queue busy".into()
+        }
+    }
+    pub(super) fn pdf_command(&mut self, id: &str, w: &mut Window) {
+        let path = self.pane().path.clone();
+        if id == "typeset" {
+            #[cfg(windows)]
+            if path.is_absolute() && is_tex(&path) {
+                let pdf = path.with_extension("pdf");
+                if pdf.is_file() {
+                    self.open(pdf, None, true, false);
+                } else {
+                    self.message = self
+                        .tr("Compile externally and open the PDF next to the TeX source")
+                        .into();
+                }
+                return;
+            }
+            if !path.is_absolute()
+                || !(is_tex(&path) || is_pdf(&path))
+                || self.current().len > ws::EDIT_LIMIT
+            {
+                self.message = "Select a local TeX source or PDF".into();
+                return;
+            }
+            if !self.showing_pdf(&path) {
+                self.close_preview(w);
+                self.tex.preview = Some(Preview {
+                    source: path.clone(),
+                    pdf: None,
+                    page: 1,
+                    bitmap: None,
+                    tiles: Default::default(),
+                    bounds: Default::default(),
+                    zoom: 1.,
+                    scroll: Default::default(),
+                    marker: None,
+                    error: None,
+                    revision: None,
+                });
+            }
+            self.tex.delay = None;
+            self.queue_build(path);
+            return;
+        }
+        if !self.showing_pdf(&path) {
+            return;
+        }
+        if id == "pdf-close" {
+            self.close_preview(w);
+            if is_pdf(&path) {
+                self.close(&path, false)
+            }
+            return;
+        }
+        if id == "sync-pdf" {
+            self.sync_pdf(None);
+            return;
+        }
+        let p = self.tex.preview.as_mut().unwrap();
+        let Some(pdf) = &p.pdf else { return };
+        let old = p.page;
+        match id {
+            "pdf-prev" => p.page = p.page.saturating_sub(1).max(1),
+            "pdf-next" => p.page = (p.page + 1).min(pdf.pages),
+            "pdf-in" => p.zoom = (p.zoom * 1.25).min(4.),
+            "pdf-out" => p.zoom = (p.zoom / 1.25).max(0.5),
+            "pdf-fit" => {
+                p.zoom = 1.;
+                p.scroll = Default::default()
+            }
+            _ => {}
+        }
+        if old != p.page {
+            p.marker = None;
+            self.request_page(w)
+        }
+    }
+
+    pub(super) fn pdf_pane(&self, standalone: bool, cx: &Context<Self>) -> Div {
+        let preview = self.tex.preview.as_ref().unwrap();
+        let t = self.theme;
+        let mut bar = div()
+            .flex()
+            .items_center()
+            .h(px(34.))
+            .px_1()
+            .gap_1()
+            .flex_shrink_0()
+            .text_size(px(12.))
+            .text_color(rgb(t.muted))
+            .bg(rgb(t.paper))
+            .overflow_hidden()
+            .child(self.tool("pdf-prev", Icon::ChevronLeft, false, cx))
+            .child(if let Some(pdf) = &preview.pdf {
+                format!("{} / {}", preview.page, pdf.pages)
+            } else {
+                "PDF".to_string()
+            })
+            .child(self.tool("pdf-next", Icon::ChevronRight, false, cx))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .child(if self.tex.running { "Building…" } else { "" }),
+            );
+        for (id, sym) in [
+            ("pdf-out", Icon::Minus),
+            ("pdf-fit", Icon::Maximize),
+            ("pdf-in", Icon::Plus),
+            ("pdf-close", Icon::X),
+        ] {
+            bar = bar.child(self.tool(id, sym, false, cx));
+        }
+        let entity = cx.entity();
+        let page = canvas(
+            |_, _, _| (),
+            move |bounds, _, w, cx| {
+                entity.update(cx, |v, cx| {
+                    let Some(p) = &mut v.tex.preview else { return };
+                    let Some(rendered) = &p.bitmap else { return };
+                    let bmp = &rendered.image;
+                    let scale = ((f32::from(bounds.size.width) - 24.) / bmp.w)
+                        .min((f32::from(bounds.size.height) - 24.) / bmp.h)
+                        .max(0.01)
+                        * p.zoom;
+                    let dims = size(px(bmp.w * scale), px(bmp.h * scale));
+                    let center = point(
+                        (bounds.size.width - dims.width) * 0.5,
+                        (bounds.size.height - dims.height) * 0.5,
+                    );
+                    p.scroll.x = p
+                        .scroll
+                        .x
+                        .clamp(center.x.min(px(0.)), (-center.x).max(px(0.)));
+                    p.scroll.y = p
+                        .scroll
+                        .y
+                        .clamp(center.y.min(px(0.)), (-center.y).max(px(0.)));
+                    let rect = Bounds::new(bounds.origin + center + p.scroll, dims);
+                    p.bounds = rect;
+                    w.with_content_mask(Some(ContentMask { bounds }), |w| {
+                        let _ = w.paint_image(
+                            rect,
+                            rect,
+                            Default::default(),
+                            bmp.image.clone(),
+                            0,
+                            false,
+                        );
+                        let request = v.tex.request;
+                        p.tiles
+                            .paint(rect, bounds, bmp.w.max(bmp.h), w, cx, move |v, key| {
+                                if request != v.tex.request {
+                                    return;
+                                }
+                                let Some(p) = v.tex.preview.as_mut() else {
+                                    return;
+                                };
+                                let Some(pdf) = p.pdf.clone() else { return };
+                                let page = p.page;
+                                p.tiles.submit(key, &v.jobs, move || {
+                                    let tile =
+                                        pdf.render_tile(page, key).map_err(|e| e.to_string());
+                                    Event::Typeset(Update::Tile(request, key, tile))
+                                });
+                            });
+                        if let Some((x, y)) = p.marker {
+                            let (width, height) = rendered.points;
+                            let pos = rect.origin
+                                + point(dims.width * (x / width), dims.height * (y / height));
+                            w.paint_quad(fill(
+                                Bounds::new(
+                                    point(rect.origin.x, pos.y - px(11.)),
+                                    size(rect.size.width, px(15.)),
+                                ),
+                                rgba(0xd9775744),
+                            ));
+                            w.paint_quad(fill(
+                                Bounds::new(point(pos.x, pos.y - px(11.)), size(px(2.), px(15.))),
+                                rgb(t.accent),
+                            ));
+                        }
+                    });
+                });
+            },
+        )
+        .size_full();
+        let mut panel = div()
+            .flex()
+            .flex_col()
+            .min_w_0()
+            .h_full()
+            .bg(rgb(t.panel))
+            .overflow_hidden()
+            .when(standalone, |d| d.flex_1())
+            .when(!standalone, |d| {
+                d.w(relative(0.5))
+                    .flex_shrink_0()
+                    .border_l_1()
+                    .border_color(rgb(t.line))
+            })
+            .child(bar);
+        if let Some(err) = &preview.error {
+            let line = engine::diagnostic(err).map(|item| item.0);
+            panel = panel.child(
+                div()
+                    .id("tex-error")
+                    .text_size(px(13.))
+                    .p_2()
+                    .text_color(rgb(t.accent))
+                    .bg(rgb(t.raised))
+                    .child(err.clone())
+                    .when_some(line, |d, line| {
+                        d.cursor_pointer().on_click(cx.listener(move |v, _, _, cx| {
+                            let path = v.pane().path.clone();
+                            v.switch(path, Some(line), false, true);
+                            cx.notify();
+                        }))
+                    }),
+            );
+        }
+        panel.child(
+            div()
+                .flex_1()
+                .min_h_0()
+                .overflow_hidden()
+                .child(page)
+                .on_scroll(cx.listener(|v, e: &ScrollEvent, _, cx| {
+                    if let Some(p) = &mut v.tex.preview {
+                        let delta = e.delta.pixel_delta(px(30.));
+                        if e.modifiers.shift {
+                            p.scroll.x += delta.y
+                        } else {
+                            p.scroll += delta
+                        }
+                        cx.notify();
+                    }
+                }))
+                .when(!standalone, |d| {
+                    d.cursor_pointer().on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|v, e: &gpui::MouseDownEvent, _, cx| {
+                            v.sync_pdf(Some(e.position));
+                            cx.notify();
+                        }),
+                    )
+                }),
+        )
+    }
+}

@@ -1,0 +1,18 @@
+[package]
+name = "violet-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+memchr = "2"
+regex = "1"
+ropey = "1.6"
+unicode-segmentation.workspace = true
+
+[dev-dependencies]
+criterion = "0.7"
+
+[[bench]]
+name = "edit"
+harness = false

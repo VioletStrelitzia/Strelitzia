@@ -1,0 +1,56 @@
+# Merge this extension into the existing [formats] section if it exists.
+[formats]
+runlog = { template = "jsonl", schema = "mixed", view = "data" }
+
+[trajectories.mixed]
+title = "Mixed runs"
+records = ["steps", "messages", "$"]
+role = ["role", "message.role", "payload.role", "payload.type", "actor", "source", "type"]
+aliases = { owner = "user", bot = "assistant" }
+time = ["timestamp", "at"]
+name = ["name", "payload.name"]
+link = ["tool_call_id", "call_id", "payload.call_id"]
+
+[[trajectories.mixed.parts]]
+path = "payload"
+when = "type"
+values = ["session_meta", "turn_context", "event_msg"]
+kind = "event"
+body = ["message", "text", "$"]
+stop = true
+
+[[trajectories.mixed.parts]]
+path = "payload.content"
+role = ["type"]
+body = ["text", "content", "$"]
+stop = true
+
+[[trajectories.mixed.parts]]
+path = "message.content"
+role = ["type"]
+name = ["name"]
+link = ["tool_use_id", "id"]
+body = ["text", "thinking", "input", "content", "$"]
+stop = true
+
+[[trajectories.mixed.parts]]
+path = "content"
+role = ["type"]
+body = ["text", "input", "content", "$"]
+
+[[trajectories.mixed.parts]]
+path = "$"
+body = ["data.text", "payload.arguments", "payload.output", "message", "text"]
+
+[[trajectories.mixed.parts]]
+path = "tool_calls"
+kind = "call"
+name = ["function.name", "function_name", "name"]
+link = ["tool_call_id", "id"]
+body = ["arguments", "function.arguments", "input", "$"]
+
+[[trajectories.mixed.parts]]
+path = "observation.results"
+kind = "result"
+link = ["source_call_id"]
+body = ["content", "output", "$"]

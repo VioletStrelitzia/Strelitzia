@@ -1,0 +1,565 @@
+{
+  "images": {
+    "baseline": {
+      "bytes": 61045632,
+      "sha256": "bc32b431f4972a90a6e545250413677efadf76b57b5e29ca12e3d326d8fdd8fd"
+    },
+    "current": {
+      "bytes": 61173248,
+      "sha256": "ed6abec5aed85f12f1adc2497cd8dba0b5a619d7acdfe8ec4b16c4766e6152dc"
+    }
+  },
+  "stock": {
+    "passed": 86,
+    "ignored": 7
+  },
+  "tuned": {
+    "passed": 86,
+    "ignored": 7
+  },
+  "extra": [
+    "tex::engine::tests::typeset_round_trip",
+    "direct_then_indirect_draw_and_dispatch",
+    "viewport::tests::reverse_lookup",
+    "service::tests::local_sftp",
+    "service::tests::sftp_window",
+    "storage::archive::tests::archives_are_bounded_and_save_as_only",
+    "storage::tests::large_trace_rechecks_the_tail_and_honours_the_paging_ceiling"
+  ],
+  "short_read": true,
+  "startup_functions": 7000,
+  "advise_kib": 11520,
+  "comparison_with_concurrent_gui_tests": {
+    "images": {
+      "baseline": {
+        "bytes": 61045632,
+        "sha256": "bc32b431f4972a90a6e545250413677efadf76b57b5e29ca12e3d326d8fdd8fd"
+      },
+      "current": {
+        "bytes": 61157760,
+        "sha256": "e3299126721256d23f4fb6f97e74c6f81fd5e9218583424e5f5c6e26e2d49ba7"
+      }
+    },
+    "pressure": [
+      {
+        "round": 0,
+        "build": "baseline",
+        "pssKiB": 122690,
+        "anonKiB": 81460,
+        "swapPssKiB": 0,
+        "peakRssKiB": 244396,
+        "cpuMs": 800,
+        "switchMs": 13.24,
+        "afterSwitchKiB": 125542,
+        "fullCycleKiB": 149962,
+        "fullCycleAnonKiB": 102268,
+        "fullCycleSwapPssKiB": 0,
+        "fullCyclePeakRssKiB": 269728,
+        "evictions": 4,
+        "dirtyEvictions": 1
+      },
+      {
+        "round": 0,
+        "build": "current",
+        "pssKiB": 149496,
+        "anonKiB": 75396,
+        "swapPssKiB": 0,
+        "peakRssKiB": 237812,
+        "cpuMs": 630,
+        "switchMs": 11.82,
+        "afterSwitchKiB": 152064,
+        "fullCycleKiB": 170047,
+        "fullCycleAnonKiB": 95436,
+        "fullCycleSwapPssKiB": 0,
+        "fullCyclePeakRssKiB": 263704,
+        "evictions": 4,
+        "dirtyEvictions": 1
+      }
+    ]
+  },
+  "xvfb": {
+    "fonts": {
+      "passes": 2
+    },
+    "font-cache": {
+      "passes": 4
+    },
+    "trajectory": {
+      "passes": 12
+    },
+    "code": {
+      "passes": 7
+    },
+    "ime": {
+      "passes": 2
+    },
+    "wrap": {
+      "passes": 3
+    },
+    "paging": {
+      "passes": 1
+    },
+    "search": {
+      "passes": 1
+    },
+    "session": {
+      "passes": 4
+    },
+    "diagrams": {
+      "passes": 1
+    },
+    "standalone": {
+      "passes": 1
+    },
+    "default": {
+      "passes": 3
+    },
+    "data": {
+      "passes": 16
+    },
+    "git-refresh": {
+      "repositories": 2
+    },
+    "tabs": {
+      "pressure": [
+        {
+          "round": 0,
+          "build": "baseline",
+          "pssKiB": 151669,
+          "anonKiB": 81896,
+          "swapPssKiB": 0,
+          "peakRssKiB": 226376,
+          "cpuMs": 690,
+          "switchMs": 12.11,
+          "afterSwitchKiB": 154740,
+          "fullCycleKiB": 172646,
+          "fullCycleAnonKiB": 102300,
+          "fullCycleSwapPssKiB": 0,
+          "fullCyclePeakRssKiB": 252908,
+          "evictions": 4,
+          "dirtyEvictions": 1
+        },
+        {
+          "round": 0,
+          "build": "current",
+          "pssKiB": 144084,
+          "anonKiB": 75484,
+          "swapPssKiB": 0,
+          "peakRssKiB": 220708,
+          "cpuMs": 590,
+          "switchMs": 13.87,
+          "afterSwitchKiB": 147324,
+          "fullCycleKiB": 165440,
+          "fullCycleAnonKiB": 96008,
+          "fullCycleSwapPssKiB": 0,
+          "fullCyclePeakRssKiB": 245536,
+          "evictions": 4,
+          "dirtyEvictions": 1
+        },
+        {
+          "round": 1,
+          "build": "current",
+          "pssKiB": 144362,
+          "anonKiB": 75724,
+          "swapPssKiB": 0,
+          "peakRssKiB": 220080,
+          "cpuMs": 550,
+          "switchMs": 12.51,
+          "afterSwitchKiB": 147266,
+          "fullCycleKiB": 165318,
+          "fullCycleAnonKiB": 95976,
+          "fullCycleSwapPssKiB": 0,
+          "fullCyclePeakRssKiB": 244036,
+          "evictions": 4,
+          "dirtyEvictions": 1
+        },
+        {
+          "round": 1,
+          "build": "baseline",
+          "pssKiB": 151310,
+          "anonKiB": 81576,
+          "swapPssKiB": 0,
+          "peakRssKiB": 226440,
+          "cpuMs": 530,
+          "switchMs": 16.12,
+          "afterSwitchKiB": 154638,
+          "fullCycleKiB": 177888,
+          "fullCycleAnonKiB": 101976,
+          "fullCycleSwapPssKiB": 0,
+          "fullCyclePeakRssKiB": 250616,
+          "evictions": 4,
+          "dirtyEvictions": 1
+        }
+      ]
+    }
+  },
+  "identical_pixels": [
+    "live",
+    "typing",
+    "selected",
+    "erased",
+    "narrow",
+    "reading",
+    "light",
+    "source",
+    "split"
+  ],
+  "indirect_draw_dispatch": {
+    "Intel(R) Graphics (RPL-S)": [
+      "tuned",
+      "stock"
+    ],
+    "llvmpipe (LLVM 22.1.2, 256 bits)": [
+      "tuned",
+      "stock"
+    ]
+  },
+  "runtime_wgsl_display_parity": true,
+  "zcode_export_tests": 2,
+  "hygiene": {
+    "broken_links": 0,
+    "new_clippy_diagnostics": 0,
+    "existing_clippy_diagnostics": 9
+  },
+  "installed": {
+    "runs": [
+      {
+        "source": "bench-ENWkZO",
+        "samples": [
+          [
+            "Empty",
+            "current",
+            1,
+            54,
+            54,
+            22212,
+            9548,
+            12636,
+            4706,
+            3972,
+            2964,
+            36,
+            21
+          ],
+          [
+            "Gradient descent.md",
+            "current",
+            1,
+            53,
+            54,
+            33357,
+            12044,
+            21285,
+            6362,
+            5404,
+            4485,
+            53,
+            21
+          ],
+          [
+            "TenMiB.txt",
+            "current",
+            1,
+            59,
+            59,
+            36012,
+            22472,
+            13512,
+            5250,
+            4264,
+            6510,
+            36,
+            21
+          ],
+          [
+            "Empty",
+            "current",
+            2,
+            54,
+            54,
+            22259,
+            9548,
+            12683,
+            4890,
+            3816,
+            2978,
+            35,
+            20
+          ],
+          [
+            "Gradient descent.md",
+            "current",
+            2,
+            58,
+            59,
+            33033,
+            11840,
+            21165,
+            6322,
+            5280,
+            4432,
+            51,
+            20
+          ],
+          [
+            "TenMiB.txt",
+            "current",
+            2,
+            67,
+            67,
+            36103,
+            22524,
+            13551,
+            5310,
+            4276,
+            6522,
+            35,
+            21
+          ],
+          [
+            "Empty",
+            "current",
+            3,
+            59,
+            59,
+            22567,
+            9668,
+            12871,
+            4782,
+            4124,
+            3001,
+            36,
+            21
+          ],
+          [
+            "Gradient descent.md",
+            "current",
+            3,
+            62,
+            64,
+            32730,
+            11700,
+            21002,
+            6190,
+            5280,
+            4399,
+            50,
+            20
+          ],
+          [
+            "TenMiB.txt",
+            "current",
+            3,
+            66,
+            66,
+            35953,
+            22328,
+            13597,
+            5398,
+            4216,
+            6474,
+            36,
+            21
+          ]
+        ],
+        "executable_pages_before": 0,
+        "loader_in_process": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "swap_pss_kib": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "columns": "task build round paint_ms ready_ms pss_kib anon_kib file_kib code_kib rodata_kib minor major threads",
+        "stages_ms": {
+          "labels": [
+            "task",
+            "build",
+            "round",
+            "opening window",
+            "window ready",
+            "fonts ready",
+            "workspace attached",
+            "buffer ready",
+            "first document paint",
+            "root entries painted",
+            "editor ready"
+          ],
+          "samples": [
+            [
+              "Empty",
+              "current",
+              1,
+              9,
+              38,
+              27,
+              38,
+              null,
+              null,
+              43,
+              null
+            ],
+            [
+              "Gradient descent.md",
+              "current",
+              1,
+              9,
+              27,
+              20,
+              27,
+              27,
+              41,
+              42,
+              42
+            ],
+            [
+              "TenMiB.txt",
+              "current",
+              1,
+              11,
+              35,
+              26,
+              35,
+              35,
+              45,
+              45,
+              45
+            ],
+            [
+              "Empty",
+              "current",
+              2,
+              11,
+              36,
+              24,
+              36,
+              null,
+              null,
+              43,
+              null
+            ],
+            [
+              "Gradient descent.md",
+              "current",
+              2,
+              9,
+              27,
+              28,
+              27,
+              27,
+              42,
+              43,
+              43
+            ],
+            [
+              "TenMiB.txt",
+              "current",
+              2,
+              11,
+              44,
+              19,
+              45,
+              45,
+              55,
+              55,
+              55
+            ],
+            [
+              "Empty",
+              "current",
+              3,
+              9,
+              36,
+              22,
+              36,
+              null,
+              null,
+              45,
+              null
+            ],
+            [
+              "Gradient descent.md",
+              "current",
+              3,
+              11,
+              31,
+              30,
+              32,
+              32,
+              51,
+              52,
+              52
+            ],
+            [
+              "TenMiB.txt",
+              "current",
+              3,
+              13,
+              43,
+              33,
+              43,
+              43,
+              54,
+              55,
+              55
+            ]
+          ]
+        },
+        "host_memory_psi_some_10s_pct": [
+          0.11,
+          0.04
+        ],
+        "warmup": [
+          [
+            "Empty",
+            "current",
+            0,
+            66,
+            66,
+            22835
+          ],
+          [
+            "Gradient descent.md",
+            "current",
+            0,
+            76,
+            77,
+            33080
+          ],
+          [
+            "TenMiB.txt",
+            "current",
+            0,
+            56,
+            56,
+            35811
+          ]
+        ],
+        "warmup_columns": "task build round paint_ms ready_ms pss_kib",
+        "system_gpu": true
+      }
+    ],
+    "images": {
+      "current": {
+        "bytes": 61173248,
+        "sha256": "ed6abec5aed85f12f1adc2497cd8dba0b5a619d7acdfe8ec4b16c4766e6152dc"
+      }
+    },
+    "adapter": "\"Intel(R) Graphics (RPL-S)\" (Vulkan)"
+  }
+}

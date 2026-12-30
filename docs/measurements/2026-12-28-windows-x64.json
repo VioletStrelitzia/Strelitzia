@@ -1,0 +1,171 @@
+{
+  "date": "2026-12-28",
+  "version": "0.1.0",
+  "target": "x86_64-pc-windows-gnu",
+  "signed": false,
+  "build": {
+    "host": "Linux x86_64",
+    "rust": "1.100.1",
+    "mingw_gcc": "13.2.0-posix",
+    "nsis": "3.10",
+    "gpui": "0.3.0",
+    "shaders": "16 DXBC stages, fxc /O3, vs_4_1 and ps_4_1"
+  },
+  "artifacts": {
+    "Violet-0.1.0-windows-x64.zip": {
+      "bytes": 27788121,
+      "sha256": "45bc7a28785e212e6e14119b69d0ed3e2b2c9867b2d3b6d5d36aa47e3fe423d0"
+    },
+    "Violet-0.1.0-windows-x64-setup.exe": {
+      "bytes": 20455451,
+      "sha256": "5566e38279b9f1a5779384ad2f264018bf3c4900d853b0fcae51de0389a6a96a"
+    },
+    "Violet.exe": {
+      "bytes": 63745024,
+      "sha256": "ef02d242be9c92652af5ed4c96cb9193b39260710b82fea613f3790e315c441d"
+    }
+  },
+  "archive_members": [
+    "Violet/Examples/Workspace.mmd",
+    "Violet/Examples/conversation.jsonl",
+    "Violet/Examples/measure.py",
+    "Violet/Examples/observations.csv",
+    "Violet/Examples/pipeline.yaml",
+    "Violet/Examples/report.toml",
+    "Violet/Examples/stations.json",
+    "Violet/Examples/typography.md",
+    "Violet/Fonts-OFL.txt",
+    "Violet/README.txt",
+    "Violet/ThirdPartyNotices.txt",
+    "Violet/Violet.exe"
+  ],
+  "pe_imports": [
+    "advapi32.dll",
+    "api-ms-win-core-synch-l1-2-0.dll",
+    "api-ms-win-core-winrt-error-l1-1-0.dll",
+    "api-ms-win-core-winrt-l1-1-0.dll",
+    "api-ms-win-shcore-scaling-l1-1-1.dll",
+    "bcryptprimitives.dll",
+    "combase.dll",
+    "comctl32.dll",
+    "d3d11.dll",
+    "dcomp.dll",
+    "dwmapi.dll",
+    "dwrite.dll",
+    "dxgi.dll",
+    "gdi32.dll",
+    "imm32.dll",
+    "kernel32.dll",
+    "ktmw32.dll",
+    "msvcrt.dll",
+    "ntdll.dll",
+    "ole32.dll",
+    "oleaut32.dll",
+    "propsys.dll",
+    "rpcrt4.dll",
+    "shell32.dll",
+    "uiautomationcore.dll",
+    "user32.dll",
+    "userenv.dll",
+    "winmm.dll",
+    "ws2_32.dll"
+  ],
+  "validation": {
+    "windows_environment": "Wine 10.0 on Linux, isolated Xvfb, software graphics, D3D11 window swap chain",
+    "native_windows": false,
+    "windows_release_unit_tests": {
+      "passed": 112,
+      "failed": 0,
+      "ignored": 4
+    },
+    "windows_ignored_cases_rerun": {
+      "storage::tests::large_trace_rechecks_the_tail_and_honours_the_paging_ceiling": "passed",
+      "viewport::tests::reverse_lookup": "passed"
+    },
+    "windows_skipped": [
+      "service::tests::local_sftp",
+      "service::tests::sftp_window"
+    ],
+    "linux_workspace_tests": {
+      "passed": 110,
+      "failed": 0,
+      "ignored": 7
+    },
+    "ui": {
+      "portable": [
+        "Markdown open, read, source, edit, save, undo, split, BOM and CRLF",
+        "CSV table, edit, save, undo",
+        "code, edit, save, undo",
+        "JSONL, source edit, save and undo",
+        "Mermaid subprocess",
+        "all original bytes preserved"
+      ],
+      "installed": [
+        "installation and reinstallation",
+        "settings, protected quit and crash recovery",
+        "dirty document external rewrite blocked",
+        "data to source and undo stations.json",
+        "data to source and undo report.toml",
+        "data to source and undo pipeline.yaml",
+        "compressed snapshot opened without changing bytes",
+        "Markdown open, read, source, edit, save, undo, split, BOM and CRLF",
+        "CSV table, edit, save, undo",
+        "code, edit, save, undo",
+        "JSONL, source edit, save and undo",
+        "Mermaid subprocess",
+        "all original bytes preserved",
+        "app files, Start shortcut and per-user entry removed, unrelated file and user state preserved",
+        "synthetic notes, settings and draft unchanged after uninstall"
+      ],
+      "interactive_setup": [
+        "GUI flow with desktop shortcut, launch and close",
+        "app files, Start shortcut and per-user entry removed, unrelated file and user state preserved",
+        "removed optional desktop shortcut"
+      ],
+      "sh tools/smoke windows": [
+        "坐标.md (1438 bytes)",
+        "采样 站点.csv (32 bytes)",
+        "示例.py (994 bytes)",
+        "conversation.jsonl (292 bytes)",
+        "stations.json (367 bytes)",
+        "report.toml (345 bytes)",
+        "pipeline.yaml (358 bytes)",
+        "流程图.mmd (130 bytes)",
+        "长轨迹.jsonl (25349615 bytes)",
+        "checksums, ZIP contents, per-user install, update and uninstall"
+      ],
+      "long_trace": {
+        "events": 100000,
+        "bytes": 25349615,
+        "synthetic": true,
+        "checks": [
+          "Open and select event 100000",
+          "Edit final assistant text in the reader",
+          "Confirm no change on disk prior to saving",
+          "Only the selected JSON string changes on save",
+          "Undo and save restore every original byte including BOM, CRLF and escaped metadata"
+        ]
+      }
+    },
+    "missing_component": "Wine does not provide Windows.Data.Pdf. Only the unavailable-component message was verified.",
+    "screenshots": {
+      "docs/windows.png": "Portable ZIP, light theme",
+      "docs/windows-dark.png": "Installed app, dark theme, host Fontconfig Chinese fonts disabled"
+    },
+    "windows_cli": [
+      "--version",
+      "--help",
+      "--font-license matches Fonts-OFL.txt"
+    ],
+    "cross_build_inputs": [
+      "CRLF Cargo.lock",
+      "CRLF GPUI patch",
+      "Working path containing Chinese and spaces"
+    ]
+  },
+  "limitations": [
+    "No native Windows hardware run or Windows performance claim",
+    "No MSVC build tested",
+    "No built-in Windows TeX compilation or SyncTeX"
+  ]
+}

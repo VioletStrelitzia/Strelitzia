@@ -1,0 +1,1225 @@
+--- a/gpui_platform_linux/src/linux/dispatcher.rs
++++ b/gpui_platform_linux/src/linux/dispatcher.rs
+@@ -31,6 +31,7 @@
+     pub fn new(main_sender: PriorityQueueCalloopSender<RunnableVariant>) -> Self {
+         let (background_sender, background_receiver) = PriorityQueueReceiver::new();
+-        let thread_count =
+-            std::thread::available_parallelism().map_or(MIN_THREADS, |i| i.get().max(MIN_THREADS));
++        // Violet has separate queues for file operations and document parsing.
++        let thread_count = std::thread::available_parallelism()
++            .map_or(MIN_THREADS, |i| i.get().clamp(MIN_THREADS, 4));
+
+         let mut background_threads = (0..thread_count)
+--- a/gpui_renderer_wgpu/src/cosmic_text_system.rs
++++ b/gpui_renderer_wgpu/src/cosmic_text_system.rs
+@@ -26,4 +26,6 @@
+ #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+ struct FontKey {
++    // The family cache only needs the winning face for this request.
++    request: Option<(gpui::FontWeight, gpui::FontStyle)>,
+     family: SharedString,
+     features: FontFeatures,
+@@ -37,4 +39,5 @@
+             features,
+             fallbacks,
++            request: None,
+         }
+     }
+@@ -48,5 +51,6 @@
+
+ struct CosmicTextSystemState {
+-    font_system: FontSystem,
++    // Violet registers its bundled faces on a worker while the window opens.
++    font_system: std::sync::LazyLock<FontSystem>,
+     scratch: ShapeBuffer,
+     swash_scale_context: ScaleContext,
+@@ -130,8 +134,6 @@
+
+     pub fn new(system_font_fallback: &str) -> Self {
+-        let font_system = FontSystem::new();
+-
+         Self(RwLock::new(CosmicTextSystemState {
+-            font_system,
++            font_system: std::sync::LazyLock::new(FontSystem::new),
+             scratch: ShapeBuffer::default(),
+             swash_scale_context: ScaleContext::new(),
+@@ -146,11 +148,11 @@
+
+     pub fn new_without_system_fonts(system_font_fallback: &str) -> Self {
+-        let font_system = FontSystem::new_with_locale_and_db(
+-            "en-US".to_string(),
+-            cosmic_text::fontdb::Database::new(),
+-        );
+-
+         Self(RwLock::new(CosmicTextSystemState {
+-            font_system,
++            font_system: std::sync::LazyLock::new(|| {
++                FontSystem::new_with_locale_and_db(
++                    "en-US".to_string(),
++                    cosmic_text::fontdb::Database::new(),
++                )
++            }),
+             scratch: ShapeBuffer::default(),
+             swash_scale_context: ScaleContext::new(),
+@@ -190,14 +192,15 @@
+     fn font_id(&self, font: &Font) -> Result<FontId> {
+         let mut state = self.0.write();
+-        let key = FontKey::new(
++        let mut key = FontKey::new(
+             font.family.clone(),
+             font.features.clone(),
+             font.fallbacks.clone(),
+         );
++        key.request = Some((font.weight, font.style));
+         let candidates = if let Some(font_ids) = state.font_ids_by_family_cache.get(&key) {
+             font_ids.as_slice()
+         } else {
+             let font_ids =
+-                state.load_family(&font.family, &font.features, font.fallbacks.as_ref())?;
++                state.load_family(&font.family, &font.features, font.fallbacks.as_ref(), Some(font))?;
+             state.font_ids_by_family_cache.insert(key.clone(), font_ids);
+             state.font_ids_by_family_cache[&key].as_ref()
+@@ -342,4 +345,5 @@
+         features: &FontFeatures,
+         fallbacks: Option<&FontFallbacks>,
++        request: Option<&Font>,
+     ) -> Result<SmallVec<[FontId; 4]>> {
+         let loaded_font_key = FontKey::new(
+@@ -364,5 +368,5 @@
+                         cached.clone()
+                     } else {
+-                        let loaded = self.load_family(fallback_name, features, None)?;
++                        let loaded = self.load_family(fallback_name, features, None, None)?;
+                         self.font_ids_by_family_cache.insert(fb_key, loaded.clone());
+                         loaded
+@@ -385,5 +389,5 @@
+         let name = gpui::font_name_with_fallbacks(name, &self.system_font_fallback);
+
+-        let families = self
++        let mut families = self
+             .font_system
+             .db()
+@@ -393,8 +397,26 @@
+             .collect::<SmallVec<[_; 4]>>();
+
++        // Match on fontdb metadata *before* opening files (CJK collections can
++        // contain many weights). Keep the original scan for an unusable winner.
++        // A fallback chain only ever uses its first eligible face.
++        let mut stop_at_first = request.is_none();
++        #[cfg(feature = "font-kit")]
++        if let Some(font) = request {
++            let properties = families.iter().map(|(id, _)| {
++                face_info_into_properties(self.font_system.db().face(*id).unwrap())
++            }).collect::<SmallVec<[_; 4]>>();
++            if let std::result::Result::Ok(best) = font_kit::matching::find_best_match(&properties, &font_into_properties(font)) {
++                families[..=best].rotate_right(1);
++                stop_at_first = true;
++            }
++        }
++
+         let cosmic_features = cosmic_font_features(features)?;
+
+         let mut loaded_font_ids = SmallVec::new();
+         for (database_id, postscript_name) in families {
++            if stop_at_first && !loaded_font_ids.is_empty() {
++                break;
++            }
+             let key = LoadedFontKey {
+                 database_id,
+@@ -429,4 +451,5 @@
+                 && !allowed_bad_font_names.contains(&postscript_name.as_str())
+             {
++                stop_at_first = request.is_none();
+                 continue;
+             };
+--- a/gpui_renderer_wgpu/src/wgpu_renderer.rs
++++ b/gpui_renderer_wgpu/src/wgpu_renderer.rs
+@@ -16,6 +16,23 @@
+ use std::rc::Rc;
+ use std::sync::Arc;
+
++fn vulkan_shader(device: &wgpu::Device, entry: &str) -> wgpu::ShaderModule {
++    let words: &[u32] = include!(concat!(env!("OUT_DIR"), "/stages.rs"));
++    let descriptor = wgpu::ShaderModuleDescriptorPassthrough {
++        label: Some(entry),
++        entry_points: std::borrow::Cow::Borrowed(&[wgpu::PassthroughShaderEntryPoint {
++            name: entry.into(),
++            workgroup_size: (0, 0, 0),
++        }]),
++        spirv: Some(std::borrow::Cow::Borrowed(words)),
++        ..Default::default()
++    };
++    // SAFETY: Build-time Naga validation and emission from the exact same
++    // pinned sources, one fixed vertex or fragment entry per Vulkan module.
++    // Uses the explicit GPUI layouts and keeps all runtime bounds checks.
++    unsafe { device.create_shader_module_passthrough(descriptor) }
++}
++
+ const MAX_INSTANCE_BUFFER_SIZE: u64 = 256 * 1024 * 1024;
+
+ const INSTANCE_TEXTURE_TEXEL_SIZE: u64 = 16;
+@@ -122,17 +139,22 @@
+     pub preferred_present_mode: Option<wgpu::PresentMode>,
+ }
+
++// Build Vulkan pipelines once, on demand or from the display executor. Bind
++// groups remain local to this renderer and are recreated on device recovery.
++type DrawPipeline = Arc<std::sync::LazyLock<wgpu::RenderPipeline,
++    Box<dyn FnOnce() -> wgpu::RenderPipeline + Send + Sync>>>;
++
+ struct WgpuPipelines {
+-    quads: wgpu::RenderPipeline,
+-    opaque_quads: wgpu::RenderPipeline,
+-    shadows: wgpu::RenderPipeline,
+-    path_tiles: wgpu::RenderPipeline,
+-    underlines: wgpu::RenderPipeline,
+-    mono_sprites: wgpu::RenderPipeline,
+-    subpixel_sprites: Option<wgpu::RenderPipeline>,
+-    poly_sprites: wgpu::RenderPipeline,
++    quads: DrawPipeline,
++    opaque_quads: DrawPipeline,
++    shadows: DrawPipeline,
++    path_tiles: DrawPipeline,
++    underlines: DrawPipeline,
++    mono_sprites: DrawPipeline,
++    subpixel_sprites: Option<DrawPipeline>,
++    poly_sprites: DrawPipeline,
+     #[allow(dead_code)]
+-    surfaces: wgpu::RenderPipeline,
++    surfaces: DrawPipeline,
+     premultiplied_alpha: bool,
+ }
+
+@@ -759,19 +781,15 @@
+         } else {
+             (STORAGE_BUFFER_SHADERS, SUBPIXEL_STORAGE_BUFFER_SHADERS)
+         };
+-        let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+-            label: Some("gpui_shaders"),
+-            source: wgpu::ShaderSource::Wgsl(shader_source.into()),
+-        });
+-
+-        let subpixel_shader_module = if dual_source_blending {
+-            Some(device.create_shader_module(wgpu::ShaderModuleDescriptor {
+-                label: Some("gpui_subpixel_shaders"),
+-                source: wgpu::ShaderSource::Wgsl(subpixel_shader_source.into()),
+-            }))
+-        } else {
+-            None
+-        };
++        // The dual-source variant already contains every base entry point.
++        // Reuse a single validated module for all pipelines.
++        let source = if dual_source_blending { subpixel_shader_source } else { shader_source };
++        let shader_module = (!device.features().contains(wgpu::Features::PASSTHROUGH_SHADERS)
++            || uses_texture_instance_data).then(|| device.create_shader_module(wgpu::ShaderModuleDescriptor {
++                label: Some("gpui_shaders"),
++                source: wgpu::ShaderSource::Wgsl(source.into()),
++            }));
++        let subpixel_shader_module = dual_source_blending.then(|| shader_module.clone());
+
+         let premultiplied_alpha = alpha_mode == wgpu::CompositeAlphaMode::PreMultiplied;
+         let blend_mode = if premultiplied_alpha {
+@@ -786,59 +804,73 @@
+             write_mask: wgpu::ColorWrites::ALL,
+         };
+
+-        let create_pipeline = |name: &str,
+-                               vs_entry: &str,
+-                               fs_entry: &str,
++        let create_pipeline = |name: &'static str,
++                               vs_entry: &'static str,
++                               fs_entry: &'static str,
+                                globals_layout: &wgpu::BindGroupLayout,
+                                data_layout: &wgpu::BindGroupLayout,
+                                texture_layout: Option<&wgpu::BindGroupLayout>,
+                                topology: wgpu::PrimitiveTopology,
+                                color_targets: &[Option<wgpu::ColorTargetState>],
+                                depth_write_enabled: bool,
+-                               module: &wgpu::ShaderModule| {
+-            let mut bind_group_layouts = vec![Some(globals_layout), Some(data_layout)];
+-            bind_group_layouts.extend(texture_layout.map(Some));
+-            let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+-                label: Some(&format!("{name}_layout")),
+-                bind_group_layouts: &bind_group_layouts,
+-                immediate_size: 0,
+-            });
+-
+-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+-                label: Some(name),
+-                layout: Some(&pipeline_layout),
+-                vertex: wgpu::VertexState {
+-                    module,
+-                    entry_point: Some(vs_entry),
+-                    buffers: &[],
+-                    compilation_options: wgpu::PipelineCompilationOptions::default(),
+-                },
+-                fragment: Some(wgpu::FragmentState {
+-                    module,
+-                    entry_point: Some(fs_entry),
+-                    targets: color_targets,
+-                    compilation_options: wgpu::PipelineCompilationOptions::default(),
+-                }),
+-                primitive: wgpu::PrimitiveState {
+-                    topology,
+-                    strip_index_format: None,
+-                    front_face: wgpu::FrontFace::Ccw,
+-                    cull_mode: None,
+-                    polygon_mode: wgpu::PolygonMode::Fill,
+-                    unclipped_depth: false,
+-                    conservative: false,
+-                },
+-                depth_stencil: Some(wgpu::DepthStencilState {
+-                    format: DEPTH_FORMAT,
+-                    depth_write_enabled: Some(depth_write_enabled),
+-                    depth_compare: Some(wgpu::CompareFunction::Greater),
+-                    stencil: wgpu::StencilState::default(),
+-                    bias: wgpu::DepthBiasState::default(),
+-                }),
+-                multisample: wgpu::MultisampleState::default(),
+-                multiview_mask: None,
+-                cache: None,
+-            })
++                               module: &Option<wgpu::ShaderModule>| -> DrawPipeline {
++            let module = module.clone();
++            let eager = module.is_some(); // preserve WGSL validation and fallback
++            let device = device.clone();
++            let globals_layout = globals_layout.clone();
++            let data_layout = data_layout.clone();
++            let texture_layout = texture_layout.cloned();
++            let color_targets = color_targets.to_vec();
++            let pipeline: DrawPipeline = Arc::new(std::sync::LazyLock::new(Box::new(move || {
++                let stage = |entry| module.clone().unwrap_or_else(|| vulkan_shader(&device, entry));
++                let mut bind_group_layouts = vec![Some(&globals_layout), Some(&data_layout)];
++                bind_group_layouts.extend(texture_layout.as_ref().map(Some));
++                let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
++                    label: Some(&format!("{name}_layout")),
++                    bind_group_layouts: &bind_group_layouts,
++                    immediate_size: 0,
++                });
++
++                device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
++                    label: Some(name),
++                    layout: Some(&pipeline_layout),
++                    vertex: wgpu::VertexState {
++                        module: &stage(vs_entry),
++                        entry_point: Some(vs_entry),
++                        buffers: &[],
++                        compilation_options: wgpu::PipelineCompilationOptions::default(),
++                    },
++                    fragment: Some(wgpu::FragmentState {
++                        module: &stage(fs_entry),
++                        entry_point: Some(fs_entry),
++                        targets: &color_targets,
++                        compilation_options: wgpu::PipelineCompilationOptions::default(),
++                    }),
++                    primitive: wgpu::PrimitiveState {
++                        topology,
++                        strip_index_format: None,
++                        front_face: wgpu::FrontFace::Ccw,
++                        cull_mode: None,
++                        polygon_mode: wgpu::PolygonMode::Fill,
++                        unclipped_depth: false,
++                        conservative: false,
++                    },
++                    depth_stencil: Some(wgpu::DepthStencilState {
++                        format: DEPTH_FORMAT,
++                        depth_write_enabled: Some(depth_write_enabled),
++                        depth_compare: Some(wgpu::CompareFunction::Greater),
++                        stencil: wgpu::StencilState::default(),
++                        bias: wgpu::DepthBiasState::default(),
++                    }),
++                    multisample: wgpu::MultisampleState::default(),
++                    multiview_mask: None,
++                    cache: None,
++                })
++            })));
++            if eager {
++                std::sync::LazyLock::force(&pipeline);
++            }
++            pipeline
+         };
+
+         let quads = create_pipeline(
+@@ -1023,6 +1055,36 @@
+
+         if let RendererState::Ready { surface, core } = &self.state {
+             surface.configure(&core.resources.device, &self.surface_config);
++        }
++    }
++
++    /// The first Violet scene uses solid and blended quads plus glyphs.
++    /// Start work on the existing dispatcher during UI layout. Rendering
++    /// always forces the same cells, including if the worker never ran.
++    pub fn prepare_text_frame(&self, foreground: &gpui::ForegroundExecutor) {
++        let Some(core) = self.core() else { return };
++        if !core.resources.device.features().contains(wgpu::Features::PASSTHROUGH_SHADERS)
++            || std::thread::available_parallelism().is_ok_and(|p| p.get() < 6)
++        {
++            return;
++        }
++        let jobs = std::env::var("VIOLET_PIPELINE_PREPARE").ok()
++            .and_then(|v| v.parse::<usize>().ok()).unwrap_or(1).min(3);
++        if jobs == 0 {
++            return;
++        }
++        let executor = gpui::BackgroundExecutor::new(foreground.dispatcher().clone());
++        let first = &core.resources.pipelines;
++        // The blended quad shader contains clipping, border and gradient code.
++        // Let the foreground prepare smaller pipelines while this one compiles.
++        let jobs_in_order = [&first.quads, &first.opaque_quads, &first.mono_sprites];
++        for pipeline in &jobs_in_order[..jobs] {
++            let weak = Arc::downgrade(pipeline);
++            executor.spawn(async move {
++                if let Some(pipeline) = weak.upgrade() {
++                    std::sync::LazyLock::force(&pipeline);
++                }
++            }).detach();
+         }
+     }
+
+--- a/cosmic-text/src/font/system.rs
++++ b/cosmic-text/src/font/system.rs
+@@ -30,6 +30,10 @@
+ }
+
++// Look up a weight axis once per face, including the absence of an axis.
++// A new family or style otherwise remaps every installed non-matching face.
++type WeightAxes = HashMap<fontdb::ID, Option<(f32, f32)>>;
++
+ impl FontMatchKey {
+-    fn new(attrs: &Attrs, face: &FaceInfo, db: &fontdb::Database) -> FontMatchKey {
++    fn new(attrs: &Attrs, face: &FaceInfo, db: &fontdb::Database, axes: &mut WeightAxes) -> FontMatchKey {
+         // TODO: smarter way of detecting emoji
+         let not_emoji = !face.post_script_name.contains("Emoji");
+@@ -37,10 +41,12 @@
+
+         let variable_weight_match = font_weight_diff != 0
+-            && db.with_face_data(face.id, |font_data, face_index| {
+-                let font_ref = skrifa::FontRef::from_index(font_data, face_index).ok()?;
+-                let axis = font_ref.axes().get_by_tag(skrifa::Tag::new(b"wght"))?;
+-                let w = attrs.weight.0 as f32;
+-                Some(w >= axis.min_value() && w <= axis.max_value())
+-            }) == Some(Some(true));
++            && !db.is_static_face(face.id)
++            && axes.entry(face.id).or_insert_with(|| {
++                db.with_face_data(face.id, |font_data, face_index| {
++                    let font_ref = skrifa::FontRef::from_index(font_data, face_index).ok()?;
++                    let axis = font_ref.axes().get_by_tag(skrifa::Tag::new(b"wght"))?;
++                    Some((axis.min_value(), axis.max_value()))
++                }).flatten()
++            }).is_some_and(|(min, max)| (min..=max).contains(&(attrs.weight.0 as f32)));
+         let font_weight = face.weight.0;
+         let font_stretch_diff = attrs.stretch.to_number().abs_diff(face.stretch.to_number());
+@@ -151,4 +157,6 @@
+     font_codepoint_support_info_cache: HashMap<fontdb::ID, FontCachedCodepointSupportInfo>,
+
++    weight_axes: WeightAxes,
++
+     /// Cache for font matches.
+     font_matches_cache: HashMap<FontMatchAttrs, Arc<Vec<FontMatchKey>>>,
+@@ -262,4 +270,5 @@
+             per_script_monospace_font_ids,
+             font_cache: HashMap::default(),
++            weight_axes: WeightAxes::default(),
+             font_matches_cache: HashMap::default(),
+             font_codepoint_support_info_cache: HashMap::default(),
+@@ -291,4 +300,5 @@
+     pub fn db_mut(&mut self) -> &mut fontdb::Database {
+         self.font_matches_cache.clear();
++        self.weight_axes.clear();
+         &mut self.db
+     }
+@@ -374,9 +384,10 @@
+                     .db
+                     .faces()
+-                    .map(|face| FontMatchKey::new(attrs, face, &self.db))
++                    .map(|face| FontMatchKey::new(attrs, face, &self.db, &mut self.weight_axes))
+                     .collect::<Vec<_>>();
+
+                 // Sort so we get the keys with weight_offset=0 first
+-                font_match_keys.sort();
++                // IDs make keys unique, so equal elements cannot be reordered.
++                font_match_keys.sort_unstable();
+
+                 // db.query is better than above, but returns just one font
+@@ -400,5 +411,5 @@
+                     } else if let Some(face) = self.db.face(id) {
+                         // else insert in front
+-                        let match_key = FontMatchKey::new(attrs, face, &self.db);
++                        let match_key = FontMatchKey::new(attrs, face, &self.db, &mut self.weight_axes);
+                         font_match_keys.insert(0, match_key);
+                     } else {
+--- a/gpui/Cargo.toml
++++ b/gpui/Cargo.toml
+@@ -371,16 +371,10 @@
+ features = [
+     "bmp",
+-    "dds",
+-    "exr",
+-    "ff",
+     "gif",
+-    "hdr",
+     "ico",
+     "jpeg",
+     "png",
+     "pnm",
+-    "qoi",
+     "rayon",
+-    "tga",
+     "tiff",
+     "webp",
+--- a/fontdb/src/lib.rs
++++ b/fontdb/src/lib.rs
+@@ -63,4 +63,7 @@
+
+ extern crate alloc;
++
++#[cfg(all(unix, feature = "fontconfig", not(any(target_os = "macos", target_os = "android"))))]
++mod font_catalog;
+
+ #[cfg(not(feature = "std"))]
+@@ -104,5 +107,5 @@
+     #[inline]
+     pub fn dummy() -> Self {
+-        Self(InnerId::from(slotmap::KeyData::from_ffi(core::u64::MAX)))
++        Self(InnerId::from(slotmap::KeyData::from_ffi(u64::MAX)))
+     }
+ }
+@@ -152,4 +155,5 @@
+ pub struct Database {
+     faces: SlotMap<InnerId, FaceInfo>,
++    static_faces: slotmap::SecondaryMap<InnerId, ()>,
+     family_serif: String,
+     family_sans_serif: String,
+@@ -179,4 +183,5 @@
+         Database {
+             faces: SlotMap::with_key(),
++            static_faces: slotmap::SecondaryMap::new(),
+             family_serif: "Times New Roman".to_string(),
+             family_sans_serif: "Arial".to_string(),
+@@ -208,9 +213,10 @@
+             for index in 0..n {
+                 match parse_face_info(source.clone(), data, index) {
+-                    Ok(mut info) => {
++                    Ok((mut info, fixed)) => {
+                         let id = self.faces.insert_with_key(|k| {
+                             info.id = ID(k);
+                             info
+                         });
++                        if fixed { self.static_faces.insert(id, ()); }
+                         ids.push(ID(id));
+                     }
+@@ -237,6 +243,7 @@
+         for index in 0..n {
+             match parse_face_info(source.clone(), data, index) {
+-                Ok(info) => {
+-                    self.push_face_info(info);
++                Ok((info, fixed)) => {
++                    let id = self.push_face_info(info);
++                    if fixed { self.static_faces.insert(id.0, ()); }
+                 }
+                 Err(e) => {
+@@ -359,4 +366,20 @@
+         seen: &mut std::collections::HashSet<std::path::PathBuf>,
+     ) {
++        let mut paths = Vec::new();
++        self.collect_files(dir, seen, &mut paths);
++        for path in paths {
++            if let Err(err) = self.load_font_file(&path) {
++                log::warn!("Failed to load '{}' cause {}.",path.display(),err);
++            }
++        }
++    }
++
++    #[cfg(feature = "fs")]
++    fn collect_files(
++        &self,
++        dir: &std::path::Path,
++        seen: &mut std::collections::HashSet<std::path::PathBuf>,
++        paths: &mut Vec<std::path::PathBuf>,
++    ) {
+         let fonts_dir = match std::fs::read_dir(dir) {
+             Ok(dir) => dir,
+@@ -375,12 +398,10 @@
+                     Some("ttf") | Some("ttc") | Some("TTF") | Some("TTC") |
+                     Some("otf") | Some("otc") | Some("OTF") | Some("OTC") => {
+-                        if let Err(e) = self.load_font_file(&path) {
+-                            log::warn!("Failed to load '{}' cause {}.", path.display(), e);
+-                        }
++                        paths.push(path);
+                     },
+                     _ => {}
+                 }
+             } else if file_type.is_dir() {
+-                self.load_fonts_dir_impl(&path, seen);
++                self.collect_files(&path, seen, paths);
+             }
+         }
+@@ -563,4 +584,5 @@
+
+         let mut seen = Default::default();
++        let mut paths = Vec::new();
+         for dir in fontconfig.dirs {
+             let path = if dir.path.starts_with("~") {
+@@ -573,7 +595,7 @@
+                 dir.path
+             };
+-            self.load_fonts_dir_impl(&path, &mut seen);
+-        }
+-
++            self.collect_files(&path, &mut seen, &mut paths);
++        }
++        font_catalog::discover(self, &paths);
+         true
+     }
+@@ -601,4 +623,11 @@
+     pub fn remove_face(&mut self, id: ID) {
+         self.faces.remove(id.0);
++        self.static_faces.remove(id.0);
++    }
++
++    /// The directory already inspected while loading this face has no fvar
++    /// table. Externally supplied faces still use the standard font probe.
++    pub fn is_static_face(&self, id: ID) -> bool {
++        self.static_faces.contains_key(id.0)
+     }
+
+@@ -1032,5 +1061,5 @@
+ }
+
+-fn parse_face_info(source: Source, data: &[u8], index: u32) -> Result<FaceInfo, LoadError> {
++fn parse_face_info(source: Source, data: &[u8], index: u32) -> Result<(FaceInfo, bool), LoadError> {
+     let raw_face = ttf_parser::RawFace::parse(data, index).map_err(|_| LoadError::MalformedFont)?;
+     let (families, post_script_name) = parse_names(&raw_face).ok_or(LoadError::UnnamedFont)?;
+@@ -1042,5 +1071,6 @@
+     }
+
+-    Ok(FaceInfo {
++    let fixed = raw_face.table(ttf_parser::Tag::from_bytes(b"fvar")).is_none();
++    Ok((FaceInfo {
+         id: ID::dummy(),
+         source,
+@@ -1052,5 +1082,5 @@
+         stretch,
+         monospaced,
+-    })
++    }, fixed))
+ }
+
+--- a/wgpu-hal/src/vulkan/command.rs
++++ b/wgpu-hal/src/vulkan/command.rs
+@@ -5,5 +5,8 @@
+ use hashbrown::hash_map::Entry;
+
+-const ALLOCATION_GRANULARITY: u32 = 16;
++// Violet uses a handful of buffers per encoder. Allocate only on demand,
++// and let reset_all recycle the actual high-water mark. This is a batch
++// size, not a cap on in-flight commands or the number of render passes.
++const ALLOCATION_GRANULARITY: u32 = 1;
+ const DST_IMAGE_LAYOUT: vk::ImageLayout = vk::ImageLayout::TRANSFER_DST_OPTIMAL;
+
+--- a/gpui_renderer_wgpu/Cargo.toml
++++ b/gpui_renderer_wgpu/Cargo.toml
+@@ -14,5 +14,5 @@
+ name = "gpui_renderer_wgpu"
+ version = "0.3.0"
+-build = false
++build = "build.rs"
+ publish = true
+ autolib = false
+@@ -161,4 +161,8 @@
+ default-features = false
+
++[build-dependencies.naga]
++version = "=31.0.1"
++features = ["wgsl-in", "spv-out"]
++
+ [dev-dependencies.naga]
+ version = "31.0.1"
+--- a/gpui_renderer_wgpu/src/wgpu_context.rs
++++ b/gpui_renderer_wgpu/src/wgpu_context.rs
+@@ -443,4 +443,10 @@
+
+         let mut required_features = wgpu::Features::empty();
++        if adapter.get_info().backend == wgpu::Backend::Vulkan
++            && !Self::requires_texture_instance_data(adapter)
++            && std::env::var_os("VIOLET_RUNTIME_WGSL").is_none()
++        {
++            required_features |= adapter.features() & wgpu::Features::PASSTHROUGH_SHADERS;
++        }
+         // Lets benchmarks measure frames on the GPU when the adapter supports it.
+         #[cfg(feature = "bench-support")]
+--- a/gpui/src/window.rs
++++ b/gpui/src/window.rs
+@@ -1051,4 +1051,19 @@
+ }
+
++// The scene already owns the primitives. Retain only a range and a weak
++// layout identity for one frame. A dropped Rc's address cannot be reused
++// while this Weak exists, and Rc::make_mut must detach from weak references.
++struct TextLayer {
++    _owner: std::rc::Weak<dyn std::any::Any>,
++    origin: Point<Pixels>,
++    line_height: Pixels,
++    clip: ContentMask<Pixels>,
++    scale: f32,
++    opacity: f32,
++    mode: TextRenderingMode,
++    subpixel: bool,
++    range: Range<usize>,
++}
++
+ pub(crate) struct Frame {
+     pub(crate) focus: Option<FocusId>,
+@@ -1059,4 +1074,5 @@
+     pub(crate) dispatch_tree: DispatchTree,
+     pub(crate) scene: Scene,
++    text_layers: FxHashMap<usize, TextLayer>,
+     pub(crate) hitboxes: Vec<Hitbox>,
+     pub(crate) window_control_hitboxes: Vec<(WindowControlArea, Hitbox)>,
+@@ -1117,4 +1133,5 @@
+             dispatch_tree,
+             scene: Scene::default(),
++            text_layers: FxHashMap::default(),
+             hitboxes: Vec::new(),
+             window_control_hitboxes: Vec::new(),
+@@ -1145,4 +1162,5 @@
+         self.dispatch_tree.clear();
+         self.scene.clear();
++        self.text_layers.clear();
+         self.input_handlers.clear();
+         self.tooltip_requests.clear();
+@@ -4236,7 +4254,9 @@
+                 self.sprite_atlas.take_glyphs_invalidated();
+                 self.glyph_cache.clear();
++                self.rendered_frame.text_layers.clear();
+                 self.last_atlas_scale_factor = scale_factor;
+             } else if self.sprite_atlas.take_glyphs_invalidated() {
+                 self.glyph_cache.clear();
++                self.rendered_frame.text_layers.clear();
+             }
+             self.draw_roots(cx);
+@@ -5350,6 +5370,45 @@
+         let result = f(self);
+         self.next_frame.scene.pop_layer();
+         result
++    }
++
++    /// Replay only the glyphs and decorations of the same immutable layout.
++    /// The callback may emit scene operations only. Paint selections, images,
++    /// hit targets and the caret separately so they always follow live state.
++    #[doc(hidden)]
++    pub fn paint_cached_text<T: 'static>(
++        &mut self,
++        layout: &Rc<T>,
++        origin: Point<Pixels>,
++        line_height: Pixels,
++        draw: impl FnOnce(&mut Window),
++    ) {
++        self.invalidator.debug_assert_paint();
++        let key = Rc::as_ptr(layout) as usize;
++        let clip = self.content_mask();
++        let scale = self.scale_factor();
++        let opacity = self.element_opacity();
++        let mode = self.text_rendering_mode.get();
++        let subpixel = self.platform_window.is_subpixel_rendering_supported()
++            && self.platform_window.background_appearance() == WindowBackgroundAppearance::Opaque;
++        let start = self.next_frame.scene.len();
++        if let Some(prev) = self.rendered_frame.text_layers.get(&key)
++            && prev.origin == origin && prev.line_height == line_height
++            && prev.clip == clip && prev.opacity == opacity && prev.scale == scale
++            && prev.mode == mode && prev.subpixel == subpixel
++        {
++            self.next_frame.scene.replay(prev.range.clone(), &self.rendered_frame.scene);
++        } else {
++            draw(self);
++        }
++        let end = self.next_frame.scene.len();
++        if start != end && self.next_frame.text_layers.len() < 256 {
++            let owner = Rc::downgrade(layout);
++            self.next_frame.text_layers.insert(key, TextLayer {
++                _owner: owner, origin, line_height, clip, opacity, scale, mode,
++                subpixel, range: start..end,
++            });
++        }
+     }
+
+     /// Paint the drop (non-inset) shadows from `shadows` into the scene at the current
+--- a/gpui_renderer_wgpu/src/cosmic_text_system.rs
++++ b/gpui_renderer_wgpu/src/cosmic_text_system.rs
+@@ -130,6 +130,12 @@
+         self.0
+             .read()
+             .missing_glyphs(text, font_runs, missing_text_indices)
++    }
++
++    /// Start the same one-time discovery used by add_fonts. No second
++    /// database or speculative font selection is created.
++    pub fn discover_system_fonts(&self) {
++        std::sync::LazyLock::force(&self.0.read().font_system);
+     }
+
+     pub fn new(system_font_fallback: &str) -> Self {
+--- a/gpui_platform_linux/src/linux/platform.rs
++++ b/gpui_platform_linux/src/linux/platform.rs
+@@ -134,6 +134,12 @@
+         let dispatcher = Arc::new(LinuxDispatcher::new(main_sender));
+
+         let background_executor = BackgroundExecutor::new(dispatcher.clone());
++        // Overlap system font discovery with the initial display handshake.
++        #[cfg(any(feature = "wayland", feature = "x11"))]
++        {
++            let text = text_system.clone();
++            background_executor.spawn(async move { text.discover_system_fonts() }).detach();
++        }
+
+         let common = LinuxCommon {
+             background_executor,
+--- a/gpui_renderer_wgpu/src/wgpu_context.rs
++++ b/gpui_renderer_wgpu/src/wgpu_context.rs
+@@ -497,7 +497,16 @@
+     #[cfg(not(target_family = "wasm"))]
+     pub fn instance(display: Option<Box<dyn wgpu::wgt::WgpuHasDisplayHandle>>) -> wgpu::Instance {
+         wgpu::Instance::new(wgpu::InstanceDescriptor {
+-            backends: wgpu::Backends::VULKAN | wgpu::Backends::GL,
++            // Only bypass EGL in Violet's private Intel-first attempt.
++            // The normal path, user overrides and the retry retain both backends.
++            backends: if std::env::var("VIOLET_GPU").as_deref() == Ok("intel-first")
++                && std::env::var_os("__EGL_VENDOR_LIBRARY_FILENAMES").is_some_and(|v| v.is_empty())
++                && std::env::var_os("VK_LOADER_DRIVERS_SELECT").is_some()
++            {
++                wgpu::Backends::VULKAN
++            } else {
++                wgpu::Backends::VULKAN | wgpu::Backends::GL
++            },
+             flags: wgpu::InstanceFlags::default(),
+             backend_options: wgpu::BackendOptions::default(),
+             memory_budget_thresholds: wgpu::MemoryBudgetThresholds::default(),
+--- a/wgpu-core/src/device/resource.rs
++++ b/wgpu-core/src/device/resource.rs
+@@ -305,7 +305,9 @@
+     /// This closures were created in [`Buffer::drop`] where we do not run them to prevent locking problems.
+     pub(crate) deferred_buffer_map_pending_closures: DeferredBufferMapPendingClosures,
+     pub(crate) usage_scopes: UsageScopePool,
+-    pub(crate) indirect_validation: Option<crate::indirect_validation::IndirectValidation>,
++    // Some means validation is required. A cell is initialised before
++    // the first INDIRECT buffer can be returned to its caller.
++    pub(crate) indirect_validation: Option<OnceCell<crate::indirect_validation::IndirectValidation>>,
+     // Optional so that we can late-initialize this after the queue is created.
+     pub(crate) timestamp_normalizer: OnceCell<crate::timestamp_normalization::TimestampNormalizer>,
+     /// Uniform buffer containing [`ExternalTextureParams`] with values such
+@@ -440,7 +442,7 @@
+             unsafe { ManuallyDrop::take(&mut self.default_external_texture_params_buffer) };
+         // SAFETY: We are in the Drop impl and we don't use self.fence anymore after this point.
+         let fence = unsafe { ManuallyDrop::take(&mut self.fence) };
+-        if let Some(indirect_validation) = self.indirect_validation.take() {
++        if let Some(indirect_validation) = self.indirect_validation.take().and_then(OnceCell::into_inner) {
+             indirect_validation.dispose(self.raw.as_ref());
+         }
+         if let Some(timestamp_normalizer) = self.timestamp_normalizer.take() {
+@@ -662,20 +664,7 @@
+             )
+             && limits.max_storage_buffers_per_shader_stage >= 2;
+
+-        let indirect_validation = if enable_indirect_validation {
+-            let indirect_validation = crate::indirect_validation::IndirectValidation::new(
+-                raw,
+-                &desc.required_limits,
+-                &desc.required_features,
+-                instance_flags,
+-                adapter.backend(),
+-            )?;
+-            Some(guard(indirect_validation, |indirect_validation| {
+-                indirect_validation.dispose(raw)
+-            }))
+-        } else {
+-            None
+-        };
++        let indirect_validation = enable_indirect_validation.then(OnceCell::new);
+
+         // Error returns after we start consuming guards could bypass resource cleanup.
+         #[deny(clippy::question_mark_used)]
+@@ -685,7 +674,6 @@
+             let default_external_texture_params_buffer =
+                 ScopeGuard::into_inner(default_external_texture_params_buffer);
+             let fence = ScopeGuard::into_inner(fence);
+-            let indirect_validation = indirect_validation.map(ScopeGuard::into_inner);
+
+             Ok(Self {
+                 raw: raw_device,
+@@ -1796,9 +1784,21 @@
+             return Ok(Snatchable::empty());
+         }
+
+-        let Some(ref indirect_validation) = self.indirect_validation else {
++        let Some(ref cell) = self.indirect_validation else {
+             return Ok(Snatchable::empty());
+         };
++
++        // Use the same device descriptor and adapter as eager creation.
++        // Allocation or shader errors reject the buffer, never the checks.
++        let indirect_validation = cell.get_or_try_init(|| {
++            crate::indirect_validation::IndirectValidation::new(
++                self.raw(),
++                &self.limits,
++                &self.features,
++                self.instance_flags,
++                self.adapter.backend(),
++            )
++        }).map_err(resource::CreateBufferError::IndirectValidationBindGroup)?;
+
+         let bind_groups = crate::indirect_validation::BindGroups::new(
+             indirect_validation,
+--- a/wgpu-core/src/indirect_validation/draw.rs
++++ b/wgpu-core/src/indirect_validation/draw.rs
+@@ -804,7 +804,7 @@
+
+ impl Drop for DrawResources {
+     fn drop(&mut self) {
+-        if let Some(ref indirect_validation) = self.device.indirect_validation {
++        if let Some(indirect_validation) = self.device.indirect_validation.as_ref().and_then(|c| c.get()) {
+             let indirect_draw_validation = &indirect_validation.draw;
+             indirect_draw_validation.release_dst_entries(self.dst_entries.drain(..));
+             indirect_draw_validation.release_metadata_entries(self.metadata_entries.drain(..));
+@@ -846,7 +846,8 @@
+         size: u64,
+         current_entry: &mut Option<CurrentEntry>,
+     ) -> Result<(usize, u64), DeviceError> {
+-        let indirect_draw_validation = &self.device.indirect_validation.as_ref().unwrap().draw;
++        let indirect_draw_validation = &self.device.indirect_validation.as_ref()
++            .and_then(|c| c.get()).expect("validated indirect draw buffer").draw;
+         let ensure_entry = |index: usize| {
+             if self.dst_entries.len() <= index {
+                 let entry = indirect_draw_validation
+@@ -864,7 +865,8 @@
+         size: u64,
+         current_entry: &mut Option<CurrentEntry>,
+     ) -> Result<(usize, u64), DeviceError> {
+-        let indirect_draw_validation = &self.device.indirect_validation.as_ref().unwrap().draw;
++        let indirect_draw_validation = &self.device.indirect_validation.as_ref()
++            .and_then(|c| c.get()).expect("validated indirect draw buffer").draw;
+         let ensure_entry = |index: usize| {
+             if self.metadata_entries.len() <= index {
+                 let entry = indirect_draw_validation
+@@ -993,6 +995,10 @@
+ }
+
+ impl DrawBatcher {
++    pub(crate) fn is_empty(&self) -> bool {
++        self.batches.is_empty()
++    }
++
+     pub(crate) fn new() -> Self {
+         Self {
+             batches: FastHashMap::default(),
+--- a/wgpu-core/src/command/render.rs
++++ b/wgpu-core/src/command/render.rs
+@@ -2721,7 +2721,9 @@
+             parent_state.snatch_guard,
+         );
+
+-        if let Some(ref indirect_validation) = device.indirect_validation {
++        if !indirect_draw_validation_batcher.is_empty() {
++            let indirect_validation = device.indirect_validation.as_ref()
++                .and_then(|c| c.get()).expect("validated indirect draw batch");
+             indirect_validation
+                 .draw
+                 .inject_validation_pass(
+--- a/wgpu-core/src/command/compute.rs
++++ b/wgpu-core/src/command/compute.rs
+@@ -1016,7 +1016,8 @@
+     );
+
+     if let Some(ref indirect_validation) = state.pass.base.device.indirect_validation {
+-        let params = indirect_validation.dispatch.params(
++        let validation = indirect_validation.get().expect("validated indirect dispatch buffer");
++        let params = validation.dispatch.params(
+             &state.pass.base.device.limits,
+             offset,
+             buffer.size,
+--- a/wgpu-core/src/command/ray_tracing_pass.rs
++++ b/wgpu-core/src/command/ray_tracing_pass.rs
+@@ -1108,7 +1108,7 @@
+     let (indirect_buffer, indirect_offset) = if let Some(ref indirect_validation) =
+         state.pass.base.device.indirect_validation
+     {
+-        let params = indirect_validation
++        let params = indirect_validation.get().expect("validated indirect ray tracing buffer")
+             .dispatch
+             .trace_rays_params(&state.pass.base.device.limits, offset, buffer.size)
+             .expect("Indirect trace rays requires `Features::EXPERIMENTAL_RAY_TRACING_PIPELINES_INDIRECT`");
+--- a/gpui_platform_linux/src/linux/x11/window.rs
++++ b/gpui_platform_linux/src/linux/x11/window.rs
+@@ -783,6 +783,7 @@
+                 WgpuRenderer::new(gpu_context, &raw_window, config, compositor_gpu)?
+             };
+
++            renderer.prepare_text_frame(&executor);
+             renderer.set_subpixel_layout(is_bgr);
+
+             // Set max window size hints based on the GPU's maximum texture dimension.
+--- a/gpui_platform_linux/src/linux/wayland/window.rs
++++ b/gpui_platform_linux/src/linux/wayland/window.rs
+@@ -597,6 +597,8 @@
+             };
+             WgpuRenderer::new(gpu_context, &raw_window, config, compositor_gpu)?
+         };
++
++        renderer.prepare_text_frame(&globals.executor);
+
+         if let WaylandSurfaceState::Xdg(ref xdg_state) = surface_state {
+             if let Some(title) = options.titlebar.and_then(|titlebar| titlebar.title) {
+--- a/gpui_platform_linux/src/linux/x11/xim_handler.rs
++++ b/gpui_platform_linux/src/linux/x11/xim_handler.rs
+@@ -1,7 +1,7 @@
+ use std::default::Default;
+
+ use x11rb::protocol::{Event, xproto};
+-use xim::{AHashMap, AttributeName, Client, ClientError, ClientHandler, InputStyle};
++use xim::{AHashMap, AttributeName, Client, ClientError, ClientHandler};
+
+ pub enum XimCallbackEvent {
+     XimXEvent(x11rb::protocol::Event),
+@@ -9,10 +9,20 @@
+     XimCommitEvent(xproto::Window, String),
+ }
+
++/// A focus event can arrive before the XIM server has advertised its input
++/// styles. Neither the method nor the context id is valid at that point.
++#[derive(Clone, Copy, PartialEq, Eq)]
++pub enum XimPhase {
++    Opening,
++    Open,
++    Creating,
++    Ready,
++}
++
+ pub struct XimHandler {
+     pub im_id: u16,
+     pub ic_id: u16,
+-    pub connected: bool,
++    pub phase: XimPhase,
+     pub window: xproto::Window,
+     pub last_callback_event: Option<XimCallbackEvent>,
+ }
+@@ -22,7 +32,7 @@
+         Self {
+             im_id: Default::default(),
+             ic_id: Default::default(),
+-            connected: false,
++            phase: XimPhase::Opening,
+             window: Default::default(),
+             last_callback_event: None,
+         }
+@@ -42,17 +52,12 @@
+
+     fn handle_get_im_values(
+         &mut self,
+-        client: &mut C,
+-        input_method_id: u16,
++        _client: &mut C,
++        _input_method_id: u16,
+         _attributes: AHashMap<AttributeName, Vec<u8>>,
+     ) -> Result<(), ClientError> {
+-        let ic_attributes = client
+-            .build_ic_attributes()
+-            .push(AttributeName::InputStyle, InputStyle::PREEDIT_CALLBACKS)
+-            .push(AttributeName::ClientWindow, self.window)
+-            .push(AttributeName::FocusWindow, self.window)
+-            .build();
+-        client.create_ic(input_method_id, ic_attributes)
++        self.phase = XimPhase::Open;
++        Ok(())
+     }
+
+     fn handle_create_ic(
+@@ -61,7 +66,7 @@
+         _input_method_id: u16,
+         input_context_id: u16,
+     ) -> Result<(), ClientError> {
+-        self.connected = true;
++        self.phase = XimPhase::Ready;
+         self.ic_id = input_context_id;
+         Ok(())
+     }
+--- a/gpui_platform_linux/src/linux/x11/client.rs
++++ b/gpui_platform_linux/src/linux/x11/client.rs
+@@ -44,7 +44,7 @@
+
+ use super::{
+     ButtonOrScroll, ScrollDirection, X11Display, X11WindowStatePtr, XcbAtoms, XimCallbackEvent,
+-    XimHandler, button_or_scroll_from_event_detail, check_reply,
++    XimHandler, XimPhase, button_or_scroll_from_event_detail, check_reply,
+     clipboard::{self, Clipboard},
+     get_reply, get_valuator_axis_index, handle_connection_error, modifiers_from_state,
+     pressed_button_from_mask, xcb_flush,
+@@ -281,7 +281,7 @@
+             return;
+         };
+         let mut state = client.0.borrow_mut();
+-        if state.composing || state.ximc.is_none() {
++        if state.composing || state.keyboard_focused_window.is_none() || !state.xim_ready() {
+             return;
+         }
+
+@@ -761,10 +761,11 @@
+                 let Some((mut ximc, mut xim_handler)) = state.take_xim() else {
+                     continue;
+                 };
+-                let xim_connected = xim_handler.connected;
++                let phase = xim_handler.phase;
+                 drop(state);
+
+                 let xim_filtered = ximc.filter_event(&event, &mut xim_handler);
++                let advanced = phase != xim_handler.phase;
+                 let xim_callback_event = xim_handler.last_callback_event.take();
+
+                 let mut state = self.0.borrow_mut();
+@@ -777,10 +778,15 @@
+
+                 match xim_filtered {
+                     Ok(handled) => {
++                        // Reconcile whichever arrived first: focus or the
++                        // asynchronous method/context reply.
++                        if advanced {
++                            self.enable_ime();
++                        }
+                         if handled {
+                             continue;
+                         }
+-                        if xim_connected {
++                        if phase == XimPhase::Ready {
+                             self.xim_handle_event(event);
+                         } else {
+                             self.handle_event(event);
+@@ -822,44 +828,54 @@
+
+     pub fn enable_ime(&self) {
+         let mut state = self.0.borrow_mut();
+-        if !state.has_xim() {
+-            return;
+-        }
+-
+-        let Some((mut ximc, xim_handler)) = state.take_xim() else {
++        let Some(window_id) = state.keyboard_focused_window else {
+             return;
+         };
++        if !state
++            .xim_handler
++            .as_ref()
++            .is_some_and(|handler| matches!(handler.phase, XimPhase::Open | XimPhase::Ready))
++        {
++            return;
++        }
++
++        let Some((mut ximc, mut xim_handler)) = state.take_xim() else {
++            return;
++        };
++        xim_handler.window = window_id;
+         let mut ic_attributes = ximc
+             .build_ic_attributes()
+             .push(AttributeName::InputStyle, InputStyle::PREEDIT_CALLBACKS)
+             .push(AttributeName::ClientWindow, xim_handler.window)
+             .push(AttributeName::FocusWindow, xim_handler.window);
+
+-        let window_id = state.keyboard_focused_window;
+         drop(state);
+-        if let Some(window_id) = window_id {
+-            let Some(window) = self.get_window(window_id) else {
+-                log::error!("Failed to get window for IME positioning");
+-                let mut state = self.0.borrow_mut();
+-                state.ximc = Some(ximc);
+-                state.xim_handler = Some(xim_handler);
+-                return;
+-            };
+-            if let Some(scaled_area) = window.get_ime_area() {
+-                ic_attributes =
+-                    ic_attributes.nested_list(xim::AttributeName::PreeditAttributes, |b| {
+-                        b.push(
+-                            xim::AttributeName::SpotLocation,
+-                            xim::Point {
+-                                x: u32::from(scaled_area.origin.x + scaled_area.size.width) as i16,
+-                                y: u32::from(scaled_area.origin.y + scaled_area.size.height) as i16,
+-                            },
+-                        );
+-                    });
+-            }
+-        }
+-        ximc.create_ic(xim_handler.im_id, ic_attributes.build())
+-            .ok();
++        if let Some(window) = self.get_window(window_id)
++            && let Some(scaled_area) = window.get_ime_area()
++        {
++            ic_attributes = ic_attributes.nested_list(xim::AttributeName::PreeditAttributes, |b| {
++                b.push(
++                    xim::AttributeName::SpotLocation,
++                    xim::Point {
++                        x: u32::from(scaled_area.origin.x + scaled_area.size.width) as i16,
++                        y: u32::from(scaled_area.origin.y + scaled_area.size.height) as i16,
++                    },
++                );
++            });
++        }
++        if xim_handler.phase == XimPhase::Open {
++            if ximc
++                .create_ic(xim_handler.im_id, ic_attributes.build())
++                .log_err()
++                .is_some()
++            {
++                xim_handler.phase = XimPhase::Creating;
++            }
++        } else {
++            let (im, ic) = (xim_handler.im_id, xim_handler.ic_id);
++            ximc.set_ic_values(im, ic, ic_attributes.build()).log_err();
++            ximc.set_focus(im, ic).log_err();
++        }
+         let mut state = self.0.borrow_mut();
+         state.restore_xim(ximc, xim_handler);
+     }
+@@ -867,13 +883,14 @@
+     pub fn reset_ime(&self) {
+         let mut state = self.0.borrow_mut();
+         state.composing = false;
+-        if let Some(mut ximc) = state.ximc.take() {
+-            if let Some(xim_handler) = state.xim_handler.as_ref() {
+-                ximc.reset_ic(xim_handler.im_id, xim_handler.ic_id).ok();
+-            } else {
+-                log::error!("bug: xim handler not set in reset_ime");
+-            }
+-            state.ximc = Some(ximc);
++        if state.xim_ready()
++            && let Some((mut client, handler)) = state.take_xim()
++        {
++            client.reset_ic(handler.im_id, handler.ic_id).log_err();
++            if state.keyboard_focused_window.is_none() {
++                client.unset_focus(handler.im_id, handler.ic_id).log_err();
++            }
++            state.restore_xim(client, handler);
+         }
+     }
+
+@@ -1070,9 +1087,6 @@
+                 window.set_active(true);
+                 let mut state = self.0.borrow_mut();
+                 state.keyboard_focused_window = Some(event.event);
+-                if let Some(handler) = state.xim_handler.as_mut() {
+-                    handler.window = event.event;
+-                }
+                 drop(state);
+                 self.enable_ime();
+             }
+@@ -1950,6 +1964,14 @@
+ }
+
+ impl X11ClientState {
++    fn xim_ready(&self) -> bool {
++        self.ximc.is_some()
++            && self
++                .xim_handler
++                .as_ref()
++                .is_some_and(|h| h.phase == XimPhase::Ready)
++    }
++
+     fn has_xim(&self) -> bool {
+         self.ximc.is_some() && self.xim_handler.is_some()
+     }

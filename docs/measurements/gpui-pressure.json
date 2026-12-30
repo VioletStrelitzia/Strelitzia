@@ -1,0 +1,50 @@
+[
+  {
+    "round": 0,
+    "build": "baseline",
+    "pssKiB": 160587,
+    "peakRssKiB": 248780,
+    "cpuMs": 750,
+    "switchMs": 11.06,
+    "afterSwitchKiB": 167900,
+    "fullCycleKiB": 192577,
+    "evictions": 5,
+    "dirtyEvictions": 1
+  },
+  {
+    "round": 0,
+    "build": "current",
+    "pssKiB": 157556,
+    "peakRssKiB": 245448,
+    "cpuMs": 770,
+    "switchMs": 11.37,
+    "afterSwitchKiB": 168293,
+    "fullCycleKiB": 181588,
+    "evictions": 5,
+    "dirtyEvictions": 1
+  },
+  {
+    "round": 1,
+    "build": "current",
+    "pssKiB": 192778,
+    "peakRssKiB": 244528,
+    "cpuMs": 780,
+    "switchMs": 11.86,
+    "afterSwitchKiB": 200298,
+    "fullCycleKiB": 216650,
+    "evictions": 5,
+    "dirtyEvictions": 1
+  },
+  {
+    "round": 1,
+    "build": "baseline",
+    "pssKiB": 196826,
+    "peakRssKiB": 247440,
+    "cpuMs": 780,
+    "switchMs": 11.66,
+    "afterSwitchKiB": 204148,
+    "fullCycleKiB": 220555,
+    "evictions": 5,
+    "dirtyEvictions": 1
+  }
+]

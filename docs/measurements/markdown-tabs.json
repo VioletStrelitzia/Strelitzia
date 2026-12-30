@@ -1,0 +1,2271 @@
+{
+  "date": "2026-12-18",
+  "gpu": "\"Intel(R) Graphics (RPL-S)\" (Vulkan)",
+  "sha256": {
+    "baseline": "19e03b94615c9bd5bd82d35dc6b938b93c3e67891ab504ecbce736d3772141d2",
+    "current": "1e037ab5dcaf9556b95caecae6a57c0e0369a0dfd2809c4e2da85c562b998d94",
+    "packed_paragraphs_only": "ad018e0afaddf627bc1b27e2a66719841154607ba9f996f14779e6450f16ef46",
+    "startup_order": "3a9a0406f9ba3f809a47a8e68cd2e97b08fbf2df11f21e55736e52206d32f5cd"
+  },
+  "units": "Tab PSS and anonymous PSS in KiB, visit delays in ms. Startup excludes warmup.",
+  "tabs": [
+    {
+      "paragraphs": 150,
+      "round": 0,
+      "count": 1,
+      "build": "current",
+      "opened": {
+        "pss": 41826,
+        "anon": 18892
+      },
+      "visits": [],
+      "evictions": 0,
+      "returned": {
+        "pss": 41826,
+        "anon": 18892
+      }
+    },
+    {
+      "paragraphs": 150,
+      "round": 0,
+      "count": 1,
+      "build": "baseline",
+      "opened": {
+        "pss": 44605,
+        "anon": 18856
+      },
+      "visits": [],
+      "evictions": 0,
+      "returned": {
+        "pss": 44605,
+        "anon": 18856
+      }
+    },
+    {
+      "paragraphs": 150,
+      "round": 0,
+      "count": 5,
+      "build": "current",
+      "opened": {
+        "pss": 41485,
+        "anon": 19100
+      },
+      "visits": [
+        13.48,
+        16.08,
+        16.96,
+        17.41,
+        14.02
+      ],
+      "evictions": 0,
+      "visited": {
+        "pss": 43377,
+        "anon": 19524
+      },
+      "returned": {
+        "pss": 43377,
+        "anon": 19524
+      }
+    },
+    {
+      "paragraphs": 150,
+      "round": 0,
+      "count": 5,
+      "build": "baseline",
+      "opened": {
+        "pss": 44137,
+        "anon": 19036
+      },
+      "visits": [
+        11.67,
+        19.48,
+        11.5,
+        12.51,
+        12.66
+      ],
+      "evictions": 0,
+      "visited": {
+        "pss": 47813,
+        "anon": 19656
+      },
+      "returned": {
+        "pss": 47813,
+        "anon": 19656
+      }
+    },
+    {
+      "paragraphs": 150,
+      "round": 0,
+      "count": 10,
+      "build": "current",
+      "opened": {
+        "pss": 41576,
+        "anon": 19280
+      },
+      "visits": [
+        12.36,
+        15.47,
+        16.79,
+        13.95,
+        12.52,
+        12.15,
+        11.9,
+        13.75,
+        13.59,
+        13.72
+      ],
+      "evictions": 0,
+      "visited": {
+        "pss": 43428,
+        "anon": 19808
+      },
+      "returned": {
+        "pss": 43428,
+        "anon": 19808
+      }
+    },
+    {
+      "paragraphs": 150,
+      "round": 0,
+      "count": 10,
+      "build": "baseline",
+      "opened": {
+        "pss": 44605,
+        "anon": 19384
+      },
+      "visits": [
+        13.05,
+        14.48,
+        14.54,
+        14.64,
+        18.76,
+        13.35,
+        12.56,
+        18.15,
+        15.79,
+        13.94
+      ],
+      "evictions": 0,
+      "visited": {
+        "pss": 48717,
+        "anon": 20360
+      },
+      "returned": {
+        "pss": 48717,
+        "anon": 20360
+      }
+    },
+    {
+      "paragraphs": 150,
+      "round": 1,
+      "count": 1,
+      "build": "baseline",
+      "opened": {
+        "pss": 43397,
+        "anon": 18880
+      },
+      "visits": [],
+      "evictions": 0,
+      "returned": {
+        "pss": 43397,
+        "anon": 18880
+      }
+    },
+    {
+      "paragraphs": 150,
+      "round": 1,
+      "count": 1,
+      "build": "current",
+      "opened": {
+        "pss": 40818,
+        "anon": 18836
+      },
+      "visits": [],
+      "evictions": 0,
+      "returned": {
+        "pss": 40818,
+        "anon": 18836
+      }
+    },
+    {
+      "paragraphs": 150,
+      "round": 1,
+      "count": 5,
+      "build": "baseline",
+      "opened": {
+        "pss": 44872,
+        "anon": 19164
+      },
+      "visits": [
+        11.38,
+        15.13,
+        12.47,
+        14.43,
+        12.87
+      ],
+      "evictions": 0,
+      "visited": {
+        "pss": 48444,
+        "anon": 19792
+      },
+      "returned": {
+        "pss": 48444,
+        "anon": 19792
+      }
+    },
+    {
+      "paragraphs": 150,
+      "round": 1,
+      "count": 5,
+      "build": "current",
+      "opened": {
+        "pss": 41534,
+        "anon": 19024
+      },
+      "visits": [
+        12.55,
+        14.96,
+        13.55,
+        16.52,
+        15.81
+      ],
+      "evictions": 0,
+      "visited": {
+        "pss": 43246,
+        "anon": 19488
+      },
+      "returned": {
+        "pss": 43246,
+        "anon": 19488
+      }
+    },
+    {
+      "paragraphs": 150,
+      "round": 1,
+      "count": 10,
+      "build": "baseline",
+      "opened": {
+        "pss": 44366,
+        "anon": 19376
+      },
+      "visits": [
+        11.32,
+        12.52,
+        14.89,
+        14.7,
+        13.7,
+        13.17,
+        12.42,
+        11.9,
+        15.41,
+        13
+      ],
+      "evictions": 0,
+      "visited": {
+        "pss": 48262,
+        "anon": 20356
+      },
+      "returned": {
+        "pss": 48262,
+        "anon": 20356
+      }
+    },
+    {
+      "paragraphs": 150,
+      "round": 1,
+      "count": 10,
+      "build": "current",
+      "opened": {
+        "pss": 41473,
+        "anon": 19276
+      },
+      "visits": [
+        10.53,
+        15.18,
+        13.76,
+        12.88,
+        11.72,
+        11.88,
+        13.26,
+        13.45,
+        13.38,
+        17.56
+      ],
+      "evictions": 0,
+      "visited": {
+        "pss": 43445,
+        "anon": 19808
+      },
+      "returned": {
+        "pss": 43445,
+        "anon": 19808
+      }
+    },
+    {
+      "paragraphs": 150,
+      "round": 2,
+      "count": 1,
+      "build": "current",
+      "opened": {
+        "pss": 40760,
+        "anon": 18748
+      },
+      "visits": [],
+      "evictions": 0,
+      "returned": {
+        "pss": 40760,
+        "anon": 18748
+      }
+    },
+    {
+      "paragraphs": 150,
+      "round": 2,
+      "count": 1,
+      "build": "baseline",
+      "opened": {
+        "pss": 43692,
+        "anon": 18916
+      },
+      "visits": [],
+      "evictions": 0,
+      "returned": {
+        "pss": 43692,
+        "anon": 18916
+      }
+    },
+    {
+      "paragraphs": 150,
+      "round": 2,
+      "count": 5,
+      "build": "current",
+      "opened": {
+        "pss": 41336,
+        "anon": 19036
+      },
+      "visits": [
+        13.12,
+        13.71,
+        14.07,
+        12.16,
+        11.89
+      ],
+      "evictions": 0,
+      "visited": {
+        "pss": 43284,
+        "anon": 19528
+      },
+      "returned": {
+        "pss": 43284,
+        "anon": 19528
+      }
+    },
+    {
+      "paragraphs": 150,
+      "round": 2,
+      "count": 5,
+      "build": "baseline",
+      "opened": {
+        "pss": 44254,
+        "anon": 19068
+      },
+      "visits": [
+        12.13,
+        13.64,
+        12.18,
+        14.48,
+        13.01
+      ],
+      "evictions": 0,
+      "visited": {
+        "pss": 47897,
+        "anon": 19692
+      },
+      "returned": {
+        "pss": 47897,
+        "anon": 19692
+      }
+    },
+    {
+      "paragraphs": 150,
+      "round": 2,
+      "count": 10,
+      "build": "current",
+      "opened": {
+        "pss": 41724,
+        "anon": 19336
+      },
+      "visits": [
+        14.43,
+        14.41,
+        12.81,
+        18.08,
+        14.01,
+        13.7,
+        15.51,
+        17.09,
+        13.79,
+        14.65
+      ],
+      "evictions": 0,
+      "visited": {
+        "pss": 43676,
+        "anon": 19880
+      },
+      "returned": {
+        "pss": 43676,
+        "anon": 19880
+      }
+    },
+    {
+      "paragraphs": 150,
+      "round": 2,
+      "count": 10,
+      "build": "baseline",
+      "opened": {
+        "pss": 44822,
+        "anon": 19404
+      },
+      "visits": [
+        14.31,
+        10.97,
+        16.22,
+        11.1,
+        12.12,
+        17.89,
+        14.92,
+        17.74,
+        14.12,
+        11.44
+      ],
+      "evictions": 0,
+      "visited": {
+        "pss": 48810,
+        "anon": 20384
+      },
+      "returned": {
+        "pss": 48810,
+        "anon": 20384
+      }
+    },
+    {
+      "paragraphs": 150,
+      "round": 3,
+      "count": 1,
+      "build": "baseline",
+      "opened": {
+        "pss": 43506,
+        "anon": 18796
+      },
+      "visits": [],
+      "evictions": 0,
+      "returned": {
+        "pss": 43506,
+        "anon": 18796
+      }
+    },
+    {
+      "paragraphs": 150,
+      "round": 3,
+      "count": 1,
+      "build": "current",
+      "opened": {
+        "pss": 40952,
+        "anon": 18852
+      },
+      "visits": [],
+      "evictions": 0,
+      "returned": {
+        "pss": 40952,
+        "anon": 18852
+      }
+    },
+    {
+      "paragraphs": 150,
+      "round": 3,
+      "count": 5,
+      "build": "baseline",
+      "opened": {
+        "pss": 44485,
+        "anon": 19056
+      },
+      "visits": [
+        12.38,
+        12.84,
+        12.44,
+        12.06,
+        13.37
+      ],
+      "evictions": 0,
+      "visited": {
+        "pss": 48253,
+        "anon": 19688
+      },
+      "returned": {
+        "pss": 48253,
+        "anon": 19688
+      }
+    },
+    {
+      "paragraphs": 150,
+      "round": 3,
+      "count": 5,
+      "build": "current",
+      "opened": {
+        "pss": 41409,
+        "anon": 19064
+      },
+      "visits": [
+        13.9,
+        12.79,
+        12.39,
+        13.58,
+        13.09
+      ],
+      "evictions": 0,
+      "visited": {
+        "pss": 43357,
+        "anon": 19564
+      },
+      "returned": {
+        "pss": 43357,
+        "anon": 19564
+      }
+    },
+    {
+      "paragraphs": 150,
+      "round": 3,
+      "count": 10,
+      "build": "baseline",
+      "opened": {
+        "pss": 44671,
+        "anon": 19284
+      },
+      "visits": [
+        13.18,
+        13.57,
+        14.47,
+        11.69,
+        13.57,
+        13.93,
+        17.37,
+        12.56,
+        16.83,
+        14.33
+      ],
+      "evictions": 0,
+      "visited": {
+        "pss": 48823,
+        "anon": 20268
+      },
+      "returned": {
+        "pss": 48823,
+        "anon": 20268
+      }
+    },
+    {
+      "paragraphs": 150,
+      "round": 3,
+      "count": 10,
+      "build": "current",
+      "opened": {
+        "pss": 41956,
+        "anon": 19288
+      },
+      "visits": [
+        14.78,
+        15.61,
+        11.86,
+        15.27,
+        13.27,
+        12.96,
+        13.94,
+        13.48,
+        15.77,
+        12.9
+      ],
+      "evictions": 0,
+      "visited": {
+        "pss": 43824,
+        "anon": 19836
+      },
+      "returned": {
+        "pss": 43824,
+        "anon": 19836
+      }
+    },
+    {
+      "paragraphs": 6000,
+      "round": 0,
+      "count": 1,
+      "build": "current",
+      "opened": {
+        "pss": 42242,
+        "anon": 20344
+      },
+      "visits": [],
+      "evictions": 0,
+      "returned": {
+        "pss": 42242,
+        "anon": 20344
+      }
+    },
+    {
+      "paragraphs": 6000,
+      "round": 0,
+      "count": 1,
+      "build": "baseline",
+      "opened": {
+        "pss": 47335,
+        "anon": 22500
+      },
+      "visits": [],
+      "evictions": 0,
+      "returned": {
+        "pss": 47335,
+        "anon": 22500
+      }
+    },
+    {
+      "paragraphs": 6000,
+      "round": 0,
+      "count": 5,
+      "build": "current",
+      "opened": {
+        "pss": 44587,
+        "anon": 22364
+      },
+      "visits": [
+        15.69,
+        13.03,
+        16.31,
+        14.13,
+        12.59
+      ],
+      "evictions": 0,
+      "visited": {
+        "pss": 50259,
+        "anon": 26788
+      },
+      "returned": {
+        "pss": 50259,
+        "anon": 26788
+      }
+    },
+    {
+      "paragraphs": 6000,
+      "round": 0,
+      "count": 5,
+      "build": "baseline",
+      "opened": {
+        "pss": 49505,
+        "anon": 24428
+      },
+      "visits": [
+        13.76,
+        18.14,
+        13.14,
+        18.68,
+        12.05
+      ],
+      "evictions": 0,
+      "visited": {
+        "pss": 76901,
+        "anon": 48688
+      },
+      "returned": {
+        "pss": 76901,
+        "anon": 48688
+      }
+    },
+    {
+      "paragraphs": 6000,
+      "round": 0,
+      "count": 10,
+      "build": "current",
+      "opened": {
+        "pss": 47425,
+        "anon": 24912
+      },
+      "visits": [
+        12.42,
+        13.79,
+        12.91,
+        15.54,
+        14.37,
+        13.62,
+        17.92,
+        15.48,
+        13.45,
+        14.4
+      ],
+      "evictions": 0,
+      "visited": {
+        "pss": 58625,
+        "anon": 34944
+      },
+      "returned": {
+        "pss": 58625,
+        "anon": 34944
+      }
+    },
+    {
+      "paragraphs": 6000,
+      "round": 0,
+      "count": 10,
+      "build": "baseline",
+      "opened": {
+        "pss": 53009,
+        "anon": 27088
+      },
+      "visits": [
+        10.43,
+        12.28,
+        14.14,
+        18.79,
+        12.41,
+        15.23,
+        16.37,
+        11.76,
+        13.32,
+        13.94
+      ],
+      "evictions": 0,
+      "visited": {
+        "pss": 95261,
+        "anon": 66972
+      },
+      "returned": {
+        "pss": 95261,
+        "anon": 66972
+      }
+    },
+    {
+      "paragraphs": 6000,
+      "round": 1,
+      "count": 1,
+      "build": "baseline",
+      "opened": {
+        "pss": 47341,
+        "anon": 22492
+      },
+      "visits": [],
+      "evictions": 0,
+      "returned": {
+        "pss": 47341,
+        "anon": 22492
+      }
+    },
+    {
+      "paragraphs": 6000,
+      "round": 1,
+      "count": 1,
+      "build": "current",
+      "opened": {
+        "pss": 42446,
+        "anon": 20328
+      },
+      "visits": [],
+      "evictions": 0,
+      "returned": {
+        "pss": 42446,
+        "anon": 20328
+      }
+    },
+    {
+      "paragraphs": 6000,
+      "round": 1,
+      "count": 5,
+      "build": "baseline",
+      "opened": {
+        "pss": 49518,
+        "anon": 24576
+      },
+      "visits": [
+        13.53,
+        12.9,
+        14.16,
+        13.07,
+        11.56
+      ],
+      "evictions": 0,
+      "visited": {
+        "pss": 76746,
+        "anon": 48844
+      },
+      "returned": {
+        "pss": 76746,
+        "anon": 48844
+      }
+    },
+    {
+      "paragraphs": 6000,
+      "round": 1,
+      "count": 5,
+      "build": "current",
+      "opened": {
+        "pss": 44784,
+        "anon": 22416
+      },
+      "visits": [
+        13.14,
+        14.01,
+        12.15,
+        15.43,
+        15.9
+      ],
+      "evictions": 0,
+      "visited": {
+        "pss": 50476,
+        "anon": 26844
+      },
+      "returned": {
+        "pss": 50476,
+        "anon": 26844
+      }
+    },
+    {
+      "paragraphs": 6000,
+      "round": 1,
+      "count": 10,
+      "build": "baseline",
+      "opened": {
+        "pss": 52403,
+        "anon": 27076
+      },
+      "visits": [
+        14.75,
+        14.12,
+        13.84,
+        15.03,
+        15.41,
+        13.69,
+        15.44,
+        15.47,
+        15.91,
+        17.2
+      ],
+      "evictions": 0,
+      "visited": {
+        "pss": 95239,
+        "anon": 67032
+      },
+      "returned": {
+        "pss": 95239,
+        "anon": 67032
+      }
+    },
+    {
+      "paragraphs": 6000,
+      "round": 1,
+      "count": 10,
+      "build": "current",
+      "opened": {
+        "pss": 47396,
+        "anon": 24964
+      },
+      "visits": [
+        14.4,
+        17.43,
+        15.75,
+        13.36,
+        13.59,
+        14.27,
+        14.09,
+        14.61,
+        13.21,
+        11.93
+      ],
+      "evictions": 0,
+      "visited": {
+        "pss": 58756,
+        "anon": 34996
+      },
+      "returned": {
+        "pss": 58756,
+        "anon": 34996
+      }
+    },
+    {
+      "paragraphs": 6000,
+      "round": 2,
+      "count": 1,
+      "build": "current",
+      "opened": {
+        "pss": 42450,
+        "anon": 20376
+      },
+      "visits": [],
+      "evictions": 0,
+      "returned": {
+        "pss": 42450,
+        "anon": 20376
+      }
+    },
+    {
+      "paragraphs": 6000,
+      "round": 2,
+      "count": 1,
+      "build": "baseline",
+      "opened": {
+        "pss": 47585,
+        "anon": 22480
+      },
+      "visits": [],
+      "evictions": 0,
+      "returned": {
+        "pss": 47579,
+        "anon": 22480
+      }
+    },
+    {
+      "paragraphs": 6000,
+      "round": 2,
+      "count": 5,
+      "build": "current",
+      "opened": {
+        "pss": 44899,
+        "anon": 22404
+      },
+      "visits": [
+        13.41,
+        13.22,
+        14.33,
+        13.75,
+        11.77
+      ],
+      "evictions": 0,
+      "visited": {
+        "pss": 50655,
+        "anon": 26832
+      },
+      "returned": {
+        "pss": 50655,
+        "anon": 26832
+      }
+    },
+    {
+      "paragraphs": 6000,
+      "round": 2,
+      "count": 5,
+      "build": "baseline",
+      "opened": {
+        "pss": 49594,
+        "anon": 24512
+      },
+      "visits": [
+        11.53,
+        13.38,
+        13.8,
+        14.37,
+        14.25
+      ],
+      "evictions": 0,
+      "visited": {
+        "pss": 77002,
+        "anon": 48784
+      },
+      "returned": {
+        "pss": 77002,
+        "anon": 48784
+      }
+    },
+    {
+      "paragraphs": 6000,
+      "round": 2,
+      "count": 10,
+      "build": "current",
+      "opened": {
+        "pss": 47011,
+        "anon": 24892
+      },
+      "visits": [
+        12.88,
+        14.51,
+        15.19,
+        15.3,
+        16.59,
+        11.99,
+        14.24,
+        13.62,
+        11.95,
+        13.34
+      ],
+      "evictions": 0,
+      "visited": {
+        "pss": 58307,
+        "anon": 34924
+      },
+      "returned": {
+        "pss": 58307,
+        "anon": 34924
+      }
+    },
+    {
+      "paragraphs": 6000,
+      "round": 2,
+      "count": 10,
+      "build": "baseline",
+      "opened": {
+        "pss": 53023,
+        "anon": 27224
+      },
+      "visits": [
+        12.49,
+        14.57,
+        15.23,
+        14.42,
+        13.26,
+        13.64,
+        13.31,
+        14.58,
+        15.37,
+        17.63
+      ],
+      "evictions": 0,
+      "visited": {
+        "pss": 96097,
+        "anon": 67108
+      },
+      "returned": {
+        "pss": 96097,
+        "anon": 67108
+      }
+    },
+    {
+      "paragraphs": 6000,
+      "round": 3,
+      "count": 1,
+      "build": "baseline",
+      "opened": {
+        "pss": 47283,
+        "anon": 22476
+      },
+      "visits": [],
+      "evictions": 0,
+      "returned": {
+        "pss": 47283,
+        "anon": 22476
+      }
+    },
+    {
+      "paragraphs": 6000,
+      "round": 3,
+      "count": 1,
+      "build": "current",
+      "opened": {
+        "pss": 42439,
+        "anon": 20336
+      },
+      "visits": [],
+      "evictions": 0,
+      "returned": {
+        "pss": 42439,
+        "anon": 20336
+      }
+    },
+    {
+      "paragraphs": 6000,
+      "round": 3,
+      "count": 5,
+      "build": "baseline",
+      "opened": {
+        "pss": 50561,
+        "anon": 24612
+      },
+      "visits": [
+        10.69,
+        12.58,
+        14.59,
+        13.38,
+        11.01
+      ],
+      "evictions": 0,
+      "visited": {
+        "pss": 77193,
+        "anon": 48876
+      },
+      "returned": {
+        "pss": 77193,
+        "anon": 48876
+      }
+    },
+    {
+      "paragraphs": 6000,
+      "round": 3,
+      "count": 5,
+      "build": "current",
+      "opened": {
+        "pss": 44769,
+        "anon": 22412
+      },
+      "visits": [
+        13.12,
+        14.67,
+        12.54,
+        14.65,
+        11.87
+      ],
+      "evictions": 0,
+      "visited": {
+        "pss": 50517,
+        "anon": 26840
+      },
+      "returned": {
+        "pss": 50517,
+        "anon": 26840
+      }
+    },
+    {
+      "paragraphs": 6000,
+      "round": 3,
+      "count": 10,
+      "build": "baseline",
+      "opened": {
+        "pss": 52195,
+        "anon": 27188
+      },
+      "visits": [
+        10.92,
+        13.81,
+        13.38,
+        13.4,
+        13.23,
+        13.06,
+        14.76,
+        12.3,
+        12.75,
+        14.33
+      ],
+      "evictions": 0,
+      "visited": {
+        "pss": 95039,
+        "anon": 67068
+      },
+      "returned": {
+        "pss": 95039,
+        "anon": 67068
+      }
+    },
+    {
+      "paragraphs": 6000,
+      "round": 3,
+      "count": 10,
+      "build": "current",
+      "opened": {
+        "pss": 47435,
+        "anon": 24992
+      },
+      "visits": [
+        13.22,
+        13.29,
+        15.42,
+        14.9,
+        15.16,
+        17.33,
+        11.77,
+        13.83,
+        13.43,
+        12.51
+      ],
+      "evictions": 0,
+      "visited": {
+        "pss": 58859,
+        "anon": 35024
+      },
+      "returned": {
+        "pss": 58859,
+        "anon": 35024
+      }
+    }
+  ],
+  "allocator_probe": {
+    "binary": "ad018e0afaddf627bc1b27e2a66719841154607ba9f996f14779e6450f16ef46",
+    "default": [
+      {
+        "paragraphs": 6000,
+        "round": 0,
+        "count": 1,
+        "build": "current",
+        "opened": {
+          "pss": 41668,
+          "anon": 20536
+        },
+        "visits": [],
+        "evictions": 0,
+        "returned": {
+          "pss": 41668,
+          "anon": 20536
+        }
+      },
+      {
+        "paragraphs": 6000,
+        "round": 0,
+        "count": 5,
+        "build": "current",
+        "opened": {
+          "pss": 43687,
+          "anon": 22632
+        },
+        "visits": [
+          12.32,
+          11.98,
+          15.22,
+          13.74,
+          12.2
+        ],
+        "evictions": 0,
+        "visited": {
+          "pss": 61463,
+          "anon": 38816
+        },
+        "returned": {
+          "pss": 61463,
+          "anon": 38816
+        }
+      },
+      {
+        "paragraphs": 6000,
+        "round": 0,
+        "count": 10,
+        "build": "current",
+        "opened": {
+          "pss": 46159,
+          "anon": 25104
+        },
+        "visits": [
+          12.86,
+          13.73,
+          18.17,
+          15.73,
+          16.23,
+          11.48,
+          13.01,
+          15.51,
+          14.41,
+          13.37
+        ],
+        "evictions": 0,
+        "visited": {
+          "pss": 69243,
+          "anon": 46896
+        },
+        "returned": {
+          "pss": 69243,
+          "anon": 46896
+        }
+      }
+    ],
+    "MALLOC_ARENA_MAX_2": [
+      {
+        "paragraphs": 6000,
+        "round": 0,
+        "count": 1,
+        "build": "current",
+        "opened": {
+          "pss": 42029,
+          "anon": 20288
+        },
+        "visits": [],
+        "evictions": 0,
+        "returned": {
+          "pss": 42029,
+          "anon": 20288
+        }
+      },
+      {
+        "paragraphs": 6000,
+        "round": 0,
+        "count": 5,
+        "build": "current",
+        "opened": {
+          "pss": 43282,
+          "anon": 22304
+        },
+        "visits": [
+          12.06,
+          12.59,
+          13.98,
+          16.39,
+          12.75
+        ],
+        "evictions": 0,
+        "visited": {
+          "pss": 60682,
+          "anon": 38248
+        },
+        "returned": {
+          "pss": 60682,
+          "anon": 38248
+        }
+      },
+      {
+        "paragraphs": 6000,
+        "round": 0,
+        "count": 10,
+        "build": "current",
+        "opened": {
+          "pss": 46144,
+          "anon": 24844
+        },
+        "visits": [
+          11.56,
+          12.97,
+          14.81,
+          18.46,
+          19.06,
+          13.46,
+          13.69,
+          11.97,
+          12.64,
+          14.11
+        ],
+        "evictions": 0,
+        "visited": {
+          "pss": 68960,
+          "anon": 46416
+        },
+        "returned": {
+          "pss": 68960,
+          "anon": 46416
+        }
+      }
+    ],
+    "MALLOC_MMAP_THRESHOLD_131072": [
+      {
+        "paragraphs": 6000,
+        "round": 0,
+        "count": 1,
+        "build": "current",
+        "opened": {
+          "pss": 42129,
+          "anon": 20452
+        },
+        "visits": [],
+        "evictions": 0,
+        "returned": {
+          "pss": 42129,
+          "anon": 20452
+        }
+      },
+      {
+        "paragraphs": 6000,
+        "round": 0,
+        "count": 5,
+        "build": "current",
+        "opened": {
+          "pss": 43180,
+          "anon": 22348
+        },
+        "visits": [
+          12.72,
+          13.53,
+          13.35,
+          13.24,
+          12.56
+        ],
+        "evictions": 0,
+        "visited": {
+          "pss": 48888,
+          "anon": 26776
+        },
+        "returned": {
+          "pss": 48888,
+          "anon": 26776
+        }
+      },
+      {
+        "paragraphs": 6000,
+        "round": 0,
+        "count": 10,
+        "build": "current",
+        "opened": {
+          "pss": 46567,
+          "anon": 24980
+        },
+        "visits": [
+          10.4,
+          12.41,
+          11.04,
+          12.87,
+          11.81,
+          13.74,
+          12.03,
+          12.94,
+          12.68,
+          11.11
+        ],
+        "evictions": 0,
+        "visited": {
+          "pss": 57959,
+          "anon": 35008
+        },
+        "returned": {
+          "pss": 57959,
+          "anon": 35008
+        }
+      }
+    ]
+  },
+  "startup": [
+    {
+      "build": "current",
+      "round": 1,
+      "task": "Empty",
+      "paint_ms": 89,
+      "pss_MiB": 30.4,
+      "anon_kib": 17376,
+      "image_kib": {
+        "rodata": 3264,
+        "code": 5788,
+        "relro": 1592,
+        "data": 28
+      }
+    },
+    {
+      "build": "baseline",
+      "round": 1,
+      "task": "Empty",
+      "paint_ms": 97,
+      "pss_MiB": 32.5,
+      "anon_kib": 17344,
+      "image_kib": {
+        "rodata": 4416,
+        "code": 6828,
+        "relro": 1592,
+        "data": 24
+      }
+    },
+    {
+      "build": "current",
+      "round": 1,
+      "task": "Gradient descent.md",
+      "paint_ms": 100,
+      "editable_ms": 100,
+      "pss_MiB": 50.9,
+      "anon_kib": 20200,
+      "image_kib": {
+        "rodata": 4520,
+        "code": 8636,
+        "relro": 1592,
+        "data": 28
+      }
+    },
+    {
+      "build": "baseline",
+      "round": 1,
+      "task": "Gradient descent.md",
+      "paint_ms": 115,
+      "editable_ms": 115,
+      "pss_MiB": 53.7,
+      "anon_kib": 20340,
+      "image_kib": {
+        "rodata": 5228,
+        "code": 10520,
+        "relro": 1592,
+        "data": 24
+      }
+    },
+    {
+      "build": "current",
+      "round": 1,
+      "task": "TenMiB.txt",
+      "paint_ms": 95,
+      "editable_ms": 95,
+      "pss_MiB": 44.1,
+      "anon_kib": 29896,
+      "image_kib": {
+        "rodata": 3200,
+        "code": 6500,
+        "relro": 1592,
+        "data": 28
+      }
+    },
+    {
+      "build": "baseline",
+      "round": 1,
+      "task": "TenMiB.txt",
+      "paint_ms": 98,
+      "editable_ms": 99,
+      "pss_MiB": 46.8,
+      "anon_kib": 29912,
+      "image_kib": {
+        "rodata": 4476,
+        "code": 7848,
+        "relro": 1592,
+        "data": 24
+      }
+    },
+    {
+      "build": "baseline",
+      "round": 2,
+      "task": "Empty",
+      "paint_ms": 116,
+      "pss_MiB": 32.3,
+      "anon_kib": 17324,
+      "image_kib": {
+        "rodata": 4224,
+        "code": 6836,
+        "relro": 1592,
+        "data": 24
+      }
+    },
+    {
+      "build": "current",
+      "round": 2,
+      "task": "Empty",
+      "paint_ms": 96,
+      "pss_MiB": 30.7,
+      "anon_kib": 17352,
+      "image_kib": {
+        "rodata": 3424,
+        "code": 5992,
+        "relro": 1592,
+        "data": 28
+      }
+    },
+    {
+      "build": "baseline",
+      "round": 2,
+      "task": "Gradient descent.md",
+      "paint_ms": 113,
+      "editable_ms": 113,
+      "pss_MiB": 53.2,
+      "anon_kib": 20348,
+      "image_kib": {
+        "rodata": 5356,
+        "code": 9900,
+        "relro": 1592,
+        "data": 24
+      }
+    },
+    {
+      "build": "current",
+      "round": 2,
+      "task": "Gradient descent.md",
+      "paint_ms": 103,
+      "editable_ms": 103,
+      "pss_MiB": 51.1,
+      "anon_kib": 20220,
+      "image_kib": {
+        "rodata": 4544,
+        "code": 8648,
+        "relro": 1592,
+        "data": 28
+      }
+    },
+    {
+      "build": "baseline",
+      "round": 2,
+      "task": "TenMiB.txt",
+      "paint_ms": 98,
+      "editable_ms": 98,
+      "pss_MiB": 46.4,
+      "anon_kib": 29840,
+      "image_kib": {
+        "rodata": 4288,
+        "code": 7776,
+        "relro": 1592,
+        "data": 24
+      }
+    },
+    {
+      "build": "current",
+      "round": 2,
+      "task": "TenMiB.txt",
+      "paint_ms": 105,
+      "editable_ms": 105,
+      "pss_MiB": 44.2,
+      "anon_kib": 29940,
+      "image_kib": {
+        "rodata": 3184,
+        "code": 6480,
+        "relro": 1592,
+        "data": 28
+      }
+    },
+    {
+      "build": "current",
+      "round": 3,
+      "task": "Empty",
+      "paint_ms": 98,
+      "pss_MiB": 30.3,
+      "anon_kib": 17240,
+      "image_kib": {
+        "rodata": 3292,
+        "code": 5836,
+        "relro": 1592,
+        "data": 28
+      }
+    },
+    {
+      "build": "baseline",
+      "round": 3,
+      "task": "Empty",
+      "paint_ms": 100,
+      "pss_MiB": 32.4,
+      "anon_kib": 17352,
+      "image_kib": {
+        "rodata": 4500,
+        "code": 6688,
+        "relro": 1592,
+        "data": 24
+      }
+    },
+    {
+      "build": "current",
+      "round": 3,
+      "task": "Gradient descent.md",
+      "paint_ms": 104,
+      "editable_ms": 105,
+      "pss_MiB": 51.2,
+      "anon_kib": 20280,
+      "image_kib": {
+        "rodata": 4468,
+        "code": 8804,
+        "relro": 1592,
+        "data": 28
+      }
+    },
+    {
+      "build": "baseline",
+      "round": 3,
+      "task": "Gradient descent.md",
+      "paint_ms": 109,
+      "editable_ms": 110,
+      "pss_MiB": 53.4,
+      "anon_kib": 20352,
+      "image_kib": {
+        "rodata": 5268,
+        "code": 10268,
+        "relro": 1592,
+        "data": 24
+      }
+    },
+    {
+      "build": "current",
+      "round": 3,
+      "task": "TenMiB.txt",
+      "paint_ms": 99,
+      "editable_ms": 99,
+      "pss_MiB": 44.4,
+      "anon_kib": 29964,
+      "image_kib": {
+        "rodata": 3216,
+        "code": 6600,
+        "relro": 1592,
+        "data": 28
+      }
+    },
+    {
+      "build": "baseline",
+      "round": 3,
+      "task": "TenMiB.txt",
+      "paint_ms": 113,
+      "editable_ms": 113,
+      "pss_MiB": 46.4,
+      "anon_kib": 29952,
+      "image_kib": {
+        "rodata": 4224,
+        "code": 7648,
+        "relro": 1592,
+        "data": 24
+      }
+    },
+    {
+      "build": "baseline",
+      "round": 4,
+      "task": "Empty",
+      "paint_ms": 87,
+      "pss_MiB": 32.9,
+      "anon_kib": 17376,
+      "image_kib": {
+        "rodata": 4416,
+        "code": 7308,
+        "relro": 1592,
+        "data": 24
+      }
+    },
+    {
+      "build": "current",
+      "round": 4,
+      "task": "Empty",
+      "paint_ms": 94,
+      "pss_MiB": 30.5,
+      "anon_kib": 17340,
+      "image_kib": {
+        "rodata": 3300,
+        "code": 5916,
+        "relro": 1592,
+        "data": 28
+      }
+    },
+    {
+      "build": "baseline",
+      "round": 4,
+      "task": "Gradient descent.md",
+      "paint_ms": 110,
+      "editable_ms": 110,
+      "pss_MiB": 53.4,
+      "anon_kib": 20368,
+      "image_kib": {
+        "rodata": 5164,
+        "code": 10312,
+        "relro": 1592,
+        "data": 24
+      }
+    },
+    {
+      "build": "current",
+      "round": 4,
+      "task": "Gradient descent.md",
+      "paint_ms": 105,
+      "editable_ms": 106,
+      "pss_MiB": 51.1,
+      "anon_kib": 20276,
+      "image_kib": {
+        "rodata": 4432,
+        "code": 8772,
+        "relro": 1592,
+        "data": 28
+      }
+    },
+    {
+      "build": "baseline",
+      "round": 4,
+      "task": "TenMiB.txt",
+      "paint_ms": 85,
+      "editable_ms": 85,
+      "pss_MiB": 46.5,
+      "anon_kib": 29924,
+      "image_kib": {
+        "rodata": 4416,
+        "code": 7648,
+        "relro": 1592,
+        "data": 24
+      }
+    },
+    {
+      "build": "current",
+      "round": 4,
+      "task": "TenMiB.txt",
+      "paint_ms": 102,
+      "editable_ms": 113,
+      "pss_MiB": 44.6,
+      "anon_kib": 29952,
+      "image_kib": {
+        "rodata": 3248,
+        "code": 6804,
+        "relro": 1592,
+        "data": 28
+      }
+    },
+    {
+      "build": "current",
+      "round": 5,
+      "task": "Empty",
+      "paint_ms": 93,
+      "pss_MiB": 30.2,
+      "anon_kib": 17380,
+      "image_kib": {
+        "rodata": 3136,
+        "code": 5756,
+        "relro": 1592,
+        "data": 28
+      }
+    },
+    {
+      "build": "baseline",
+      "round": 5,
+      "task": "Empty",
+      "paint_ms": 101,
+      "pss_MiB": 32.1,
+      "anon_kib": 17352,
+      "image_kib": {
+        "rodata": 4512,
+        "code": 6368,
+        "relro": 1592,
+        "data": 24
+      }
+    },
+    {
+      "build": "current",
+      "round": 5,
+      "task": "Gradient descent.md",
+      "paint_ms": 94,
+      "editable_ms": 95,
+      "pss_MiB": 51.1,
+      "anon_kib": 20276,
+      "image_kib": {
+        "rodata": 4480,
+        "code": 8792,
+        "relro": 1592,
+        "data": 28
+      }
+    },
+    {
+      "build": "baseline",
+      "round": 5,
+      "task": "Gradient descent.md",
+      "paint_ms": 93,
+      "editable_ms": 93,
+      "pss_MiB": 53.7,
+      "anon_kib": 20332,
+      "image_kib": {
+        "rodata": 5204,
+        "code": 10480,
+        "relro": 1592,
+        "data": 24
+      }
+    },
+    {
+      "build": "current",
+      "round": 5,
+      "task": "TenMiB.txt",
+      "paint_ms": 106,
+      "editable_ms": 106,
+      "pss_MiB": 44.4,
+      "anon_kib": 29892,
+      "image_kib": {
+        "rodata": 3248,
+        "code": 6700,
+        "relro": 1592,
+        "data": 28
+      }
+    },
+    {
+      "build": "baseline",
+      "round": 5,
+      "task": "TenMiB.txt",
+      "paint_ms": 115,
+      "editable_ms": 115,
+      "pss_MiB": 46.3,
+      "anon_kib": 29948,
+      "image_kib": {
+        "rodata": 4412,
+        "code": 7392,
+        "relro": 1592,
+        "data": 24
+      }
+    },
+    {
+      "build": "baseline",
+      "round": 6,
+      "task": "Empty",
+      "paint_ms": 92,
+      "pss_MiB": 32.5,
+      "anon_kib": 17384,
+      "image_kib": {
+        "rodata": 4372,
+        "code": 6840,
+        "relro": 1592,
+        "data": 24
+      }
+    },
+    {
+      "build": "current",
+      "round": 6,
+      "task": "Empty",
+      "paint_ms": 124,
+      "pss_MiB": 30.2,
+      "anon_kib": 17336,
+      "image_kib": {
+        "rodata": 3136,
+        "code": 5776,
+        "relro": 1592,
+        "data": 28
+      }
+    },
+    {
+      "build": "baseline",
+      "round": 6,
+      "task": "Gradient descent.md",
+      "paint_ms": 127,
+      "editable_ms": 127,
+      "pss_MiB": 53.3,
+      "anon_kib": 20280,
+      "image_kib": {
+        "rodata": 5236,
+        "code": 10156,
+        "relro": 1592,
+        "data": 24
+      }
+    },
+    {
+      "build": "current",
+      "round": 6,
+      "task": "Gradient descent.md",
+      "paint_ms": 107,
+      "editable_ms": 107,
+      "pss_MiB": 51.4,
+      "anon_kib": 20208,
+      "image_kib": {
+        "rodata": 4456,
+        "code": 9120,
+        "relro": 1592,
+        "data": 28
+      }
+    },
+    {
+      "build": "baseline",
+      "round": 6,
+      "task": "TenMiB.txt",
+      "paint_ms": 96,
+      "editable_ms": 96,
+      "pss_MiB": 46.7,
+      "anon_kib": 29884,
+      "image_kib": {
+        "rodata": 4476,
+        "code": 7848,
+        "relro": 1592,
+        "data": 24
+      }
+    },
+    {
+      "build": "current",
+      "round": 6,
+      "task": "TenMiB.txt",
+      "paint_ms": 101,
+      "editable_ms": 101,
+      "pss_MiB": 44.5,
+      "anon_kib": 29960,
+      "image_kib": {
+        "rodata": 3244,
+        "code": 6748,
+        "relro": 1592,
+        "data": 28
+      }
+    },
+    {
+      "build": "current",
+      "round": 7,
+      "task": "Empty",
+      "paint_ms": 99,
+      "pss_MiB": 30.3,
+      "anon_kib": 17324,
+      "image_kib": {
+        "rodata": 3300,
+        "code": 5724,
+        "relro": 1592,
+        "data": 28
+      }
+    },
+    {
+      "build": "baseline",
+      "round": 7,
+      "task": "Empty",
+      "paint_ms": 88,
+      "pss_MiB": 32.9,
+      "anon_kib": 17384,
+      "image_kib": {
+        "rodata": 4416,
+        "code": 7200,
+        "relro": 1592,
+        "data": 24
+      }
+    },
+    {
+      "build": "current",
+      "round": 7,
+      "task": "Gradient descent.md",
+      "paint_ms": 100,
+      "editable_ms": 101,
+      "pss_MiB": 50.7,
+      "anon_kib": 20248,
+      "image_kib": {
+        "rodata": 4572,
+        "code": 8220,
+        "relro": 1592,
+        "data": 28
+      }
+    },
+    {
+      "build": "baseline",
+      "round": 7,
+      "task": "Gradient descent.md",
+      "paint_ms": 112,
+      "editable_ms": 112,
+      "pss_MiB": 53.7,
+      "anon_kib": 20284,
+      "image_kib": {
+        "rodata": 5360,
+        "code": 10564,
+        "relro": 1592,
+        "data": 24
+      }
+    },
+    {
+      "build": "current",
+      "round": 7,
+      "task": "TenMiB.txt",
+      "paint_ms": 99,
+      "editable_ms": 99,
+      "pss_MiB": 44.3,
+      "anon_kib": 29956,
+      "image_kib": {
+        "rodata": 3168,
+        "code": 6612,
+        "relro": 1592,
+        "data": 28
+      }
+    },
+    {
+      "build": "baseline",
+      "round": 7,
+      "task": "TenMiB.txt",
+      "paint_ms": 96,
+      "editable_ms": 96,
+      "pss_MiB": 46.2,
+      "anon_kib": 29860,
+      "image_kib": {
+        "rodata": 4536,
+        "code": 7256,
+        "relro": 1592,
+        "data": 24
+      }
+    }
+  ],
+  "interaction": [
+    {
+      "test": "links",
+      "runs": [
+        {
+          "build": "current",
+          "initial_pss_kib": 42481,
+          "final_pss_kib": 45377,
+          "cursor_frames": 9,
+          "cursor_shaped": 0,
+          "viewport_us": {
+            "n": 128,
+            "p50": 267,
+            "p99": 512
+          }
+        },
+        {
+          "build": "baseline",
+          "initial_pss_kib": 43917,
+          "final_pss_kib": 48961,
+          "cursor_frames": 9,
+          "cursor_shaped": 0,
+          "viewport_us": {
+            "n": 128,
+            "p50": 299,
+            "p99": 499
+          }
+        }
+      ]
+    },
+    {
+      "test": "links-reverse",
+      "runs": [
+        {
+          "build": "baseline",
+          "initial_pss_kib": 47841,
+          "final_pss_kib": 50725,
+          "cursor_frames": 9,
+          "cursor_shaped": 0,
+          "viewport_us": {
+            "n": 128,
+            "p50": 460,
+            "p99": 692
+          }
+        },
+        {
+          "build": "current",
+          "initial_pss_kib": 42899,
+          "final_pss_kib": 46831,
+          "cursor_frames": 9,
+          "cursor_shaped": 0,
+          "viewport_us": {
+            "n": 128,
+            "p50": 496,
+            "p99": 788
+          }
+        }
+      ]
+    },
+    {
+      "test": "scroll",
+      "runs": [
+        {
+          "build": "current",
+          "initial_pss_kib": 51933,
+          "final_pss_kib": 55110,
+          "cursor_frames": 7,
+          "cursor_shaped": 0,
+          "viewport_us": {
+            "n": 652,
+            "p50": 362,
+            "p99": 713
+          },
+          "frame_us": {
+            "n": 652,
+            "p50": 1872.679,
+            "p99": 3210.659
+          }
+        },
+        {
+          "build": "baseline",
+          "initial_pss_kib": 53612,
+          "final_pss_kib": 58812,
+          "cursor_frames": 7,
+          "cursor_shaped": 0,
+          "viewport_us": {
+            "n": 652,
+            "p50": 349,
+            "p99": 548
+          },
+          "frame_us": {
+            "n": 652,
+            "p50": 1876.855,
+            "p99": 2547.31
+          }
+        }
+      ]
+    },
+    {
+      "test": "scroll-reverse",
+      "runs": [
+        {
+          "build": "baseline",
+          "initial_pss_kib": 54846,
+          "final_pss_kib": 58282,
+          "cursor_frames": 7,
+          "cursor_shaped": 0,
+          "viewport_us": {
+            "n": 652,
+            "p50": 253,
+            "p99": 504
+          },
+          "frame_us": {
+            "n": 652,
+            "p50": 1371.896,
+            "p99": 2483.817
+          }
+        },
+        {
+          "build": "current",
+          "initial_pss_kib": 50704,
+          "final_pss_kib": 54952,
+          "cursor_frames": 7,
+          "cursor_shaped": 0,
+          "viewport_us": {
+            "n": 652,
+            "p50": 289,
+            "p99": 494
+          },
+          "frame_us": {
+            "n": 652,
+            "p50": 1580.707,
+            "p99": 2394.805
+          }
+        }
+      ]
+    },
+    {
+      "test": "glibc-default",
+      "runs": [
+        {
+          "build": "current",
+          "initial_pss_kib": 53639,
+          "final_pss_kib": 56419,
+          "cursor_frames": 7,
+          "cursor_shaped": 0,
+          "viewport_us": {
+            "n": 652,
+            "p50": 561,
+            "p99": 843
+          },
+          "frame_us": {
+            "n": 652,
+            "p50": 2609.451,
+            "p99": 3586.1679999999997
+          }
+        }
+      ]
+    },
+    {
+      "test": "glibc-128k",
+      "runs": [
+        {
+          "build": "current",
+          "initial_pss_kib": 53748,
+          "final_pss_kib": 56876,
+          "cursor_frames": 7,
+          "cursor_shaped": 0,
+          "viewport_us": {
+            "n": 652,
+            "p50": 553,
+            "p99": 851
+          },
+          "frame_us": {
+            "n": 652,
+            "p50": 2589.786,
+            "p99": 3539.453
+          }
+        }
+      ]
+    },
+    {
+      "test": "glibc-128k",
+      "runs": [
+        {
+          "build": "current",
+          "initial_pss_kib": 54093,
+          "final_pss_kib": 57161,
+          "cursor_frames": 7,
+          "cursor_shaped": 0,
+          "viewport_us": {
+            "n": 652,
+            "p50": 553,
+            "p99": 884
+          },
+          "frame_us": {
+            "n": 652,
+            "p50": 2645.8370000000004,
+            "p99": 3622.257
+          }
+        }
+      ]
+    },
+    {
+      "test": "glibc-default",
+      "runs": [
+        {
+          "build": "current",
+          "initial_pss_kib": 53727,
+          "final_pss_kib": 56523,
+          "cursor_frames": 7,
+          "cursor_shaped": 0,
+          "viewport_us": {
+            "n": 652,
+            "p50": 566,
+            "p99": 923
+          },
+          "frame_us": {
+            "n": 652,
+            "p50": 2645.1639999999998,
+            "p99": 3672.958
+          }
+        }
+      ]
+    }
+  ],
+  "software_rendering_sweep": {
+    "files": 12,
+    "paragraphs": 24000,
+    "results": [
+      {
+        "round": 0,
+        "build": "current",
+        "pssKiB": 187103,
+        "peakRssKiB": 227512,
+        "cpuMs": 690,
+        "switchMs": 12.61,
+        "afterSwitchKiB": 196407,
+        "fullCycleKiB": 224375,
+        "evictions": 5,
+        "dirtyEvictions": 1
+      }
+    ]
+  }
+}

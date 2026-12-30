@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+if [ -x "$PWD/target/toolchains/toolchains/stable-x86_64-unknown-linux-gnu/bin/rustc" ]; then
+    export RUSTUP_HOME="$PWD/target/toolchains" RUSTUP_TOOLCHAIN=stable
+fi
+if [ -d "$PWD/target/cargo-home/registry" ]; then
+    export CARGO_HOME="$PWD/target/cargo-home"
+fi
+export LIBRARY_PATH="$PWD/target/native${LIBRARY_PATH:+:$LIBRARY_PATH}"
+export RUST_FONTCONFIG_DLOPEN=1 CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-3}
+if [ "${VIOLET_TUNED_GPUI:-0}" = 1 ]; then
+    config=$(python3 tools/gpui.py)
+    set -- --config "$config" "$@"
+fi
+exec cargo "$@"

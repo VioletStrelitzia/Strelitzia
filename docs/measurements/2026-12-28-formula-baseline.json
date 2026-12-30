@@ -1,0 +1,220 @@
+{
+  "before": {
+    "sha256": "c8690d7824deba61c02fdb035890bfc941ad5abc07f9fdf804ff16806dfdbc34",
+    "bytes": 61179904
+  },
+  "after": {
+    "sha256": "036fe5bb8b6b3ff814d26f8221a98e3757f5a9b7d4290e31f76a6bad3483b36d",
+    "bytes": 61181312
+  },
+  "reference": "H",
+  "symbols": [
+    "σ",
+    "x",
+    "X",
+    "A",
+    "z"
+  ],
+  "metric": "Bottom ink row of each math glyph minus the adjacent H, in physical pixels. Both live preview and reading were tested and the offsets agree. One capture per mode and configuration.",
+  "measurements": [
+    {
+      "font_px": 19,
+      "theme": "dark",
+      "line_height": 1.68,
+      "density": 1,
+      "before": [
+        -2,
+        -2,
+        0,
+        0,
+        -2
+      ],
+      "after": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "font_px": 14,
+      "theme": "dark",
+      "line_height": 1.68,
+      "density": 1,
+      "before": [
+        -2,
+        -2,
+        -1,
+        0,
+        -2
+      ],
+      "after": [
+        1,
+        1,
+        -1,
+        0,
+        1
+      ]
+    },
+    {
+      "font_px": 25,
+      "theme": "dark",
+      "line_height": 1.68,
+      "density": 1,
+      "before": [
+        -3,
+        -3,
+        -1,
+        0,
+        -3
+      ],
+      "after": [
+        0,
+        0,
+        -1,
+        0,
+        0
+      ]
+    },
+    {
+      "font_px": 32,
+      "theme": "dark",
+      "line_height": 1.68,
+      "density": 1,
+      "before": [
+        -5,
+        -5,
+        -1,
+        -1,
+        -5
+      ],
+      "after": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "font_px": 19,
+      "theme": "light",
+      "line_height": 1.68,
+      "density": 1,
+      "serif": "Violet Sans SC",
+      "before": [
+        -4,
+        -4,
+        -2,
+        -2,
+        -4
+      ],
+      "after": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "font_px": 19,
+      "theme": "dark",
+      "line_height": 1.15,
+      "density": 1,
+      "before": [
+        -2,
+        -2,
+        0,
+        0,
+        -2
+      ],
+      "after": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "font_px": 19,
+      "theme": "dark",
+      "line_height": 1.68,
+      "density": 1.25,
+      "before": [
+        -4,
+        -4,
+        -1,
+        -1,
+        -4
+      ],
+      "after": [
+        0,
+        0,
+        -1,
+        -1,
+        0
+      ]
+    },
+    {
+      "font_px": 19,
+      "theme": "dark",
+      "line_height": 1.68,
+      "density": 1.5,
+      "before": [
+        -4,
+        -4,
+        -1,
+        -1,
+        -4
+      ],
+      "after": [
+        1,
+        1,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "font_px": 19,
+      "theme": "dark",
+      "line_height": 1.68,
+      "density": 2,
+      "before": [
+        -6,
+        -6,
+        -1,
+        -1,
+        -6
+      ],
+      "after": [
+        1,
+        1,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "checks": {
+    "release": {
+      "passed": 91,
+      "ignored": 7
+    },
+    "wrap": [
+      "PASS sample.json 9527 bytes, end offset 9527",
+      "PASS wide.jsonl 111827 bytes, end offset 70627",
+      "PASS inline sigma gap 8 px and source wrap, resize, click, replace, undo and toggle",
+      "PASS wrapped Markdown selection and stable paragraph gaps"
+    ],
+    "diagrams": [
+      "PASS diagram reuse and fallback"
+    ],
+    "standalone": [
+      "PASS standalone split, save, undo, preview and reuse"
+    ]
+  }
+}

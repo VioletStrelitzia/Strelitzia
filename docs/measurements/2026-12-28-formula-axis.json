@@ -1,0 +1,265 @@
+{
+  "before": {
+    "bytes": 61181312,
+    "sha256": "036fe5bb8b6b3ff814d26f8221a98e3757f5a9b7d4290e31f76a6bad3483b36d"
+  },
+  "after": {
+    "bytes": 61182728,
+    "sha256": "68f45a1736afd62a41d80460b5833093bc52d40fbb9017934a8d804179dd0b95"
+  },
+  "measurements": [
+    {
+      "font_px": 19,
+      "theme": "dark",
+      "density": 1,
+      "line_height": 1.68,
+      "before": [
+        2.5,
+        2.5,
+        2.5,
+        2.5,
+        2.5,
+        2.5
+      ],
+      "after": [
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "font_px": 14,
+      "theme": "dark",
+      "density": 1,
+      "line_height": 1.68,
+      "before": [
+        1.5,
+        1.0,
+        1.5,
+        1.5,
+        1.5,
+        1.5
+      ],
+      "after": [
+        0.5,
+        0.0,
+        0.5,
+        0.5,
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "font_px": 25,
+      "theme": "dark",
+      "density": 1,
+      "line_height": 1.68,
+      "before": [
+        3.0,
+        2.5,
+        3.0,
+        3.0,
+        3.0,
+        3.0
+      ],
+      "after": [
+        0.0,
+        -0.5,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "font_px": 32,
+      "theme": "dark",
+      "density": 1,
+      "line_height": 1.68,
+      "before": [
+        4.0,
+        4.0,
+        4.0,
+        4.0,
+        4.0,
+        4.0
+      ],
+      "after": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "font_px": 19,
+      "theme": "light",
+      "density": 1,
+      "line_height": 1.68,
+      "serif": "Violet Sans SC",
+      "before": [
+        3.0,
+        2.5,
+        3.0,
+        3.0,
+        3.0,
+        3.0
+      ],
+      "after": [
+        1.0,
+        0.5,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "font_px": 19,
+      "theme": "dark",
+      "density": 1,
+      "line_height": 1.15,
+      "before": [
+        2.5,
+        2.5,
+        2.5,
+        2.5,
+        2.5,
+        2.5
+      ],
+      "after": [
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "font_px": 19,
+      "theme": "dark",
+      "density": 1,
+      "line_height": 1.68,
+      "serif": "DejaVu Serif",
+      "before": [
+        2.5,
+        2.5,
+        2.5,
+        2.5,
+        2.5,
+        2.5
+      ],
+      "after": [
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "font_px": 19,
+      "theme": "dark",
+      "density": 1.25,
+      "line_height": 1.68,
+      "before": [
+        3.5,
+        3.0,
+        3.5,
+        3.5,
+        3.5,
+        3.5
+      ],
+      "after": [
+        0.5,
+        0.0,
+        0.5,
+        0.5,
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "font_px": 19,
+      "theme": "dark",
+      "density": 1.5,
+      "line_height": 1.68,
+      "before": [
+        3.5,
+        3.0,
+        3.5,
+        3.5,
+        3.5,
+        3.5
+      ],
+      "after": [
+        0.5,
+        0.0,
+        0.5,
+        0.5,
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "font_px": 19,
+      "theme": "dark",
+      "density": 2.0,
+      "line_height": 1.68,
+      "before": [
+        4.5,
+        3.5,
+        4.5,
+        4.5,
+        4.5,
+        4.5
+      ],
+      "after": [
+        0.5,
+        -0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5
+      ]
+    }
+  ],
+  "checks": {
+    "fullwidth_and_standalone_and_subscript_offsets_unchanged": true,
+    "previous_symbol_fixture_identical_body_regions": 18,
+    "release": {
+      "passed": 93,
+      "ignored": 7
+    },
+    "before_wrap_offset_px": 2.5,
+    "wrap": [
+      "PASS sample.json 9527 bytes, end offset 9527",
+      "PASS wide.jsonl 111827 bytes, end offset 70627",
+      "PASS inline sigma gap 8 px, coordinate offset 0.5 px and source wrap, resize, click, replace, undo and toggle",
+      "PASS wrapped Markdown selection and stable paragraph gaps"
+    ],
+    "diagrams": [
+      "PASS diagram reuse and fallback"
+    ],
+    "standalone": [
+      "PASS standalone split, save, undo, preview and reuse"
+    ]
+  },
+  "conditions": "Native X11 in Xvfb, 19 logical px default, one capture in live preview and reading for each build and condition. Both modes gave the same offsets.",
+  "metric": "Vertical midpoint of visible formula ink relative to adjacent text in physical pixels. Positive values are lower. Measurements use RGB red channel above 110 on dark backgrounds or below 156 on light.",
+  "labels": [
+    "(x,y) vs 中",
+    "(x,y) vs H",
+    "[x,y] vs 中",
+    "\\left(x,y\\right) vs 中",
+    "P(x,y) vs 中",
+    "f(x) vs 中"
+  ]
+}

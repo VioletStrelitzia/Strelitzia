@@ -1,0 +1,28 @@
+[package]
+name = "violet-workspace"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+violet-core.workspace = true
+ignore = "0.4"
+grep-searcher = "0.1"
+grep-regex = "0.1"
+nucleo-matcher = "0.3"
+notify = "8"
+blake3 = "1"
+tempfile.workspace = true
+russh-sftp = { version = "=4.0.0", features = ["raw-string"] }
+tokio = { version = "1", features = ["rt", "process", "time", "io-util"] }
+futures-util = "0.3"
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["fs"] }
+
+[target.'cfg(windows)'.dependencies]
+dunce = "1.0"
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
+zstd = { version = "0.13", default-features = false }
+

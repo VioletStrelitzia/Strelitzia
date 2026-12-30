@@ -1,0 +1,123 @@
+{
+  "baseline": "771c08f0ffa01c8471d09f015c62a80bd6b14d88aa64ee0a5229e4e7ed1e6e7f",
+  "current": "a3b6388abce197716341c5d17e322e395dc254739513b16e23fadc77f7788f73",
+  "units": "ms from spawn, MiB PSS, thread count. Initial warmup excluded.",
+  "intel": [
+    {
+      "build": "baseline",
+      "task": "Empty",
+      "adapter": "\"Intel(R) Graphics (RPL-S)\" (Vulkan)",
+      "paint_ms": [185, 203, 178, 160, 183, 163, 164],
+      "pss_MiB": [91.6, 92, 91.2, 91.8, 91.3, 91, 92.1],
+      "threads": [115, 115, 115, 115, 114, 114, 115]
+    },
+    {
+      "build": "baseline",
+      "task": "Gradient descent.md",
+      "adapter": "\"Intel(R) Graphics (RPL-S)\" (Vulkan)",
+      "buffer_ms": [168, 179, 188, 167, 202, 147, 204],
+      "paint_ms": [189, 204, 210, 185, 221, 169, 225],
+      "pss_MiB": [108.1, 108.1, 107.8, 107.9, 107.9, 108, 108.3],
+      "threads": [115, 115, 114, 114, 115, 114, 115]
+    },
+    {
+      "build": "baseline",
+      "task": "TenMiB.txt",
+      "adapter": "\"Intel(R) Graphics (RPL-S)\" (Vulkan)",
+      "buffer_ms": [150, 195, 173, 166, 192, 171, 169],
+      "paint_ms": [158, 203, 183, 175, 200, 177, 176],
+      "pss_MiB": [106, 105.4, 106, 105.7, 105.9, 105.7, 105.8],
+      "threads": [115, 115, 115, 115, 115, 115, 115]
+    },
+    {
+      "build": "current",
+      "task": "Empty",
+      "adapter": "\"Intel(R) Graphics (RPL-S)\" (Vulkan)",
+      "paint_ms": [110, 109, 97, 104, 98, 114, 95],
+      "window_ms": [110, 109, 97, 104, 98, 114, 95],
+      "pss_MiB": [41.2, 41.1, 41, 40.9, 40.5, 40.8, 41.4],
+      "threads": [50, 49, 50, 49, 50, 50, 50]
+    },
+    {
+      "build": "current",
+      "task": "Gradient descent.md",
+      "adapter": "\"Intel(R) Graphics (RPL-S)\" (Vulkan)",
+      "buffer_ms": [93, 103, 80, 93, 82, 81, 86],
+      "paint_ms": [120, 125, 102, 117, 105, 101, 106],
+      "window_ms": [120, 126, 102, 117, 105, 102, 107],
+      "editable_ms": [120, 126, 102, 117, 105, 102, 107],
+      "pss_MiB": [58.1, 58.1, 57.7, 57.6, 58, 58, 57.9],
+      "threads": [50, 50, 50, 50, 50, 50, 50]
+    },
+    {
+      "build": "current",
+      "task": "TenMiB.txt",
+      "adapter": "\"Intel(R) Graphics (RPL-S)\" (Vulkan)",
+      "buffer_ms": [92, 93, 85, 86, 90, 95, 92],
+      "paint_ms": [109, 100, 103, 101, 106, 112, 110],
+      "window_ms": [109, 91, 103, 101, 106, 112, 110],
+      "editable_ms": [109, 110, 103, 101, 106, 112, 110],
+      "pss_MiB": [55.3, 54.9, 55, 54.5, 54.6, 54.7, 55.2],
+      "threads": [50, 50, 50, 49, 49, 50, 50]
+    }
+  ],
+  "default": [
+    {
+      "build": "baseline",
+      "task": "Empty",
+      "adapter": "\"NVIDIA GeForce RTX 4060 Laptop GPU\" (Vulkan)",
+      "paint_ms": [420, 453, 434],
+      "pss_MiB": [149.3, 149.5, 149.1],
+      "threads": [119, 119, 119]
+    },
+    {
+      "build": "baseline",
+      "task": "Gradient descent.md",
+      "adapter": "\"NVIDIA GeForce RTX 4060 Laptop GPU\" (Vulkan)",
+      "buffer_ms": [423, 442, 446],
+      "paint_ms": [442, 461, 466],
+      "pss_MiB": [166.9, 166.6, 166.5],
+      "threads": [119, 119, 119]
+    },
+    {
+      "build": "baseline",
+      "task": "TenMiB.txt",
+      "adapter": "\"NVIDIA GeForce RTX 4060 Laptop GPU\" (Vulkan)",
+      "buffer_ms": [456, 410, 398],
+      "paint_ms": [466, 419, 408],
+      "pss_MiB": [163.3, 163.2, 163.2],
+      "threads": [119, 119, 118]
+    },
+    {
+      "build": "current",
+      "task": "Empty",
+      "adapter": "\"Intel(R) Graphics (RPL-S)\" (Vulkan)",
+      "paint_ms": [153, 112, 117],
+      "window_ms": [153, 112, 117],
+      "pss_MiB": [41.1, 41.3, 41.3],
+      "threads": [49, 50, 50]
+    },
+    {
+      "build": "current",
+      "task": "Gradient descent.md",
+      "adapter": "\"Intel(R) Graphics (RPL-S)\" (Vulkan)",
+      "buffer_ms": [106, 104, 101],
+      "paint_ms": [132, 132, 124],
+      "window_ms": [133, 133, 125],
+      "editable_ms": [133, 133, 125],
+      "pss_MiB": [58.2, 57.7, 58.1],
+      "threads": [50, 49, 49]
+    },
+    {
+      "build": "current",
+      "task": "TenMiB.txt",
+      "adapter": "\"Intel(R) Graphics (RPL-S)\" (Vulkan)",
+      "buffer_ms": [103, 127, 103],
+      "paint_ms": [120, 152, 122],
+      "window_ms": [121, 152, 122],
+      "editable_ms": [121, 152, 122],
+      "pss_MiB": [54.6, 54.9, 55.1],
+      "threads": [50, 50, 50]
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+title = "湖区观测简报"
+day = 2026-04-22
+
+[input]
+file = "observations.csv"
+stations = "stations.json"
+timezone = "Asia/Shanghai"
+
+[display]
+# 数值保留位数
+precision = 1
+channels = ["temperature", "humidity", "wind"]
+show_missing = false
+
+[[panels]]
+title = "气温变化"
+unit = "°C"
+
+[[panels]]
+title = "风速变化"
+unit = "m/s"

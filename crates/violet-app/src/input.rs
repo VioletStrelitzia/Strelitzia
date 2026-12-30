@@ -1,0 +1,754 @@
+use super::*;
+use commands::Kind;
+mod dispatch;
+use gpui::{
+    ClipboardItem, EntityInputHandler, KeyDownEvent, MouseDownEvent, MouseMoveEvent, UTF16Selection,
+};
+use violet_core::{from_utf16, grapheme, to_utf16};
+
+fn units(t: &Rope, r: Range<usize>) -> Range<usize> {
+    to_utf16(t, r.start)..to_utf16(t, r.end)
+}
+fn bytes(t: &Rope, r: Range<usize>) -> Range<usize> {
+    from_utf16(t, r.start)..from_utf16(t, r.end)
+}
+fn select(r: Range<usize>) -> Selection {
+    Selection {
+        anchor: r.start,
+        head: r.end,
+    }
+}
+
+impl Preedit {
+    fn new(
+        text: &Rope,
+        replace: Range<usize>,
+        value: &str,
+        selection: Option<Range<usize>>,
+    ) -> Self {
+        let mut rope = text.clone();
+        let start = text.byte_to_char(replace.start);
+        if !replace.is_empty() {
+            rope.remove(start..text.byte_to_char(replace.end));
+        }
+        rope.insert(start, value);
+        let marked = replace.start..replace.start + value.len();
+        let selection = if let Some(r) = selection {
+            // The IME supplies UTF-16 offsets relative to its marked string.
+            let base = to_utf16(text, replace.start);
+            let byte = |offset| from_utf16(&rope, base.saturating_add(offset)).min(marked.end);
+            Selection {
+                anchor: byte(r.start),
+                head: byte(r.end),
+            }
+        } else {
+            Selection::at(marked.end)
+        };
+        Self {
+            rope,
+            replace,
+            marked,
+            selection,
+            painted: false,
+        }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn preedit_uses_relative_utf16_without_modifying_the_selection() {
+    let text = Rope::from_str("甲𠀀选中乙");
+    let start = "甲𠀀".len();
+    let range = start..start + "选中".len();
+    let input = Preedit::new(&text, range.clone(), "𠀀pin", Some(2..4));
+    assert_eq!(input.rope, "甲𠀀𠀀pin乙");
+    assert_eq!(input.rope.byte_slice(input.selection.range()), "pi");
+    assert_eq!(units(&input.rope, input.marked), 3..8);
+    let next = Preedit::new(&text, range, "拼", Some(1..10));
+    assert_eq!(next.selection, Selection::at(next.marked.end));
+    assert_eq!(text, "甲𠀀选中乙");
+}
+
+fn move_one(
+    t: &Rope,
+    sel: Selection,
+    key: &str,
+    shift: bool,
+    ctrl: bool,
+    view: Option<&Viewport>,
+) -> Selection {
+    let b = sel.head;
+    let line = t.byte_to_line(b);
+    let lr = line_range(t, line);
+    let right = key == "right";
+    let head = match key {
+        "left" | "right" if !shift && sel.anchor != b => {
+            if right {
+                sel.range().end
+            } else {
+                sel.range().start
+            }
+        }
+        "left" | "right" => {
+            let mut to = grapheme(t, b, right);
+            if ctrl {
+                let next = |pos: usize| {
+                    let pos = if right { pos } else { grapheme(t, pos, false) };
+                    t.get_char(t.byte_to_char(pos))
+                        .map(|c| c.is_alphanumeric() || c == '_')
+                };
+                let class = next(b);
+                while next(to) == class {
+                    let new = grapheme(t, to, right);
+                    if new == to {
+                        break;
+                    }
+                    to = new;
+                }
+            }
+            to
+        }
+        "home" => {
+            if ctrl {
+                0
+            } else {
+                lr.start
+            }
+        }
+        "end" => {
+            if ctrl {
+                t.len_bytes()
+            } else {
+                lr.end
+            }
+        }
+        "up" | "down" | "pageup" | "pagedown" => {
+            let down = matches!(key, "down" | "pagedown");
+            let page = key.starts_with("page");
+            let hit = view.and_then(|v| v.vertical(b, down, page));
+            hit.filter(|i| *i != b).unwrap_or_else(|| {
+                let dist = if page {
+                    view.map_or(18, |v| {
+                        (f32::from(v.bounds.size.height) / 26.).max(1.) as usize
+                    })
+                } else {
+                    1
+                };
+                let target = if down {
+                    (line + dist).min(t.len_lines() - 1)
+                } else {
+                    line.saturating_sub(dist)
+                };
+                let row = line_range(t, target);
+                let col = t.byte_to_char(b) - t.byte_to_char(lr.start);
+                t.char_to_byte((t.byte_to_char(row.start) + col).min(t.byte_to_char(row.end)))
+            })
+        }
+        _ => b,
+    };
+    Selection {
+        anchor: if shift { sel.anchor } else { head },
+        head,
+    }
+}
+fn word(t: &Rope, pos: usize) -> Selection {
+    let is_word = |b: usize| {
+        t.get_char(t.byte_to_char(b))
+            .is_some_and(|c| c.is_alphanumeric() || c == '_')
+    };
+    let mut a = pos;
+    let mut b = pos;
+    while a > 0 {
+        let prev = grapheme(t, a, false);
+        if !is_word(prev) {
+            break;
+        }
+        a = prev;
+    }
+    while b < t.len_bytes() && is_word(b) {
+        b = grapheme(t, b, true)
+    }
+    select(a..b)
+}
+impl Violet {
+    fn input_base(&self) -> Option<(&Rope, Selection)> {
+        if self.settings.row.is_some() {
+            return None;
+        }
+        if let Some(p) = &self.palette {
+            return Some((p.fields[p.field].text(), p.sel[p.field]));
+        }
+        if self.data_mode() {
+            return None;
+        }
+        self.panes
+            .get(self.active)
+            .map(|p| (self.docs[&p.path].buffer.text(), *p.sel.last().unwrap()))
+    }
+    fn input_view(&self) -> Option<(&Rope, Selection)> {
+        if let Some(m) = &self.ime {
+            Some((&m.rope, m.selection))
+        } else {
+            self.input_base()
+        }
+    }
+    fn select_input(&mut self, s: Selection) {
+        if let Some(p) = &mut self.palette {
+            p.select(s)
+        } else if !self.panes.is_empty() {
+            let p = self.pane_mut();
+            p.sel = vec![s];
+            p.view.follow = true;
+            p.highlight = None;
+        }
+    }
+    fn insert(&mut self, range: Option<Range<usize>>, s: &str, cx: &mut Context<Self>) {
+        self.ime = None;
+        if self.dialog.is_some() || self.settings.row.is_some() {
+            return;
+        }
+        if let Some(p) = &mut self.palette {
+            if let Some(r) = range {
+                p.select(select(r))
+            }
+            p.edit(s);
+            if p.field == 0 && !matches!(p.kind, Kind::Value(_)) {
+                self.update_query(cx);
+            } else {
+                cx.notify();
+            }
+            return;
+        }
+        if self.data_mode() || !self.writable() {
+            return;
+        }
+        let p = &mut self.panes[self.active];
+        let doc = self.docs.get_mut(&p.path).unwrap();
+        if let Some(r) = range {
+            p.sel = vec![select(r)]
+        }
+        let dirty = doc.unsaved();
+        let changes = doc.buffer.replace(&mut p.sel, s);
+        let typing = dirty && doc.unsaved();
+        self.finish_edit(changes, typing, cx);
+    }
+    pub fn down(&mut self, i: usize, e: &MouseDownEvent, w: &mut Window, cx: &mut Context<Self>) {
+        if self.dialog.is_some() {
+            return;
+        }
+        self.dismiss();
+        self.active = i;
+        self.focus.focus(w, cx);
+        if self.pane().view.bounds.contains(&e.position)
+            && let Some(drag) = self.pane_mut().view.press_scrollbar(e.position)
+        {
+            self.drag = Some(Drag::Scrollbar(i, drag));
+            cx.notify();
+            return;
+        }
+        if self.data_mode() {
+            self.drag = None;
+            self.data_down(e, cx);
+            return;
+        }
+        let p = self.pane();
+        let file = self.current();
+        if (p.mode == Mode::Reading || e.modifiers.control)
+            && let Some((line, bitmap)) = p.view.diagram_at(e.position)
+            && let Some((_, violet_document::Media::Diagram(source))) =
+                file.doc.diagram_start(line, &file.pending)
+        {
+            let source = source.clone();
+            self.serial += 1;
+            self.diagram_tiles.clear(w);
+            self.enlarged = Some(Box::new(ui::Enlarged::new(self.serial, source, bitmap)));
+            self.drag = None;
+            cx.notify();
+            return;
+        }
+        if e.modifiers.control
+            && let Some(target) = p.view.click_target(e.position)
+        {
+            if target.starts_with("https://") || target.starts_with("http://") {
+                #[cfg(target_os = "linux")]
+                if graphics::active() {
+                    let out = self.jobs.out.clone();
+                    cx.background_executor()
+                        .spawn(async move {
+                            if !graphics::open_url(&target).await {
+                                let _ =
+                                    out.send(Event::Message("Could not open link".into())).await;
+                            }
+                        })
+                        .detach();
+                    return;
+                }
+                cx.open_url(&target);
+                return;
+            }
+            let (file, line) = ws::split_line(&target);
+            let file = file.replace("%20", " ");
+            if ws::remote(&p.path) {
+                if let Some(parent) = p.path.parent()
+                    && let Ok(path) = ws::resolve(parent, Path::new(&file))
+                {
+                    self.open(path, Some(line), e.modifiers.alt, false);
+                }
+                cx.notify();
+                return;
+            }
+            let base = p.path.parent().filter(|p| p.is_absolute()).or_else(|| {
+                self.roots
+                    .iter()
+                    .find(|p| p.is_absolute())
+                    .map(PathBuf::as_path)
+            });
+            let path = base.unwrap_or(Path::new(".")).join(&file);
+            let path = if path.is_file() {
+                path
+            } else {
+                self.roots
+                    .iter()
+                    .filter(|r| r.is_absolute())
+                    .map(|r| r.join(&file))
+                    .find(|path| path.is_file())
+                    .unwrap_or(path)
+            };
+            self.open(path, Some(line), e.modifiers.alt, false);
+            cx.notify();
+            return;
+        }
+        if p.mode == Mode::Source
+            && e.position.x < p.view.bounds.left() + px(54.)
+            && let Some(n) = p.view.row_at(e.position)
+        {
+            self.fold(n);
+            cx.notify();
+            return;
+        }
+        let Some(pos) = p.view.hit(e.position) else {
+            return;
+        };
+        let t = self.current().buffer.text();
+        let pos = boundary(t, pos);
+        let sel = match e.click_count {
+            2 => word(t, pos),
+            3.. => select(line_range(t, t.byte_to_line(pos))),
+            _ if e.modifiers.shift => Selection {
+                anchor: p.sel.last().unwrap().anchor,
+                head: pos,
+            },
+            _ => Selection::at(pos),
+        };
+        let p = self.pane_mut();
+        if e.modifiers.alt {
+            p.sel.push(sel)
+        } else {
+            p.sel = vec![sel]
+        }
+        p.highlight = None;
+        if e.click_count == 1 {
+            self.drag = Some(Drag::Select(i))
+        }
+        w.notify_text_input_changed(&self.focus);
+        cx.notify();
+    }
+    pub fn end_drag(&mut self, cx: &mut Context<Self>) {
+        if let Some(Drag::Select(i)) = self.drag.take()
+            && self.panes.get(i).is_some_and(|p| p.mode == Mode::Live)
+        {
+            cx.notify();
+        }
+    }
+    pub fn mouse_move(&mut self, e: &MouseMoveEvent, w: &mut Window, cx: &mut Context<Self>) {
+        if !e.dragging() {
+            self.end_drag(cx);
+            return;
+        }
+        let Some(drag) = self.drag else { return };
+        let x = f32::from(e.position.x);
+        match drag {
+            Drag::Trace(i) => {
+                let Some(r) = self.panes.get_mut(i).and_then(|p| p.reader.as_mut()) else {
+                    return;
+                };
+                if let Some(b) = r.body.view.hit(e.position) {
+                    r.selection.head = boundary(&r.text, b);
+                }
+            }
+            Drag::Message => {
+                let Some(p) = &mut self.palette else { return };
+                if let Some(b) = p.message.as_ref().and_then(|m| m.view.hit(e.position)) {
+                    p.sel[0].head = boundary(p.fields[0].text(), b);
+                }
+            }
+            Drag::TraceScroll(i, scroll) => {
+                if let Some(r) = self.panes.get_mut(i).and_then(|p| p.reader.as_mut()) {
+                    r.body.view.drag_scrollbar(scroll, e.position)
+                }
+            }
+            Drag::MessageScroll(scroll) => {
+                if let Some(r) = self.palette.as_mut().and_then(|p| p.message.as_mut()) {
+                    r.view.drag_scrollbar(scroll, e.position)
+                }
+            }
+            Drag::Select(i) if i < self.panes.len() => {
+                let pane = &mut self.panes[i];
+                let Some(pos) = pane.view.hit(e.position) else {
+                    return;
+                };
+                let head = boundary(self.docs[&pane.path].buffer.text(), pos);
+                let selection = pane.sel.last_mut().unwrap();
+                if selection.head == head {
+                    return;
+                }
+                selection.head = head;
+            }
+            Drag::Sidebar => {
+                self.side_width =
+                    x.clamp(160., (f32::from(w.viewport_size().width) * 0.46).max(160.))
+            }
+            Drag::Divider => {
+                let left = f32::from(self.panes[0].view.bounds.left());
+                self.split =
+                    ((x - left) / (f32::from(w.viewport_size().width) - left)).clamp(0.25, 0.75);
+            }
+            Drag::Scrollbar(i, drag) if i < self.panes.len() => {
+                self.panes[i].view.drag_scrollbar(drag, e.position);
+            }
+            _ => return,
+        }
+        cx.notify();
+    }
+    pub fn key(&mut self, e: &KeyDownEvent, w: &mut Window, cx: &mut Context<Self>) {
+        let k = &e.keystroke;
+        let key = k.key.as_str();
+        let m = k.modifiers;
+        // WM_SYSCOMMAND handles Alt+F4, including the unsaved-changes check.
+        // The data grid otherwise consumes keys it does not recognize.
+        #[cfg(windows)]
+        if m.alt && !m.control && key == "f4" {
+            return;
+        }
+        if self.modal_key(key, cx) {
+            w.prevent_default();
+            cx.stop_propagation();
+            return;
+        }
+        if self.ime.is_some() && key != "escape" && !m.control {
+            return;
+        }
+        let chord = dispatch::chord(e);
+        let mut needs_notify = true;
+        if self.settings.row.is_some() {
+            self.settings_key(key, m.shift, &chord, w);
+        } else if self.palette.as_ref().is_some_and(|p| p.kind.is_find())
+            && matches!(chord.as_ref(), "alt-c" | "alt-w")
+        {
+            self.toggle_find_option(if key == "c" { "case" } else { "word" }, cx);
+        } else if let Some(id) = self.binding(&chord) {
+            self.command(id, w, cx)
+        } else if key == "escape" {
+            self.dismiss();
+            if !self.panes.is_empty() {
+                let p = self.pane_mut();
+                p.sel.truncate(1);
+                p.highlight = None;
+            }
+        } else if self.palette.as_ref().is_some_and(|p| p.message.is_some())
+            && matches!(key, "enter" | "tab")
+        {
+            if key == "enter" && m.control {
+                self.choose(false, w, cx);
+            } else {
+                self.insert(None, if key == "enter" { "\n" } else { "\t" }, cx);
+            }
+        } else if self.palette.as_ref().is_some_and(|p| p.message.is_none())
+            && matches!(key, "enter" | "up" | "down" | "tab")
+        {
+            let p = self.palette.as_mut().unwrap();
+            match key {
+                "tab" if p.kind == Kind::Replace => p.field = 1 - p.field,
+                "enter" if p.kind == Kind::Replace && (p.field == 1 || m.control) => {
+                    self.replace_matches(m.control, cx)
+                }
+                "enter" => self.choose(m.alt, w, cx),
+                _ => self.cycle_result(key != "up"),
+            }
+        } else if self.palette.is_none() && self.data_mode() {
+            if self.trace_move(key, m.shift) {
+                if let Some(chrome) = &self.chrome {
+                    chrome.editor_changed(self.side == Side::Outline, cx);
+                    needs_notify = false;
+                }
+            } else {
+                self.data_key(key, m.control, m.shift, cx);
+            }
+        } else if !m.control
+            && !m.alt
+            && matches!(key, "tab" | "enter" | "backspace")
+            && self.code_key(key, m.shift, cx)
+        {
+            // The complete per-caret transaction has already been applied.
+        } else if let Some((t, s)) = self.input_base() {
+            match key {
+                "a" if m.control => self.select_input(select(0..t.len_bytes())),
+                "c" | "x" if m.control => {
+                    let data = if self.palette.is_some() {
+                        t.byte_slice(s.range()).to_string()
+                    } else {
+                        self.pane()
+                            .sel
+                            .iter()
+                            .map(|s| t.byte_slice(s.range()).to_string())
+                            .collect::<Vec<_>>()
+                            .join("\n")
+                    };
+                    if !data.is_empty() {
+                        cx.write_to_clipboard(ClipboardItem::new_string(data));
+                        if key == "x" {
+                            self.insert(None, "", cx)
+                        }
+                    }
+                }
+                "v" if m.control => {
+                    if let Some(s) = cx.read_from_clipboard().and_then(|i| i.text()) {
+                        self.insert(None, &s, cx)
+                    }
+                }
+                "left" | "right" | "up" | "down" | "home" | "end" | "pageup" | "pagedown" => {
+                    if let Some(p) = &self.palette {
+                        let view = p.message.as_ref().map(|m| &m.view);
+                        let s = move_one(t, s, key, m.shift, m.control, view);
+                        self.select_input(s)
+                    } else {
+                        let p = self.pane();
+                        let sels = p
+                            .sel
+                            .iter()
+                            .map(|s| move_one(t, *s, key, m.shift, m.control, Some(&p.view)))
+                            .collect();
+                        let p = self.pane_mut();
+                        p.sel = sels;
+                        p.view.follow = true;
+                        p.highlight = None;
+                        if matches!(key, "up" | "down" | "pageup" | "pagedown") {
+                            self.page_scroll(self.active, matches!(key, "down" | "pagedown"));
+                        }
+                    }
+                }
+                "delete" | "backspace" => {
+                    let expand = |sel: Selection| {
+                        if sel.range().is_empty() {
+                            Selection {
+                                anchor: sel.anchor,
+                                head: grapheme(t, sel.head, key == "delete"),
+                            }
+                        } else {
+                            sel
+                        }
+                    };
+                    if self.palette.is_some() {
+                        let r = expand(s).range();
+                        self.insert(Some(r), "", cx)
+                    } else if self.writable() {
+                        let sels = self.pane().sel.iter().copied().map(expand).collect();
+                        self.pane_mut().sel = sels;
+                        self.insert(None, "", cx);
+                        // insert has already scheduled the affected views.
+                        needs_notify = false;
+                    }
+                }
+                "enter" => {
+                    let line = t.byte_slice(line_range(t, t.byte_to_line(s.head)));
+                    let indent = line
+                        .chars()
+                        .take_while(|c| *c == ' ' || *c == '\t')
+                        .take(256)
+                        .collect::<String>();
+                    let extra = if s.head > 0 && matches!(t.byte(s.head - 1), b'{' | b':' | b'[') {
+                        "    "
+                    } else {
+                        ""
+                    };
+                    self.insert(None, &format!("\n{indent}{extra}"), cx)
+                }
+                "tab" => self.insert(None, "    ", cx),
+                "d" if m.control && self.palette.is_none() && self.ime.is_none() => {
+                    let r = s.range();
+                    if r.is_empty() {
+                        let sel = word(t, s.head);
+                        self.select_input(sel)
+                    } else {
+                        self.select_next_occurrence(cx);
+                    }
+                }
+                _ => return,
+            }
+        } else {
+            return;
+        }
+        w.prevent_default();
+        cx.stop_propagation();
+        w.notify_text_input_changed(&self.focus);
+        if needs_notify {
+            cx.notify();
+        }
+    }
+}
+
+impl EntityInputHandler for Violet {
+    fn accepts_text_input(&self, _: &mut Window, _: &mut Context<Self>) -> bool {
+        self.tree_menu.is_none()
+            && self.settings.row.is_none()
+            && self.dialog.is_none()
+            && (self.palette.is_some() || (!self.data_mode() && self.writable()))
+    }
+    fn text_for_range(
+        &mut self,
+        r: Range<usize>,
+        actual: &mut Option<Range<usize>>,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<String> {
+        let (t, _) = self.input_view()?;
+        let b = bytes(t, r);
+        *actual = Some(units(t, b.clone()));
+        Some(t.byte_slice(b).to_string())
+    }
+    fn selected_text_range(
+        &mut self,
+        _: bool,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<UTF16Selection> {
+        let (t, s) = self.input_view()?;
+        Some(UTF16Selection {
+            range: units(t, s.range()),
+            reversed: s.head < s.anchor,
+        })
+    }
+    fn text_length_utf16(&mut self, _: &mut Window, _: &mut Context<Self>) -> Option<usize> {
+        Some(self.input_view()?.0.len_utf16_cu())
+    }
+    fn set_selected_text_range(&mut self, r: Range<usize>, _: &mut Window, cx: &mut Context<Self>) {
+        if let Some((t, _)) = self.input_view() {
+            let sel = select(bytes(t, r));
+            if let Some(m) = &mut self.ime {
+                m.selection = sel;
+                m.painted = false;
+            } else {
+                self.select_input(sel)
+            }
+            cx.notify();
+        }
+    }
+    fn marked_text_range(&self, _: &mut Window, _: &mut Context<Self>) -> Option<Range<usize>> {
+        self.ime.as_ref().map(|m| units(&m.rope, m.marked.clone()))
+    }
+    fn unmark_text(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+        if let Some(m) = self.ime.take() {
+            self.insert(
+                Some(m.replace),
+                &m.rope.byte_slice(m.marked).to_string(),
+                cx,
+            )
+        }
+        cx.notify();
+    }
+    fn replace_text_in_range(
+        &mut self,
+        r: Option<Range<usize>>,
+        s: &str,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        // Wayland cancels composition by deleting the temporary marked span.
+        // It never entered the buffer, so don't delete the original selection.
+        if s.is_empty()
+            && let Some(m) = &self.ime
+            && r.as_ref() == Some(&units(&m.rope, m.marked.clone()))
+        {
+            self.ime = None;
+            cx.notify();
+            return;
+        }
+        if self.ime.is_none() && r.is_none() && self.pair_typed(s, cx) {
+            w.notify_text_input_changed(&self.focus);
+            return;
+        }
+        let range = self
+            .ime
+            .take()
+            .map(|m| m.replace)
+            .or_else(|| r.and_then(|r| self.input_base().map(|(t, _)| bytes(t, r))));
+        self.insert(range, s, cx);
+        w.notify_text_input_changed(&self.focus);
+    }
+    fn replace_and_mark_text_in_range(
+        &mut self,
+        r: Option<Range<usize>>,
+        s: &str,
+        sel: Option<Range<usize>>,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let old = self.ime.take();
+        if s.is_empty() {
+            cx.notify();
+            return;
+        }
+        let Some((t, current)) = self.input_base() else {
+            return;
+        };
+        let replace = old
+            .map(|m| m.replace)
+            .or_else(|| r.map(|r| bytes(t, r)))
+            .unwrap_or(current.range());
+        self.ime = Some(Preedit::new(t, replace, s, sel));
+        if self.palette.is_none() {
+            self.pane_mut().view.follow = true;
+        }
+        cx.notify();
+        w.notify_text_input_changed(&self.focus);
+    }
+    fn bounds_for_range(
+        &mut self,
+        r: Range<usize>,
+        bounds: Bounds<Pixels>,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<Bounds<Pixels>> {
+        if let Some(p) = &self.palette {
+            if let Some(m) = &p.message {
+                return m
+                    .view
+                    .bounds_at(from_utf16(self.input_view()?.0, r.start))
+                    .or(m.view.caret)
+                    .or(Some(bounds));
+            }
+            return Some(bounds);
+        }
+        let t = self.input_view()?.0;
+        let v = &self.pane().view;
+        // Linux may query candidate bounds before the new layout has been painted.
+        if let Some(m) = &self.ime
+            && !m.painted
+        {
+            return v.bounds_at(m.marked.start).or(v.caret);
+        }
+        v.bounds_at(from_utf16(t, r.start)).or(v.caret)
+    }
+    fn character_index_for_point(
+        &mut self,
+        p: Point<Pixels>,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<usize> {
+        if self.palette.is_some() {
+            return None;
+        }
+        let t = self.input_view()?.0;
+        self.pane().view.hit(p).map(|b| to_utf16(t, b))
+    }
+}

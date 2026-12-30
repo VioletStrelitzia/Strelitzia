@@ -1,0 +1,56 @@
+[
+  {
+    "task": "Empty",
+    "idle_cpu_pct": 0,
+    "pss_MiB": 92.1,
+    "elapsed": [
+      "::ui: root entries painted elapsed_ms=196"
+    ],
+    "adapter": [
+      "2026-12-16T17:58:17.091952Z  INFO gpui_renderer_wgpu::wgpu_context: Selected GPU (passed configuration test): Intel(R) Graphics (RPL-S) (Vulkan)",
+      "2026-12-16T17:58:17.092009Z  INFO gpui_renderer_wgpu::wgpu_context: Selected GPU adapter: \"Intel(R) Graphics (RPL-S)\" (Vulkan)"
+    ]
+  },
+  {
+    "task": "Gradient descent.md",
+    "idle_cpu_pct": 0,
+    "pss_MiB": 110.5,
+    "elapsed": [
+      "::jobs: buffer ready elapsed_ms=152",
+      "::ui: first document paint elapsed_ms=173",
+      "::ui: root entries painted elapsed_ms=173"
+    ],
+    "adapter": [
+      "2026-12-16T17:58:19.101558Z  INFO gpui_renderer_wgpu::wgpu_context: Selected GPU (passed configuration test): Intel(R) Graphics (RPL-S) (Vulkan)",
+      "2026-12-16T17:58:19.101601Z  INFO gpui_renderer_wgpu::wgpu_context: Selected GPU adapter: \"Intel(R) Graphics (RPL-S)\" (Vulkan)"
+    ]
+  },
+  {
+    "task": "TenMiB.txt",
+    "idle_cpu_pct": 0,
+    "pss_MiB": 106.8,
+    "elapsed": [
+      "::jobs: buffer ready elapsed_ms=151",
+      "::ui: first document paint elapsed_ms=160",
+      "::ui: root entries painted elapsed_ms=160"
+    ],
+    "adapter": [
+      "2026-12-16T17:58:21.113346Z  INFO gpui_renderer_wgpu::wgpu_context: Selected GPU (passed configuration test): Intel(R) Graphics (RPL-S) (Vulkan)",
+      "2026-12-16T17:58:21.113373Z  INFO gpui_renderer_wgpu::wgpu_context: Selected GPU adapter: \"Intel(R) Graphics (RPL-S)\" (Vulkan)"
+    ]
+  },
+  {
+    "task": "Gradient descent.md",
+    "idle_cpu_pct": 0,
+    "pss_MiB": 110.9,
+    "elapsed": [
+      "::jobs: buffer ready elapsed_ms=193",
+      "::ui: first document paint elapsed_ms=217",
+      "::ui: root entries painted elapsed_ms=217"
+    ],
+    "adapter": [
+      "2026-12-16T17:58:23.159759Z  INFO gpui_renderer_wgpu::wgpu_context: Selected GPU (passed configuration test): Intel(R) Graphics (RPL-S) (Vulkan)",
+      "2026-12-16T17:58:23.159825Z  INFO gpui_renderer_wgpu::wgpu_context: Selected GPU adapter: \"Intel(R) Graphics (RPL-S)\" (Vulkan)"
+    ]
+  }
+]

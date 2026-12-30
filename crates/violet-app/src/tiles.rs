@@ -1,0 +1,155 @@
+//! Zoom and pan reuse the base raster until the visible crop is ready.
+use super::*;
+use gpui::point;
+use violet_editor::Bitmap;
+
+/// Coordinates in the target raster, independent of logical display pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Tile {
+    pub page_size: [u32; 2],
+    pub origin: [u32; 2],
+    pub size: [u32; 2],
+}
+
+#[derive(Default)]
+pub(super) struct Tiles {
+    cached: Vec<(Tile, Bitmap)>,
+    wanted: Option<Tile>,
+    running: bool,
+    delay: Option<gpui::Task<()>>,
+}
+
+impl Tile {
+    fn visible(page: Bounds<Pixels>, view: Bounds<Pixels>, scale: f32, base: f32) -> Option<Self> {
+        let visible = view.intersect(&page);
+        if visible.is_empty() {
+            return None;
+        }
+        let longest = f32::from(page.size.width.max(page.size.height));
+        let viewport = f32::from(visible.size.width.max(visible.size.height));
+        let density = (scale * 1.4).min(1728. / viewport).min(8192. / longest);
+        if longest * density <= base * 1.05 {
+            return None;
+        }
+        // Snap the crop outwards to reduce churn during short scrolls.
+        let axis = |start: Pixels, end: Pixels, length: Pixels| {
+            let page_size = (f32::from(length) * density).round().clamp(1., 8192.) as u32;
+            let origin = (f32::from(start) * density) as u32 / 128 * 128;
+            let limit = ((f32::from(end) * density).ceil() as u32)
+                .next_multiple_of(128)
+                .min(page_size);
+            (page_size, origin, limit.saturating_sub(origin))
+        };
+        let (w, x, tw) = axis(
+            visible.left() - page.left(),
+            visible.right() - page.left(),
+            page.size.width,
+        );
+        let (h, y, th) = axis(
+            visible.top() - page.top(),
+            visible.bottom() - page.top(),
+            page.size.height,
+        );
+        (tw > 0 && th > 0).then_some(Self {
+            page_size: [w, h],
+            origin: [x, y],
+            size: [tw, th],
+        })
+    }
+
+    fn bounds(self, page: Bounds<Pixels>) -> Bounds<Pixels> {
+        let sx = page.size.width / self.page_size[0] as f32;
+        let sy = page.size.height / self.page_size[1] as f32;
+        Bounds::new(
+            page.origin + point(sx * self.origin[0] as f32, sy * self.origin[1] as f32),
+            size(sx * self.size[0] as f32, sy * self.size[1] as f32),
+        )
+    }
+}
+
+impl Tiles {
+    pub fn clear(&mut self, w: &mut Window) {
+        if self.cached.is_empty() && self.delay.is_none() && self.wanted.is_none() && !self.running
+        {
+            return;
+        }
+        for (_, image) in self.cached.drain(..) {
+            let _ = w.drop_image(image.image);
+        }
+        *self = Self::default();
+    }
+
+    pub fn ready(&mut self, key: Tile, result: Result<Bitmap, String>, w: &mut Window, kind: &str) {
+        self.running = false;
+        if self.wanted != Some(key) {
+            self.wanted = None;
+            return;
+        }
+        match result {
+            Ok(image) => {
+                if self.cached.len() == 2 {
+                    let _ = w.drop_image(self.cached.remove(0).1.image);
+                }
+                self.cached.push((key, image));
+                tracing::info!(?key, "{kind} tile ready");
+            }
+            Err(e) => tracing::warn!("Preview detail unavailable: {e}"),
+        }
+    }
+
+    pub fn paint(
+        &mut self,
+        page: Bounds<Pixels>,
+        view: Bounds<Pixels>,
+        base: f32,
+        w: &mut Window,
+        cx: &mut Context<Violet>,
+        start: impl FnOnce(&mut Violet, Tile) + 'static,
+    ) {
+        let wanted = Tile::visible(page, view, w.scale_factor(), base);
+        if self.wanted != wanted {
+            self.delay = None;
+            self.wanted = wanted;
+        }
+        let Some(key) = wanted else { return };
+        if let Some(i) = self.cached.iter().position(|(crop, _)| *crop == key) {
+            let newest = self.cached.len() - 1;
+            self.cached.swap(i, newest);
+            let rect = key.bounds(page);
+            let _ = w.paint_image(
+                rect,
+                rect,
+                Default::default(),
+                self.cached[newest].1.image.clone(),
+                0,
+                false,
+            );
+            return;
+        }
+        if self.running || self.delay.is_some() {
+            return;
+        }
+        let wait = cx.background_executor().timer(Duration::from_millis(90));
+        self.delay = Some(cx.spawn(async move |this, cx| {
+            wait.await;
+            let _ = this.update(cx, |v, _| start(v, key));
+        }));
+    }
+
+    pub fn submit(
+        &mut self,
+        key: Tile,
+        jobs: &Jobs,
+        render: impl FnOnce() -> Event + Send + 'static,
+    ) {
+        if self.wanted != Some(key) || self.running {
+            return;
+        }
+        self.running = jobs.submit(false, move |events| {
+            let _ = events.send_blocking(render());
+        });
+        if !self.running {
+            self.wanted = None;
+        }
+    }
+}

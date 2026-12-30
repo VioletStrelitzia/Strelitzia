@@ -1,0 +1,583 @@
+//! Source-backed document projections.
+pub mod code;
+pub mod data;
+mod incremental;
+mod math;
+mod projection;
+pub use math::{
+    FormulaMetrics, FormulaStyle, InlineMetrics, RenderedFormula, formula, render_formula,
+};
+pub use projection::{OBJECT_ANCHOR, Part, Projection};
+mod syntax;
+pub use incremental::{MarkdownUpdate, Rows};
+mod table;
+use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
+use std::{borrow::Cow, collections::BTreeMap, ops::Range, sync::Arc};
+pub use syntax::supported;
+pub use table::{Alignment, Table};
+use violet_core::{Change, Rope, line_range};
+
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+pub enum Mode {
+    #[default]
+    Source,
+    Live,
+    Reading,
+}
+impl Mode {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Source => "Source",
+            Self::Live => "Live",
+            Self::Reading => "Reading",
+        }
+    }
+}
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+pub enum Ink {
+    #[default]
+    Normal,
+    Strong,
+    Italic,
+    Strike,
+    Link,
+    ListMarker,
+    Code,
+    Object,
+    Muted,
+    Keyword,
+    Literal,
+    Number,
+    Function,
+    Type,
+    Comment,
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Span {
+    pub range: Range<usize>,
+    pub ink: Ink,
+}
+#[derive(Clone, Debug, Hash, PartialEq, Eq)]
+pub enum Media {
+    Formula(String, bool),
+    Image(String),
+    Diagram(std::sync::Arc<str>),
+}
+pub const DIAGRAM_LIMIT: usize = 16 << 10;
+pub const LONG_LINE_BYTES: usize = 16 << 10;
+pub const LINE_WINDOW_CHARS: usize = 4096;
+pub const DIAGRAM_PIXELS: u32 = 2 << 20;
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Mark {
+    pub outer: Range<usize>,
+    pub inner: Range<usize>,
+    pub ink: Ink,
+    pub link: Option<std::sync::Arc<str>>,
+    pub media: Option<Media>,
+}
+#[derive(Clone, Default, Debug, PartialEq)]
+pub struct Row {
+    pub heading: u8,
+    pub quote: bool,
+    pub code: bool,
+    pub fence: bool,
+    pub table: Option<std::sync::Arc<Table>>,
+    pub header: bool,
+    pub separator: bool,
+    pub rule: bool,
+    pub group: Option<Range<usize>>,
+    pub marks: Vec<Mark>,
+}
+
+// A local paragraph edit preserves fence lines, but not absolute byte offsets.
+#[derive(Debug, PartialEq, Clone)]
+struct FenceHighlights {
+    lines: Range<usize>,
+    spans: Vec<Span>, // relative to the start of the fenced group
+}
+
+#[derive(Default)]
+pub struct Document {
+    pub data: Option<Box<Result<data::Snapshot, data::Issue>>>,
+    json: Option<Box<data::JsonSource>>,
+    pub rows: Rows,
+    pub outline: Arc<Vec<(usize, String)>>,
+    pub folds: Arc<BTreeMap<usize, usize>>,
+    /// Absolute highlights for standalone source files.
+    pub colors: Vec<Span>,
+    fences: Arc<Vec<FenceHighlights>>,
+    syntax: Option<syntax::Syntax>,
+    diagrams: Arc<BTreeMap<usize, (usize, Media)>>,
+}
+
+impl Document {
+    /// Eviction weight, not allocator usage. Avoid traversing every mark or syntax node.
+    pub fn cache_weight(&self, source_bytes: usize) -> usize {
+        let syntax = if self.syntax.is_some() {
+            source_bytes * 6
+        } else {
+            0
+        };
+        source_bytes
+            + syntax
+            + self
+                .json
+                .as_deref()
+                .map_or(0, data::JsonSource::storage_bytes)
+            + self.snapshot().map_or(0, |s| s.model.storage_bytes())
+            + self.rows.storage_bytes()
+            + self.colors.capacity() * size_of::<Span>()
+            + self.fences.capacity() * size_of::<FenceHighlights>()
+            + self
+                .fences
+                .iter()
+                .map(|f| f.spans.capacity() * size_of::<Span>())
+                .sum::<usize>()
+            + self.folds.len() * 32
+            + self.outline.capacity() * size_of::<(usize, String)>()
+            + self
+                .outline
+                .iter()
+                .map(|(_, label)| label.capacity())
+                .sum::<usize>()
+    }
+}
+
+// Map a new row back to the last parsed snapshot. Only changed rows need raw text.
+#[derive(Default, Clone)]
+pub struct Pending {
+    edits: Vec<(Range<usize>, isize, isize)>,
+    // Byte counts shared by every snapshot since the last successful parse.
+    unchanged: Option<(usize, usize)>,
+    fallback: bool,
+}
+impl Pending {
+    /// Only a single dirty line guarantees unchanged line identities on both sides.
+    pub fn single_line(&self) -> Option<usize> {
+        match self.edits.as_slice() {
+            [(range, 0, _)] if !self.fallback && range.len() == 1 => Some(range.start),
+            _ => None,
+        }
+    }
+    pub fn record(&mut self, text: &Rope, previous_lines: usize, changes: &[Change]) {
+        if self.fallback || changes.len() != 1 {
+            self.fallback = true;
+            self.unchanged = None;
+            return;
+        }
+        let change = &changes[0];
+        let end = change.range.start + change.inserted;
+        let (prefix, suffix) = self.unchanged.unwrap_or((usize::MAX, usize::MAX));
+        self.unchanged = Some((
+            prefix.min(change.range.start),
+            suffix.min(text.len_bytes() - end),
+        ));
+        let dirty = text.byte_to_line(change.range.start)..text.byte_to_line(end) + 1;
+        let lines = text.len_lines() as isize - previous_lines as isize;
+        let bytes = change.inserted as isize - change.range.len() as isize;
+        // Rapid typing in one paragraph only needs one offset adjustment.
+        if lines == 0
+            && dirty.len() == 1
+            && let Some((last, 0, shift)) = self.edits.last_mut()
+            && *last == dirty
+        {
+            *shift += bytes;
+        } else if self.edits.len() < 64 {
+            self.edits.push((dirty, lines, bytes));
+        } else {
+            self.fallback = true;
+            self.unchanged = None;
+        }
+    }
+    fn map(&self, line: usize) -> Option<(usize, isize)> {
+        if self.fallback {
+            return None;
+        }
+        let mut n = line;
+        let mut shift = 0;
+        for (dirty, lines, bytes) in self.edits.iter().rev() {
+            if dirty.contains(&n) {
+                return None;
+            }
+            if n >= dirty.end {
+                n = n.saturating_add_signed(-lines);
+                shift += bytes;
+            }
+        }
+        Some((n, shift))
+    }
+}
+fn shifted(r: &Range<usize>, delta: isize) -> Range<usize> {
+    r.start.saturating_add_signed(delta)..r.end.saturating_add_signed(delta)
+}
+
+fn mark(range: Range<usize>, inner: Range<usize>, ink: Ink) -> Mark {
+    Mark {
+        outer: range,
+        inner,
+        ink,
+        link: None,
+        media: None,
+    }
+}
+fn trimmed_range(text: &str, r: Range<usize>) -> Range<usize> {
+    let end =
+        r.end - (text[r.clone()].len() - text[r.clone()].trim_end_matches(['\n', '\r']).len());
+    r.start..end
+}
+impl Document {
+    pub fn mermaid(text: &Rope) -> Self {
+        let mut doc = Self::default();
+        if text.len_bytes() > DIAGRAM_LIMIT || text.len_lines() > 193 {
+            return doc;
+        }
+        let raw: Cow<'_, str> = text.slice(..).into();
+        let source = raw.trim();
+        if !source.is_empty() && raw.lines().count() <= 192 {
+            Arc::make_mut(&mut doc.diagrams)
+                .insert(0, (text.len_lines() - 1, Media::Diagram(source.into())));
+        }
+        doc
+    }
+
+    pub fn diagram_start(&self, line: usize, pending: &Pending) -> Option<(Range<usize>, &Media)> {
+        if self.diagrams.is_empty() || !self.diagrams.contains_key(&pending.map(line)?.0) {
+            return None;
+        }
+        self.diagram(line, pending)
+    }
+    // A changed fence or body must never be hidden behind a stale preview.
+    pub fn diagram(&self, line: usize, pending: &Pending) -> Option<(Range<usize>, &Media)> {
+        let (old, _) = pending.map(line)?;
+        let (&first, (last, media)) = self.diagrams.range(..=old).next_back()?;
+        if old > *last {
+            return None;
+        }
+        let start = line.checked_sub(old - first)?;
+        let end = start + (last - first) + 1;
+        if !pending.edits.is_empty()
+            && (start..end)
+                .enumerate()
+                .any(|(i, n)| pending.map(n).map(|v| v.0) != Some(first + i))
+        {
+            return None;
+        }
+        Some((start..end, media))
+    }
+    pub fn grouped(&self, line: usize, pending: &Pending) -> bool {
+        pending
+            .map(line)
+            .and_then(|(n, _)| self.rows.block(&n))
+            .is_some_and(|r| r.group.is_some())
+    }
+    pub fn markdown(rope: &Rope, cancelled: impl Fn() -> bool) -> Self {
+        let source: Cow<'_, str> = rope.slice(..).into();
+        let mut d = Self::default();
+        let opts = Options::ENABLE_TABLES
+            | Options::ENABLE_STRIKETHROUGH
+            | Options::ENABLE_TASKLISTS
+            | Options::ENABLE_FOOTNOTES
+            | Options::ENABLE_MATH;
+        let mut depth = 0usize;
+        // Several adjacent marks usually refer to the same physical line.
+        let mut line = 0;
+        let mut base = 0;
+        let mut next = rope.line_to_byte(1);
+        for (i, (ev, range)) in Parser::new_ext(&source, opts)
+            .into_offset_iter()
+            .enumerate()
+        {
+            if i % 256 == 0 && cancelled() {
+                return Self::default();
+            }
+            let top = depth == 0;
+            match ev {
+                Event::Start(_) => depth += 1,
+                Event::End(_) => depth -= 1,
+                _ => {}
+            }
+            // Text, soft breaks and most container events never create rows.
+            // Keep nesting accounting above this filter.
+            if !matches!(
+                ev,
+                Event::Start(
+                    Tag::Heading { .. }
+                        | Tag::CodeBlock(_)
+                        | Tag::BlockQuote(_)
+                        | Tag::Table(_)
+                        | Tag::Strong
+                        | Tag::Emphasis
+                        | Tag::Strikethrough
+                        | Tag::Link { .. }
+                        | Tag::Image { .. }
+                ) | Event::End(TagEnd::Paragraph | TagEnd::TableRow)
+                    | Event::Code(_)
+                    | Event::InlineMath(_)
+                    | Event::DisplayMath(_)
+                    | Event::Rule
+            ) {
+                continue;
+            }
+            if range.is_empty() {
+                continue;
+            }
+            let r = trimmed_range(&source, range);
+            if r.is_empty() {
+                continue;
+            }
+            if r.start < base || r.start >= next {
+                line = rope.byte_to_line(r.start);
+                base = rope.line_to_byte(line);
+                next = rope.line_to_byte(line + 1);
+            }
+            let last = if r.end <= next {
+                line
+            } else {
+                rope.byte_to_line(r.end - 1)
+            };
+            let lines = line..last + 1;
+            let raw = &source[r.clone()];
+            match ev {
+                Event::End(TagEnd::Paragraph)
+                    if depth == 0
+                        && lines.len() == 1
+                        && (raw.starts_with(char::is_alphabetic) || raw.starts_with('['))
+                        && !raw.contains(['<', '|'])
+                        && d.rows.local_links(line, raw, r.start) =>
+                {
+                    d.rows.finish_paragraph(line, base);
+                }
+                Event::End(TagEnd::TableRow) if lines.len() == 1 => {
+                    d.rows.finish_table_row(line, base)
+                }
+                Event::Start(Tag::Heading { level, .. }) => {
+                    let body = raw.trim_start_matches('#').trim_start();
+                    let start = r.end - body.len();
+                    let row = d.rows.row_mut(line);
+                    row.heading = level as u8;
+                    row.marks.push(mark(r.clone(), start..r.end, Ink::Strong));
+                    Arc::make_mut(&mut d.outline)
+                        .push((line, body.trim_end_matches('#').trim_end().to_owned()));
+                }
+                Event::Start(Tag::CodeBlock(kind)) => {
+                    let fenced = matches!(kind, CodeBlockKind::Fenced(_));
+                    let last = lines.end - 1;
+                    if last > line + 1 {
+                        Arc::make_mut(&mut d.folds).insert(line, last);
+                    }
+                    for n in lines.clone() {
+                        let row = d.rows.row_mut(n);
+                        row.code = true;
+                        row.group = Some(r.clone());
+                        row.fence = fenced
+                            && (n == line
+                                || (n == last && {
+                                    let end = line_range(rope, n);
+                                    let start = row
+                                        .marks
+                                        .first()
+                                        .map_or(end.start, |mark| mark.inner.start);
+                                    source[start..end.end].trim_start().starts_with(['`', '~'])
+                                }));
+                    }
+                    if let CodeBlockKind::Fenced(lang) = kind
+                        && last > line + 1
+                        && r.len() < 131072
+                    {
+                        let content = rope.line_to_byte(line + 1)..rope.line_to_byte(last);
+                        let language = lang.split_whitespace().next().unwrap_or("");
+                        if (language.eq_ignore_ascii_case("mermaid")
+                            || language.eq_ignore_ascii_case("mmd"))
+                            && content.len() <= DIAGRAM_LIMIT
+                            && last - line <= 193
+                            && !d.rows.block(&line).is_some_and(|r| r.quote)
+                        {
+                            let opener = raw.trim_start().chars().next().unwrap_or('`');
+                            let width = raw
+                                .trim_start()
+                                .chars()
+                                .take_while(|&c| c == opener)
+                                .count();
+                            let close = source[line_range(rope, last)].trim();
+                            if width >= 3
+                                && close.len() >= width
+                                && close.chars().all(|c| c == opener)
+                            {
+                                Arc::make_mut(&mut d.diagrams).insert(
+                                    line,
+                                    (last, Media::Diagram(source[content].trim().into())),
+                                );
+                            }
+                            continue;
+                        }
+                        if let Some((_, mut spans)) = syntax::highlight(
+                            language,
+                            (&source[content.clone()]).into(),
+                            &cancelled,
+                        ) && !spans.is_empty()
+                        {
+                            let offset = (content.start - r.start) as isize;
+                            for span in &mut spans {
+                                span.range = shifted(&span.range, offset);
+                            }
+                            Arc::make_mut(&mut d.fences).push(FenceHighlights {
+                                lines: line + 1..last,
+                                spans,
+                            });
+                        }
+                    }
+                }
+                Event::Start(Tag::BlockQuote(_)) => {
+                    for n in lines {
+                        let row = d.rows.row_mut(n);
+                        row.quote = true;
+                        let lr = line_range(rope, n);
+                        let s = &source[lr.clone()];
+                        if let Some(i) = s.find('>') {
+                            let tail = s[i + 1..].trim_start();
+                            row.marks.push(mark(
+                                lr.clone(),
+                                lr.end - tail.len()..lr.end,
+                                Ink::Normal,
+                            ));
+                        }
+                    }
+                }
+                Event::Start(Tag::Table(align)) if (1..=128).contains(&align.len()) => {
+                    let table = std::sync::Arc::new(Table {
+                        align,
+                        lines: lines.clone(),
+                    });
+                    for n in lines {
+                        if n % 256 == 0 && cancelled() {
+                            return Self::default();
+                        }
+                        if top && n > line + 1 {
+                            d.rows.mark_isolated(n);
+                        }
+                        let row = d.rows.row_mut(n);
+                        row.table = Some(table.clone());
+                        row.header = n == line;
+                        row.separator = n == line + 1;
+                    }
+                }
+                Event::Rule => d.rows.row_mut(line).rule = true,
+                Event::Start(Tag::Strong | Tag::Emphasis | Tag::Strikethrough)
+                | Event::Code(_)
+                | Event::Start(Tag::Link { .. } | Tag::Image { .. })
+                    if lines.len() == 1 =>
+                {
+                    let (cut, ink) = match ev {
+                        Event::Start(Tag::Strong) => (2, Ink::Strong),
+                        Event::Start(Tag::Emphasis) => (1, Ink::Italic),
+                        Event::Start(Tag::Strikethrough) => (2, Ink::Strike),
+                        Event::Code(_) => (raw.bytes().take_while(|b| *b == 96).count(), Ink::Code),
+                        _ => (1, Ink::Link),
+                    };
+                    if r.len() < 2 * cut
+                        || !raw.is_char_boundary(cut)
+                        || !raw.is_char_boundary(r.len() - cut)
+                    {
+                        continue;
+                    }
+                    let mut m = mark(r.clone(), r.start + cut..r.end - cut, ink);
+                    match ev {
+                        Event::Start(Tag::Link { dest_url, .. }) => {
+                            m.link = Some(dest_url.as_ref().into());
+                            if let Some(at) = raw.find(']') {
+                                m.inner.end = r.start + at;
+                            }
+                        }
+                        Event::Start(Tag::Image { dest_url, .. }) => {
+                            m.media = Some(Media::Image(dest_url.to_string()));
+                            m.inner = r.start..r.start;
+                        }
+                        _ => {}
+                    }
+                    d.rows.row_mut(line).marks.push(m);
+                }
+                Event::InlineMath(ref s) | Event::DisplayMath(ref s) => {
+                    let mut m = mark(r.clone(), r.start..r.start, Ink::Code);
+                    m.media = Some(Media::Formula(
+                        s.trim().into(),
+                        matches!(ev, Event::DisplayMath(_)),
+                    ));
+                    for n in lines {
+                        let row = d.rows.row_mut(n);
+                        if n == line {
+                            row.marks.push(m.clone())
+                        } else {
+                            row.group = Some(r.clone());
+                            row.separator = true;
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        d.rows.compact();
+        for i in 0..d.outline.len() {
+            let n = d.outline[i].0;
+            let depth = d.rows.heading(n);
+            let end = d.outline[i + 1..]
+                .iter()
+                .find(|(m, _)| d.rows.heading(*m) <= depth)
+                .map(|(m, _)| m - 1)
+                .unwrap_or(rope.len_lines() - 1);
+            if n < end {
+                Arc::make_mut(&mut d.folds).insert(n, end);
+            }
+        }
+        d
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn diagrams_require_closed_unchanged_fences() {
+        let plain = Rope::from_str("\r\nflowchart LR\r\nA-->B\r\n");
+        let standalone = Document::mermaid(&plain);
+        assert_eq!(
+            standalone.diagram_start(0, &Pending::default()),
+            Some((0..4, &Media::Diagram("flowchart LR\r\nA-->B".into())))
+        );
+        assert!(
+            Document::mermaid(&Rope::from_str(&"A-->B\n".repeat(193)))
+                .diagrams
+                .is_empty()
+        );
+        let mut t = Rope::from_str(
+            "~~~mermaid\r\nflowchart LR\r\nA-->B\r\n~~~\r\n\n```mmd\npie\n\"x\":2\n",
+        );
+        let d = Document::markdown(&t, || false);
+        let mut pending = Pending::default();
+        assert_eq!(
+            d.diagram(2, &pending),
+            Some((0..4, &Media::Diagram("flowchart LR\r\nA-->B".into())))
+        );
+        assert!(d.diagram(5, &pending).is_none());
+        let at = t.line_to_byte(2);
+        t.insert(at, "C");
+        pending.record(
+            &t,
+            t.len_lines(),
+            &[Change {
+                range: at..at,
+                inserted: 1,
+            }],
+        );
+        assert!(d.diagram(0, &pending).is_none());
+    }
+    #[test]
+    fn native_tex() {
+        for s in [
+            r"\frac{x}{y}",
+            r"\int_0^1 x^2\,dx",
+            r"\begin{pmatrix}1 & 2 \\ 3 & 4\end{pmatrix}",
+        ] {
+            assert!(formula(s, true, 21., true).unwrap().starts_with(b"\x89PNG"))
+        }
+    }
+}

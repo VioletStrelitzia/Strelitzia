@@ -1,0 +1,19 @@
+{
+  "project": "湖区微气候观测",
+  "intervalMinutes": 120,
+  "stations": [
+    {
+      "name": "北岸",
+      "id": "shore-01",
+      "sensors": ["temperature", "humidity"],
+      "active": true
+    },
+    {
+      "name": "湖心",
+      "id": "lake-02",
+      "sensors": ["temperature", "humidity", "wind"],
+      "active": true
+    }
+  ],
+  "notes": null
+}

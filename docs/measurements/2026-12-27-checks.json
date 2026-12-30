@@ -1,0 +1,361 @@
+{
+  "images": {
+    "baseline": {
+      "bytes": 62706816,
+      "sha256": "fa424ef182e32adb482b4e111fc04c8075e6971cbb871efef617d57a1a12d61a"
+    },
+    "current": {
+      "bytes": 61045632,
+      "sha256": "bc32b431f4972a90a6e545250413677efadf76b57b5e29ca12e3d326d8fdd8fd"
+    }
+  },
+  "tests_columns": "passed failed ignored",
+  "cargo": {
+    "standard": [
+      [
+        16,
+        0,
+        1
+      ],
+      [
+        8,
+        0,
+        0
+      ],
+      [
+        28,
+        0,
+        0
+      ],
+      [
+        7,
+        0,
+        1
+      ],
+      [
+        12,
+        0,
+        2
+      ],
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0
+      ]
+    ],
+    "build": [
+      [
+        16,
+        0,
+        1
+      ],
+      [
+        8,
+        0,
+        0
+      ],
+      [
+        28,
+        0,
+        0
+      ],
+      [
+        7,
+        0,
+        1
+      ],
+      [
+        12,
+        0,
+        2
+      ],
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0
+      ]
+    ],
+    "separate": [
+      "tex::engine::tests::typeset_round_trip",
+      "viewport::tests::reverse_lookup",
+      "service::tests::local_sftp",
+      "service::tests::sftp_window",
+      "service::tests::sftp_window"
+    ]
+  },
+  "clippy_existing": [
+    [
+      "crates/violet-app/src/jobs.rs",
+      "this `if` statement can be collapsed"
+    ],
+    [
+      "crates/violet-app/src/tree_actions.rs",
+      "use of `Some(x).filter(|_| predicate)`"
+    ],
+    [
+      "crates/violet-app/src/ui/enlarged.rs",
+      "manual implementation of an assign operation: help: replace it with: `self.pan *= (scale / self.zoom)`"
+    ],
+    [
+      "crates/violet-editor/src/viewport.rs",
+      "manual implementation of `isolate_lowest_one`: help: consider using `.isolate_lowest_one()`: `at.isolate_lowest_one()`"
+    ],
+    [
+      "crates/violet-editor/src/viewport/scroll.rs",
+      "field assignment outside of initializer for an instance created with Default::default()"
+    ],
+    [
+      "crates/violet-editor/src/viewport/table.rs",
+      "this function has too many arguments (8/7)"
+    ],
+    [
+      "crates/violet-editor/src/viewport/text.rs",
+      "this function has too many arguments (8/7)"
+    ],
+    [
+      "crates/violet-workspace/src/git/history.rs",
+      "using `chunks_exact` with a constant chunk size: help: consider using `as_chunks` instead: `as_chunks::<4>().0`"
+    ],
+    [
+      "crates/violet-workspace/src/sftp.rs",
+      "using `map` over `inspect`"
+    ]
+  ],
+  "xvfb_lavapipe": {
+    "suites": {
+      "code": [
+        "measure.py",
+        "word.py",
+        "pairs.rs",
+        "literal.py",
+        "text.txt",
+        "syntax.py",
+        "matching.rs"
+      ],
+      "trajectory": [
+        "trajectory.json",
+        "rollout.jsonl",
+        "messages.json",
+        "claude.jsonl",
+        "custom.audit",
+        "ordinary.json",
+        "escaped.jsonl",
+        "plain.jsonl",
+        "malformed.jsonl",
+        "drop.txt",
+        "mixed.runlog"
+      ],
+      "data": [
+        "sample.csv",
+        "sample.json",
+        "sample.toml",
+        "sample.yaml",
+        "sample.jsonl",
+        "sample.psv",
+        "broken.csv",
+        "scroll.tsv",
+        "wide.csv",
+        "external.csv",
+        "linked.json",
+        "targets.md",
+        "observations.csv",
+        "stations.json",
+        "report.toml",
+        "pipeline.yaml"
+      ],
+      "wrap": [
+        "sample.json 9527 bytes, end offset 9527",
+        "wide.jsonl 111827 bytes, end offset 70627",
+        "wrapped Markdown selection and stable paragraph gaps"
+      ],
+      "ime": [
+        "Fcitx5 Pinyin composition, cancellation, undo and external write",
+        "Fcitx5 composition in CSV field, manual save and undo"
+      ],
+      "session": [
+        "session, lazy tabs, Unicode caret, undo, external rewrite, draft priority, explicit file",
+        "Markdown reading and live preview across tabs, history and restart",
+        "table selection and explicit source mode across restart",
+        "explicit table open indexes the recovered draft instead of stale disk contents"
+      ],
+      "fonts": [
+        "no system CJK, Mermaid, bilingual command search, cancel/save/delete, new document buttons",
+        "identical system-font editor pixels in live, reading, light, source and split modes"
+      ],
+      "font-cache": [
+        "warm catalog is reused without rewriting",
+        "truncated and damaged catalogs rebuild from configured font files",
+        "modified and renamed fonts invalidate cached metadata",
+        "optional cache can be disabled or unavailable"
+      ],
+      "diagrams": [
+        "diagram reuse and fallback"
+      ],
+      "standalone": [
+        "standalone split, save, undo, preview and reuse"
+      ],
+      "default": [
+        "whole-word case folding, find navigation and undo",
+        "stale replacement blocked after reload",
+        "native edit, navigation, replace all, undo, save, crash recovery and conflict protection"
+      ],
+      "search": [
+        "large occurrence, undo, unsaved buffer search, quick open, scoped folder search"
+      ],
+      "paging": [
+        "continuous scroll, page reuse and eviction"
+      ]
+    },
+    "font_screens": {
+      "before": {
+        "live": "af4bbd7432d7287c9145f2dc0c774affc1b37584e5ef19a0ab89e7a0081efae2",
+        "reading": "c59bab0f26f29ffa25f9d6c71839b4e97839fc1e35d3f6c2d169101403dab8b6",
+        "light": "72f08a46568daa564c3ddac6fa524ccda3124ca4839ac689d9d84f8b602a71c4",
+        "source": "3c3299c0b1e7764180c0187e36ac776abb45d67d33e0ae92ff7fd01ea8106bae",
+        "split": "9a6747fee9ca341eb18b66a578cd4d7738b2da2244e477ff69fa6875298b008e"
+      },
+      "after": {
+        "live": "af4bbd7432d7287c9145f2dc0c774affc1b37584e5ef19a0ab89e7a0081efae2",
+        "reading": "c59bab0f26f29ffa25f9d6c71839b4e97839fc1e35d3f6c2d169101403dab8b6",
+        "light": "72f08a46568daa564c3ddac6fa524ccda3124ca4839ac689d9d84f8b602a71c4",
+        "source": "3c3299c0b1e7764180c0187e36ac776abb45d67d33e0ae92ff7fd01ea8106bae",
+        "split": "9a6747fee9ca341eb18b66a578cd4d7738b2da2244e477ff69fa6875298b008e"
+      }
+    },
+    "two_repositories_status_calls": [
+      [
+        "baseline",
+        "2",
+        "2"
+      ],
+      [
+        "current",
+        "2",
+        "2"
+      ]
+    ],
+    "pressure": {
+      "notes": 12,
+      "each_paragraphs": 36000,
+      "samples": [
+        {
+          "round": 0,
+          "build": "baseline",
+          "pssKiB": 153401,
+          "anonKiB": 83188,
+          "swapPssKiB": 0,
+          "peakRssKiB": 236956,
+          "cpuMs": 630,
+          "switchMs": 12.94,
+          "afterSwitchKiB": 157049,
+          "fullCycleKiB": 174809,
+          "fullCycleAnonKiB": 103624,
+          "fullCycleSwapPssKiB": 0,
+          "fullCyclePeakRssKiB": 267616,
+          "evictions": 4,
+          "dirtyEvictions": 1
+        },
+        {
+          "round": 0,
+          "build": "current",
+          "pssKiB": 150911,
+          "anonKiB": 81720,
+          "swapPssKiB": 0,
+          "peakRssKiB": 238400,
+          "cpuMs": 580,
+          "switchMs": 12.29,
+          "afterSwitchKiB": 153907,
+          "fullCycleKiB": 171974,
+          "fullCycleAnonKiB": 101952,
+          "fullCycleSwapPssKiB": 0,
+          "fullCyclePeakRssKiB": 264064,
+          "evictions": 4,
+          "dirtyEvictions": 1
+        }
+      ]
+    }
+  },
+  "screenshots": {
+    "docs/traces/tools.png": {
+      "sha256": "69e5ea50ce0b41c7412a27b3047ab66574e8fd667f160e976848a491dcddfe81",
+      "bytes": 104585
+    },
+    "docs/traces/edit.png": {
+      "sha256": "b3bcffeac3a2593c15b77b80bdf88c5448fa5a56cc76dfe3e8c626d4108eaf6a",
+      "bytes": 83960
+    },
+    "docs/traces/split.png": {
+      "sha256": "cd28fde17aa84b08b86533f8f656538f20e06d9555a80af28b07fd35b94aa815",
+      "bytes": 179032
+    },
+    "docs/traces/schemas.png": {
+      "sha256": "39cf35d2ec863df5f9aad5c8e96b4edca854c1007029efd4b6228eb655305b6c",
+      "bytes": 113814
+    },
+    "docs/traces/rollout.png": {
+      "sha256": "77685725c7df587f9032fd43976114ea216488c665339f400af7f7b09a4f6f33",
+      "bytes": 68503
+    },
+    "docs/code/outline.png": {
+      "sha256": "f446bcf564d861c5b8fdb441c0c0c888cf18ccb5b8bacffd59da04b989bf3265",
+      "bytes": 109023
+    },
+    "docs/code/symbols.png": {
+      "sha256": "3cdc756b828b567b6b2f92c43e989a8b4c8e2908305bb5bd481356ff641a6445",
+      "bytes": 112891
+    },
+    "docs/traces/mixed.png": {
+      "sha256": "dbf84df6574da64a84d5490e211efcdc5a979982d48a9d6ba2218ab83dbfed44",
+      "bytes": 88449
+    }
+  },
+  "spirv_val_vulkan_1_0": {
+    "fs_mono_sprite.spv": "59fb530157f53295f36bac9fb8efa9f2d0d7ec523a91409c3add4504961ceb27",
+    "fs_opaque_quad.spv": "a28ab8323019db84bcaed28638c549618c285ea90644bb41de2a52e78fdcbe4b",
+    "fs_path_tile.spv": "effa81fa7a09cd87f4e3a2b0346f2577d6953ba1324fc5202e6134e1da29c8c3",
+    "fs_poly_sprite.spv": "197d3bd481df08221b4a3ea93f8b73fb7e0f8c2738a4e437839257a4f32d95a3",
+    "fs_quad.spv": "bddc92424b09c19919b451f33933f2cf73e9d7ff0056ed13cfd4bc52153be695",
+    "fs_shadow.spv": "c0a4f6808c2cbe0d8cbcd39d0ace82159c7d9dc84c393909ebb2db13f25cce13",
+    "fs_subpixel_sprite.spv": "973d641e4024ebbb4e2cdaf5f45db8df5678ad026350b384c472128948b787d4",
+    "fs_surface.spv": "dec9a3ccfd7ff0539a52d1450cc3fcd107c4889a095cb99db7e2d2bd0859ca5c",
+    "fs_underline.spv": "428c216ed6a82c19b0460cdcc3415796561f13ee9ad344d39f14064f1532f7db",
+    "vs_mono_sprite.spv": "cc15b2ff66349b84d1e127afd80505b36b69022f9f083210d21733aa5125a769",
+    "vs_opaque_quad.spv": "2ed4326d406c3a6bae700221afaf75ce9fbfaa733d7bdef9beabdfcd39078634",
+    "vs_path_tile.spv": "70f3ed2604edf6b7b3d5fc9ce471fe6fd660a1f9d88eebc329bb43cb0b7fd507",
+    "vs_poly_sprite.spv": "e3d4bab8f798a682786361566c0381a014b2aa3a8d9bf039f2a3dced6552ff36",
+    "vs_quad.spv": "66f85dc85c881fbf24ef73b0d1dd6facb7932e6a0df109deb20a4f44f5a68060",
+    "vs_shadow.spv": "e4b9d46dc3d54cb1cb73afe47560cd0687a5038b452c553fa6b056808425875b",
+    "vs_surface.spv": "45a89aedcc5a8a5340f4a4e36abcc3d4d8dd5282f4c22cd0fa7a830575ed2a72",
+    "vs_underline.spv": "c01aa6520d54547df9e52b8662c0311d92da3b3a9f0e1d460faded3e4a42c0a9"
+  }
+}

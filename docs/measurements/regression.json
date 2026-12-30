@@ -1,0 +1,286 @@
+{
+  "images": {
+    "current": {
+      "bytes": 62706816,
+      "sha256": "fa424ef182e32adb482b4e111fc04c8075e6971cbb871efef617d57a1a12d61a"
+    },
+    "baseline": {
+      "bytes": 63899456,
+      "sha256": "d49c69b1ebb91947ad1031fe3040ba46cb4771001b2f28fc329fb8308dbf47ee"
+    }
+  },
+  "unit_tests": {
+    "standard": {
+      "passed": 60,
+      "failed": 0,
+      "ignored": 4
+    },
+    "publish": {
+      "passed": 60,
+      "failed": 0,
+      "ignored": 4
+    },
+    "ignored_run_separately": [
+      "tex::engine::tests::typeset_round_trip",
+      "viewport::tests::reverse_lookup",
+      "service::tests::local_sftp",
+      "service::tests::sftp_window"
+    ],
+    "additional_short_read_case": "service::tests::sftp_window"
+  },
+  "xvfb": {
+    "driver": "lavapipe",
+    "passed": {
+      "data": [
+        "sample.csv",
+        "sample.json",
+        "sample.toml",
+        "sample.yaml",
+        "sample.jsonl",
+        "sample.psv",
+        "broken.csv",
+        "scroll.tsv",
+        "wide.csv",
+        "external.csv",
+        "linked.json",
+        "targets.md",
+        "observations.csv",
+        "stations.json",
+        "report.toml",
+        "pipeline.yaml"
+      ],
+      "fonts": [
+        "no system CJK, Mermaid, bilingual command search, cancel/save/delete, new document buttons",
+        "identical system-font editor pixels in live, reading, light, source and split modes"
+      ],
+      "ime": [
+        "Fcitx5 Pinyin composition, cancellation, undo and external write",
+        "Fcitx5 composition in CSV field, manual save and undo"
+      ],
+      "session": [
+        "session, lazy tabs, Unicode caret, undo, external rewrite, draft priority, explicit file",
+        "Markdown reading and live preview across tabs, history and restart",
+        "table selection and explicit source mode across restart",
+        "explicit table open indexes the recovered draft instead of stale disk contents"
+      ],
+      "default": [
+        "whole-word case folding, find navigation and undo",
+        "stale replacement blocked after reload",
+        "native edit, navigation, replace all, undo, save, crash recovery and conflict protection"
+      ],
+      "wrap": [
+        "sample.json 9527 bytes, end offset 9527",
+        "wide.jsonl 111827 bytes, end offset 70627",
+        "wrapped Markdown selection and stable paragraph gaps"
+      ],
+      "diagrams": [
+        "diagram reuse and fallback"
+      ],
+      "standalone": [
+        "standalone split, save, undo, preview and reuse"
+      ],
+      "paging": [
+        "continuous scroll, page reuse and eviction"
+      ],
+      "search": [
+        "large occurrence, undo, unsaved buffer search, quick open, scoped folder search"
+      ]
+    },
+    "example_images": {
+      "stations": {
+        "sha256": "9aa285fc0f088246ab9fe399fe0e418254ea3be883d25a9f84ae51e2994c70d6",
+        "bytes": 114663
+      },
+      "report": {
+        "sha256": "54289b8e5bed3b55ed17e013a2e2fb1a961145db9f2fa1c78be87ec1f39aa70b",
+        "bytes": 79774
+      },
+      "pipeline": {
+        "sha256": "cc794f992ca973b97a7c958bba9d946a2ac60e4e0b9f02bd7fdab81603ebdff2",
+        "bytes": 74536
+      },
+      "observations": {
+        "sha256": "6743638a80fe424ca75d0bacbff3e503d27429df5648e6d4ede3f0a30a3806d4",
+        "bytes": 93663
+      }
+    },
+    "git_status_calls_two_repos": {
+      "release": {
+        "baseline": 3,
+        "current": 2
+      },
+      "dist": {
+        "baseline": 3,
+        "current": 2
+      }
+    },
+    "tab_pressure": {
+      "paragraphs_per_file": 36000,
+      "files": 12,
+      "first_without_swap_measurement": [
+        {
+          "round": 0,
+          "build": "baseline",
+          "pssKiB": 155572,
+          "peakRssKiB": 255564,
+          "cpuMs": 820,
+          "switchMs": 13.07,
+          "afterSwitchKiB": 158231,
+          "fullCycleKiB": 83112,
+          "evictions": 3,
+          "dirtyEvictions": 1
+        },
+        {
+          "round": 0,
+          "build": "current",
+          "pssKiB": 146607,
+          "peakRssKiB": 241036,
+          "cpuMs": 1040,
+          "switchMs": 14.54,
+          "afterSwitchKiB": 149883,
+          "fullCycleKiB": 167375,
+          "evictions": 4,
+          "dirtyEvictions": 1
+        }
+      ],
+      "repeat": [
+        {
+          "round": 0,
+          "build": "baseline",
+          "pssKiB": 149856,
+          "anonKiB": 85012,
+          "swapPssKiB": 0,
+          "peakRssKiB": 259276,
+          "cpuMs": 1030,
+          "switchMs": 22.47,
+          "afterSwitchKiB": 152500,
+          "fullCycleKiB": 173980,
+          "fullCycleAnonKiB": 109136,
+          "fullCycleSwapPssKiB": 0,
+          "fullCyclePeakRssKiB": 281296,
+          "evictions": 2,
+          "dirtyEvictions": 1
+        },
+        {
+          "round": 0,
+          "build": "current",
+          "pssKiB": 145011,
+          "anonKiB": 83336,
+          "swapPssKiB": 0,
+          "peakRssKiB": 248868,
+          "cpuMs": 1450,
+          "switchMs": 12.42,
+          "afterSwitchKiB": 147979,
+          "fullCycleKiB": 152047,
+          "fullCycleAnonKiB": 103768,
+          "fullCycleSwapPssKiB": 0,
+          "fullCyclePeakRssKiB": 259552,
+          "evictions": 4,
+          "dirtyEvictions": 1
+        },
+        {
+          "round": 1,
+          "build": "current",
+          "pssKiB": 144353,
+          "anonKiB": 83408,
+          "swapPssKiB": 0,
+          "peakRssKiB": 245340,
+          "cpuMs": 910,
+          "switchMs": 12.27,
+          "afterSwitchKiB": 147789,
+          "fullCycleKiB": 165584,
+          "fullCycleAnonKiB": 103888,
+          "fullCycleSwapPssKiB": 0,
+          "fullCyclePeakRssKiB": 269492,
+          "evictions": 4,
+          "dirtyEvictions": 1
+        },
+        {
+          "round": 1,
+          "build": "baseline",
+          "pssKiB": 154785,
+          "anonKiB": 84916,
+          "swapPssKiB": 0,
+          "peakRssKiB": 251652,
+          "cpuMs": 760,
+          "switchMs": 13.54,
+          "afterSwitchKiB": 157441,
+          "fullCycleKiB": 175719,
+          "fullCycleAnonKiB": 103852,
+          "fullCycleSwapPssKiB": 0,
+          "fullCyclePeakRssKiB": 276480,
+          "evictions": 5,
+          "dirtyEvictions": 1
+        },
+        {
+          "round": 2,
+          "build": "baseline",
+          "pssKiB": 156507,
+          "anonKiB": 85140,
+          "swapPssKiB": 0,
+          "peakRssKiB": 259152,
+          "cpuMs": 1440,
+          "switchMs": 12.9,
+          "afterSwitchKiB": 158094,
+          "fullCycleKiB": 122786,
+          "fullCycleAnonKiB": 59024,
+          "fullCycleSwapPssKiB": 45052,
+          "fullCyclePeakRssKiB": 265268,
+          "evictions": 5,
+          "dirtyEvictions": 1
+        },
+        {
+          "round": 2,
+          "build": "current",
+          "pssKiB": 147197,
+          "anonKiB": 83440,
+          "swapPssKiB": 0,
+          "peakRssKiB": 242612,
+          "cpuMs": 910,
+          "switchMs": 12.46,
+          "afterSwitchKiB": 150525,
+          "fullCycleKiB": 101848,
+          "fullCycleAnonKiB": 42028,
+          "fullCycleSwapPssKiB": 61904,
+          "fullCyclePeakRssKiB": 262452,
+          "evictions": 4,
+          "dirtyEvictions": 1
+        },
+        {
+          "round": 3,
+          "build": "current",
+          "pssKiB": 148085,
+          "anonKiB": 83380,
+          "swapPssKiB": 0,
+          "peakRssKiB": 245336,
+          "cpuMs": 1070,
+          "switchMs": 16.09,
+          "afterSwitchKiB": 151305,
+          "fullCycleKiB": 168635,
+          "fullCycleAnonKiB": 103404,
+          "fullCycleSwapPssKiB": 0,
+          "fullCyclePeakRssKiB": 269968,
+          "evictions": 4,
+          "dirtyEvictions": 1
+        },
+        {
+          "round": 3,
+          "build": "baseline",
+          "pssKiB": 151712,
+          "anonKiB": 84848,
+          "swapPssKiB": 0,
+          "peakRssKiB": 252984,
+          "cpuMs": 1190,
+          "switchMs": 26.84,
+          "afterSwitchKiB": 153968,
+          "fullCycleKiB": 163624,
+          "fullCycleAnonKiB": 106460,
+          "fullCycleSwapPssKiB": 0,
+          "fullCyclePeakRssKiB": 264792,
+          "evictions": 4,
+          "dirtyEvictions": 1
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,27 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+export VIOLET_FONT_CACHE="${VIOLET_FONT_CACHE:-$PWD/target/qa/font-cache}"
+export PATH="$PWD/target/qa/sys/usr/bin:$PATH"
+export LD_LIBRARY_PATH="$PWD/target/qa/sys/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+case "${1:-}" in
+  windows)
+    exec xvfb-run -a -s '-screen 0 1640x1070x24 -nolisten tcp +extension GLX' \
+      dbus-run-session -- python3 -B tools/windows/smoke.py "${2:-dist}"
+    ;;
+  ime) script=tools/ime.mjs ;;
+  fonts) script=tools/fonts.mjs ;;
+  font-cache) script=tools/font-cache.mjs ;;
+  diagrams|standalone) script=tools/diagrams.mjs ;;
+  paging) script=tools/paging.mjs ;;
+  git-refresh) script=benchmarks/git-refresh.mjs ;;
+  search) script=tools/search.mjs ;;
+  tabs) script=benchmarks/tabs.mjs ;;
+  session) script=tools/session.mjs ;;
+  wrap) script=tools/wrap.mjs ;;
+  data) script=tools/data.mjs ;;
+  code) script=tools/code.mjs ;;
+  trajectory) script=tools/trajectory.mjs ;;
+  *) script=tools/smoke.mjs ;;
+esac
+exec xvfb-run -a -s '-screen 0 1440x1000x24 -nolisten tcp' dbus-run-session -- node "$script" "--${1:-default}"

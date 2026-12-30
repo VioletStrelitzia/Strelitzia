@@ -1,0 +1,361 @@
+//! Per-pane caches. Coordinates and selections live only in the current frame.
+use super::*;
+use std::{collections::VecDeque, rc::Rc, sync::Arc};
+
+const PROJECTION_SLOTS: usize = 192;
+const LAYOUT_SLOTS: usize = 512;
+const BUDGET: usize = 4 << 20;
+
+struct Projected {
+    line: usize,
+    line_start: usize,
+    col: usize,
+    active: Option<usize>,
+    content: Arc<Projection>,
+    bytes: usize,
+}
+
+struct Layout {
+    content: Arc<Projection>,
+    style: TextStyle,
+    line: Rc<RowLayout>,
+    bytes: usize,
+}
+
+// Two different documents typically use the very same line numbers. Keep a
+// small history of the visible runs displaced on a tab switch. Never keep the
+// old document's projection, source offsets, link destinations or bitmaps here.
+struct RecentRow {
+    slot: usize,
+    text: Box<str>,
+    runs: Box<[(usize, Ink)]>,
+    bold: bool,
+    quote: bool,
+    style: TextStyle,
+    line: Rc<RowLayout>,
+    bytes: usize,
+}
+
+#[derive(Default)]
+struct RecentLayouts {
+    rows: VecDeque<RecentRow>,
+    bytes: usize,
+}
+
+impl RecentLayouts {
+    fn remember(&mut self, slot: usize, old: Layout) {
+        let p = &old.content;
+        // The estimate already includes the full projection, which is
+        // larger than the saved visible text and run boundaries.
+        while self.rows.len() >= LAYOUT_SLOTS / 2 || self.bytes + old.bytes > BUDGET / 4 {
+            let Some(removed) = self.rows.pop_front() else {
+                return;
+            };
+            self.bytes -= removed.bytes;
+        }
+        self.bytes += old.bytes;
+        self.rows.push_back(RecentRow {
+            slot,
+            style: old.style,
+            bytes: old.bytes,
+            line: old.line,
+            text: p.text.as_str().into(),
+            runs: p
+                .parts
+                .iter()
+                .map(|part| (part.visible.end, part.ink))
+                .collect(),
+            bold: p.row.header || p.row.heading > 0,
+            quote: p.row.quote,
+        });
+    }
+
+    fn take(
+        &mut self,
+        slot: usize,
+        p: &Projection,
+        style: TextStyle,
+        images: &[PlacedImage],
+    ) -> Option<Rc<RowLayout>> {
+        let i = self.rows.iter().rposition(|row| {
+            row.slot == slot
+                && row.style == style
+                && row.bold == (p.row.header || p.row.heading > 0)
+                && row.quote == p.row.quote
+                && *row.text == p.text
+                && row
+                    .runs
+                    .iter()
+                    .copied()
+                    .eq(p.parts.iter().map(|part| (part.visible.end, part.ink)))
+                && row.line.fits_images(images)
+        })?;
+        let row = self.rows.remove(i)?;
+        self.bytes -= row.bytes;
+        Some(row.line)
+    }
+}
+
+#[test]
+fn tab_history_is_bounded_by_both_count_and_bytes() {
+    let mut recent = RecentLayouts::default();
+    let style = TextStyle {
+        size: 16.,
+        height: 24.,
+        available: 600.,
+        mono: false,
+        wrap: true,
+        cell: false,
+    };
+    let projection = Arc::new(Projection::default());
+    let item = |bytes| Layout {
+        content: projection.clone(),
+        line: Rc::new(RowLayout::new(
+            inline::Shaping::Native(WrappedLine::default()),
+            px(style.height),
+            Box::default(),
+        )),
+        style,
+        bytes,
+    };
+    for slot in 0..LAYOUT_SLOTS {
+        recent.remember(slot, item(512));
+    }
+    assert_eq!(recent.rows.len(), LAYOUT_SLOTS / 2);
+    assert!(recent.take(0, &projection, style, &[]).is_none());
+    assert!(
+        recent
+            .take(LAYOUT_SLOTS - 1, &projection, style, &[])
+            .is_some()
+    );
+    assert_eq!(recent.bytes, (LAYOUT_SLOTS / 2 - 1) * 512);
+    for slot in 0..12 {
+        recent.remember(slot, item(BUDGET / 16));
+    }
+    assert_eq!(recent.rows.len(), 4);
+    assert_eq!(recent.bytes, BUDGET / 4);
+    assert_eq!(Arc::strong_count(&projection), 1);
+}
+
+impl Viewport {
+    /// Only shaped glyphs may be shared across ordinary tab switches. The
+    /// projection, link targets, offsets, selections and hit map are rebuilt
+    /// for the incoming document even when its revision numbers coincide.
+    pub fn reuse_layouts(&mut self, previous: &mut Self) {
+        if previous.cache.layout_bytes > BUDGET / 16 || previous.data.is_some() {
+            return;
+        }
+        let mut recent = previous.cache.recent.take().unwrap_or_default();
+        let mut layouts = std::mem::take(&mut previous.cache.layouts);
+        for (slot, entry) in layouts.iter_mut().enumerate() {
+            if let Some(old) = entry.take() {
+                recent.remember(slot, old);
+            }
+        }
+        previous.cache.layout_bytes = 0;
+        self.cache = LayoutCache {
+            metrics: previous.cache.metrics.take(),
+            layouts,
+            recent: Some(recent),
+            ..Default::default()
+        };
+    }
+}
+
+#[derive(Default)]
+pub(super) struct LayoutCache {
+    projections: Vec<Option<Projected>>,
+    layouts: Vec<Option<Layout>>,
+    recent: Option<Box<RecentLayouts>>,
+    epoch: Option<(u64, u64, Mode)>,
+    preedit_start: Option<usize>,
+    metrics: Option<(Fonts, Theme, f32)>,
+    projected_bytes: usize,
+    layout_bytes: usize,
+    pub shaped: usize,
+}
+
+impl LayoutCache {
+    pub fn begin(&mut self, page: &Page<'_>, scale: f32) -> bool {
+        self.shaped = 0;
+        self.preedit_start = page
+            .marked
+            .as_ref()
+            .map(|range| page.text.byte_to_line(range.start));
+        let epoch = (page.revision, page.parsed, page.mode);
+        if self.epoch != Some(epoch) {
+            if let Some((revision, parsed, mode)) = self.epoch
+                && page.revision == revision.wrapping_add(1)
+                && parsed == page.parsed
+                && mode == page.mode
+                && page.marked.is_none()
+                && let Some(n) = page.pending.single_line()
+            {
+                if let Some(slot) = self.projections.get_mut(n % PROJECTION_SLOTS)
+                    && let Some(old) = slot.take()
+                {
+                    self.projected_bytes -= old.bytes;
+                }
+            } else {
+                self.projections.clear();
+                self.projected_bytes = 0;
+            }
+            self.epoch = Some(epoch);
+        }
+        if self.metrics.as_ref().is_some_and(|(fonts, theme, s)| {
+            fonts == page.fonts && *theme == page.theme && *s == scale
+        }) {
+            return false;
+        }
+        self.metrics = Some((page.fonts.clone(), page.theme, scale));
+        self.recent = None;
+        self.layouts.clear();
+        self.layout_bytes = 0;
+        true
+    }
+
+    pub fn project(
+        &mut self,
+        page: &Page<'_>,
+        n: usize,
+        start: usize,
+        active: Option<usize>,
+        cur: usize,
+        col: usize,
+    ) -> Arc<Projection> {
+        let build = || {
+            Arc::new(
+                page.doc
+                    .project(page.text, n, page.mode, active, col, page.pending),
+            )
+        };
+        let grouped = page.doc.grouped(n, page.pending);
+        // A group can span the edit even when this particular line did not move.
+        let single = page.pending.single_line();
+        if (grouped && (self.preedit_start.is_some() || single.is_some()))
+            || self
+                .preedit_start
+                .is_some_and(|first| n == first || (n > first && single.is_none()))
+        {
+            return build();
+        }
+        let key = active.filter(|_| n == cur || grouped);
+        self.projections.resize_with(PROJECTION_SLOTS, || None);
+        let slot = &mut self.projections[n % PROJECTION_SLOTS];
+        if let Some(p) = slot
+            && p.line == n
+            && p.col == col
+            && p.active == key
+        {
+            if p.line_start != start {
+                let window_start = start + (p.content.start - p.line_start);
+                Arc::make_mut(&mut p.content).relocate(window_start);
+                p.line_start = start;
+            }
+            return p.content.clone();
+        }
+        let content = build();
+        let bytes = content.estimated_bytes();
+        if bytes <= BUDGET / 4 {
+            if let Some(old) = slot.take() {
+                self.projected_bytes -= old.bytes;
+            }
+            if self.projected_bytes + bytes > BUDGET {
+                self.projections.fill_with(|| None);
+                self.projected_bytes = 0;
+            }
+            self.projected_bytes += bytes;
+            self.projections[n % PROJECTION_SLOTS] = Some(Projected {
+                line: n,
+                line_start: start,
+                col,
+                active: key,
+                content: content.clone(),
+                bytes,
+            });
+        }
+        content
+    }
+
+    pub fn layout(
+        &mut self,
+        n: usize,
+        fragment: usize,
+        p: &Arc<Projection>,
+        style: TextStyle,
+        images: &[PlacedImage],
+        build: impl FnOnce() -> Option<RowLayout>,
+    ) -> Option<Rc<RowLayout>> {
+        // A newly activated document may paint once before its parser has
+        // finished. Avoid replacing the previous formatted rows on that pass.
+        let offset = if matches!(self.epoch, Some((_, 0, Mode::Live | Mode::Reading))) {
+            LAYOUT_SLOTS / 2
+        } else {
+            0
+        };
+        let index = (n.wrapping_mul(17) + fragment + offset) % LAYOUT_SLOTS;
+        self.layouts.resize_with(LAYOUT_SLOTS, || None);
+        let matches = |l: &Layout| {
+            l.style == style
+                && (Arc::ptr_eq(&l.content, p) || l.content.same_runs(p))
+                && l.line.fits_images(images)
+        };
+        if let Some(l) = &self.layouts[index]
+            && matches(l)
+        {
+            return Some(l.line.clone());
+        }
+        // Repeated labels in neighbouring table rows have the same shaping
+        // inputs. Reuse only glyphs, keeping this cell's source and hit map.
+        let other = (index + LAYOUT_SLOTS - 17) % LAYOUT_SLOTS;
+        let line = if style.cell
+            && let Some(previous) = &self.layouts[other]
+            && matches(previous)
+        {
+            previous.line.clone()
+        } else if let Some(line) = self
+            .recent
+            .as_mut()
+            .and_then(|r| r.take(index, p, style, images))
+        {
+            line
+        } else {
+            self.shaped += 1;
+            Rc::new(build()?)
+        };
+        let slot = &mut self.layouts[index];
+        let bytes = p.estimated_bytes()
+            + line.extra_bytes()
+            + 256
+            + line
+                .unwrapped_layout
+                .runs
+                .iter()
+                .map(|r| 128 + r.glyphs.len() * 40)
+                .sum::<usize>();
+        if bytes <= BUDGET / 4 {
+            if let Some(old) = slot.take() {
+                self.layout_bytes -= old.bytes;
+            }
+            if self
+                .recent
+                .as_ref()
+                .is_some_and(|r| self.layout_bytes + bytes + r.bytes > BUDGET)
+            {
+                self.recent = None;
+            }
+            if self.layout_bytes + bytes > BUDGET {
+                self.layouts.fill_with(|| None);
+                self.layout_bytes = 0;
+            }
+            self.layout_bytes += bytes;
+            self.layouts[index] = Some(Layout {
+                content: p.clone(),
+                style,
+                line: line.clone(),
+                bytes,
+            });
+        }
+        Some(line)
+    }
+}

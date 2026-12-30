@@ -1,0 +1,5362 @@
+{
+ "date": "2026-12-18",
+ "sha256": {
+  "baseline": "75ffbaa3f91474a1563f5ceaf95f9ebfc35fc80fe3d14d8018ce34da068f9013",
+  "current": "8982c1b2eaee6d152d4fbf95838a84c68344b49eea01eee0a93a8b2b677c8b84",
+  "startup_order": "51752c62f94a99713279fe61ce22737b46e09cf804f4e3c9d70e36056b93bff3"
+ },
+ "gpu": "\"Intel(R) Graphics (RPL-S)\" (Vulkan)",
+ "paths": {
+  "sha256": [
+   "462bc9c150cace0e584926460ff84f950bbacf42232a8cf6089840ef75a3f915",
+   "b04fed98062ab9e5d2abe3600f94a1da7f053984b9a1415f1402b8becdb4bb22"
+  ],
+  "unit": "ms",
+  "samples": {
+   "md-edit": [
+    [
+     0.053456000000000004,
+     0.048729,
+     0.041205,
+     0.047064,
+     0.037587,
+     0.050558,
+     0.034481000000000005
+    ],
+    [
+     0.050793,
+     0.028762,
+     0.028097,
+     0.033029,
+     0.044995,
+     0.034413,
+     0.038771
+    ]
+   ],
+   "link-edit": [
+    [
+     0.03390100000000001,
+     0.035381,
+     0.039252,
+     0.034926000000000006,
+     0.036283,
+     0.048468000000000004,
+     0.040648000000000004
+    ],
+    [
+     0.027943000000000003,
+     0.054933,
+     0.028713000000000002,
+     0.027993,
+     0.040428,
+     0.037432,
+     0.028432
+    ]
+   ],
+   "mixed-edit": [
+    [
+     0.195345,
+     0.215478,
+     0.183551,
+     0.21640600000000002,
+     0.19059399999999999,
+     0.225628,
+     0.177987
+    ],
+    [
+     0.032476,
+     0.032156,
+     0.04537,
+     0.031279,
+     0.038551,
+     0.0302,
+     0.027655000000000002
+    ]
+   ],
+   "inline": [
+    [
+     1.487767,
+     1.457927,
+     1.551625,
+     1.112753,
+     1.429133,
+     1.271874,
+     1.50485
+    ],
+    [
+     1.339457,
+     1.100507,
+     1.142022,
+     0.97481,
+     1.418075,
+     1.450824,
+     1.479412
+    ]
+   ]
+  }
+ },
+ "pressure": [
+  {
+   "round": 0,
+   "build": "current",
+   "pssKiB": 154414,
+   "peakRssKiB": 248076,
+   "cpuMs": 720,
+   "switchMs": 11.09,
+   "afterSwitchKiB": 163734,
+   "fullCycleKiB": 195622,
+   "evictions": 5,
+   "dirtyEvictions": 1
+  }
+ ],
+ "units": "Core ms. Startup ms and MiB; excludes warmup. Tab memory KiB, visits ms. Viewport timings us. Pressure uses software rendering.",
+ "startup": [
+  {
+   "build": "current",
+   "task": "Empty",
+   "round": 1,
+   "paint_ms": 104,
+   "pss_MiB": 30.9,
+   "anon_kib": 17416,
+   "image_kib": {
+    "rodata": 5976,
+    "code": 5864,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=28",
+    ": platform ready elapsed_ms=29",
+    ": opening window elapsed_ms=30",
+    ": fonts ready elapsed_ms=61",
+    ": window ready elapsed_ms=74",
+    ": workspace attached elapsed_ms=75",
+    "::ui: root entries painted elapsed_ms=90",
+    ": window drawn elapsed_ms=90"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Empty",
+   "round": 1,
+   "paint_ms": 109,
+   "pss_MiB": 30.7,
+   "anon_kib": 17452,
+   "image_kib": {
+    "rodata": 5452,
+    "code": 6174,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=30",
+    ": platform ready elapsed_ms=34",
+    ": fonts ready elapsed_ms=61",
+    ": window ready elapsed_ms=81",
+    "::ui: root entries painted elapsed_ms=95",
+    ": window drawn elapsed_ms=95"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "Gradient descent.md",
+   "round": 1,
+   "paint_ms": 109,
+   "editable_ms": 110,
+   "pss_MiB": 43.6,
+   "anon_kib": 20268,
+   "image_kib": {
+    "rodata": 6572,
+    "code": 8568,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=25",
+    ": platform ready elapsed_ms=29",
+    ": opening window elapsed_ms=32",
+    ": fonts ready elapsed_ms=74",
+    ": window ready elapsed_ms=77",
+    "::jobs: buffer ready elapsed_ms=77",
+    ": workspace attached elapsed_ms=77",
+    "::ui: first document paint elapsed_ms=100",
+    "::ui: root entries painted elapsed_ms=100",
+    "::ui: editor ready elapsed_ms=100",
+    ": window drawn elapsed_ms=100"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Gradient descent.md",
+   "round": 1,
+   "paint_ms": 132,
+   "editable_ms": 133,
+   "pss_MiB": 45.7,
+   "anon_kib": 20128,
+   "image_kib": {
+    "rodata": 6568,
+    "code": 10790,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=32",
+    ": platform ready elapsed_ms=37",
+    ": fonts ready elapsed_ms=83",
+    ": window ready elapsed_ms=90",
+    "::jobs: buffer ready elapsed_ms=90",
+    "::ui: first document paint elapsed_ms=119",
+    "::ui: root entries painted elapsed_ms=120",
+    "::ui: editor ready elapsed_ms=120",
+    ": window drawn elapsed_ms=120"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "TenMiB.txt",
+   "round": 1,
+   "paint_ms": 115,
+   "editable_ms": 115,
+   "pss_MiB": 41.8,
+   "anon_kib": 29868,
+   "image_kib": {
+    "rodata": 4192,
+    "code": 6328,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=28",
+    ": platform ready elapsed_ms=29",
+    ": opening window elapsed_ms=29",
+    ": fonts ready elapsed_ms=66",
+    ": window ready elapsed_ms=83",
+    "::jobs: buffer ready elapsed_ms=83",
+    ": workspace attached elapsed_ms=83",
+    "::ui: first document paint elapsed_ms=101",
+    "::ui: root entries painted elapsed_ms=101",
+    "::ui: editor ready elapsed_ms=102",
+    ": window drawn elapsed_ms=102"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "TenMiB.txt",
+   "round": 1,
+   "paint_ms": 122,
+   "editable_ms": 122,
+   "pss_MiB": 41.6,
+   "anon_kib": 29912,
+   "image_kib": {
+    "rodata": 4096,
+    "code": 6246,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=29",
+    ": platform ready elapsed_ms=32",
+    ": fonts ready elapsed_ms=75",
+    ": window ready elapsed_ms=89",
+    "::jobs: buffer ready elapsed_ms=89",
+    "::ui: first document paint elapsed_ms=112",
+    "::ui: root entries painted elapsed_ms=112",
+    "::ui: editor ready elapsed_ms=112",
+    ": window drawn elapsed_ms=112"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Empty",
+   "round": 2,
+   "paint_ms": 95,
+   "pss_MiB": 30.4,
+   "anon_kib": 17440,
+   "image_kib": {
+    "rodata": 5392,
+    "code": 5926,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=27",
+    ": platform ready elapsed_ms=28",
+    ": fonts ready elapsed_ms=55",
+    ": window ready elapsed_ms=66",
+    "::ui: root entries painted elapsed_ms=84",
+    ": window drawn elapsed_ms=84"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "Empty",
+   "round": 2,
+   "paint_ms": 109,
+   "pss_MiB": 30.8,
+   "anon_kib": 17384,
+   "image_kib": {
+    "rodata": 5984,
+    "code": 5788,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=30",
+    ": platform ready elapsed_ms=31",
+    ": opening window elapsed_ms=31",
+    ": fonts ready elapsed_ms=59",
+    ": window ready elapsed_ms=81",
+    ": workspace attached elapsed_ms=81",
+    "::ui: root entries painted elapsed_ms=96",
+    ": window drawn elapsed_ms=96"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Gradient descent.md",
+   "round": 2,
+   "paint_ms": 107,
+   "editable_ms": 108,
+   "pss_MiB": 45.7,
+   "anon_kib": 20252,
+   "image_kib": {
+    "rodata": 6432,
+    "code": 10854,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=28",
+    ": platform ready elapsed_ms=29",
+    ": fonts ready elapsed_ms=66",
+    ": window ready elapsed_ms=71",
+    "::jobs: buffer ready elapsed_ms=71",
+    "::ui: first document paint elapsed_ms=94",
+    "::ui: root entries painted elapsed_ms=94",
+    "::ui: editor ready elapsed_ms=94",
+    ": window drawn elapsed_ms=94"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "Gradient descent.md",
+   "round": 2,
+   "paint_ms": 127,
+   "editable_ms": 127,
+   "pss_MiB": 43.9,
+   "anon_kib": 20240,
+   "image_kib": {
+    "rodata": 6672,
+    "code": 8792,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=34",
+    ": platform ready elapsed_ms=36",
+    ": opening window elapsed_ms=36",
+    ": fonts ready elapsed_ms=87",
+    ": window ready elapsed_ms=90",
+    "::jobs: buffer ready elapsed_ms=90",
+    ": workspace attached elapsed_ms=90",
+    "::ui: first document paint elapsed_ms=116",
+    "::ui: root entries painted elapsed_ms=116",
+    "::ui: editor ready elapsed_ms=116",
+    ": window drawn elapsed_ms=116"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "TenMiB.txt",
+   "round": 2,
+   "paint_ms": 126,
+   "editable_ms": 127,
+   "pss_MiB": 42,
+   "anon_kib": 29864,
+   "image_kib": {
+    "rodata": 4280,
+    "code": 6502,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=33",
+    ": platform ready elapsed_ms=38",
+    ": fonts ready elapsed_ms=86",
+    ": window ready elapsed_ms=99",
+    "::jobs: buffer ready elapsed_ms=100",
+    "::ui: first document paint elapsed_ms=118",
+    "::ui: root entries painted elapsed_ms=119",
+    "::ui: editor ready elapsed_ms=119",
+    ": window drawn elapsed_ms=119"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "TenMiB.txt",
+   "round": 2,
+   "paint_ms": 98,
+   "editable_ms": 98,
+   "pss_MiB": 41.9,
+   "anon_kib": 29900,
+   "image_kib": {
+    "rodata": 4072,
+    "code": 6620,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=24",
+    ": platform ready elapsed_ms=29",
+    ": opening window elapsed_ms=30",
+    ": fonts ready elapsed_ms=62",
+    ": window ready elapsed_ms=70",
+    "::jobs: buffer ready elapsed_ms=70",
+    ": workspace attached elapsed_ms=70",
+    "::ui: first document paint elapsed_ms=86",
+    "::ui: root entries painted elapsed_ms=87",
+    "::ui: editor ready elapsed_ms=87",
+    ": window drawn elapsed_ms=87"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "Empty",
+   "round": 3,
+   "paint_ms": 97,
+   "pss_MiB": 31.1,
+   "anon_kib": 17396,
+   "image_kib": {
+    "rodata": 5992,
+    "code": 6120,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=26",
+    ": platform ready elapsed_ms=27",
+    ": opening window elapsed_ms=31",
+    ": fonts ready elapsed_ms=56",
+    ": window ready elapsed_ms=71",
+    ": workspace attached elapsed_ms=71",
+    "::ui: root entries painted elapsed_ms=86",
+    ": window drawn elapsed_ms=86"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Empty",
+   "round": 3,
+   "paint_ms": 99,
+   "pss_MiB": 30.4,
+   "anon_kib": 17420,
+   "image_kib": {
+    "rodata": 5488,
+    "code": 5862,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=27",
+    ": platform ready elapsed_ms=28",
+    ": fonts ready elapsed_ms=59",
+    ": window ready elapsed_ms=75",
+    "::ui: root entries painted elapsed_ms=91",
+    ": window drawn elapsed_ms=91"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "Gradient descent.md",
+   "round": 3,
+   "paint_ms": 116,
+   "editable_ms": 116,
+   "pss_MiB": 43.8,
+   "anon_kib": 20236,
+   "image_kib": {
+    "rodata": 6464,
+    "code": 8840,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=26",
+    ": platform ready elapsed_ms=28",
+    ": opening window elapsed_ms=28",
+    ": fonts ready elapsed_ms=69",
+    ": window ready elapsed_ms=76",
+    "::jobs: buffer ready elapsed_ms=76",
+    ": workspace attached elapsed_ms=76",
+    "::ui: first document paint elapsed_ms=104",
+    "::ui: root entries painted elapsed_ms=104",
+    "::ui: editor ready elapsed_ms=105",
+    ": window drawn elapsed_ms=105"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Gradient descent.md",
+   "round": 3,
+   "paint_ms": 110,
+   "editable_ms": 110,
+   "pss_MiB": 44.3,
+   "anon_kib": 20152,
+   "image_kib": {
+    "rodata": 6456,
+    "code": 9510,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=30",
+    ": platform ready elapsed_ms=31",
+    ": fonts ready elapsed_ms=73",
+    ": window ready elapsed_ms=74",
+    "::jobs: buffer ready elapsed_ms=74",
+    "::ui: first document paint elapsed_ms=98",
+    "::ui: root entries painted elapsed_ms=98",
+    "::ui: editor ready elapsed_ms=98",
+    ": window drawn elapsed_ms=98"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "TenMiB.txt",
+   "round": 3,
+   "paint_ms": 96,
+   "editable_ms": 96,
+   "pss_MiB": 42.3,
+   "anon_kib": 29896,
+   "image_kib": {
+    "rodata": 4120,
+    "code": 6912,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=22",
+    ": platform ready elapsed_ms=28",
+    ": opening window elapsed_ms=29",
+    ": fonts ready elapsed_ms=57",
+    ": window ready elapsed_ms=68",
+    "::jobs: buffer ready elapsed_ms=68",
+    ": workspace attached elapsed_ms=68",
+    "::ui: first document paint elapsed_ms=84",
+    "::ui: root entries painted elapsed_ms=84",
+    "::ui: editor ready elapsed_ms=84",
+    ": window drawn elapsed_ms=84"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "TenMiB.txt",
+   "round": 3,
+   "paint_ms": 112,
+   "editable_ms": 112,
+   "pss_MiB": 42.2,
+   "anon_kib": 29856,
+   "image_kib": {
+    "rodata": 4456,
+    "code": 6502,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=31",
+    ": platform ready elapsed_ms=32",
+    ": fonts ready elapsed_ms=76",
+    ": window ready elapsed_ms=82",
+    "::jobs: buffer ready elapsed_ms=82",
+    "::ui: first document paint elapsed_ms=100",
+    "::ui: root entries painted elapsed_ms=100",
+    "::ui: editor ready elapsed_ms=100",
+    ": window drawn elapsed_ms=100"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Empty",
+   "round": 4,
+   "paint_ms": 95,
+   "pss_MiB": 30.6,
+   "anon_kib": 17428,
+   "image_kib": {
+    "rodata": 5352,
+    "code": 6118,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=26",
+    ": platform ready elapsed_ms=29",
+    ": fonts ready elapsed_ms=55",
+    ": window ready elapsed_ms=71",
+    "::ui: root entries painted elapsed_ms=86",
+    ": window drawn elapsed_ms=86"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "Empty",
+   "round": 4,
+   "paint_ms": 87,
+   "pss_MiB": 31.1,
+   "anon_kib": 17444,
+   "image_kib": {
+    "rodata": 6016,
+    "code": 5976,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=22",
+    ": platform ready elapsed_ms=25",
+    ": opening window elapsed_ms=26",
+    ": fonts ready elapsed_ms=57",
+    ": window ready elapsed_ms=64",
+    ": workspace attached elapsed_ms=64",
+    "::ui: root entries painted elapsed_ms=79",
+    ": window drawn elapsed_ms=79"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Gradient descent.md",
+   "round": 4,
+   "paint_ms": 118,
+   "editable_ms": 119,
+   "pss_MiB": 44.3,
+   "anon_kib": 20248,
+   "image_kib": {
+    "rodata": 6336,
+    "code": 9510,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=30",
+    ": platform ready elapsed_ms=31",
+    ": fonts ready elapsed_ms=77",
+    ": window ready elapsed_ms=82",
+    "::jobs: buffer ready elapsed_ms=82",
+    "::ui: first document paint elapsed_ms=108",
+    "::ui: root entries painted elapsed_ms=109",
+    "::ui: editor ready elapsed_ms=109",
+    ": window drawn elapsed_ms=109"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "Gradient descent.md",
+   "round": 4,
+   "paint_ms": 125,
+   "editable_ms": 126,
+   "pss_MiB": 44.1,
+   "anon_kib": 20220,
+   "image_kib": {
+    "rodata": 6672,
+    "code": 8960,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=34",
+    ": platform ready elapsed_ms=37",
+    ": opening window elapsed_ms=37",
+    ": window ready elapsed_ms=84",
+    "::jobs: buffer ready elapsed_ms=84",
+    ": workspace attached elapsed_ms=84",
+    ": fonts ready elapsed_ms=87",
+    "::ui: first document paint elapsed_ms=111",
+    "::ui: root entries painted elapsed_ms=112",
+    "::ui: editor ready elapsed_ms=112",
+    ": window drawn elapsed_ms=112"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "TenMiB.txt",
+   "round": 4,
+   "paint_ms": 107,
+   "editable_ms": 107,
+   "pss_MiB": 41.6,
+   "anon_kib": 29960,
+   "image_kib": {
+    "rodata": 4036,
+    "code": 6246,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=25",
+    ": platform ready elapsed_ms=27",
+    ": fonts ready elapsed_ms=67",
+    ": window ready elapsed_ms=79",
+    "::jobs: buffer ready elapsed_ms=79",
+    "::ui: first document paint elapsed_ms=94",
+    "::ui: root entries painted elapsed_ms=94",
+    "::ui: editor ready elapsed_ms=94",
+    ": window drawn elapsed_ms=94"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "TenMiB.txt",
+   "round": 4,
+   "paint_ms": 109,
+   "editable_ms": 109,
+   "pss_MiB": 41.9,
+   "anon_kib": 29880,
+   "image_kib": {
+    "rodata": 4024,
+    "code": 6620,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=36",
+    ": platform ready elapsed_ms=39",
+    ": opening window elapsed_ms=40",
+    ": fonts ready elapsed_ms=75",
+    ": window ready elapsed_ms=82",
+    "::jobs: buffer ready elapsed_ms=82",
+    ": workspace attached elapsed_ms=82",
+    "::ui: first document paint elapsed_ms=97",
+    "::ui: root entries painted elapsed_ms=97",
+    "::ui: editor ready elapsed_ms=97",
+    ": window drawn elapsed_ms=97"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "Empty",
+   "round": 5,
+   "paint_ms": 115,
+   "pss_MiB": 30.7,
+   "anon_kib": 17456,
+   "image_kib": {
+    "rodata": 5792,
+    "code": 5768,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=29",
+    ": platform ready elapsed_ms=31",
+    ": opening window elapsed_ms=32",
+    ": fonts ready elapsed_ms=65",
+    ": window ready elapsed_ms=84",
+    ": workspace attached elapsed_ms=84",
+    "::ui: root entries painted elapsed_ms=100",
+    ": window drawn elapsed_ms=100"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Empty",
+   "round": 5,
+   "paint_ms": 101,
+   "pss_MiB": 30.1,
+   "anon_kib": 17364,
+   "image_kib": {
+    "rodata": 5436,
+    "code": 5670,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=26",
+    ": platform ready elapsed_ms=28",
+    ": fonts ready elapsed_ms=59",
+    ": window ready elapsed_ms=74",
+    "::ui: root entries painted elapsed_ms=91",
+    ": window drawn elapsed_ms=91"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "Gradient descent.md",
+   "round": 5,
+   "paint_ms": 123,
+   "editable_ms": 124,
+   "pss_MiB": 43.9,
+   "anon_kib": 20208,
+   "image_kib": {
+    "rodata": 6648,
+    "code": 8792,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=31",
+    ": platform ready elapsed_ms=32",
+    ": opening window elapsed_ms=32",
+    ": fonts ready elapsed_ms=79",
+    ": window ready elapsed_ms=81",
+    "::jobs: buffer ready elapsed_ms=81",
+    ": workspace attached elapsed_ms=81",
+    "::ui: first document paint elapsed_ms=109",
+    "::ui: root entries painted elapsed_ms=109",
+    "::ui: editor ready elapsed_ms=109",
+    ": window drawn elapsed_ms=109"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Gradient descent.md",
+   "round": 5,
+   "paint_ms": 111,
+   "editable_ms": 111,
+   "pss_MiB": 45.4,
+   "anon_kib": 20272,
+   "image_kib": {
+    "rodata": 6392,
+    "code": 10566,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=23",
+    ": platform ready elapsed_ms=28",
+    ": fonts ready elapsed_ms=63",
+    ": window ready elapsed_ms=79",
+    "::jobs: buffer ready elapsed_ms=79",
+    "::ui: first document paint elapsed_ms=101",
+    "::ui: root entries painted elapsed_ms=102",
+    "::ui: editor ready elapsed_ms=102",
+    ": window drawn elapsed_ms=102"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "TenMiB.txt",
+   "round": 5,
+   "paint_ms": 121,
+   "editable_ms": 121,
+   "pss_MiB": 41.9,
+   "anon_kib": 29920,
+   "image_kib": {
+    "rodata": 4056,
+    "code": 6580,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=29",
+    ": platform ready elapsed_ms=31",
+    ": opening window elapsed_ms=36",
+    ": fonts ready elapsed_ms=80",
+    ": window ready elapsed_ms=90",
+    "::jobs: buffer ready elapsed_ms=91",
+    ": workspace attached elapsed_ms=91",
+    "::ui: first document paint elapsed_ms=108",
+    "::ui: root entries painted elapsed_ms=108",
+    "::ui: editor ready elapsed_ms=109",
+    ": window drawn elapsed_ms=109"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "TenMiB.txt",
+   "round": 5,
+   "paint_ms": 121,
+   "editable_ms": 122,
+   "pss_MiB": 42.4,
+   "anon_kib": 29884,
+   "image_kib": {
+    "rodata": 4288,
+    "code": 6886,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=31",
+    ": platform ready elapsed_ms=34",
+    ": fonts ready elapsed_ms=77",
+    ": window ready elapsed_ms=85",
+    "::jobs: buffer ready elapsed_ms=85",
+    "::ui: first document paint elapsed_ms=107",
+    "::ui: root entries painted elapsed_ms=107",
+    "::ui: editor ready elapsed_ms=107",
+    ": window drawn elapsed_ms=107"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Empty",
+   "round": 6,
+   "paint_ms": 90,
+   "pss_MiB": 30.4,
+   "anon_kib": 17448,
+   "image_kib": {
+    "rodata": 5392,
+    "code": 5926,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=28",
+    ": platform ready elapsed_ms=29",
+    ": fonts ready elapsed_ms=59",
+    ": window ready elapsed_ms=66",
+    "::ui: root entries painted elapsed_ms=80",
+    ": window drawn elapsed_ms=80"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "Empty",
+   "round": 6,
+   "paint_ms": 134,
+   "pss_MiB": 30.6,
+   "anon_kib": 17300,
+   "image_kib": {
+    "rodata": 5872,
+    "code": 5792,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=41",
+    ": platform ready elapsed_ms=43",
+    ": opening window elapsed_ms=45",
+    ": fonts ready elapsed_ms=75",
+    ": window ready elapsed_ms=104",
+    ": workspace attached elapsed_ms=104",
+    "::ui: root entries painted elapsed_ms=120",
+    ": window drawn elapsed_ms=120"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Gradient descent.md",
+   "round": 6,
+   "paint_ms": 126,
+   "editable_ms": 127,
+   "pss_MiB": 45.3,
+   "anon_kib": 20172,
+   "image_kib": {
+    "rodata": 6300,
+    "code": 10646,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=37",
+    ": platform ready elapsed_ms=39",
+    ": fonts ready elapsed_ms=86",
+    ": window ready elapsed_ms=86",
+    "::jobs: buffer ready elapsed_ms=86",
+    "::ui: first document paint elapsed_ms=111",
+    "::ui: root entries painted elapsed_ms=111",
+    "::ui: editor ready elapsed_ms=111",
+    ": window drawn elapsed_ms=111"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "Gradient descent.md",
+   "round": 6,
+   "paint_ms": 118,
+   "editable_ms": 119,
+   "pss_MiB": 43.6,
+   "anon_kib": 20228,
+   "image_kib": {
+    "rodata": 6448,
+    "code": 8668,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=25",
+    ": platform ready elapsed_ms=30",
+    ": opening window elapsed_ms=34",
+    ": fonts ready elapsed_ms=78",
+    ": window ready elapsed_ms=84",
+    "::jobs: buffer ready elapsed_ms=84",
+    ": workspace attached elapsed_ms=84",
+    "::ui: first document paint elapsed_ms=106",
+    "::ui: root entries painted elapsed_ms=106",
+    "::ui: editor ready elapsed_ms=106",
+    ": window drawn elapsed_ms=106"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "TenMiB.txt",
+   "round": 6,
+   "paint_ms": 111,
+   "editable_ms": 122,
+   "pss_MiB": 43.7,
+   "anon_kib": 30024,
+   "image_kib": {
+    "rodata": 5520,
+    "code": 6842,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=28",
+    ": platform ready elapsed_ms=29",
+    ": fonts ready elapsed_ms=67",
+    ": window ready elapsed_ms=75",
+    "::ui: root entries painted elapsed_ms=87",
+    ": window drawn elapsed_ms=87",
+    "::jobs: buffer ready elapsed_ms=89",
+    "::ui: first document paint elapsed_ms=96",
+    "::ui: editor ready elapsed_ms=106"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "TenMiB.txt",
+   "round": 6,
+   "paint_ms": 121,
+   "editable_ms": 132,
+   "pss_MiB": 45.1,
+   "anon_kib": 30128,
+   "image_kib": {
+    "rodata": 6336,
+    "code": 7360,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=35",
+    ": platform ready elapsed_ms=38",
+    ": opening window elapsed_ms=40",
+    ": fonts ready elapsed_ms=80",
+    ": window ready elapsed_ms=86",
+    ": workspace attached elapsed_ms=86",
+    "::ui: root entries painted elapsed_ms=98",
+    ": window drawn elapsed_ms=98",
+    "::jobs: buffer ready elapsed_ms=102",
+    "::ui: first document paint elapsed_ms=109",
+    "::ui: editor ready elapsed_ms=120"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "Empty",
+   "round": 7,
+   "paint_ms": 108,
+   "pss_MiB": 31,
+   "anon_kib": 17448,
+   "image_kib": {
+    "rodata": 6044,
+    "code": 5864,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=28",
+    ": platform ready elapsed_ms=30",
+    ": opening window elapsed_ms=30",
+    ": fonts ready elapsed_ms=62",
+    ": window ready elapsed_ms=82",
+    ": workspace attached elapsed_ms=82",
+    "::ui: root entries painted elapsed_ms=98",
+    ": window drawn elapsed_ms=98"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Empty",
+   "round": 7,
+   "paint_ms": 147,
+   "pss_MiB": 29.3,
+   "anon_kib": 17396,
+   "image_kib": {
+    "rodata": 4416,
+    "code": 5862,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=27",
+    ": platform ready elapsed_ms=32",
+    ": fonts ready elapsed_ms=77",
+    ": window ready elapsed_ms=113",
+    "::ui: root entries painted elapsed_ms=137",
+    ": window drawn elapsed_ms=137"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "Gradient descent.md",
+   "round": 7,
+   "paint_ms": 112,
+   "editable_ms": 112,
+   "pss_MiB": 43.8,
+   "anon_kib": 20200,
+   "image_kib": {
+    "rodata": 6680,
+    "code": 8696,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=28",
+    ": platform ready elapsed_ms=29",
+    ": opening window elapsed_ms=31",
+    ": fonts ready elapsed_ms=64",
+    ": window ready elapsed_ms=75",
+    "::jobs: buffer ready elapsed_ms=75",
+    ": workspace attached elapsed_ms=75",
+    "::ui: first document paint elapsed_ms=98",
+    "::ui: root entries painted elapsed_ms=98",
+    "::ui: editor ready elapsed_ms=98",
+    ": window drawn elapsed_ms=98"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Gradient descent.md",
+   "round": 7,
+   "paint_ms": 118,
+   "editable_ms": 118,
+   "pss_MiB": 45.4,
+   "anon_kib": 20176,
+   "image_kib": {
+    "rodata": 6356,
+    "code": 10702,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=34",
+    ": platform ready elapsed_ms=35",
+    ": window ready elapsed_ms=80",
+    "::jobs: buffer ready elapsed_ms=80",
+    ": fonts ready elapsed_ms=83",
+    "::ui: first document paint elapsed_ms=107",
+    "::ui: root entries painted elapsed_ms=108",
+    "::ui: editor ready elapsed_ms=108",
+    ": window drawn elapsed_ms=108"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "TenMiB.txt",
+   "round": 7,
+   "paint_ms": 125,
+   "editable_ms": 125,
+   "pss_MiB": 41.7,
+   "anon_kib": 29860,
+   "image_kib": {
+    "rodata": 4164,
+    "code": 6376,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=33",
+    ": platform ready elapsed_ms=34",
+    ": opening window elapsed_ms=35",
+    ": fonts ready elapsed_ms=83",
+    ": window ready elapsed_ms=96",
+    "::jobs: buffer ready elapsed_ms=96",
+    ": workspace attached elapsed_ms=96",
+    "::ui: first document paint elapsed_ms=114",
+    "::ui: root entries painted elapsed_ms=114",
+    "::ui: editor ready elapsed_ms=114",
+    ": window drawn elapsed_ms=114"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "TenMiB.txt",
+   "round": 7,
+   "paint_ms": 126,
+   "editable_ms": 126,
+   "pss_MiB": 42.1,
+   "anon_kib": 29948,
+   "image_kib": {
+    "rodata": 4288,
+    "code": 6502,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=33",
+    ": platform ready elapsed_ms=38",
+    ": fonts ready elapsed_ms=91",
+    ": window ready elapsed_ms=99",
+    "::jobs: buffer ready elapsed_ms=99",
+    "::ui: first document paint elapsed_ms=116",
+    "::ui: root entries painted elapsed_ms=116",
+    "::ui: editor ready elapsed_ms=116",
+    ": window drawn elapsed_ms=116"
+   ]
+  }
+ ],
+ "empty": [
+  {
+   "build": "current",
+   "task": "Empty",
+   "round": 1,
+   "paint_ms": 81,
+   "pss_MiB": 30.7,
+   "anon_kib": 17396,
+   "image_kib": {
+    "rodata": 5980,
+    "code": 5800,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=21",
+    ": platform ready elapsed_ms=22",
+    ": opening window elapsed_ms=22",
+    ": fonts ready elapsed_ms=49",
+    ": window ready elapsed_ms=59",
+    ": workspace attached elapsed_ms=59",
+    "::ui: root entries painted elapsed_ms=72",
+    ": window drawn elapsed_ms=72"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Empty",
+   "round": 1,
+   "paint_ms": 100,
+   "pss_MiB": 30.5,
+   "anon_kib": 17404,
+   "image_kib": {
+    "rodata": 5440,
+    "code": 6062,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=29",
+    ": platform ready elapsed_ms=30",
+    ": fonts ready elapsed_ms=61",
+    ": window ready elapsed_ms=74",
+    "::ui: root entries painted elapsed_ms=87",
+    ": window drawn elapsed_ms=87"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Empty",
+   "round": 2,
+   "paint_ms": 73,
+   "pss_MiB": 30.6,
+   "anon_kib": 17428,
+   "image_kib": {
+    "rodata": 5484,
+    "code": 6102,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=21",
+    ": platform ready elapsed_ms=22",
+    ": fonts ready elapsed_ms=43",
+    ": window ready elapsed_ms=55",
+    "::ui: root entries painted elapsed_ms=67",
+    ": window drawn elapsed_ms=67"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "Empty",
+   "round": 2,
+   "paint_ms": 97,
+   "pss_MiB": 30.8,
+   "anon_kib": 17372,
+   "image_kib": {
+    "rodata": 5964,
+    "code": 5968,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=24",
+    ": platform ready elapsed_ms=26",
+    ": opening window elapsed_ms=27",
+    ": fonts ready elapsed_ms=58",
+    ": window ready elapsed_ms=71",
+    ": workspace attached elapsed_ms=71",
+    "::ui: root entries painted elapsed_ms=85",
+    ": window drawn elapsed_ms=85"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "Empty",
+   "round": 3,
+   "paint_ms": 103,
+   "pss_MiB": 30.6,
+   "anon_kib": 17396,
+   "image_kib": {
+    "rodata": 6044,
+    "code": 5624,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=29",
+    ": platform ready elapsed_ms=32",
+    ": opening window elapsed_ms=34",
+    ": fonts ready elapsed_ms=61",
+    ": window ready elapsed_ms=76",
+    ": workspace attached elapsed_ms=76",
+    "::ui: root entries painted elapsed_ms=89",
+    ": window drawn elapsed_ms=89"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Empty",
+   "round": 3,
+   "paint_ms": 76,
+   "pss_MiB": 30.8,
+   "anon_kib": 17424,
+   "image_kib": {
+    "rodata": 5440,
+    "code": 6438,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=19",
+    ": platform ready elapsed_ms=20",
+    ": fonts ready elapsed_ms=51",
+    ": window ready elapsed_ms=57",
+    "::ui: root entries painted elapsed_ms=69",
+    ": window drawn elapsed_ms=69"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Empty",
+   "round": 4,
+   "paint_ms": 82,
+   "pss_MiB": 30.2,
+   "anon_kib": 17396,
+   "image_kib": {
+    "rodata": 5428,
+    "code": 5862,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=23",
+    ": platform ready elapsed_ms=26",
+    ": fonts ready elapsed_ms=47",
+    ": window ready elapsed_ms=62",
+    "::ui: root entries painted elapsed_ms=74",
+    ": window drawn elapsed_ms=74"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "Empty",
+   "round": 4,
+   "paint_ms": 85,
+   "pss_MiB": 30.6,
+   "anon_kib": 17468,
+   "image_kib": {
+    "rodata": 5804,
+    "code": 5768,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=21",
+    ": platform ready elapsed_ms=24",
+    ": opening window elapsed_ms=25",
+    ": fonts ready elapsed_ms=49",
+    ": window ready elapsed_ms=63",
+    ": workspace attached elapsed_ms=63",
+    "::ui: root entries painted elapsed_ms=78",
+    ": window drawn elapsed_ms=78"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "Empty",
+   "round": 5,
+   "paint_ms": 90,
+   "pss_MiB": 31.1,
+   "anon_kib": 17396,
+   "image_kib": {
+    "rodata": 5952,
+    "code": 6232,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=24",
+    ": platform ready elapsed_ms=26",
+    ": opening window elapsed_ms=27",
+    ": fonts ready elapsed_ms=55",
+    ": window ready elapsed_ms=66",
+    ": workspace attached elapsed_ms=66",
+    "::ui: root entries painted elapsed_ms=80",
+    ": window drawn elapsed_ms=80"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Empty",
+   "round": 5,
+   "paint_ms": 86,
+   "pss_MiB": 30.3,
+   "anon_kib": 17412,
+   "image_kib": {
+    "rodata": 5480,
+    "code": 5926,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=27",
+    ": platform ready elapsed_ms=28",
+    ": fonts ready elapsed_ms=50",
+    ": window ready elapsed_ms=62",
+    "::ui: root entries painted elapsed_ms=75",
+    ": window drawn elapsed_ms=75"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Empty",
+   "round": 6,
+   "paint_ms": 92,
+   "pss_MiB": 30.2,
+   "anon_kib": 17388,
+   "image_kib": {
+    "rodata": 5396,
+    "code": 5862,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=30",
+    ": platform ready elapsed_ms=31",
+    ": fonts ready elapsed_ms=55",
+    ": window ready elapsed_ms=67",
+    "::ui: root entries painted elapsed_ms=81",
+    ": window drawn elapsed_ms=81"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "Empty",
+   "round": 6,
+   "paint_ms": 95,
+   "pss_MiB": 31,
+   "anon_kib": 17392,
+   "image_kib": {
+    "rodata": 6044,
+    "code": 5992,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=30",
+    ": platform ready elapsed_ms=31",
+    ": opening window elapsed_ms=32",
+    ": fonts ready elapsed_ms=60",
+    ": window ready elapsed_ms=74",
+    ": workspace attached elapsed_ms=74",
+    "::ui: root entries painted elapsed_ms=86",
+    ": window drawn elapsed_ms=86"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "Empty",
+   "round": 7,
+   "paint_ms": 106,
+   "pss_MiB": 31,
+   "anon_kib": 17368,
+   "image_kib": {
+    "rodata": 5912,
+    "code": 6152,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=33",
+    ": platform ready elapsed_ms=34",
+    ": opening window elapsed_ms=35",
+    ": fonts ready elapsed_ms=63",
+    ": window ready elapsed_ms=76",
+    ": workspace attached elapsed_ms=76",
+    "::ui: root entries painted elapsed_ms=92",
+    ": window drawn elapsed_ms=92"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Empty",
+   "round": 7,
+   "paint_ms": 82,
+   "pss_MiB": 30.2,
+   "anon_kib": 17380,
+   "image_kib": {
+    "rodata": 5388,
+    "code": 5862,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=21",
+    ": platform ready elapsed_ms=22",
+    ": fonts ready elapsed_ms=50",
+    ": window ready elapsed_ms=63",
+    "::ui: root entries painted elapsed_ms=75",
+    ": window drawn elapsed_ms=75"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Empty",
+   "round": 8,
+   "paint_ms": 100,
+   "pss_MiB": 30.8,
+   "anon_kib": 17440,
+   "image_kib": {
+    "rodata": 5488,
+    "code": 6298,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=29",
+    ": platform ready elapsed_ms=33",
+    ": fonts ready elapsed_ms=59",
+    ": window ready elapsed_ms=74",
+    "::ui: root entries painted elapsed_ms=88",
+    ": window drawn elapsed_ms=88"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "Empty",
+   "round": 8,
+   "paint_ms": 85,
+   "pss_MiB": 31,
+   "anon_kib": 17428,
+   "image_kib": {
+    "rodata": 5984,
+    "code": 6056,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=24",
+    ": platform ready elapsed_ms=25",
+    ": opening window elapsed_ms=25",
+    ": fonts ready elapsed_ms=57",
+    ": window ready elapsed_ms=63",
+    ": workspace attached elapsed_ms=63",
+    "::ui: root entries painted elapsed_ms=76",
+    ": window drawn elapsed_ms=76"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "Empty",
+   "round": 9,
+   "paint_ms": 94,
+   "pss_MiB": 30.9,
+   "anon_kib": 17424,
+   "image_kib": {
+    "rodata": 5912,
+    "code": 6048,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=26",
+    ": platform ready elapsed_ms=27",
+    ": opening window elapsed_ms=29",
+    ": fonts ready elapsed_ms=51",
+    ": window ready elapsed_ms=66",
+    ": workspace attached elapsed_ms=66",
+    "::ui: root entries painted elapsed_ms=79",
+    ": window drawn elapsed_ms=79"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Empty",
+   "round": 9,
+   "paint_ms": 88,
+   "pss_MiB": 30.6,
+   "anon_kib": 17468,
+   "image_kib": {
+    "rodata": 5440,
+    "code": 6118,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=28",
+    ": platform ready elapsed_ms=29",
+    ": fonts ready elapsed_ms=55",
+    ": window ready elapsed_ms=64",
+    "::ui: root entries painted elapsed_ms=76",
+    ": window drawn elapsed_ms=76"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Empty",
+   "round": 10,
+   "paint_ms": 86,
+   "pss_MiB": 29.6,
+   "anon_kib": 17408,
+   "image_kib": {
+    "rodata": 4416,
+    "code": 6182,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=28",
+    ": platform ready elapsed_ms=29",
+    ": fonts ready elapsed_ms=52",
+    ": window ready elapsed_ms=62",
+    "::ui: root entries painted elapsed_ms=75",
+    ": window drawn elapsed_ms=75"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "Empty",
+   "round": 10,
+   "paint_ms": 88,
+   "pss_MiB": 30.7,
+   "anon_kib": 17416,
+   "image_kib": {
+    "rodata": 6092,
+    "code": 5704,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=22",
+    ": platform ready elapsed_ms=24",
+    ": opening window elapsed_ms=27",
+    ": fonts ready elapsed_ms=49",
+    ": window ready elapsed_ms=66",
+    ": workspace attached elapsed_ms=66",
+    "::ui: root entries painted elapsed_ms=79",
+    ": window drawn elapsed_ms=79"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "Empty",
+   "round": 11,
+   "paint_ms": 100,
+   "pss_MiB": 30.6,
+   "anon_kib": 17404,
+   "image_kib": {
+    "rodata": 5920,
+    "code": 5744,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=26",
+    ": platform ready elapsed_ms=29",
+    ": opening window elapsed_ms=33",
+    ": fonts ready elapsed_ms=57",
+    ": window ready elapsed_ms=70",
+    ": workspace attached elapsed_ms=70",
+    "::ui: root entries painted elapsed_ms=85",
+    ": window drawn elapsed_ms=85"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Empty",
+   "round": 11,
+   "paint_ms": 76,
+   "pss_MiB": 30.3,
+   "anon_kib": 17428,
+   "image_kib": {
+    "rodata": 5376,
+    "code": 5926,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=19",
+    ": platform ready elapsed_ms=20",
+    ": fonts ready elapsed_ms=42",
+    ": window ready elapsed_ms=55",
+    "::ui: root entries painted elapsed_ms=67",
+    ": window drawn elapsed_ms=67"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Empty",
+   "round": 12,
+   "paint_ms": 98,
+   "pss_MiB": 30.8,
+   "anon_kib": 17420,
+   "image_kib": {
+    "rodata": 5616,
+    "code": 6178,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=35",
+    ": platform ready elapsed_ms=35",
+    ": fonts ready elapsed_ms=60",
+    ": window ready elapsed_ms=73",
+    "::ui: root entries painted elapsed_ms=86",
+    ": window drawn elapsed_ms=86"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "Empty",
+   "round": 12,
+   "paint_ms": 97,
+   "pss_MiB": 30.8,
+   "anon_kib": 17420,
+   "image_kib": {
+    "rodata": 6056,
+    "code": 5784,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=28",
+    ": platform ready elapsed_ms=30",
+    ": opening window elapsed_ms=31",
+    ": fonts ready elapsed_ms=55",
+    ": window ready elapsed_ms=72",
+    ": workspace attached elapsed_ms=72",
+    "::ui: root entries painted elapsed_ms=85",
+    ": window drawn elapsed_ms=85"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "Empty",
+   "round": 13,
+   "paint_ms": 97,
+   "pss_MiB": 30.9,
+   "anon_kib": 17424,
+   "image_kib": {
+    "rodata": 5772,
+    "code": 6152,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=26",
+    ": platform ready elapsed_ms=29",
+    ": opening window elapsed_ms=30",
+    ": fonts ready elapsed_ms=56",
+    ": window ready elapsed_ms=73",
+    ": workspace attached elapsed_ms=73",
+    "::ui: root entries painted elapsed_ms=88",
+    ": window drawn elapsed_ms=88"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Empty",
+   "round": 13,
+   "paint_ms": 104,
+   "pss_MiB": 30.5,
+   "anon_kib": 17416,
+   "image_kib": {
+    "rodata": 5424,
+    "code": 6182,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=36",
+    ": platform ready elapsed_ms=38",
+    ": fonts ready elapsed_ms=65",
+    ": window ready elapsed_ms=78",
+    "::ui: root entries painted elapsed_ms=91",
+    ": window drawn elapsed_ms=91"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Empty",
+   "round": 14,
+   "paint_ms": 91,
+   "pss_MiB": 30.4,
+   "anon_kib": 17436,
+   "image_kib": {
+    "rodata": 5528,
+    "code": 5862,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=30",
+    ": platform ready elapsed_ms=31",
+    ": fonts ready elapsed_ms=55",
+    ": window ready elapsed_ms=66",
+    "::ui: root entries painted elapsed_ms=79",
+    ": window drawn elapsed_ms=79"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "Empty",
+   "round": 14,
+   "paint_ms": 99,
+   "pss_MiB": 30.6,
+   "anon_kib": 17444,
+   "image_kib": {
+    "rodata": 5832,
+    "code": 5764,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=32",
+    ": platform ready elapsed_ms=36",
+    ": opening window elapsed_ms=36",
+    ": fonts ready elapsed_ms=61",
+    ": window ready elapsed_ms=72",
+    ": workspace attached elapsed_ms=73",
+    "::ui: root entries painted elapsed_ms=86",
+    ": window drawn elapsed_ms=86"
+   ]
+  }
+ ],
+ "same_name": [
+  {
+   "build": "current",
+   "task": "Empty",
+   "round": 1,
+   "paint_ms": 84,
+   "pss_MiB": 31,
+   "anon_kib": 17416,
+   "image_kib": {
+    "rodata": 5980,
+    "code": 6040,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=21",
+    ": platform ready elapsed_ms=25",
+    ": opening window elapsed_ms=26",
+    ": fonts ready elapsed_ms=47",
+    ": window ready elapsed_ms=64",
+    ": workspace attached elapsed_ms=64",
+    "::ui: root entries painted elapsed_ms=77",
+    ": window drawn elapsed_ms=77"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Empty",
+   "round": 1,
+   "paint_ms": 94,
+   "pss_MiB": 30.3,
+   "anon_kib": 17380,
+   "image_kib": {
+    "rodata": 5544,
+    "code": 5826,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=24",
+    ": platform ready elapsed_ms=24",
+    ": fonts ready elapsed_ms=55",
+    ": window ready elapsed_ms=71",
+    "::ui: root entries painted elapsed_ms=85",
+    ": window drawn elapsed_ms=85"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Empty",
+   "round": 2,
+   "paint_ms": 102,
+   "pss_MiB": 30.4,
+   "anon_kib": 17404,
+   "image_kib": {
+    "rodata": 5600,
+    "code": 5862,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=27",
+    ": platform ready elapsed_ms=28",
+    ": fonts ready elapsed_ms=59",
+    ": window ready elapsed_ms=74",
+    "::ui: root entries painted elapsed_ms=90",
+    ": window drawn elapsed_ms=90"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "Empty",
+   "round": 2,
+   "paint_ms": 97,
+   "pss_MiB": 30.5,
+   "anon_kib": 17416,
+   "image_kib": {
+    "rodata": 5856,
+    "code": 5744,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=34",
+    ": platform ready elapsed_ms=36",
+    ": opening window elapsed_ms=37",
+    ": fonts ready elapsed_ms=63",
+    ": window ready elapsed_ms=73",
+    ": workspace attached elapsed_ms=73",
+    "::ui: root entries painted elapsed_ms=86",
+    ": window drawn elapsed_ms=86"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "Empty",
+   "round": 3,
+   "paint_ms": 93,
+   "pss_MiB": 30.8,
+   "anon_kib": 17384,
+   "image_kib": {
+    "rodata": 5912,
+    "code": 6016,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=28",
+    ": platform ready elapsed_ms=31",
+    ": opening window elapsed_ms=32",
+    ": fonts ready elapsed_ms=53",
+    ": window ready elapsed_ms=68",
+    ": workspace attached elapsed_ms=68",
+    "::ui: root entries painted elapsed_ms=81",
+    ": window drawn elapsed_ms=81"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Empty",
+   "round": 3,
+   "paint_ms": 93,
+   "pss_MiB": 30.5,
+   "anon_kib": 17416,
+   "image_kib": {
+    "rodata": 5352,
+    "code": 6182,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=24",
+    ": platform ready elapsed_ms=25",
+    ": fonts ready elapsed_ms=53",
+    ": window ready elapsed_ms=70",
+    "::ui: root entries painted elapsed_ms=84",
+    ": window drawn elapsed_ms=84"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Empty",
+   "round": 4,
+   "paint_ms": 99,
+   "pss_MiB": 30.3,
+   "anon_kib": 17380,
+   "image_kib": {
+    "rodata": 5540,
+    "code": 5862,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=31",
+    ": platform ready elapsed_ms=32",
+    ": fonts ready elapsed_ms=58",
+    ": window ready elapsed_ms=70",
+    "::ui: root entries painted elapsed_ms=85",
+    ": window drawn elapsed_ms=85"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "Empty",
+   "round": 4,
+   "paint_ms": 98,
+   "pss_MiB": 30.1,
+   "anon_kib": 17380,
+   "image_kib": {
+    "rodata": 5440,
+    "code": 5728,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=30",
+    ": platform ready elapsed_ms=31",
+    ": opening window elapsed_ms=32",
+    ": fonts ready elapsed_ms=58",
+    ": window ready elapsed_ms=72",
+    ": workspace attached elapsed_ms=72",
+    "::ui: root entries painted elapsed_ms=86",
+    ": window drawn elapsed_ms=86"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "Empty",
+   "round": 5,
+   "paint_ms": 85,
+   "pss_MiB": 30.7,
+   "anon_kib": 17464,
+   "image_kib": {
+    "rodata": 5916,
+    "code": 5800,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=23",
+    ": platform ready elapsed_ms=25",
+    ": opening window elapsed_ms=28",
+    ": fonts ready elapsed_ms=49",
+    ": window ready elapsed_ms=61",
+    ": workspace attached elapsed_ms=61",
+    "::ui: root entries painted elapsed_ms=73",
+    ": window drawn elapsed_ms=73"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Empty",
+   "round": 5,
+   "paint_ms": 119,
+   "pss_MiB": 30.2,
+   "anon_kib": 17400,
+   "image_kib": {
+    "rodata": 5460,
+    "code": 5766,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=41",
+    ": platform ready elapsed_ms=42",
+    ": fonts ready elapsed_ms=73",
+    ": window ready elapsed_ms=88",
+    "::ui: root entries painted elapsed_ms=106",
+    ": window drawn elapsed_ms=106"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Empty",
+   "round": 6,
+   "paint_ms": 100,
+   "pss_MiB": 29.2,
+   "anon_kib": 17388,
+   "image_kib": {
+    "rodata": 4416,
+    "code": 5862,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=27",
+    ": platform ready elapsed_ms=28",
+    ": fonts ready elapsed_ms=56",
+    ": window ready elapsed_ms=72",
+    "::ui: root entries painted elapsed_ms=87",
+    ": window drawn elapsed_ms=87"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "Empty",
+   "round": 6,
+   "paint_ms": 103,
+   "pss_MiB": 30.7,
+   "anon_kib": 17284,
+   "image_kib": {
+    "rodata": 6032,
+    "code": 5820,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=35",
+    ": platform ready elapsed_ms=36",
+    ": opening window elapsed_ms=36",
+    ": fonts ready elapsed_ms=65",
+    ": window ready elapsed_ms=78",
+    ": workspace attached elapsed_ms=78",
+    "::ui: root entries painted elapsed_ms=95",
+    ": window drawn elapsed_ms=95"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "Empty",
+   "round": 7,
+   "paint_ms": 107,
+   "pss_MiB": 30.8,
+   "anon_kib": 17432,
+   "image_kib": {
+    "rodata": 5912,
+    "code": 5872,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=28",
+    ": platform ready elapsed_ms=31",
+    ": opening window elapsed_ms=32",
+    ": fonts ready elapsed_ms=59",
+    ": window ready elapsed_ms=78",
+    ": workspace attached elapsed_ms=78",
+    "::ui: root entries painted elapsed_ms=94",
+    ": window drawn elapsed_ms=95"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Empty",
+   "round": 7,
+   "paint_ms": 104,
+   "pss_MiB": 30.3,
+   "anon_kib": 17372,
+   "image_kib": {
+    "rodata": 5592,
+    "code": 5818,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=30",
+    ": platform ready elapsed_ms=31",
+    ": fonts ready elapsed_ms=62",
+    ": window ready elapsed_ms=75",
+    "::ui: root entries painted elapsed_ms=90",
+    ": window drawn elapsed_ms=91"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Empty",
+   "round": 8,
+   "paint_ms": 116,
+   "pss_MiB": 30.6,
+   "anon_kib": 17348,
+   "image_kib": {
+    "rodata": 5512,
+    "code": 6182,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=36",
+    ": platform ready elapsed_ms=38",
+    ": fonts ready elapsed_ms=68",
+    ": window ready elapsed_ms=87",
+    "::ui: root entries painted elapsed_ms=102",
+    ": window drawn elapsed_ms=102"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "Empty",
+   "round": 8,
+   "paint_ms": 95,
+   "pss_MiB": 30.8,
+   "anon_kib": 17460,
+   "image_kib": {
+    "rodata": 5984,
+    "code": 5816,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=22",
+    ": platform ready elapsed_ms=27",
+    ": opening window elapsed_ms=28",
+    ": fonts ready elapsed_ms=54",
+    ": window ready elapsed_ms=69",
+    ": workspace attached elapsed_ms=69",
+    "::ui: root entries painted elapsed_ms=84",
+    ": window drawn elapsed_ms=84"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "Empty",
+   "round": 9,
+   "paint_ms": 115,
+   "pss_MiB": 31.1,
+   "anon_kib": 17452,
+   "image_kib": {
+    "rodata": 6004,
+    "code": 6136,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=29",
+    ": platform ready elapsed_ms=33",
+    ": opening window elapsed_ms=34",
+    ": fonts ready elapsed_ms=65",
+    ": window ready elapsed_ms=90",
+    ": workspace attached elapsed_ms=90",
+    "::ui: root entries painted elapsed_ms=106",
+    ": window drawn elapsed_ms=106"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Empty",
+   "round": 9,
+   "paint_ms": 102,
+   "pss_MiB": 30.7,
+   "anon_kib": 17416,
+   "image_kib": {
+    "rodata": 5568,
+    "code": 6182,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=24",
+    ": platform ready elapsed_ms=25",
+    ": fonts ready elapsed_ms=57",
+    ": window ready elapsed_ms=75",
+    "::ui: root entries painted elapsed_ms=94",
+    ": window drawn elapsed_ms=94"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Empty",
+   "round": 10,
+   "paint_ms": 109,
+   "pss_MiB": 29.3,
+   "anon_kib": 17416,
+   "image_kib": {
+    "rodata": 4416,
+    "code": 5862,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=26",
+    ": platform ready elapsed_ms=28",
+    ": fonts ready elapsed_ms=62",
+    ": window ready elapsed_ms=80",
+    "::ui: root entries painted elapsed_ms=95",
+    ": window drawn elapsed_ms=95"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "Empty",
+   "round": 10,
+   "paint_ms": 90,
+   "pss_MiB": 30.5,
+   "anon_kib": 17356,
+   "image_kib": {
+    "rodata": 5808,
+    "code": 5768,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=23",
+    ": platform ready elapsed_ms=24",
+    ": opening window elapsed_ms=26",
+    ": fonts ready elapsed_ms=53",
+    ": window ready elapsed_ms=66",
+    ": workspace attached elapsed_ms=66",
+    "::ui: root entries painted elapsed_ms=81",
+    ": window drawn elapsed_ms=81"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "Empty",
+   "round": 11,
+   "paint_ms": 113,
+   "pss_MiB": 30.3,
+   "anon_kib": 17472,
+   "image_kib": {
+    "rodata": 5504,
+    "code": 5728,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=30",
+    ": platform ready elapsed_ms=32",
+    ": opening window elapsed_ms=34",
+    ": fonts ready elapsed_ms=63",
+    ": window ready elapsed_ms=85",
+    ": workspace attached elapsed_ms=85",
+    "::ui: root entries painted elapsed_ms=100",
+    ": window drawn elapsed_ms=100"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Empty",
+   "round": 11,
+   "paint_ms": 112,
+   "pss_MiB": 30.5,
+   "anon_kib": 17400,
+   "image_kib": {
+    "rodata": 5632,
+    "code": 5862,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=32",
+    ": platform ready elapsed_ms=33",
+    ": fonts ready elapsed_ms=64",
+    ": window ready elapsed_ms=84",
+    "::ui: root entries painted elapsed_ms=99",
+    ": window drawn elapsed_ms=99"
+   ]
+  },
+  {
+   "build": "baseline",
+   "task": "Empty",
+   "round": 12,
+   "paint_ms": 88,
+   "pss_MiB": 30.5,
+   "anon_kib": 17432,
+   "image_kib": {
+    "rodata": 5488,
+    "code": 6054,
+    "relro": 1594,
+    "data": 24
+   },
+   "elapsed": [
+    ": text system ready elapsed_ms=24",
+    ": platform ready elapsed_ms=26",
+    ": fonts ready elapsed_ms=49",
+    ": window ready elapsed_ms=64",
+    "::ui: root entries painted elapsed_ms=78",
+    ": window drawn elapsed_ms=78"
+   ]
+  },
+  {
+   "build": "current",
+   "task": "Empty",
+   "round": 12,
+   "paint_ms": 88,
+   "pss_MiB": 30.5,
+   "anon_kib": 17348,
+   "image_kib": {
+    "rodata": 5504,
+    "code": 6048,
+    "relro": 1592,
+    "data": 28
+   },
+   "elapsed": [
+    ": creating platform elapsed_ms=0",
+    ": text system ready elapsed_ms=28",
+    ": platform ready elapsed_ms=29",
+    ": opening window elapsed_ms=29",
+    ": fonts ready elapsed_ms=54",
+    ": window ready elapsed_ms=63",
+    ": workspace attached elapsed_ms=63",
+    "::ui: root entries painted elapsed_ms=76",
+    ": window drawn elapsed_ms=76"
+   ]
+  }
+ ],
+ "tabs": [
+  {
+   "paragraphs": 150,
+   "round": 0,
+   "count": 1,
+   "build": "current",
+   "opened": {
+    "pss": 36137,
+    "anon": 18876
+   },
+   "visits": [],
+   "evictions": 0,
+   "returned": {
+    "pss": 36137,
+    "anon": 18876
+   }
+  },
+  {
+   "paragraphs": 150,
+   "round": 0,
+   "count": 1,
+   "build": "baseline",
+   "opened": {
+    "pss": 34827,
+    "anon": 18780
+   },
+   "visits": [],
+   "evictions": 0,
+   "returned": {
+    "pss": 34827,
+    "anon": 18780
+   }
+  },
+  {
+   "paragraphs": 150,
+   "round": 0,
+   "count": 5,
+   "build": "current",
+   "opened": {
+    "pss": 35498,
+    "anon": 19048
+   },
+   "visits": [
+    15.67,
+    17.76,
+    17.25,
+    17.36,
+    13.11
+   ],
+   "evictions": 0,
+   "visited": {
+    "pss": 37406,
+    "anon": 19412
+   },
+   "returned": {
+    "pss": 37341,
+    "anon": 19412
+   }
+  },
+  {
+   "paragraphs": 150,
+   "round": 0,
+   "count": 5,
+   "build": "baseline",
+   "opened": {
+    "pss": 35655,
+    "anon": 19060
+   },
+   "visits": [
+    15.14,
+    18.06,
+    12.83,
+    17.41,
+    12.55
+   ],
+   "evictions": 0,
+   "visited": {
+    "pss": 37943,
+    "anon": 19556
+   },
+   "returned": {
+    "pss": 37920,
+    "anon": 19556
+   }
+  },
+  {
+   "paragraphs": 150,
+   "round": 0,
+   "count": 10,
+   "build": "current",
+   "opened": {
+    "pss": 35969,
+    "anon": 19236
+   },
+   "visits": [
+    13.91,
+    14.97,
+    10.55,
+    14.16,
+    18.57,
+    17.81,
+    15.23,
+    14.94,
+    17.34,
+    13.82
+   ],
+   "evictions": 0,
+   "visited": {
+    "pss": 38052,
+    "anon": 19784
+   },
+   "returned": {
+    "pss": 38052,
+    "anon": 19784
+   }
+  },
+  {
+   "paragraphs": 150,
+   "round": 0,
+   "count": 10,
+   "build": "baseline",
+   "opened": {
+    "pss": 36206,
+    "anon": 19364
+   },
+   "visits": [
+    11.06,
+    14.74,
+    14.06,
+    20.18,
+    18.52,
+    17.79,
+    17.43,
+    16.49,
+    17.22,
+    16.74
+   ],
+   "evictions": 0,
+   "visited": {
+    "pss": 38310,
+    "anon": 19892
+   },
+   "returned": {
+    "pss": 38310,
+    "anon": 19892
+   }
+  },
+  {
+   "paragraphs": 150,
+   "round": 1,
+   "count": 1,
+   "build": "baseline",
+   "opened": {
+    "pss": 34796,
+    "anon": 18756
+   },
+   "visits": [],
+   "evictions": 0,
+   "returned": {
+    "pss": 34816,
+    "anon": 18756
+   }
+  },
+  {
+   "paragraphs": 150,
+   "round": 1,
+   "count": 1,
+   "build": "current",
+   "opened": {
+    "pss": 35637,
+    "anon": 18808
+   },
+   "visits": [],
+   "evictions": 0,
+   "returned": {
+    "pss": 35633,
+    "anon": 18808
+   }
+  },
+  {
+   "paragraphs": 150,
+   "round": 1,
+   "count": 5,
+   "build": "baseline",
+   "opened": {
+    "pss": 35717,
+    "anon": 19120
+   },
+   "visits": [
+    12.53,
+    14.69,
+    18.47,
+    16.17,
+    15.77
+   ],
+   "evictions": 0,
+   "visited": {
+    "pss": 37877,
+    "anon": 19616
+   },
+   "returned": {
+    "pss": 37877,
+    "anon": 19616
+   }
+  },
+  {
+   "paragraphs": 150,
+   "round": 1,
+   "count": 5,
+   "build": "current",
+   "opened": {
+    "pss": 35390,
+    "anon": 19052
+   },
+   "visits": [
+    13.15,
+    18.85,
+    16.75,
+    19.69,
+    15.46
+   ],
+   "evictions": 0,
+   "visited": {
+    "pss": 37530,
+    "anon": 19580
+   },
+   "returned": {
+    "pss": 37530,
+    "anon": 19580
+   }
+  },
+  {
+   "paragraphs": 150,
+   "round": 1,
+   "count": 10,
+   "build": "baseline",
+   "opened": {
+    "pss": 34848,
+    "anon": 19348
+   },
+   "visits": [
+    15.52,
+    15.32,
+    16.28,
+    19.94,
+    16.69,
+    17.59,
+    14.57,
+    17.13,
+    16.93,
+    16.31
+   ],
+   "evictions": 0,
+   "visited": {
+    "pss": 37021,
+    "anon": 19900
+   },
+   "returned": {
+    "pss": 37021,
+    "anon": 19900
+   }
+  },
+  {
+   "paragraphs": 150,
+   "round": 1,
+   "count": 10,
+   "build": "current",
+   "opened": {
+    "pss": 35825,
+    "anon": 19320
+   },
+   "visits": [
+    15.57,
+    16.59,
+    18.11,
+    13.82,
+    18.94,
+    16.51,
+    17.14,
+    16.06,
+    15.44,
+    15.71
+   ],
+   "evictions": 0,
+   "visited": {
+    "pss": 37893,
+    "anon": 19868
+   },
+   "returned": {
+    "pss": 37893,
+    "anon": 19868
+   }
+  },
+  {
+   "paragraphs": 150,
+   "round": 2,
+   "count": 1,
+   "build": "current",
+   "opened": {
+    "pss": 35579,
+    "anon": 18764
+   },
+   "visits": [],
+   "evictions": 0,
+   "returned": {
+    "pss": 35579,
+    "anon": 18764
+   }
+  },
+  {
+   "paragraphs": 150,
+   "round": 2,
+   "count": 1,
+   "build": "baseline",
+   "opened": {
+    "pss": 34843,
+    "anon": 18808
+   },
+   "visits": [],
+   "evictions": 0,
+   "returned": {
+    "pss": 34843,
+    "anon": 18808
+   }
+  },
+  {
+   "paragraphs": 150,
+   "round": 2,
+   "count": 5,
+   "build": "current",
+   "opened": {
+    "pss": 35925,
+    "anon": 18980
+   },
+   "visits": [
+    16.24,
+    14.35,
+    12.72,
+    20.39,
+    12.6
+   ],
+   "evictions": 0,
+   "visited": {
+    "pss": 37989,
+    "anon": 19348
+   },
+   "returned": {
+    "pss": 37989,
+    "anon": 19348
+   }
+  },
+  {
+   "paragraphs": 150,
+   "round": 2,
+   "count": 5,
+   "build": "baseline",
+   "opened": {
+    "pss": 35782,
+    "anon": 19032
+   },
+   "visits": [
+    13.99,
+    15.75,
+    17.32,
+    16.41,
+    15.17
+   ],
+   "evictions": 0,
+   "visited": {
+    "pss": 37841,
+    "anon": 19452
+   },
+   "returned": {
+    "pss": 37841,
+    "anon": 19452
+   }
+  },
+  {
+   "paragraphs": 150,
+   "round": 2,
+   "count": 10,
+   "build": "current",
+   "opened": {
+    "pss": 36083,
+    "anon": 19284
+   },
+   "visits": [
+    10.75,
+    14.92,
+    17.17,
+    19.12,
+    17.96,
+    16.98,
+    16.8,
+    14.66,
+    17.93,
+    15.86
+   ],
+   "evictions": 0,
+   "visited": {
+    "pss": 38203,
+    "anon": 19856
+   },
+   "returned": {
+    "pss": 38203,
+    "anon": 19856
+   }
+  },
+  {
+   "paragraphs": 150,
+   "round": 2,
+   "count": 10,
+   "build": "baseline",
+   "opened": {
+    "pss": 35803,
+    "anon": 19316
+   },
+   "visits": [
+    13.86,
+    15.93,
+    15.42,
+    15.66,
+    15.61,
+    17.36,
+    15.99,
+    15.25,
+    14.94,
+    12.77
+   ],
+   "evictions": 0,
+   "visited": {
+    "pss": 38115,
+    "anon": 19844
+   },
+   "returned": {
+    "pss": 38115,
+    "anon": 19844
+   }
+  },
+  {
+   "paragraphs": 150,
+   "round": 3,
+   "count": 1,
+   "build": "baseline",
+   "opened": {
+    "pss": 34958,
+    "anon": 18784
+   },
+   "visits": [],
+   "evictions": 0,
+   "returned": {
+    "pss": 34958,
+    "anon": 18784
+   }
+  },
+  {
+   "paragraphs": 150,
+   "round": 3,
+   "count": 1,
+   "build": "current",
+   "opened": {
+    "pss": 35731,
+    "anon": 18812
+   },
+   "visits": [],
+   "evictions": 0,
+   "returned": {
+    "pss": 35731,
+    "anon": 18812
+   }
+  },
+  {
+   "paragraphs": 150,
+   "round": 3,
+   "count": 5,
+   "build": "baseline",
+   "opened": {
+    "pss": 35477,
+    "anon": 19024
+   },
+   "visits": [
+    14.34,
+    15.83,
+    12.31,
+    12.94,
+    15.86
+   ],
+   "evictions": 0,
+   "visited": {
+    "pss": 37765,
+    "anon": 19536
+   },
+   "returned": {
+    "pss": 37765,
+    "anon": 19536
+   }
+  },
+  {
+   "paragraphs": 150,
+   "round": 3,
+   "count": 5,
+   "build": "current",
+   "opened": {
+    "pss": 36219,
+    "anon": 19052
+   },
+   "visits": [
+    12.74,
+    16.06,
+    12.28,
+    12.3,
+    11.36
+   ],
+   "evictions": 0,
+   "visited": {
+    "pss": 38105,
+    "anon": 19420
+   },
+   "returned": {
+    "pss": 38105,
+    "anon": 19420
+   }
+  },
+  {
+   "paragraphs": 150,
+   "round": 3,
+   "count": 10,
+   "build": "baseline",
+   "opened": {
+    "pss": 36295,
+    "anon": 19348
+   },
+   "visits": [
+    9.75,
+    10.86,
+    12.19,
+    12.13,
+    13.01,
+    12.74,
+    12.21,
+    12.11,
+    12.78,
+    11.66
+   ],
+   "evictions": 0,
+   "visited": {
+    "pss": 38535,
+    "anon": 19892
+   },
+   "returned": {
+    "pss": 38535,
+    "anon": 19892
+   }
+  },
+  {
+   "paragraphs": 150,
+   "round": 3,
+   "count": 10,
+   "build": "current",
+   "opened": {
+    "pss": 36158,
+    "anon": 19352
+   },
+   "visits": [
+    10.75,
+    11.08,
+    12.06,
+    12.06,
+    14.41,
+    11.63,
+    11.79,
+    12.29,
+    12.62,
+    10.89
+   ],
+   "evictions": 0,
+   "visited": {
+    "pss": 38342,
+    "anon": 19904
+   },
+   "returned": {
+    "pss": 38342,
+    "anon": 19904
+   }
+  },
+  {
+   "paragraphs": 6000,
+   "round": 0,
+   "count": 1,
+   "build": "current",
+   "opened": {
+    "pss": 35683,
+    "anon": 19904
+   },
+   "visits": [],
+   "evictions": 0,
+   "returned": {
+    "pss": 35683,
+    "anon": 19904
+   }
+  },
+  {
+   "paragraphs": 6000,
+   "round": 0,
+   "count": 1,
+   "build": "baseline",
+   "opened": {
+    "pss": 36826,
+    "anon": 20328
+   },
+   "visits": [],
+   "evictions": 0,
+   "returned": {
+    "pss": 36826,
+    "anon": 20328
+   }
+  },
+  {
+   "paragraphs": 6000,
+   "round": 0,
+   "count": 5,
+   "build": "current",
+   "opened": {
+    "pss": 38899,
+    "anon": 22108
+   },
+   "visits": [
+    9.79,
+    12.26,
+    11.18,
+    10.83,
+    10.62
+   ],
+   "evictions": 0,
+   "visited": {
+    "pss": 43407,
+    "anon": 25076
+   },
+   "returned": {
+    "pss": 43407,
+    "anon": 25076
+   }
+  },
+  {
+   "paragraphs": 6000,
+   "round": 0,
+   "count": 5,
+   "build": "baseline",
+   "opened": {
+    "pss": 38819,
+    "anon": 22392
+   },
+   "visits": [
+    10.22,
+    10.75,
+    12.7,
+    12.71,
+    10.28
+   ],
+   "evictions": 0,
+   "visited": {
+    "pss": 44847,
+    "anon": 26820
+   },
+   "returned": {
+    "pss": 44847,
+    "anon": 26820
+   }
+  },
+  {
+   "paragraphs": 6000,
+   "round": 0,
+   "count": 10,
+   "build": "current",
+   "opened": {
+    "pss": 41317,
+    "anon": 24588
+   },
+   "visits": [
+    13.77,
+    12.83,
+    13.03,
+    12.69,
+    12.1,
+    13.04,
+    11.96,
+    12.62,
+    13.37,
+    11.23
+   ],
+   "evictions": 0,
+   "visited": {
+    "pss": 49501,
+    "anon": 31332
+   },
+   "returned": {
+    "pss": 49501,
+    "anon": 31332
+   }
+  },
+  {
+   "paragraphs": 6000,
+   "round": 0,
+   "count": 10,
+   "build": "baseline",
+   "opened": {
+    "pss": 41387,
+    "anon": 24960
+   },
+   "visits": [
+    12.91,
+    18.65,
+    17.52,
+    18.08,
+    16.96,
+    17.45,
+    15.46,
+    15.44,
+    17.8,
+    13.87
+   ],
+   "evictions": 0,
+   "visited": {
+    "pss": 53147,
+    "anon": 34992
+   },
+   "returned": {
+    "pss": 53147,
+    "anon": 34992
+   }
+  },
+  {
+   "paragraphs": 6000,
+   "round": 1,
+   "count": 1,
+   "build": "baseline",
+   "opened": {
+    "pss": 36661,
+    "anon": 20300
+   },
+   "visits": [],
+   "evictions": 0,
+   "returned": {
+    "pss": 36661,
+    "anon": 20300
+   }
+  },
+  {
+   "paragraphs": 6000,
+   "round": 1,
+   "count": 1,
+   "build": "current",
+   "opened": {
+    "pss": 36262,
+    "anon": 19960
+   },
+   "visits": [],
+   "evictions": 0,
+   "returned": {
+    "pss": 36262,
+    "anon": 19960
+   }
+  },
+  {
+   "paragraphs": 6000,
+   "round": 1,
+   "count": 5,
+   "build": "baseline",
+   "opened": {
+    "pss": 38883,
+    "anon": 22448
+   },
+   "visits": [
+    14.22,
+    16.03,
+    16.29,
+    16.72,
+    14.98
+   ],
+   "evictions": 0,
+   "visited": {
+    "pss": 44911,
+    "anon": 26876
+   },
+   "returned": {
+    "pss": 44911,
+    "anon": 26876
+   }
+  },
+  {
+   "paragraphs": 6000,
+   "round": 1,
+   "count": 5,
+   "build": "current",
+   "opened": {
+    "pss": 39160,
+    "anon": 22064
+   },
+   "visits": [
+    13.66,
+    17.31,
+    17.02,
+    18.44,
+    13.9
+   ],
+   "evictions": 0,
+   "visited": {
+    "pss": 43628,
+    "anon": 25028
+   },
+   "returned": {
+    "pss": 43628,
+    "anon": 25028
+   }
+  },
+  {
+   "paragraphs": 6000,
+   "round": 1,
+   "count": 10,
+   "build": "baseline",
+   "opened": {
+    "pss": 41392,
+    "anon": 24996
+   },
+   "visits": [
+    10.18,
+    18.24,
+    16.88,
+    18.92,
+    19.02,
+    15.42,
+    16.26,
+    15.29,
+    18.38,
+    15.75
+   ],
+   "evictions": 0,
+   "visited": {
+    "pss": 52956,
+    "anon": 35024
+   },
+   "returned": {
+    "pss": 52956,
+    "anon": 35024
+   }
+  },
+  {
+   "paragraphs": 6000,
+   "round": 1,
+   "count": 10,
+   "build": "current",
+   "opened": {
+    "pss": 41254,
+    "anon": 24632
+   },
+   "visits": [
+    14.06,
+    17.76,
+    18.52,
+    15.52,
+    16.99,
+    16.14,
+    16.96,
+    17.22,
+    16.74,
+    14.12
+   ],
+   "evictions": 0,
+   "visited": {
+    "pss": 49450,
+    "anon": 31376
+   },
+   "returned": {
+    "pss": 49450,
+    "anon": 31376
+   }
+  },
+  {
+   "paragraphs": 6000,
+   "round": 2,
+   "count": 1,
+   "build": "current",
+   "opened": {
+    "pss": 36571,
+    "anon": 19884
+   },
+   "visits": [],
+   "evictions": 0,
+   "returned": {
+    "pss": 36571,
+    "anon": 19884
+   }
+  },
+  {
+   "paragraphs": 6000,
+   "round": 2,
+   "count": 1,
+   "build": "baseline",
+   "opened": {
+    "pss": 36581,
+    "anon": 20236
+   },
+   "visits": [],
+   "evictions": 0,
+   "returned": {
+    "pss": 36581,
+    "anon": 20236
+   }
+  },
+  {
+   "paragraphs": 6000,
+   "round": 2,
+   "count": 5,
+   "build": "current",
+   "opened": {
+    "pss": 38928,
+    "anon": 21952
+   },
+   "visits": [
+    13.36,
+    17.5,
+    16.78,
+    16.58,
+    15.06
+   ],
+   "evictions": 0,
+   "visited": {
+    "pss": 43244,
+    "anon": 24920
+   },
+   "returned": {
+    "pss": 43244,
+    "anon": 24920
+   }
+  },
+  {
+   "paragraphs": 6000,
+   "round": 2,
+   "count": 5,
+   "build": "baseline",
+   "opened": {
+    "pss": 39043,
+    "anon": 22408
+   },
+   "visits": [
+    10.15,
+    10.93,
+    17.19,
+    14.86,
+    14.26
+   ],
+   "evictions": 0,
+   "visited": {
+    "pss": 44983,
+    "anon": 26836
+   },
+   "returned": {
+    "pss": 44983,
+    "anon": 26836
+   }
+  },
+  {
+   "paragraphs": 6000,
+   "round": 2,
+   "count": 10,
+   "build": "current",
+   "opened": {
+    "pss": 41173,
+    "anon": 24596
+   },
+   "visits": [
+    11.56,
+    15.49,
+    16.64,
+    13.22,
+    16.5,
+    19.18,
+    16.03,
+    17.16,
+    17.7,
+    14.77
+   ],
+   "evictions": 0,
+   "visited": {
+    "pss": 49249,
+    "anon": 31344
+   },
+   "returned": {
+    "pss": 49249,
+    "anon": 31344
+   }
+  },
+  {
+   "paragraphs": 6000,
+   "round": 2,
+   "count": 10,
+   "build": "baseline",
+   "opened": {
+    "pss": 41540,
+    "anon": 24988
+   },
+   "visits": [
+    14.4,
+    18.1,
+    16.73,
+    15.18,
+    17.36,
+    12.48,
+    18.53,
+    15.31,
+    16.99,
+    15.03
+   ],
+   "evictions": 0,
+   "visited": {
+    "pss": 53172,
+    "anon": 35020
+   },
+   "returned": {
+    "pss": 53172,
+    "anon": 35020
+   }
+  },
+  {
+   "paragraphs": 6000,
+   "round": 3,
+   "count": 1,
+   "build": "baseline",
+   "opened": {
+    "pss": 35523,
+    "anon": 20412
+   },
+   "visits": [],
+   "evictions": 0,
+   "returned": {
+    "pss": 35523,
+    "anon": 20412
+   }
+  },
+  {
+   "paragraphs": 6000,
+   "round": 3,
+   "count": 1,
+   "build": "current",
+   "opened": {
+    "pss": 36500,
+    "anon": 19960
+   },
+   "visits": [],
+   "evictions": 0,
+   "returned": {
+    "pss": 36500,
+    "anon": 19960
+   }
+  },
+  {
+   "paragraphs": 6000,
+   "round": 3,
+   "count": 5,
+   "build": "baseline",
+   "opened": {
+    "pss": 38189,
+    "anon": 22392
+   },
+   "visits": [
+    13.06,
+    18.23,
+    16.51,
+    17.29,
+    14.97
+   ],
+   "evictions": 0,
+   "visited": {
+    "pss": 43897,
+    "anon": 26820
+   },
+   "returned": {
+    "pss": 43897,
+    "anon": 26820
+   }
+  },
+  {
+   "paragraphs": 6000,
+   "round": 3,
+   "count": 5,
+   "build": "current",
+   "opened": {
+    "pss": 39251,
+    "anon": 22064
+   },
+   "visits": [
+    13.56,
+    18.21,
+    12.79,
+    15.74,
+    14.18
+   ],
+   "evictions": 0,
+   "visited": {
+    "pss": 43634,
+    "anon": 25024
+   },
+   "returned": {
+    "pss": 43635,
+    "anon": 25024
+   }
+  },
+  {
+   "paragraphs": 6000,
+   "round": 3,
+   "count": 10,
+   "build": "baseline",
+   "opened": {
+    "pss": 41370,
+    "anon": 25004
+   },
+   "visits": [
+    14.65,
+    17.11,
+    15.45,
+    16.39,
+    17.95,
+    18.32,
+    15.59,
+    17.69,
+    16.27,
+    15.37
+   ],
+   "evictions": 0,
+   "visited": {
+    "pss": 52938,
+    "anon": 35036
+   },
+   "returned": {
+    "pss": 52938,
+    "anon": 35036
+   }
+  },
+  {
+   "paragraphs": 6000,
+   "round": 3,
+   "count": 10,
+   "build": "current",
+   "opened": {
+    "pss": 41411,
+    "anon": 24600
+   },
+   "visits": [
+    13.43,
+    15.7,
+    17.71,
+    15.88,
+    15.95,
+    17.33,
+    17.15,
+    17.73,
+    18.7,
+    10.8
+   ],
+   "evictions": 0,
+   "visited": {
+    "pss": 49659,
+    "anon": 31344
+   },
+   "returned": {
+    "pss": 49659,
+    "anon": 31344
+   }
+  }
+ ],
+ "scroll": [
+  {
+   "build": "current",
+   "cursor": [
+    [
+     0,
+     0,
+     158
+    ],
+    [
+     0,
+     0,
+     138
+    ],
+    [
+     0,
+     0,
+     229
+    ],
+    [
+     0,
+     0,
+     239
+    ],
+    [
+     0,
+     0,
+     232
+    ],
+    [
+     0,
+     0,
+     236
+    ],
+    [
+     0,
+     0,
+     225
+    ]
+   ],
+   "us": [
+    3043.113,
+    2770.56,
+    2419.812,
+    2647.405,
+    3179.643,
+    3261.545,
+    3295.178,
+    3262.232,
+    3363.817,
+    2582.738,
+    2383.2149999999997,
+    2398.835,
+    2425.312,
+    2373.3089999999997,
+    2352.2439999999997,
+    2742.391,
+    2531,
+    2412.5589999999997,
+    2829.143,
+    2787.9809999999998,
+    2291.553,
+    2861.047,
+    2929.5840000000003,
+    2501.124,
+    3094.381,
+    3153.045,
+    2930.201,
+    2932.545,
+    3017.457,
+    2943.789,
+    3031.4860000000003,
+    3059.137,
+    3133.3030000000003,
+    3179.073,
+    2727.551,
+    2998.819,
+    3354.422,
+    3352.2599999999998,
+    3121.109,
+    3147.335,
+    3038.255,
+    2714.917,
+    2635.913,
+    2470.77,
+    2479.686,
+    2740.212,
+    2579.3469999999998,
+    2681.601,
+    2865.6000000000004,
+    2606.156,
+    2625.85,
+    3216.568,
+    2543.373,
+    2993.605,
+    3017.2059999999997,
+    2613.391,
+    2656.687,
+    3266.5099999999998,
+    2952.188,
+    2306.6270000000004,
+    2739.89,
+    2836.087,
+    3216.144,
+    3225.9519999999998,
+    3060.143,
+    2471.478,
+    2857.05,
+    2655.573,
+    2404.4970000000003,
+    2899.158,
+    2553.104,
+    2441.975,
+    2829.399,
+    2751.6029999999996,
+    2409.813,
+    2488.136,
+    2589.795,
+    2567.502,
+    2489.856,
+    2354.447,
+    2288.3619999999996,
+    2529.598,
+    2649.6620000000003,
+    2374.924,
+    2573.509,
+    2503.415,
+    2384.9049999999997,
+    2487.951,
+    2473.68,
+    2483.416,
+    2832.9900000000002,
+    2560.342,
+    2532.7000000000003,
+    2643.239,
+    2273.292,
+    2405.528,
+    2547.319,
+    2497.5679999999998,
+    2478.935,
+    2578.945,
+    2472.979,
+    2431.435,
+    3350.766,
+    2525.3559999999998,
+    2449.929,
+    2315.2129999999997,
+    2192.468,
+    2504.954,
+    2501.777,
+    2917.156,
+    3049.792,
+    3145.741,
+    2921.884,
+    2255.529,
+    2418.031,
+    2751.6859999999997,
+    2269.435,
+    2522.805,
+    2305.841,
+    2467.615,
+    2475.7780000000002,
+    2267.067,
+    2195.018,
+    2613.764,
+    2567.0229999999997,
+    2537.006,
+    2517.684,
+    2186.5,
+    2547.9159999999997,
+    2728.7560000000003,
+    2465.006,
+    2255.893,
+    2587.974,
+    2329.911,
+    2224.7509999999997,
+    2572.4300000000003,
+    2092.793,
+    2491.861,
+    2502.098,
+    2448.176,
+    2430.0480000000002,
+    2602.112,
+    2373.721,
+    3201.408,
+    2438.612,
+    2459.829,
+    2546.361,
+    2805.082,
+    2440.461,
+    2380.226,
+    2581.474,
+    2162.7619999999997,
+    2552.226,
+    2374.661,
+    2350.128,
+    2497.7909999999997,
+    2537.966,
+    2506.8559999999998,
+    2564.233,
+    2507.917,
+    2472.023,
+    2319.137,
+    2411.619,
+    2721.4170000000004,
+    2592.385,
+    2292.0609999999997,
+    2291.2870000000003,
+    2320.81,
+    2451.015,
+    2591.213,
+    2392.1389999999997,
+    2741.433,
+    2518.938,
+    3115.737,
+    2645.9649999999997,
+    2525.589,
+    2309.203,
+    2584.52,
+    2399.4559999999997,
+    3115.069,
+    2606.5170000000003,
+    2413.924,
+    2528.8970000000004,
+    2282.47,
+    2333.8779999999997,
+    2486.848,
+    2530.502,
+    2606.1040000000003,
+    2381.091,
+    2413.6820000000002,
+    3198.405,
+    3046.756,
+    2518.32,
+    2607.8929999999996,
+    3125.626,
+    2621.057,
+    2492.537,
+    2393.515,
+    2501.524,
+    2656.3810000000003,
+    2198.947,
+    2508.731,
+    2723.306,
+    2571.9979999999996,
+    2430.534,
+    2717.029,
+    2410.0570000000002,
+    2618,
+    2695.221,
+    2311.582,
+    2589.159,
+    2454.8269999999998,
+    2434.853,
+    2440.817,
+    2412.352,
+    2429.297,
+    2430.1279999999997,
+    2679.087,
+    2541.1169999999997,
+    2826.2670000000003,
+    2492.385,
+    2400.103,
+    2558.122,
+    2433.1,
+    2496.428,
+    2395.4900000000002,
+    2253.935,
+    2465.6479999999997,
+    2473.906,
+    2285.063,
+    2454.897,
+    2554.855,
+    2593.722,
+    2344.348,
+    2332.982,
+    2469.335,
+    2239.6189999999997,
+    2404.066,
+    2388.33,
+    2321.7340000000004,
+    2440.191,
+    2445.874,
+    2021.906,
+    2624.0350000000003,
+    2520.143,
+    2508.5299999999997,
+    2366.459,
+    2093.9939999999997,
+    2368.9770000000003,
+    2639.172,
+    2502.259,
+    2271.171,
+    2598.6639999999998,
+    2256.0159999999996,
+    2863.693,
+    2331.386,
+    2114.876,
+    2261.054,
+    2172.5910000000003,
+    2276.0679999999998,
+    2305.81,
+    2190.629,
+    2377.046,
+    2502.2090000000003,
+    2095.504,
+    2385.581,
+    2448.715,
+    2537.947,
+    2997.1549999999997,
+    2680.5370000000003,
+    2595.902,
+    2580.21,
+    2490.5080000000003,
+    2553.897,
+    2326.053,
+    2577.145,
+    2922.161,
+    2671.342,
+    2569.511,
+    2408.442,
+    2602.875,
+    2590.3619999999996,
+    2655.2920000000004,
+    2821.922,
+    2754.933,
+    2533.837,
+    2536.6330000000003,
+    2498.691,
+    2573.512,
+    2396.389,
+    3148.1279999999997,
+    2476.157,
+    2669.8070000000002,
+    2983.8239999999996,
+    2550.5550000000003,
+    2722.741,
+    2753.5980000000004,
+    2850.345,
+    2443.08,
+    2694.432,
+    2550.291,
+    2292.442,
+    2382.2580000000003,
+    2403.2140000000004,
+    2286.915,
+    2416.946,
+    2410.791,
+    2095.8610000000003,
+    2509.621,
+    2430.616,
+    2554.358,
+    2540.482,
+    2162.3450000000003,
+    2617.95,
+    2618.915,
+    2387.355,
+    2321.81,
+    2295.928,
+    2306.543,
+    2266.096,
+    1992.475,
+    2671.4120000000003,
+    2368.3869999999997,
+    2390.623,
+    2327.688,
+    2315.54,
+    2403.5829999999996,
+    2504.3630000000003,
+    2659.143,
+    2508.242,
+    2479.524,
+    2403.268,
+    2442.428,
+    2479.626,
+    2572.1479999999997,
+    2604.632,
+    2540.496,
+    2551.249,
+    2382.7569999999996,
+    2452.9139999999998,
+    2469.959,
+    2163.395,
+    2465.1459999999997,
+    2251.6150000000002,
+    2260.867,
+    2426.9159999999997,
+    2177.743,
+    2422.483,
+    2419.8559999999998,
+    2099.215,
+    2118.7749999999996,
+    2391.3410000000003,
+    2936.673,
+    2171.501,
+    2367.9770000000003,
+    2454.285,
+    2297.348,
+    2258.534,
+    1917.565,
+    1842.1499999999999,
+    1842.276,
+    1624.743,
+    1694.202,
+    1601.255,
+    1552.136,
+    1557.741,
+    1735.52,
+    1695.71,
+    1611.161,
+    1549.535,
+    1670.296,
+    1807.8700000000001,
+    1543.936,
+    1552.794,
+    1781.13,
+    2106.47,
+    1952.055,
+    2257.222,
+    2058.227,
+    1834.6480000000001,
+    1736.764,
+    1600.556,
+    1649.446,
+    1675.9859999999999,
+    1598.823,
+    1535.915,
+    1482.574,
+    1593.58,
+    1736.1660000000002,
+    3165.413,
+    3138.659,
+    3186.857,
+    3269.6040000000003,
+    3267.134,
+    3108.4649999999997,
+    3268.885,
+    2817.9539999999997,
+    3159.525,
+    2867.792,
+    2793.182,
+    2889.5119999999997,
+    2684.724,
+    3004.58,
+    3290.851,
+    1804.953,
+    3214.449,
+    2929.991,
+    2392.92,
+    3002.52,
+    2741.299,
+    1995.647,
+    1610.851,
+    2063.676,
+    3168.2999999999997,
+    3386.138,
+    3037.77,
+    3031.163,
+    2696.695,
+    2862.629,
+    2785.409,
+    2770.684,
+    2419.928,
+    2834.023,
+    2949.641,
+    2395.7160000000003,
+    2495.474,
+    2108.42,
+    2640.149,
+    2934.6299999999997,
+    2616.8399999999997,
+    2519.679,
+    2436.203,
+    2221.679,
+    2407.355,
+    2479.626,
+    2447.228,
+    2578.8,
+    2444.1130000000003,
+    2412.048,
+    2479.067,
+    2414.4869999999996,
+    2275.947,
+    2540.808,
+    2372.296,
+    2353.308,
+    2391.866,
+    2303.744,
+    2173.2670000000003,
+    3019.485,
+    2807.5480000000002,
+    2574.1360000000004,
+    2309.619,
+    2461.2090000000003,
+    2478.286,
+    2387.782,
+    2495.8779999999997,
+    2477.065,
+    3046.888,
+    2534.4500000000003,
+    2477.287,
+    2544.0589999999997,
+    2426.304,
+    2471.331,
+    2462.429,
+    2492.1530000000002,
+    2482.64,
+    2566.2349999999997,
+    2410.716,
+    2437.839,
+    2369.771,
+    2679.536,
+    2533.013,
+    1996.397,
+    2595.118,
+    2495.085,
+    2437.528,
+    2348.2349999999997,
+    2560.722,
+    2425.756,
+    2484.655,
+    2033.6799999999998,
+    2626.608,
+    2372.3779999999997,
+    2539.968,
+    2388.185,
+    2437.503,
+    2516.015,
+    2510.7940000000003,
+    2026.5420000000001,
+    1852.722,
+    2687.14,
+    2484.911,
+    2436.5809999999997,
+    2439.4429999999998,
+    2430.981,
+    2470.114,
+    2097.7019999999998,
+    2603.881,
+    2472.259,
+    2352.469,
+    2644.8450000000003,
+    2252.5750000000003,
+    2527.993,
+    2500.902,
+    2195.132,
+    2477.9610000000002,
+    2373.725,
+    2438.136,
+    2397.489,
+    2568.4390000000003,
+    2570.0029999999997,
+    2126.716,
+    2431.233,
+    1911.5610000000001,
+    2055.287,
+    2470.0060000000003,
+    2530.008,
+    2404.836,
+    2087.377,
+    2305.093,
+    2445.363,
+    2761.407,
+    3024.652,
+    2485.398,
+    2397.915,
+    2534.426,
+    2240.958,
+    2435.056,
+    2550.515,
+    2358.632,
+    2233.108,
+    2527.851,
+    3205.446,
+    2444.2509999999997,
+    2594.645,
+    2470.85,
+    3346.3650000000002,
+    2501.7290000000003,
+    2448.512,
+    2385.915,
+    2281.738,
+    2446.047,
+    3064.5660000000003,
+    3142.998,
+    2470.864,
+    2714.621,
+    2874.041,
+    3411.6879999999996,
+    3322.26,
+    3313.235,
+    2566.6699999999996,
+    2850.547,
+    2506.062,
+    2361.8709999999996,
+    2495.4109999999996,
+    2390.8450000000003,
+    2555.0769999999998,
+    2577.197,
+    2572.067,
+    2276.2259999999997,
+    2318.8529999999996,
+    3243.375,
+    2599.136,
+    2420.749,
+    2492.081,
+    2857.881,
+    2480.127,
+    2654.508,
+    2477.687,
+    2347.521,
+    1846.538,
+    2522.952,
+    2440.188,
+    2464.4300000000003,
+    1988.5230000000001,
+    2545.271,
+    2332.855,
+    2560.4339999999997,
+    3155.1659999999997,
+    2667.449,
+    2408.3320000000003,
+    2391.7799999999997,
+    1403.868,
+    2459.677,
+    2522.031,
+    2413.444,
+    2270.031,
+    2445.36,
+    2592.761,
+    2430.3940000000002,
+    3242.774,
+    2725.209,
+    2399.315,
+    2263.3070000000002,
+    2429.877,
+    2778.481,
+    2214.009,
+    2436.419,
+    2627.59,
+    3215.546,
+    2397.433,
+    2417.458,
+    2843.095,
+    2338.243,
+    2389.742,
+    2349.304,
+    2516.056,
+    2753.2329999999997,
+    2090.899,
+    2112.7690000000002,
+    2528.246,
+    2405.535,
+    2500.886,
+    2152.759,
+    2429.536,
+    2266.701,
+    1705.541,
+    2621.899,
+    2944.405,
+    3125.794,
+    2614.1580000000004,
+    2497.4120000000003,
+    2391.6879999999996,
+    3013.304,
+    2814.85,
+    3033.769,
+    2742.34,
+    2332.0460000000003,
+    3007.4489999999996,
+    3247.034,
+    3121.1099999999997,
+    2924.022,
+    2719.577,
+    3320.3070000000002,
+    2943.884,
+    2569.366,
+    3079.23,
+    3244.15,
+    3208.8,
+    2836.451,
+    2912.924,
+    2806.339,
+    2712.904,
+    2755.1440000000002,
+    2587.919,
+    2352.044,
+    3089.009,
+    2509.118,
+    2892.375,
+    2338,
+    2390,
+    2442.805
+   ]
+  },
+  {
+   "build": "baseline",
+   "cursor": [
+    [
+     0,
+     0,
+     231
+    ],
+    [
+     0,
+     0,
+     212
+    ],
+    [
+     0,
+     0,
+     221
+    ],
+    [
+     0,
+     0,
+     221
+    ],
+    [
+     0,
+     0,
+     247
+    ],
+    [
+     0,
+     0,
+     224
+    ],
+    [
+     0,
+     0,
+     230
+    ]
+   ],
+   "us": [
+    2511.597,
+    2848.882,
+    2459.9120000000003,
+    2122.622,
+    2115.53,
+    2484.81,
+    2794.187,
+    2339.102,
+    2494.949,
+    2739.668,
+    2354.64,
+    2835.9719999999998,
+    2177.1020000000003,
+    2381.604,
+    2163.183,
+    2450.7490000000003,
+    2430.824,
+    2281.036,
+    2665.4339999999997,
+    1501.264,
+    2693.614,
+    2578.283,
+    2431.6110000000003,
+    2283.607,
+    2360.828,
+    2581.099,
+    2502.2859999999996,
+    1379.2949999999998,
+    2828.821,
+    2656.067,
+    2308.3089999999997,
+    2500.574,
+    2437.943,
+    2364.04,
+    2617.994,
+    2618.575,
+    2508.8599999999997,
+    2316.1459999999997,
+    2289.497,
+    2569.19,
+    2657.161,
+    2296.74,
+    2792.708,
+    2535.418,
+    2430.391,
+    2568.8909999999996,
+    2395.374,
+    2646.286,
+    2539.917,
+    2771.6349999999998,
+    3097.054,
+    2849.729,
+    2651.557,
+    2160.7129999999997,
+    2760.124,
+    2171.529,
+    2476.464,
+    2434.429,
+    2559.812,
+    2391,
+    2028.448,
+    2599.472,
+    2014.295,
+    2662.569,
+    2596.197,
+    2505.988,
+    2427.347,
+    2481.772,
+    2494.425,
+    2627.46,
+    2610.17,
+    3069.444,
+    2781.6800000000003,
+    2340.786,
+    1976.1029999999998,
+    2405.279,
+    2603.4429999999998,
+    2437.568,
+    3200.442,
+    2504.661,
+    2508.929,
+    2605.985,
+    2547.814,
+    2471.073,
+    2541.6020000000003,
+    2607.8070000000002,
+    2364.996,
+    2759.473,
+    2326.8559999999998,
+    2634.4820000000004,
+    2604.076,
+    2475.866,
+    2099.043,
+    3198.933,
+    2361.8160000000003,
+    3033.6569999999997,
+    2438.788,
+    2505.818,
+    2596.978,
+    2413.123,
+    2400.306,
+    2348.688,
+    2504.3579999999997,
+    2344.856,
+    2967.435,
+    2725.4939999999997,
+    2377.326,
+    2466.257,
+    2354.373,
+    2247.172,
+    2352.9320000000002,
+    2370.299,
+    2387.3269999999998,
+    2599.234,
+    2377.956,
+    2827.5229999999997,
+    2913.455,
+    2951.493,
+    2673.285,
+    2641.516,
+    1952.575,
+    1225.1799999999998,
+    1246.495,
+    1058.951,
+    2561.711,
+    2319.772,
+    2142.696,
+    2564.821,
+    3168.356,
+    2850.816,
+    2671.935,
+    2689.552,
+    3231.605,
+    2841.4990000000003,
+    3225.216,
+    2848.926,
+    3164.953,
+    3045.104,
+    2761.9829999999997,
+    2807.75,
+    2480.3160000000003,
+    2728.943,
+    2850.0570000000002,
+    2620.4339999999997,
+    2431.368,
+    2866.431,
+    2593.217,
+    2558.776,
+    2895.1760000000004,
+    3065.7169999999996,
+    2414.349,
+    2854.636,
+    2391.741,
+    2964.168,
+    2500.388,
+    2733.717,
+    2428.219,
+    2440.855,
+    2444.6330000000003,
+    3041.224,
+    2541.5809999999997,
+    2334.932,
+    2148.012,
+    2586.811,
+    2754.5769999999998,
+    2391.739,
+    2482.735,
+    2504.536,
+    2924.958,
+    2535.841,
+    2536.279,
+    2334.223,
+    2319.951,
+    2482.18,
+    2406.7180000000003,
+    2549.611,
+    2294.7479999999996,
+    2533.781,
+    2617.541,
+    2083.492,
+    2382.66,
+    2415.27,
+    2518.191,
+    2364.37,
+    2393.289,
+    2384.8950000000004,
+    2722.082,
+    2416.952,
+    3129.9739999999997,
+    2419.5570000000002,
+    2993.836,
+    2561.377,
+    2496.235,
+    2227.9010000000003,
+    2533.8379999999997,
+    1930.423,
+    1616.52,
+    2116.12,
+    3197.65,
+    2537.652,
+    2445.127,
+    2496.71,
+    3203.577,
+    2990.273,
+    3217.977,
+    2593.672,
+    2918.142,
+    3144.853,
+    3115.3379999999997,
+    3426.957,
+    2980.5280000000002,
+    3250.317,
+    3285.609,
+    3209.127,
+    3234.149,
+    3200.865,
+    3589.317,
+    2908.7960000000003,
+    3164.7110000000002,
+    3193.308,
+    3241.657,
+    2923.3509999999997,
+    3414.256,
+    3266.615,
+    3218.617,
+    3258.9649999999997,
+    3222.5969999999998,
+    3018.255,
+    3039.7949999999996,
+    3094.474,
+    3114.1800000000003,
+    3159.212,
+    3150.6090000000004,
+    3083.9829999999997,
+    3138.0530000000003,
+    3063.5099999999998,
+    3068.899,
+    2898.9669999999996,
+    2576.2839999999997,
+    2587.969,
+    2919.944,
+    2684.654,
+    2497.06,
+    3008.47,
+    2930.741,
+    2688.595,
+    2492.075,
+    2606.5299999999997,
+    2463.327,
+    2396.7309999999998,
+    2576.421,
+    2375.9,
+    2638.513,
+    2360.3469999999998,
+    2434.8230000000003,
+    2554.697,
+    2498.078,
+    2610.9010000000003,
+    2492.025,
+    2489.671,
+    2454.4120000000003,
+    2555.351,
+    2528.975,
+    2320.399,
+    2439.125,
+    2382.5769999999998,
+    2602.199,
+    2938.552,
+    2747.396,
+    2461.3900000000003,
+    2500.4,
+    2289.8830000000003,
+    2590.608,
+    2405.4069999999997,
+    2386.797,
+    2142.044,
+    2479.4939999999997,
+    2533.938,
+    2695.9629999999997,
+    2723.833,
+    2436.816,
+    2349.581,
+    2535.726,
+    2544.473,
+    2701.0139999999997,
+    2545.329,
+    2524.8469999999998,
+    2906.695,
+    2587.566,
+    2438.745,
+    2446.1490000000003,
+    2598.679,
+    2507.754,
+    2563.0389999999998,
+    2462.373,
+    2773.0260000000003,
+    3060.21,
+    3151.799,
+    3088.932,
+    3348.966,
+    3291.516,
+    2980.098,
+    3066.0409999999997,
+    3219.093,
+    2952.946,
+    3100.73,
+    3239.933,
+    3134.887,
+    2779.9109999999996,
+    3070.7749999999996,
+    2714.575,
+    2856.2180000000003,
+    3198.645,
+    2772.6989999999996,
+    3009.7459999999996,
+    3010.425,
+    2786.7090000000003,
+    3036.527,
+    3310.4230000000002,
+    2849.551,
+    2448.413,
+    2044.317,
+    2779.5190000000002,
+    2742.266,
+    2923.016,
+    2838.027,
+    2854.9410000000003,
+    2562.193,
+    2743.776,
+    2612.2309999999998,
+    2721.668,
+    2707.493,
+    2674.697,
+    2864.818,
+    2945.135,
+    2459.896,
+    2917.7149999999997,
+    3055.7850000000003,
+    2800.67,
+    2676.892,
+    2793.729,
+    2534.128,
+    2468.03,
+    2312.553,
+    2515.326,
+    2956.08,
+    2621.917,
+    3163.996,
+    2902.1330000000003,
+    2028.155,
+    2520.7259999999997,
+    2377.7599999999998,
+    2574.823,
+    2098.405,
+    2408.027,
+    2759.7529999999997,
+    2186.2889999999998,
+    2121.598,
+    2307.2729999999997,
+    2401.413,
+    2475.069,
+    2190.016,
+    2533.983,
+    2408.9489999999996,
+    2254.817,
+    2383.7549999999997,
+    3215.2949999999996,
+    3164.504,
+    3114.4919999999997,
+    2934.4049999999997,
+    3186.2599999999998,
+    2895.623,
+    2828.451,
+    3189.237,
+    3183.819,
+    3356.532,
+    3147.401,
+    3206.527,
+    2850.5389999999998,
+    3009.898,
+    3182.1769999999997,
+    2642.885,
+    3111.836,
+    3135.961,
+    3200.755,
+    3186.7839999999997,
+    3158.6189999999997,
+    3139.979,
+    3099.058,
+    3053.621,
+    3056.272,
+    3312.898,
+    3211.308,
+    3093.374,
+    2927.9860000000003,
+    3348.368,
+    3275.801,
+    3351.186,
+    3373.725,
+    2436.338,
+    3039.86,
+    2794.667,
+    2732.0950000000003,
+    2561.517,
+    3105.2369999999996,
+    3023.58,
+    3157.106,
+    2826.12,
+    2762.8050000000003,
+    2531.315,
+    2860.9779999999996,
+    2850.9959999999996,
+    2797.649,
+    2994.3,
+    2849.654,
+    2693.225,
+    3196.6839999999997,
+    2918.399,
+    2617.499,
+    2423.113,
+    2875.863,
+    2718.482,
+    3148.4719999999998,
+    3191.23,
+    2239.868,
+    2404.502,
+    2440.295,
+    2332.398,
+    2477.9770000000003,
+    2390.4100000000003,
+    2173.622,
+    2337.119,
+    2364.188,
+    2278.328,
+    2562.556,
+    1947.557,
+    2140.961,
+    2512.985,
+    2622.139,
+    1982.127,
+    2461.848,
+    2529.435,
+    2644.854,
+    3470.631,
+    2317.181,
+    2537.748,
+    2619.9469999999997,
+    2448.605,
+    2459.1189999999997,
+    2297.266,
+    2175.0769999999998,
+    2510.346,
+    2216.372,
+    2299.377,
+    3057.849,
+    2953.475,
+    2775.394,
+    2745.614,
+    3116.8520000000003,
+    2907.476,
+    3190.8650000000002,
+    2895.205,
+    3155.423,
+    2808.9680000000003,
+    2673.411,
+    2346.4010000000003,
+    2793.73,
+    2910.1499999999996,
+    2601.951,
+    2990.742,
+    2709.701,
+    2697.685,
+    2986.383,
+    2952.06,
+    2558.915,
+    2616.9570000000003,
+    2406.241,
+    2478.116,
+    2580.487,
+    2519.327,
+    2507.07,
+    2554.217,
+    2513.782,
+    2679.675,
+    2523.529,
+    2589.28,
+    2615.315,
+    2588.117,
+    2642.5879999999997,
+    2343.018,
+    2397.716,
+    2274.076,
+    2351.239,
+    2620.986,
+    2755.499,
+    2288.8039999999996,
+    2166.442,
+    2648.947,
+    2495.701,
+    2275.789,
+    2550.3469999999998,
+    2630.759,
+    2379.9429999999998,
+    2503.761,
+    1990.239,
+    2549.5950000000003,
+    2379.2439999999997,
+    2449.2039999999997,
+    2551.434,
+    2565.576,
+    2537.15,
+    2492.171,
+    2160.11,
+    2365.536,
+    2295.336,
+    2542.255,
+    2623.2129999999997,
+    2610.199,
+    2709.862,
+    2292.577,
+    2374.545,
+    2427.1259999999997,
+    2496.068,
+    2539.5029999999997,
+    2605.251,
+    2531.489,
+    2493.427,
+    2176.923,
+    2558.272,
+    2183.249,
+    2467.264,
+    2401.571,
+    2150.197,
+    2113.353,
+    2474.1780000000003,
+    2609.2580000000003,
+    2331.221,
+    2419.488,
+    2289.698,
+    2534.498,
+    2329.4069999999997,
+    2383.834,
+    2647.0159999999996,
+    2862.244,
+    2386.48,
+    2489.793,
+    2535.614,
+    2479.522,
+    2475.101,
+    2641.307,
+    2590.078,
+    2375.118,
+    2685.7090000000003,
+    2577.649,
+    2565.4300000000003,
+    2525.397,
+    3010.592,
+    2487.4700000000003,
+    2426.948,
+    2461.585,
+    2548.282,
+    2410.0350000000003,
+    2462.26,
+    2535.75,
+    2443.206,
+    2427.228,
+    2501.3320000000003,
+    2577.296,
+    2563.2769999999996,
+    2532.2200000000003,
+    3426.2160000000003,
+    3289.165,
+    2761.025,
+    2420.163,
+    2464.143,
+    2569.2,
+    2558.254,
+    2769.3439999999996,
+    2541.579,
+    2589.027,
+    2741.636,
+    2507.0209999999997,
+    2628.927,
+    2523.5660000000003,
+    2512.887,
+    2061.18,
+    2621.708,
+    2552.2529999999997,
+    2518.906,
+    2558.7369999999996,
+    2696.566,
+    2633.002,
+    2682.313,
+    2494.873,
+    2374.089,
+    2416.078,
+    2908.4120000000003,
+    3214.748,
+    2566.3610000000003,
+    2500.553,
+    2491.804,
+    2097.183,
+    1703.0400000000002,
+    2612.7250000000004,
+    2018.6850000000002,
+    2695.568,
+    2119.296,
+    2650.6639999999998,
+    2557.098,
+    2364.187,
+    2441.929,
+    2373.2920000000004,
+    2402.075,
+    2131.282,
+    2533.871,
+    2238.246,
+    2351.179,
+    2525.276,
+    2588.7980000000002,
+    2197.1059999999998,
+    2900.9680000000003,
+    2517.7520000000004,
+    3152.55,
+    2600.1470000000004,
+    2095.4410000000003,
+    1319.7479999999998,
+    2327.063,
+    2518.652,
+    2357.949,
+    2363.3579999999997,
+    3125.705,
+    2575.134,
+    2158.5350000000003,
+    3182.7200000000003,
+    2762.103,
+    3126.6929999999998,
+    2517.8729999999996,
+    3047.5370000000003,
+    3095.0899999999997,
+    2837.167,
+    3074.8869999999997,
+    2838.4559999999997,
+    3159.708,
+    3239.272,
+    3239.754,
+    3175.611,
+    2836.43,
+    1918.0680000000002,
+    2459.213,
+    3112.8619999999996,
+    3036.673,
+    3118.976
+   ]
+  }
+ ],
+ "typing": [
+  {
+   "build": "current",
+   "cursor": [
+    [
+     0,
+     0,
+     431
+    ],
+    [
+     0,
+     0,
+     400
+    ],
+    [
+     0,
+     0,
+     518
+    ],
+    [
+     0,
+     0,
+     464
+    ],
+    [
+     0,
+     0,
+     464
+    ],
+    [
+     0,
+     0,
+     387
+    ],
+    [
+     0,
+     0,
+     261
+    ],
+    [
+     0,
+     0,
+     469
+    ],
+    [
+     0,
+     0,
+     476
+    ]
+   ],
+   "us": [
+    359,
+    576,
+    334,
+    451,
+    407,
+    620,
+    458,
+    619,
+    434,
+    371,
+    458,
+    450,
+    561,
+    600,
+    558,
+    690,
+    467,
+    463,
+    477,
+    500,
+    631,
+    427,
+    459,
+    446,
+    636,
+    426,
+    502,
+    634,
+    469,
+    648,
+    470,
+    392,
+    475,
+    656,
+    718,
+    500,
+    477,
+    464,
+    634,
+    660,
+    468,
+    468,
+    511,
+    373,
+    430,
+    436,
+    421,
+    488,
+    452,
+    422,
+    562,
+    483,
+    461,
+    470,
+    493,
+    420,
+    494,
+    457,
+    470,
+    482,
+    462,
+    553,
+    655,
+    488,
+    529,
+    508,
+    481,
+    467,
+    514,
+    463,
+    644,
+    587,
+    510,
+    494,
+    612,
+    422,
+    480,
+    185,
+    200,
+    175,
+    386,
+    396,
+    608,
+    559,
+    529,
+    484,
+    490,
+    490,
+    474,
+    477,
+    503,
+    647,
+    501,
+    478,
+    459,
+    474,
+    475,
+    474,
+    453,
+    477,
+    457,
+    480,
+    639,
+    472,
+    458,
+    425,
+    443,
+    410,
+    437,
+    559,
+    497,
+    421,
+    377,
+    415,
+    475,
+    423,
+    508,
+    344,
+    443,
+    460,
+    458,
+    377,
+    451,
+    341,
+    375,
+    432,
+    547,
+    434
+   ]
+  },
+  {
+   "build": "baseline",
+   "cursor": [
+    [
+     0,
+     0,
+     283
+    ],
+    [
+     0,
+     0,
+     269
+    ],
+    [
+     0,
+     0,
+     354
+    ],
+    [
+     0,
+     0,
+     343
+    ],
+    [
+     0,
+     0,
+     387
+    ],
+    [
+     0,
+     0,
+     355
+    ],
+    [
+     0,
+     0,
+     354
+    ],
+    [
+     0,
+     0,
+     375
+    ],
+    [
+     0,
+     0,
+     335
+    ]
+   ],
+   "us": [
+    368,
+    455,
+    451,
+    429,
+    603,
+    438,
+    431,
+    452,
+    418,
+    447,
+    447,
+    573,
+    443,
+    326,
+    448,
+    491,
+    353,
+    427,
+    451,
+    463,
+    470,
+    486,
+    460,
+    483,
+    584,
+    455,
+    482,
+    440,
+    450,
+    586,
+    301,
+    644,
+    504,
+    667,
+    464,
+    485,
+    490,
+    477,
+    461,
+    477,
+    472,
+    456,
+    484,
+    661,
+    477,
+    507,
+    451,
+    512,
+    483,
+    705,
+    458,
+    436,
+    467,
+    389,
+    501,
+    520,
+    472,
+    385,
+    507,
+    470,
+    486,
+    554,
+    384,
+    462,
+    379,
+    488,
+    515,
+    481,
+    488,
+    364,
+    478,
+    473,
+    459,
+    443,
+    444,
+    611,
+    581,
+    518,
+    445,
+    406,
+    401,
+    467,
+    488,
+    499,
+    546,
+    727,
+    412,
+    424,
+    551,
+    457,
+    479,
+    529,
+    449,
+    350,
+    449,
+    451,
+    406,
+    537,
+    438,
+    457,
+    457,
+    391,
+    385,
+    424,
+    381,
+    654,
+    432,
+    386,
+    424,
+    370,
+    433,
+    510,
+    585,
+    560,
+    430,
+    435,
+    485,
+    353,
+    417,
+    430,
+    437,
+    426,
+    395,
+    407,
+    379,
+    337,
+    385,
+    472
+   ]
+  }
+ ]
+}

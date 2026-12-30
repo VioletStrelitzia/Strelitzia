@@ -1,0 +1,385 @@
+//! File operations and cancellable workspace queries.
+mod files;
+mod git;
+mod platform;
+mod service;
+mod sftp;
+mod storage;
+mod tail;
+use anyhow::{Result, ensure};
+pub use files::*;
+pub use git::*;
+use grep_searcher::{BinaryDetection, SearcherBuilder, sinks::Lossy};
+pub use notify::RecommendedWatcher;
+use notify::{RecursiveMode, Watcher};
+use nucleo_matcher::{
+    Config, Matcher, Utf32Str,
+    pattern::{CaseMatching, Normalization, Pattern},
+};
+pub use platform::{canonicalize, config_path, is_running_binary, private_dir, state_dir};
+pub use service::*;
+use std::{
+    ffi::OsString,
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+};
+pub use storage::*;
+pub use tail::Tail;
+
+#[derive(Default, Clone)]
+pub struct Cancel(Arc<AtomicBool>);
+impl Cancel {
+    pub fn stop(&self) {
+        self.0.store(true, Ordering::Relaxed)
+    }
+    pub fn stopped(&self) -> bool {
+        self.0.load(Ordering::Relaxed)
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Entry {
+    pub name: OsString,
+    pub dir: bool,
+}
+pub fn children(path: &Path, token: &Cancel, mut send: impl FnMut(Vec<Entry>)) -> Result<()> {
+    let mut batch = Vec::with_capacity(256);
+    for e in fs::read_dir(path)? {
+        if token.stopped() {
+            return Ok(());
+        }
+        let Ok(e) = e else { continue };
+        let name = e.file_name();
+        if name == ".git" {
+            continue;
+        }
+        let Ok(kind) = e.file_type() else { continue };
+        batch.push(Entry {
+            dir: kind.is_dir(),
+            name,
+        });
+        if batch.len() == 256 {
+            send(std::mem::replace(&mut batch, Vec::with_capacity(256)))
+        }
+    }
+    if !batch.is_empty() {
+        send(batch)
+    }
+    Ok(())
+}
+
+pub fn watch(
+    changed: impl Fn(Vec<PathBuf>) + Send + 'static,
+) -> notify::Result<RecommendedWatcher> {
+    notify::recommended_watcher(move |e: notify::Result<notify::Event>| match e {
+        Ok(e) if e.need_rescan() => changed(vec![]),
+        Ok(e) if !e.kind.is_access() => changed(e.paths),
+        Err(_) => changed(vec![]),
+        _ => {}
+    })
+}
+pub fn subscribe(w: &mut RecommendedWatcher, p: &Path, add: bool) -> notify::Result<()> {
+    if add {
+        w.watch(p, RecursiveMode::NonRecursive)
+    } else {
+        w.unwatch(p)
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Hit {
+    pub path: PathBuf,
+    pub line: usize,
+    pub label: String,
+    pub score: u32,
+}
+pub fn split_line(s: &str) -> (&str, usize) {
+    for sep in ["#L", ":"] {
+        if let Some((name, n)) = s.rsplit_once(sep)
+            && let Ok(n) = n.parse::<usize>()
+        {
+            return (name, n.max(1));
+        }
+    }
+    (s, 1)
+}
+
+/// Match already known paths without touching the filesystem or opening an SSH session.
+pub fn quick_hits<'a>(
+    roots: &[PathBuf],
+    paths: impl Iterator<Item = &'a PathBuf>,
+    query: &str,
+) -> Vec<Hit> {
+    let (needle, line) = split_line(query);
+    let mut score = path_scorer(needle);
+    let mut hits: Vec<_> = paths
+        .filter_map(|path| {
+            let label = roots
+                .iter()
+                .find_map(|r| path.strip_prefix(r).ok())
+                .map_or_else(|| display_path(path), |p| p.to_string_lossy().into_owned());
+            Some(Hit {
+                score: score(&label)?,
+                path: path.clone(),
+                label,
+                line: if needle == query { 0 } else { line },
+            })
+        })
+        .collect();
+    hits.sort_by_key(|h| std::cmp::Reverse(h.score));
+    hits
+}
+
+fn path_scorer(needle: &str) -> impl FnMut(&str) -> Option<u32> + use<> {
+    let pattern = Pattern::parse(needle, CaseMatching::Smart, Normalization::Smart);
+    let mut matcher = Matcher::new(Config::DEFAULT.match_paths());
+    let mut scratch = vec![];
+    move |name| pattern.score(Utf32Str::new(name, &mut scratch), &mut matcher)
+}
+pub fn search(
+    roots: &[PathBuf],
+    query: &str,
+    full: bool,
+    token: &Cancel,
+    publish: impl FnMut(Vec<Hit>),
+) -> Result<usize> {
+    search_workspace(
+        &mut Workspace::default(),
+        roots,
+        query,
+        full,
+        token,
+        publish,
+    )
+}
+
+pub fn search_workspace(
+    files: &mut Workspace,
+    roots: &[PathBuf],
+    query: &str,
+    full: bool,
+    token: &Cancel,
+    mut publish: impl FnMut(Vec<Hit>),
+) -> Result<usize> {
+    let (needle, line) = if full { (query, 1) } else { split_line(query) };
+    let mut score = (!full).then(|| path_scorer(needle));
+    let re = full
+        .then(|| {
+            grep_regex::RegexMatcherBuilder::new()
+                .fixed_strings(true)
+                .case_smart(true)
+                .build(needle)
+        })
+        .transpose()?;
+    let mut reader = SearcherBuilder::new()
+        .binary_detection(BinaryDetection::quit(0))
+        .heap_limit(Some(4 << 20))
+        .line_number(true)
+        .build();
+    let mut count = 0usize;
+    let mut batch = vec![];
+    let mut sent = false;
+    let mut emit = |h: Hit| {
+        count += 1;
+        batch.push(h);
+        if !sent || batch.len() >= 64 {
+            publish(std::mem::take(&mut batch));
+            sent = true;
+        }
+        count < 10_000 && !token.stopped()
+    };
+    let mut remaining = 64 << 20;
+    for root in roots
+        .iter()
+        .filter(|p| !remote(p))
+        .chain(roots.iter().filter(|p| remote(p)))
+    {
+        let mut visit = |files: &mut Workspace, path: &Path| -> Result<bool> {
+            if let Some(re) = &re {
+                let mut more = true;
+                let sink = Lossy(|ln, s: &str| {
+                    more = emit(Hit {
+                        path: path.into(),
+                        line: ln as usize,
+                        label: s.trim().chars().take(200).collect(),
+                        score: 0,
+                    });
+                    Ok(more)
+                });
+                if remote(path) {
+                    if let Some(bytes) = files.search_bytes(path, &mut remaining, token)? {
+                        let _ = reader.search_slice(re, &bytes, sink);
+                    }
+                } else {
+                    let _ = reader.search_path(re, path, sink);
+                }
+                return Ok(more);
+            }
+            let name = path.strip_prefix(root).unwrap_or(path).to_string_lossy();
+            if let Some(score) = score.as_mut().and_then(|f| f(&name))
+                && !emit(Hit {
+                    path: path.into(),
+                    line,
+                    label: name.into_owned(),
+                    score,
+                })
+            {
+                return Ok(false);
+            }
+            Ok(true)
+        };
+        if !files.visit(root, token, &mut visit)? {
+            break;
+        }
+    }
+    if !batch.is_empty() && !token.stopped() {
+        publish(batch)
+    }
+    Ok(count)
+}
+
+impl Workspace {
+    fn visit(
+        &mut self,
+        root: &Path,
+        token: &Cancel,
+        mut visit: impl FnMut(&mut Self, &Path) -> Result<bool>,
+    ) -> Result<bool> {
+        if !remote(root) {
+            for e in ignore::WalkBuilder::new(root)
+                .require_git(false)
+                .build()
+                .flatten()
+            {
+                if token.stopped()
+                    || (e.file_type().is_some_and(|f| f.is_file()) && !visit(self, e.path())?)
+                {
+                    return Ok(false);
+                }
+            }
+            return Ok(true);
+        }
+        // Depth-first traversal keeps only the active chain of ignore rules.
+        let mut dirs = vec![(root.to_owned(), 0)];
+        let mut rules = Vec::new();
+        let mut remaining = 20_000usize;
+        let mut rule_bytes = 1 << 20;
+        while let Some((dir, inherited)) = dirs.pop() {
+            if token.stopped() {
+                return Ok(false);
+            }
+            rules.truncate(inherited);
+            let mut batch = vec![];
+            self.children(&dir, token, |v| {
+                batch.extend(
+                    v.into_iter()
+                        .take((remaining + 1).saturating_sub(batch.len())),
+                )
+            })?;
+            ensure!(
+                batch.len() <= remaining,
+                "Remote search limited to 20,000 entries"
+            );
+            remaining -= batch.len();
+            if batch.iter().any(|e| !e.dir && e.name == ".gitignore") {
+                let bytes = self.bytes(&dir.join(".gitignore"), &mut rule_bytes, token)?;
+                let mut builder = ignore::gitignore::GitignoreBuilder::new(&dir);
+                for line in std::str::from_utf8(&bytes)?
+                    .trim_start_matches('\u{feff}')
+                    .lines()
+                {
+                    builder.add_line(None, line)?;
+                }
+                rules.push(builder.build()?);
+            }
+            for entry in batch {
+                if token.stopped() {
+                    return Ok(false);
+                }
+                if entry.name.as_encoded_bytes().starts_with(b".") {
+                    continue;
+                }
+                let path = dir.join(entry.name);
+                if rules
+                    .iter()
+                    .rev()
+                    .map(|rule| rule.matched(&path, entry.dir))
+                    .find(|m| !m.is_none())
+                    .is_some_and(|m| m.is_ignore())
+                {
+                    continue;
+                }
+                if entry.dir {
+                    dirs.push((path, rules.len()))
+                } else if !visit(self, &path)? {
+                    return Ok(false);
+                }
+            }
+        }
+        Ok(true)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn lazy_ignore_and_cancel() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        fs::create_dir(root.join("lib")).unwrap();
+        fs::write(root.join(".gitignore"), "generated\n").unwrap();
+        fs::write(root.join("generated"), "Hello").unwrap();
+        fs::write(root.join("lib/hello.rs"), "first\nHello").unwrap();
+        let token = Cancel::default();
+        let mut direct = vec![];
+        children(root, &token, |b| direct.extend(b)).unwrap();
+        assert_eq!(direct.len(), 3);
+        let mut hits = vec![];
+        search(&[root.into()], "hello", true, &token, |b| hits.extend(b)).unwrap();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].line, 2);
+        assert_eq!(
+            search(&[root.into()], "hlo:13", false, &token, |b| assert_eq!(
+                b[0].line,
+                13
+            ))
+            .unwrap(),
+            1
+        );
+        token.stop();
+        assert_eq!(
+            search(&[root.into()], "hello", true, &token, |_| panic!()).unwrap(),
+            0
+        );
+    }
+    #[test]
+    fn git_path_spaces() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path();
+        assert!(
+            Command::new("git")
+                .args(["init", "-q", "-b", "violet"])
+                .current_dir(p)
+                .status()
+                .unwrap()
+                .success()
+        );
+        fs::write(p.join("a b"), "hi").unwrap();
+        let repo = git(p).unwrap();
+        assert_eq!(repo.branch, "violet");
+        assert_eq!(repo.status(&p.join("a b")), Some("?"));
+        let nested = p.join("nested");
+        fs::create_dir_all(nested.join(".git")).unwrap();
+        assert_eq!(repo_root(&nested).as_deref(), Some(p));
+        let linked = p.join("linked");
+        fs::create_dir(&linked).unwrap();
+        fs::write(linked.join(".git"), "gitdir: ../.git\n").unwrap();
+        assert_eq!(repo_root(&linked), Some(linked));
+    }
+}

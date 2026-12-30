@@ -1,0 +1,90 @@
+# ~/.config/violet/settings.toml
+# Themes: system, dark, light. Widths: fluid, focus, full.
+theme = "system"
+# Interface language: zh-CN or en. Command search accepts both.
+language = "zh-CN"
+width = "fluid"
+tex_engine = "pdflatex"
+# Resume local tabs only on a no-argument launch.
+restore_session = false
+# Shared target for decoded media and inactive document projections (32-512 MiB).
+cache_mib = 32
+# Pair (), [] and {} on direct keyboard input in code and configuration sources.
+auto_pairs = true
+# Soft-wrap source text to the width of each pane. Alt+Z toggles the active pane.
+source_wrap = true
+
+[formats]
+# Lowercase file extensions, without the dot. Omit entries to use the defaults.
+# csv = { template = "csv", header = false, view = "source" }
+# psv = { template = "csv", delimiter = "|", header = true }
+# conf = { template = "toml", view = "data" }
+# json = { template = "json", view = "data" }
+# jsonl = { template = "jsonl", schema = "json", view = "source" }
+# audit = { template = "jsonl", schema = "bench", view = "data" }
+#
+# Enable this schema together with the audit mapping above. See trajectories.md.
+# [trajectories.bench]
+# title = "Team log"
+# records = ["$"]
+# role = ["actor"]
+# aliases = { owner = "user", bot = "assistant" }
+# [[trajectories.bench.parts]]
+# path = "$"
+# body = ["data.text"]
+
+[fonts]
+serif = "Anthropic Serif Web"
+mono = "Anthropic Mono Variable"
+interface = "Anthropic Sans Web"
+body_size = 19
+code_size = 16
+line_height = 1.68
+
+[keys]
+settings = "ctrl-,"
+quick = "ctrl-p"
+commands = "ctrl-shift-p"
+symbols = "ctrl-r"
+definition = "f12"
+syntax = "f8"
+complete = "alt-/"
+comment = "ctrl-/"
+bracket = "ctrl-m"
+trajectory = "ctrl-shift-t"
+events = "ctrl-k"
+search = "ctrl-shift-f"
+search-open = "ctrl-alt-f"
+open = "ctrl-o"
+folder = "ctrl-shift-o"
+ssh = "ctrl-alt-o"
+follow = "ctrl-alt-l"
+pause-log = "ctrl-alt-space"
+typeset = "ctrl-alt-b"
+sync-pdf = "ctrl-alt-j"
+pdf-prev = "ctrl-alt-pageup"
+pdf-next = "ctrl-alt-pagedown"
+pdf-out = "ctrl-alt--"
+pdf-in = "ctrl-alt-="
+pdf-fit = "ctrl-alt-0"
+pdf-close = "ctrl-alt-w"
+new = "ctrl-n"
+save = "ctrl-s"
+save-as = "ctrl-shift-s"
+close = "ctrl-w"
+find = "ctrl-f"
+replace = "ctrl-h"
+line = "ctrl-g"
+read = "ctrl-shift-e"
+edit = "ctrl-e"
+split = 'ctrl-\'
+unsplit = 'ctrl-shift-\'
+back = "alt-left"
+forward = "alt-right"
+sidebar = "ctrl-b"
+outline = "ctrl-shift-b"
+width = "alt-w"
+wrap = "alt-z"
+theme = "ctrl-alt-t"
+fold = "ctrl-shift-["
+focus = "f11"

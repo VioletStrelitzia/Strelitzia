@@ -1,0 +1,5 @@
+flowchart LR
+    A(编辑器) --> B[Workspace]
+    B --> C{文件位置}
+    C -->|本机| D[(Local)]
+    C -->|远程| E[(SFTP)]

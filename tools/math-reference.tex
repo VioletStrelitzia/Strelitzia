@@ -1,0 +1,18 @@
+% Optional reference only. Compile with pdfLaTeX and read MEASURE in the log.
+\documentclass[10pt,border=4pt]{standalone}
+\usepackage{amsmath}
+\newcommand{\measure}[2]{%
+  \setbox0=\hbox{$#2$}%
+  \typeout{MEASURE #1 width=\the\wd0, height=\the\ht0, depth=\the\dp0}}
+\begin{document}
+\measure{P}{P}\measure{x}{x}\measure{y}{y}\measure{sigma}{\sigma}\measure{comma}{,}
+\measure{open}{(}\measure{close}{)}\measure{coord}{P(x,y)}
+\measure{func}{f(x)}\measure{script}{P(x_i,y_j)}\measure{auto}{P\left(x_i,y_j\right)}
+\measure{upper}{P\left(x^2,y^2\right)}
+\typeout{MATHAXIS \the\fontdimen22\textfont2}
+\begin{tabular}{@{}l@{}}
+$P\qquad P(x,y)\qquad (x,y)\qquad f(x)\qquad x\qquad y\qquad \sigma$\\[6pt]
+$P_i(x_i,y_i)\quad P\left(x_i,y_j\right)\quad P(x^2,y^2)\quad F(P(x,y))$\\[6pt]
+$[x,y]\quad P\left(\frac{x}{y},z\right)\quad f(\sqrt{x})\quad P\bigl(x,y\bigr)$
+\end{tabular}
+\end{document}

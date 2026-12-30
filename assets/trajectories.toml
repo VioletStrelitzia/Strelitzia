@@ -1,0 +1,356 @@
+# Fields are ordered alternatives relative to each record. Parts may be
+# scalars, objects or arrays. See docs/trajectories.md for the schema contract.
+[atif]
+title = "ATIF · Harbor"
+match_keys = ["steps", "source"]
+match_field = "source"
+match_values = ["user", "system", "agent", "assistant"]
+records = ["steps"]
+role = ["source", "role"]
+time = ["timestamp", "time"]
+[[atif.parts]]
+path = "message"
+role = ["type"]
+body = ["text", "content", "$"]
+[[atif.parts]]
+path = "reasoning_content"
+kind = "reasoning"
+body = ["$"]
+[[atif.parts]]
+path = "tool_calls"
+kind = "call"
+name = ["function_name", "function.name", "name"]
+link = ["tool_call_id", "id"]
+body = ["arguments", "function.arguments", "input", "$"]
+[[atif.parts]]
+path = "observation.results"
+kind = "result"
+link = ["source_call_id", "tool_call_id"]
+body = ["content", "output", "$"]
+
+[codex]
+title = "Codex"
+priority = 6
+aliases = { encrypted_content = "event", input_image = "event", output_image = "event" }
+match_keys = ["type", "payload"]
+match_field = "type"
+match_values = ["session_meta", "response_item", "event_msg", "turn_context"]
+records = ["$"]
+role = ["payload.role", "payload.type"]
+name = ["payload.name"]
+link = ["payload.call_id", "payload.tool_call_id"]
+time = ["timestamp"]
+[[codex.parts]]
+path = "payload"
+kind = "event"
+when = "type"
+values = ["event_msg", "turn_context", "session_meta"]
+name = ["type"]
+body = ["message", "text", "$"]
+stop = true
+[[codex.parts]]
+path = "payload.content"
+role = ["type"]
+body = ["text", "content", "$"]
+stop = true
+[[codex.parts]]
+path = "payload.summary"
+kind = "reasoning"
+body = ["text", "$"]
+stop = true
+[[codex.parts]]
+path = "payload"
+body = ["arguments", "output", "input", "message", "text", "summary", "$"]
+
+[claude]
+title = "Claude Code"
+priority = 4
+aliases = { true = "error", image = "event", redacted_thinking = "event" }
+match_keys = ["type", "message"]
+match_field = "type"
+match_values = ["user", "assistant", "tool_use", "tool_result"]
+records = ["$"]
+role = ["message.role", "type"]
+time = ["timestamp"]
+[[claude.parts]]
+path = "message.content"
+role = ["is_error", "type"]
+name = ["name"]
+link = ["tool_use_id", "id"]
+body = ["text", "thinking", "input", "content", "$"]
+stop = true
+[[claude.parts]]
+path = "$"
+body = ["message", "content", "summary"]
+
+[messages]
+title = "Messages · OpenAI"
+match_keys = ["messages", "role"]
+match_field = "role"
+match_values = ["user", "assistant", "system", "tool", "function", "developer"]
+records = ["messages", "$"]
+role = ["role", "type"]
+name = ["name"]
+link = ["tool_call_id", "call_id"]
+time = ["timestamp", "created_at"]
+[[messages.parts]]
+path = "content"
+role = ["type"]
+name = ["name"]
+link = ["tool_use_id", "id"]
+body = ["text", "thinking", "input", "content", "$"]
+[[messages.parts]]
+path = "reasoning_content"
+kind = "reasoning"
+body = ["$"]
+[[messages.parts]]
+path = "tool_calls"
+kind = "call"
+name = ["function.name", "name"]
+link = ["id", "call_id"]
+body = ["function.arguments", "arguments", "input", "$"]
+[[messages.parts]]
+path = "function_call"
+kind = "call"
+name = ["name"]
+body = ["arguments", "$"]
+
+[responses]
+title = "Responses"
+match_keys = ["type", "call_id"]
+match_field = "type"
+match_values = ["function_call", "function_call_output", "custom_tool_call", "custom_tool_call_output"]
+records = ["output", "input", "items", "$"]
+role = ["role", "type"]
+name = ["name"]
+link = ["call_id"]
+time = ["timestamp"]
+[[responses.parts]]
+path = "content"
+role = ["type"]
+body = ["text", "$"]
+stop = true
+[[responses.parts]]
+path = "$"
+body = ["arguments", "output", "input", "summary", "text"]
+
+[turns]
+title = "Chat · JSON / JSONL"
+match_keys = ["role", "content"]
+match_field = "role"
+match_values = ["user", "assistant", "human", "tool", "agent", "system", "developer"]
+records = ["trajectory", "conversations", "events", "turns", "steps", "$"]
+role = ["role", "source", "from", "type"]
+time = ["timestamp", "created_at", "time"]
+name = ["name", "tool"]
+link = ["tool_call_id", "call_id"]
+[[turns.parts]]
+path = "content"
+role = ["type"]
+name = ["name"]
+link = ["tool_use_id", "id"]
+body = ["text", "content", "thinking", "input", "$"]
+[[turns.parts]]
+path = "tool_calls"
+kind = "call"
+name = ["function.name", "name"]
+link = ["id", "call_id"]
+body = ["function.arguments", "arguments", "input", "$"]
+[[turns.parts]]
+path = "$"
+body = ["value", "message", "output", "text", "arguments"]
+
+[sharegpt]
+title = "ShareGPT"
+match_keys = ["from", "value"]
+match_field = "from"
+match_values = ["human", "gpt"]
+records = ["conversations", "$"]
+role = ["from"]
+[[sharegpt.parts]]
+path = "$"
+body = ["value"]
+
+# Match client envelopes before generic messages nested inside a request.
+[agy]
+title = "AGY · Antigravity"
+priority = 10
+match_keys = ["step_index", "source", "type"]
+match_field = "type"
+match_values = ["USER_INPUT", "PLANNER_RESPONSE", "GENERIC", "SYSTEM_MESSAGE", "ERROR_MESSAGE", "CHECKPOINT"]
+records = ["$"]
+role = ["type"]
+aliases = { USER_INPUT = "user", PLANNER_RESPONSE = "assistant", SYSTEM_MESSAGE = "system", ERROR_MESSAGE = "error" }
+time = ["created_at"]
+name = ["type"]
+[[agy.parts]]
+path = "$"
+body = ["content", "error"]
+[[agy.parts]]
+path = "$"
+body = ["thinking"]
+kind = "reasoning"
+[[agy.parts]]
+path = "tool_calls"
+kind = "call"
+name = ["name"]
+link = ["id", "call_id"]
+body = ["args", "arguments", "$"]
+
+[dsh]
+title = "DSH"
+priority = 10
+match_keys = ["type", "seq", "time", "data"]
+match_field = "type"
+match_values = ["session", "user/message", "assistant/message", "tool/call", "tool/result", "step/start"]
+records = ["$"]
+time = ["time", "createdAt"]
+role = ["data.message.isError", "type"]
+link = ["data.message.toolCallId"]
+aliases = { "tool/result" = "result", text = "assistant", true = "error" }
+[[dsh.parts]]
+path = "data.content"
+when = "data.source.kind"
+values = ["user"]
+kind = "user"
+body = ["text"]
+stop = true
+[[dsh.parts]]
+path = "data.content"
+when = "type"
+values = ["user/message"]
+kind = "event"
+body = ["text"]
+[[dsh.parts]]
+path = "data.message.content"
+when = "type"
+values = ["assistant/message"]
+role = ["type"]
+body = ["text"]
+[[dsh.parts]]
+path = "data"
+when = "type"
+values = ["tool/call"]
+kind = "call"
+name = ["name"]
+link = ["callId"]
+body = ["arguments", "input"]
+[[dsh.parts]]
+path = "data.message.content"
+when = "type"
+values = ["tool/result"]
+body = ["text"]
+
+[kimi]
+title = "Kimi Code · Wire"
+priority = 10
+match_keys = ["type", "protocol_version", "created_at", "agentId"]
+match_field = "type"
+match_values = ["metadata"]
+records = ["$"]
+time = ["time", "created_at"]
+role = ["event.type", "type"]
+link = ["event.toolCallId"]
+aliases = { think = "reasoning", text = "assistant", "tool.result" = "result", true = "error" }
+[[kimi.parts]]
+path = "input"
+when = "origin.kind"
+values = ["task"]
+kind = "event"
+body = ["text", "$"]
+stop = true
+[[kimi.parts]]
+path = "input"
+when = "type"
+values = ["turn.prompt"]
+kind = "user"
+body = ["text", "$"]
+[[kimi.parts]]
+path = "event.part"
+when = "event.type"
+values = ["content.part"]
+role = ["type"]
+body = ["think", "text"]
+[[kimi.parts]]
+path = "event"
+when = "event.type"
+values = ["tool.call"]
+kind = "call"
+name = ["name"]
+body = ["args", "argsRaw"]
+[[kimi.parts]]
+path = "event.result"
+when = "event.type"
+values = ["tool.result"]
+role = ["isError"]
+body = ["output", "$"]
+[[kimi.parts]]
+path = "message.content"
+when = "type"
+values = ["context.append_message"]
+kind = "event"
+body = ["text"]
+
+[zcode]
+title = "ZCode · Model I/O"
+aliases = { true = "error" }
+priority = 20
+match_keys = ["request", "requestId", "type"]
+match_field = "type"
+match_values = ["model_io"]
+records = ["$"]
+role = ["type"]
+time = ["startedAt", "completedAt"]
+[[zcode.parts]]
+path = "request.messages"
+tail_roles = ["user", "result", "error"]
+role = ["isError", "role"]
+link = ["toolCallId"]
+name = ["toolName"]
+body = ["content"]
+[[zcode.parts]]
+path = "response"
+kind = "reasoning"
+body = ["reasoningText"]
+skip_empty = true
+[[zcode.parts]]
+path = "response"
+kind = "assistant"
+body = ["text"]
+skip_empty = true
+[[zcode.parts]]
+path = "response.toolCalls"
+kind = "call"
+name = ["name"]
+link = ["id"]
+body = ["input", "args", "$"]
+[[zcode.parts]]
+path = "$"
+kind = "error"
+body = ["error"]
+
+[zcode_session]
+title = "ZCode · Session"
+priority = 20
+match_keys = ["type", "role", "parts"]
+match_field = "type"
+match_values = ["zcode_message"]
+records = ["$"]
+role = ["role"]
+time = ["time_created"]
+[[zcode_session.parts]]
+path = "parts"
+role = ["type"]
+body = ["text"]
+[[zcode_session.parts]]
+path = "parts"
+kind = "call"
+link = ["callID"]
+name = ["tool"]
+body = ["state.input"]
+[[zcode_session.parts]]
+path = "parts"
+kind = "result"
+link = ["callID"]
+name = ["tool"]
+body = ["state.output", "state.error"]

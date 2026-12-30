@@ -1,0 +1,369 @@
+--- a/gpui_platform_windows/src/destination_list.rs
++++ b/gpui_platform_windows/src/destination_list.rs
+@@ -5,7 +5,6 @@
+ use windows::{
+     Win32::{
+         Foundation::PROPERTYKEY,
+-        Globalization::u_strlen,
+         System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, StructuredStorage::PROPVARIANT},
+         UI::{
+             Controls::INFOTIPSIZE,
+@@ -100,8 +99,8 @@
+             // see https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nf-shobjidl_core-ishelllinkw-getdescription
+             let mut buffer = [0u16; INFOTIPSIZE as usize];
+             unsafe { shell_link.GetDescription(&mut buffer)? };
+-            let len = unsafe { u_strlen(buffer.as_ptr()) };
+-            String::from_utf16_lossy(&buffer[..len as usize])
++            let len = buffer.iter().position(|c| *c == 0).unwrap_or(buffer.len());
++            String::from_utf16_lossy(&buffer[..len])
+         };
+         let args = description.split('\n').map(PathBuf::from).collect();
+
+--- a/gpui_platform_windows/src/direct_write.rs
++++ b/gpui_platform_windows/src/direct_write.rs
+@@ -6,7 +6,7 @@
+ };
+
+ use anyhow::{Context, Result};
+-use gpui_util::{ResultExt, collections::FxHashMap, maybe};
++use gpui_util::{ResultExt, collections::FxHashMap};
+ use parking_lot::{RwLock, RwLockUpgradableReadGuard};
+ use smallvec::SmallVec;
+ use windows::{
+@@ -265,6 +265,7 @@
+                         font_collection,
+                         &components.factory,
+                         &this.system_font_collection,
++                        &this.custom_font_collection,
+                         &components.system_ui_font_name,
+                     )
+                 })?;
+@@ -335,10 +336,36 @@
+         Ok(())
+     }
+
++    // Violet: use the collection API directly. This also supports systems
++    // whose DirectWrite implementation cannot expose an IDWriteFontSet.
++    fn select_face(
++        collection: &IDWriteFontCollection,
++        name: &HSTRING,
++        weight: DWRITE_FONT_WEIGHT,
++        style: DWRITE_FONT_STYLE,
++    ) -> Option<IDWriteFontFace3> {
++        let mut index = 0;
++        let mut exists = BOOL::default();
++        unsafe {
++            collection
++                .FindFamilyName(name, &mut index, &mut exists)
++                .ok()?;
++            if !exists.as_bool() {
++                return None;
++            }
++            let family = collection.GetFontFamily(index).ok()?;
++            let font = family
++                .GetFirstMatchingFont(weight, DWRITE_FONT_STRETCH_NORMAL, style)
++                .ok()?;
++            font.CreateFontFace().ok()?.cast().ok()
++        }
++    }
++
+     fn generate_font_fallbacks(
+         fallbacks: &FontFallbacks,
+         factory: &IDWriteFactory5,
+         system_font_collection: &IDWriteFontCollection1,
++        custom_font_collection: &IDWriteFontCollection1,
+     ) -> Result<Option<IDWriteFontFallback>> {
+         let fallback_list = fallbacks.fallback_list();
+         if fallback_list.is_empty() {
+@@ -346,25 +373,23 @@
+         }
+         unsafe {
+             let builder = factory.CreateFontFallbackBuilder()?;
+-            let font_set = &system_font_collection.GetFontSet()?;
+             let mut unicode_ranges = Vec::new();
+             for family_name in fallback_list {
+                 let family_name = HSTRING::from(family_name);
+-                let Some(fonts) = font_set
+-                    .GetMatchingFonts(
+-                        &family_name,
+-                        DWRITE_FONT_WEIGHT_NORMAL,
+-                        DWRITE_FONT_STRETCH_NORMAL,
+-                        DWRITE_FONT_STYLE_NORMAL,
+-                    )
+-                    .log_err()
++                let Some((font, collection)) = [custom_font_collection, system_font_collection]
++                    .into_iter()
++                    .find_map(|collection| {
++                        Self::select_face(
++                            collection,
++                            &family_name,
++                            DWRITE_FONT_WEIGHT_NORMAL,
++                            DWRITE_FONT_STYLE_NORMAL,
++                        )
++                        .map(|font| (font, collection))
++                    })
+                 else {
+                     continue;
+                 };
+-                let Ok(font_face) = fonts.GetFontFaceReference(0) else {
+-                    continue;
+-                };
+-                let font = font_face.CreateFontFace()?;
+                 let mut count = 0;
+                 font.GetUnicodeRanges(None, &mut count).ok();
+                 if count == 0 {
+@@ -381,7 +406,7 @@
+                 builder.AddMapping(
+                     &unicode_ranges,
+                     &[family_name.as_ptr()],
+-                    None,
++                    collection,
+                     None,
+                     None,
+                     1.0,
+@@ -413,6 +438,7 @@
+         collection: &IDWriteFontCollection1,
+         factory: &IDWriteFactory5,
+         system_font_collection: &IDWriteFontCollection1,
++        custom_font_collection: &IDWriteFontCollection1,
+         system_ui_font_name: &SharedString,
+     ) -> Option<FontInfo> {
+         const SYSTEM_UI_FONT_NAME: &str = ".SystemUIFont";
+@@ -421,44 +447,31 @@
+         } else {
+             gpui::font_name_with_fallbacks_shared(&family, &system_ui_font_name)
+         };
+-        let fontset = unsafe { collection.GetFontSet().log_err()? };
+         let font_family_h = HSTRING::from(family.as_str());
+-        let font = unsafe {
+-            fontset
+-                .GetMatchingFonts(
+-                    &font_family_h,
+-                    font_weight_to_dwrite(weight),
+-                    DWRITE_FONT_STRETCH_NORMAL,
+-                    font_style_to_dwrite(style),
+-                )
+-                .log_err()?
+-        };
+-        let total_number = unsafe { font.GetFontCount() };
+-        for index in 0..total_number {
+-            let res = maybe!({
+-                let font_face_ref = unsafe { font.GetFontFaceReference(index).log_err()? };
+-                let font_face = unsafe { font_face_ref.CreateFontFace().log_err()? };
+-                let direct_write_features =
+-                    unsafe { Self::generate_font_features(factory, features).log_err()? };
+-                let fallbacks = fallbacks.as_ref().and_then(|fallbacks| {
+-                    Self::generate_font_fallbacks(fallbacks, factory, system_font_collection)
+-                        .log_err()
+-                        .flatten()
+-                });
+-                let font_info = FontInfo {
+-                    font_family_h: font_family_h.clone(),
+-                    font_face,
+-                    features: direct_write_features,
+-                    fallbacks,
+-                    font_collection: collection.clone(),
+-                };
+-                Some(font_info)
+-            });
+-            if res.is_some() {
+-                return res;
+-            }
+-        }
+-        None
++        let font_face = Self::select_face(
++            collection,
++            &font_family_h,
++            font_weight_to_dwrite(weight),
++            font_style_to_dwrite(style),
++        )?;
++        let features = unsafe { Self::generate_font_features(factory, features).log_err()? };
++        let fallbacks = fallbacks.as_ref().and_then(|fallbacks| {
++            Self::generate_font_fallbacks(
++                fallbacks,
++                factory,
++                system_font_collection,
++                custom_font_collection,
++            )
++            .log_err()
++            .flatten()
++        });
++        Some(FontInfo {
++            font_family_h,
++            font_face,
++            features,
++            fallbacks,
++            font_collection: collection.clone(),
++        })
+     }
+
+     fn layout_line(
+@@ -595,7 +608,9 @@
+                 if let Some(ref fallbacks) = font_info.fallbacks {
+                     format.SetFontFallback(fallbacks)?;
+                 }
+-                if let Some(tab_interval) = tab_interval {
++                // Icon fonts can have no space glyph and a zero advance for
++                // glyph zero. DirectWrite rejects a zero tab stop.
++                if let Some(tab_interval) = tab_interval.filter(|v| *v > px(0.)) {
+                     format.SetIncrementalTabStop(tab_interval.as_f32())?;
+                 }
+
+--- a/gpui_platform_windows/src/events.rs
++++ b/gpui_platform_windows/src/events.rs
+@@ -867,6 +867,15 @@
+
+     fn handle_create_msg(&self, handle: HWND) -> Option<isize> {
+         if self.hide_title_bar {
++            // With an HWND swap chain a native caption can still consume
++            // part of the client surface. Keep only the resize border.
++            unsafe {
++                let ex = get_window_long(handle, GWL_EXSTYLE) as u32;
++                if ex & WS_EX_NOREDIRECTIONBITMAP.0 == 0 {
++                    let style = get_window_long(handle, GWL_STYLE) as u32;
++                    set_window_long(handle, GWL_STYLE, (style & !WS_CAPTION.0) as isize);
++                }
++            }
+             notify_frame_changed(handle);
+             Some(0)
+         } else {
+@@ -887,9 +896,9 @@
+         self.state.scale_factor.set(new_scale_factor);
+         self.state.border_offset.update(handle).log_err();
+
+-        self.state
+-            .direct_manipulation
+-            .set_scale_factor(new_scale_factor);
++        if let Some(handler) = &self.state.direct_manipulation {
++            handler.set_scale_factor(new_scale_factor);
++        }
+
+         if is_maximized {
+             // Get the monitor and its work area at the new DPI
+@@ -1366,7 +1375,10 @@
+     }
+
+     fn handle_dm_pointer_hit_test(&self, wparam: WPARAM) -> Option<isize> {
+-        self.state.direct_manipulation.on_pointer_hit_test(wparam);
++        self.state
++            .direct_manipulation
++            .as_ref()?
++            .on_pointer_hit_test(wparam);
+         None
+     }
+
+@@ -1388,9 +1400,15 @@
+         };
+         let mut request_frame = self.state.callbacks.request_frame.take()?;
+
+-        self.state.direct_manipulation.update();
+-
+-        let events = self.state.direct_manipulation.drain_events();
++        let events = self
++            .state
++            .direct_manipulation
++            .as_ref()
++            .map(|handler| {
++                handler.update();
++                handler.drain_events()
++            })
++            .unwrap_or_default();
+         if !events.is_empty() {
+             if let Some(mut func) = self.state.callbacks.input.take() {
+                 for event in events {
+--- a/gpui_platform_windows/src/window.rs
++++ b/gpui_platform_windows/src/window.rs
+@@ -65,7 +65,7 @@
+     pub last_reported_capslock: Cell<Option<Capslock>>,
+     pub hovered: Cell<bool>,
+     pub last_visibility: Cell<Option<WindowVisibility>>,
+-    pub direct_manipulation: DirectManipulationHandler,
++    pub direct_manipulation: Option<DirectManipulationHandler>,
+
+     pub(crate) renderer: RefCell<GraphicsRenderer>,
+     /// Set when the next `draw_window` call must be treated as a forced
+@@ -159,8 +159,11 @@
+         let fullscreen = None;
+         let initial_placement = None;
+
++        // Precision touchpad support is optional. Keep mouse, wheel and
++        // keyboard input available when the COM component is unavailable.
+         let direct_manipulation = DirectManipulationHandler::new(hwnd, scale_factor)
+-            .context("initializing Direct Manipulation")?;
++            .map_err(|error| log::warn!("Precision touchpad unavailable: {error}"))
++            .ok();
+
+         Ok(Self {
+             origin: Cell::new(origin),
+--- a/gpui_renderer_d3d11/src/directx_devices.rs
++++ b/gpui_renderer_d3d11/src/directx_devices.rs
+@@ -115,7 +115,12 @@
+     for adapter_index in 0.. {
+         let adapter: IDXGIAdapter1 = unsafe { dxgi_factory.EnumAdapters(adapter_index)?.cast()? };
+         if let Ok(desc) = unsafe { adapter.GetDesc1() } {
+-            let gpu_name = String::from_utf16_lossy(&desc.Description)
++            let end = desc
++                .Description
++                .iter()
++                .position(|&c| c == 0)
++                .unwrap_or(desc.Description.len());
++            let gpu_name = String::from_utf16_lossy(&desc.Description[..end])
+                 .trim_matches(char::from(0))
+                 .to_string();
+             log::info!("Using GPU: {}", gpu_name);
+--- a/gpui_renderer_d3d11/src/gpui_renderer_d3d11.rs
++++ b/gpui_renderer_d3d11/src/gpui_renderer_d3d11.rs
+@@ -54,14 +54,45 @@
+         hwnd: HWND,
+         font_params: FontRenderingParams,
+     ) -> Result<D3D11Renderer> {
+-        D3D11Renderer::new(
+-            hwnd,
+-            &self.devices,
+-            self.disable_direct_composition,
+-            font_params,
+-            self.invalidate_devices.clone(),
+-        )
+-        .context("Creating DirectX renderer")
++        use windows::Win32::{
++            Foundation::{E_NOINTERFACE, E_NOTIMPL},
++            Graphics::Dxgi::DXGI_ERROR_UNSUPPORTED,
++            UI::WindowsAndMessaging::{
++                GWL_EXSTYLE, GetWindowLongW, SetWindowLongW, WS_EX_NOREDIRECTIONBITMAP,
++            },
++        };
++        let create = |disable| {
++            D3D11Renderer::new(
++                hwnd,
++                &self.devices,
++                disable,
++                font_params,
++                self.invalidate_devices.clone(),
++            )
++        };
++        let result = create(self.disable_direct_composition);
++        if !self.disable_direct_composition
++            && let Err(error) = &result
++            && error
++                .downcast_ref::<windows::core::Error>()
++                .is_some_and(|e| {
++                    matches!(e.code(), E_NOINTERFACE | E_NOTIMPL | DXGI_ERROR_UNSUPPORTED)
++                })
++        {
++            log::warn!("DirectComposition unavailable, using a window swap chain: {error:#}");
++            // SAFETY: this live window belongs to the current UI thread. An
++            // HWND swap chain needs the normal redirection surface.
++            unsafe {
++                let flags = GetWindowLongW(hwnd, GWL_EXSTYLE);
++                SetWindowLongW(
++                    hwnd,
++                    GWL_EXSTYLE,
++                    flags & !(WS_EX_NOREDIRECTIONBITMAP.0 as i32),
++                );
++            }
++            return create(true).context("Creating window swap chain");
++        }
++        result.context("Creating DirectX renderer")
+     }
+
+     /// Rebuilds one window's resources using the recovered session's devices.

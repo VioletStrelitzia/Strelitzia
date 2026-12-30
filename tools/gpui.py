@@ -1,0 +1,84 @@
+"""Build-only GPUI overrides. Keep the workspace lock and registry cache pristine."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import tarfile
+import tempfile
+import tomllib
+
+
+def prepare():
+    lock = Path('Cargo.lock').read_bytes()
+    patch = Path('tools/gpui.patch').read_bytes()
+    extra = {
+        'gpui_renderer_wgpu/build.rs': Path('tools/vulkan_shaders.rs').read_bytes(),
+        'fontdb/src/font_catalog.rs': Path('tools/font_catalog.rs').read_bytes(),
+    }
+    cache = Path('target/gpui').resolve()
+    cache.mkdir(parents=True, exist_ok=True)
+    key = hashlib.sha256(lock + patch + b''.join(extra.values())
+                         + Path(__file__).read_bytes() + bytes(cache)).hexdigest()[:20]
+    root = cache / key
+    config = root / 'config.toml'
+    if config.is_file():
+        return config
+
+    home = Path(os.environ.get('CARGO_HOME', Path.home() / '.cargo'))
+    archives = home / 'registry/cache'
+    packages = tomllib.loads(lock.decode())['package']
+    names = ('gpui_platform_linux', 'gpui_renderer_wgpu', 'cosmic-text', 'gpui', 'fontdb',
+             'wgpu-hal', 'wgpu-core')
+    with tempfile.TemporaryDirectory(dir=cache) as tmp:
+        stage = Path(tmp)
+        overrides = ['[env]', 'VIOLET_TEXT_LAYERS = "1"',
+                     '[resolver]', f'lockfile-path = {json.dumps(str(root / "Cargo.lock"))}',
+                     '[patch.crates-io]']
+        for name in names:
+            # GPUI's text system and the SVG loader use different fontdb versions.
+            pkg, = (p for p in packages if p['name'] == name
+                    and (name != 'fontdb' or p['version'] == '0.23.0'))
+            folder = f"{name}-{pkg['version']}"
+            archive = next((p for p in archives.glob(f'*/{folder}.crate')
+                            if hashlib.sha256(p.read_bytes()).hexdigest() == pkg['checksum']), None)
+            if not archive:
+                raise SystemExit(f'Missing verified {folder}.crate; run cargo fetch --locked first')
+            with tarfile.open(archive) as crate:
+                crate.extractall(stage, filter='data')
+            (stage / folder).rename(stage / name)
+            overrides.append(f'{name}.path = {json.dumps(str(root / name))}')
+            # Replace the source identity. Cargo --locked checks the entire graph.
+            original = ''.join(f'{k} = "{pkg[k]}"\n' for k in ('name', 'version', 'source', 'checksum'))
+            if lock.count(original.encode()) != 1:
+                raise SystemExit(f'Unexpected Cargo.lock entry for {name}')
+            lock = lock.replace(original.encode(), original.split('source = ')[0].encode())
+        # The shader build script uses the same pinned compiler as wgpu-hal.
+        # No new registry packages are needed, even in offline mode.
+        begin = lock.index(b'name = "gpui_renderer_wgpu"\n')
+        end = lock.index(b'\n[[package]]', begin)
+        pos = lock.index(b' "parking_lot",', begin, end)
+        lock = lock[:pos] + b' "naga",\n' + lock[pos:]
+        subprocess.run(['patch', '-p1', '--batch', '--fuzz=0', '--silent'], cwd=stage,
+                       input=patch, stdout=2, check=True)
+        for rel, payload in extra.items():
+            with (stage / rel).open('xb') as f:
+                f.write(payload)
+        # Prioritize size in application glue, platform integration and
+        # desktop IPC. Keep GPUI, its renderer, document processing and the
+        # editor viewport at the normal release optimization level.
+        for crate in ('violet-app', 'gpui_platform_linux', 'ashpd', 'zbus'):
+            overrides += [f'[profile.release.package.{crate}]', 'opt-level = "s"',
+                          'codegen-units = 8']
+        (stage / 'Cargo.lock').write_bytes(lock)
+        (stage / 'config.toml').write_text('\n'.join(overrides) + '\n')
+        try:
+            stage.rename(root)
+        except OSError:
+            if not config.is_file():
+                raise
+    return config
+
+
+if __name__ == '__main__':
+    print(prepare())

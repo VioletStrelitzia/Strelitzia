@@ -1,0 +1,5 @@
+{"timestamp":"2026-12-01T08:50:01Z","type":"session_meta","payload":{"id":"sample","source":"synthetic"}}
+{"timestamp":"2026-12-01T08:50:03Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"检查最近一组温度数据，注明采样范围。"}]}}
+{"timestamp":"2026-12-01T08:50:05Z","type":"response_item","payload":{"type":"function_call","name":"read_measurements","call_id":"f01","arguments":"{\"station\":\"北岸\",\"hours\":3}"}}
+{"timestamp":"2026-12-01T08:50:06Z","type":"response_item","payload":{"type":"function_call_output","call_id":"f01","output":"07:00  12.3 °C\n08:00  12.4 °C\n09:00  13.0 °C"}}
+{"timestamp":"2026-12-01T08:50:09Z","type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"07:00 到 09:00，北岸升温 0.7 °C。"}]}}
