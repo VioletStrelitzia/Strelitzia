@@ -31,16 +31,30 @@
 
 - 窗口底部可查看输出、标准错误和退出码。按 `Ctrl+J` 收起或展开。「输入」按行发送标准输入，回车提交，旁边的退出图标关闭标准输入。此面板适合普通控制台程序，不模拟交互式终端。
 - `Shift+F5` 停止当前运行。每个窗口一次只运行一个程序。编译失败不会启动目标文件。编译和运行共享 120 秒与 256 KiB 输出上限，达到保护条件时会停止。显示最多 4,096 行。编译产物和副本在任务结束时清理。
-- 可按需解压 `Strelitzia-0.2.5-runners.zip`，单独选择要安装的文件。也可从程序内直接启用。[语言包目录](../crates/violet-modules/runners)里的每份 `.vmod` 只定义工具与固定参数。程序内含相同的离线包，按内容摘要独立安装在 `modules/runners`。安装时和运行前都核对字节，拒绝改写或错配的包。解释器直接接收参数和路径，不用 shell 拼接命令。切换模块状态不会中断正在运行的程序。
+- 可按需解压 [Strelitzia-0.2.5-runners.zip](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-runners.zip)，单独选择要安装的文件。也可从程序内直接启用。[语言包目录](../crates/violet-modules/runners)里的每份 `.vmod` 只定义工具与固定参数。程序内含相同的离线包，按内容摘要独立安装在 `modules/runners`。安装时和运行前都核对字节，拒绝改写或错配的包。解释器直接接收参数和路径，不用 shell 拼接命令。切换模块状态不会中断正在运行的程序。
 
 ```sh
 ./violet --modules
 ./violet --install-module python
-./violet --install-module cpp /path/to/cpp.vmod
+./violet --install-module cpp /path/to/Strelitzia-0.2.5-runner-cpp.vmod
 ./violet --disable-module python
 ./violet --enable-module python
 ./violet --uninstall-module cpp
 ```
+
+## 0.2.5 下载与大小
+
+Full 已内置轨迹和 SSH。Lite 可通过 `Ctrl+Shift+M` 分别安装。Windows 和 Linux 使用各自的原生模块。语言模块在两个系统上通用。
+
+| 平台 | 轨迹 | SSH / SFTP |
+|---|---|---|
+| Windows x64 | [0.37 MiB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-windows-x64-lite-trajectory.vmod) | [1.02 MiB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-windows-x64-lite-ssh.vmod) |
+| Linux x64 | [0.44 MiB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-linux-x64-lite-trajectory.vmod) | [1.27 MiB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-linux-x64-lite-ssh.vmod) |
+
+| 系统 | Full 主程序 | Lite 主程序 | Full 压缩包 | Lite 压缩包 |
+|---|---:|---:|---:|---:|
+| Windows x64 | 36.93 MiB | 36.28 MiB | [18.12 MiB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-windows-x64.zip) | [17.91 MiB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-windows-x64-lite.zip) |
+| Linux x64 | 48.17 MiB | 47.39 MiB | [16.61 MiB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-linux-x64.tar.xz) | [16.45 MiB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-linux-x64-lite.tar.xz) |
 
 ## 0.2.4 历史分发大小
 
@@ -59,15 +73,15 @@
 2. 点文件夹图标选包，或按 `Ctrl+Alt+1` 粘贴轨迹包路径，`Ctrl+Alt+2` 粘贴 SSH 包路径。成功后可立即使用。打开的 JSON / JSONL 缓冲区会重新识别格式，系统保留正文、选区和撤销历史。从「远程」发起安装或启用时，成功后回到连接表单。SSH 仍需主动连接。
 3. 电源图标切换启用状态。垃圾桶图标卸载。未加载的模块立即停用或删除。已加载的模块会留在当前进程以保护活动文档和传输，重启后停用或移除。如有多个窗口，请先保存并退出其他进程。
 
-Linux 的本地操作也可通过命令行完成。Windows 解压 ZIP 后在程序目录用 `.\Violet.exe` 替换下列 `./violet-lite`，使用 Windows 模块包名。
+Linux 的本地操作也可通过命令行完成。Windows 解压 ZIP 后在程序目录用 `.\Violet.exe` 替换下列 `./violet`，使用 Windows 模块包名。
 
 ~~~sh
-./violet-lite --modules
-./violet-lite --install-module trajectory /media/usb/Strelitzia-0.2.4-MITNC-1.1-linux-x64-lite-trajectory.vmod
-./violet-lite --install-module ssh /media/usb/Strelitzia-0.2.4-MITNC-1.1-linux-x64-lite-ssh.vmod
-./violet-lite --disable-module ssh
-./violet-lite --enable-module ssh
-./violet-lite --uninstall-module trajectory
+./violet --modules
+./violet --install-module trajectory /media/usb/Strelitzia-0.2.5-linux-x64-lite-trajectory.vmod
+./violet --install-module ssh /media/usb/Strelitzia-0.2.5-linux-x64-lite-ssh.vmod
+./violet --disable-module ssh
+./violet --enable-module ssh
+./violet --uninstall-module trajectory
 ~~~
 
 解压 Linux 包后，内部可执行文件名统一为 `violet`。`--modules` 会检查已安装包的内容，`Invalid` 表示摘要不符。此时从同一套发行文件重新安装。没有模块时，Lite 仍可以按普通文本或结构化 JSON 阅读本地文件。

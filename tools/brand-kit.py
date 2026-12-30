@@ -36,6 +36,7 @@ def artwork():
         assets[f"design/{name}.svg"] = doc / f"{name}.svg"
     for name in (
         "f-plus-home", "f-plus-editor", "f-plus-commands", "f-plus-about", "windows-f-plus-home",
+        "reader-screen", "reader-screen-en", "code-screen", "code-screen-en", "pdf-screen", "pdf-screen-en",
     ):
         assets[f"screenshots/{name}.png"] = doc / f"{name}.png"
     for name in ("dark", "light"):
@@ -58,7 +59,7 @@ logo 里有透明底 SVG、16–24px 简化版、单色版、横向组合和桌�
 字标保留可编辑文字，单色 SVG 跟随 currentColor。包内不附带正文和品牌文字字体。
 ui/controls.svg 是 24 单位网格上的 108 个功能图标。StrelitziaSymbols.ttf 为程序内嵌图标字体。
 themes 包含两套内置主题。design 还包含四张可编辑工作区布局稿。
-screenshots 为本版实际窗口。windows- 开头的图片来自 Wine，其余来自 Linux。
+screenshots 中的 reader、code、pdf 为 0.2.5 中英文实际窗口。f-plus 保留 0.2.4 品牌首发时的界面。windows- 开头的图片来自 Wine，其余来自 Linux。
 concepts 中的 A–F 和对比图是 0.2.1 的初稿，旧稿 F 与这次的 F+ 分属两轮选稿。
 """.encode("utf-8-sig")
     data["SHA256SUMS.txt"] = "".join(

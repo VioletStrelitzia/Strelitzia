@@ -6,6 +6,14 @@ AI 时代的轻量级个人编辑工作站
 
 一份笔记可以和它引用的代码、观测表、PDF、远程文件放在同一个窗口。标题栏负责找到文件与操作，左侧负责切换工作区工具，右侧负责当前文档的导航。编辑区保留给内容。打开轨迹文件时，消息、工具调用和原文沿用同一套查找、撤销与保存操作。
 
+## 0.2.5 新功能截图
+
+| 场景 | 简体中文 | English |
+| --- | --- | --- |
+| 电子书与批注 | [标记两段正文](brand/reader-screen.png) | [Reading an EPUB](brand/reader-screen-en.png) |
+| 运行代码 | [查看 Python 输出](brand/code-screen.png) | [Running Python](brand/code-screen-en.png) |
+| PDF | [选中段落并写评论](brand/pdf-screen.png) | [Annotating a PDF](brand/pdf-screen-en.png) |
+
 ## F+ 高角延伸
 
 ![飞鹤在桌面、深浅色背景和小尺寸下的效果](brand/f-plus.png)

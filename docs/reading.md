@@ -1,6 +1,6 @@
 # 电子书与 PDF 批注
 
-Full 和 Lite 均可直接打开本地电子书，无需安装语言、SSH 或轨迹模块。按 `Ctrl+O`，也可以把书拖进窗口。下载 [《叶片之间的黄金角》](example/Spiral/Golden-angle.epub) 试读，第三章带一幅插图。
+Full 和 Lite 均可直接打开本地电子书，无需安装语言、SSH 或轨迹模块。按 `Ctrl+O`，也可以把书拖进窗口。下载《叶片之间的黄金角》试读，第三章带一幅插图。[中文 EPUB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-Golden-angle-zh-CN.epub) · [English EPUB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-Golden-angle-en.epub)
 
 ![在 EPUB 第一章给两段文字添加不同颜色的高亮和评论](brand/reader-screen.png)
 

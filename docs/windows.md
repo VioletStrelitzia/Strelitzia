@@ -12,28 +12,37 @@ Full 和 Lite 均内置[电子书阅读与批注](reading.md)。框选 PDF 区�
 
 ## 选择发行包
 
-在 `dist` 目录选择一个版本、一个安装方式。同一版本的 ZIP 和安装程序提供同一份可执行文件。Lite 需要轨迹或 SSH 时，另外复制对应的 `.vmod`，无需重新安装主程序。
+从 [0.2.5 发布页](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.5)选择一个版本、一个安装方式。同一版本的 ZIP 和安装程序提供同一份可执行文件。Lite 需要轨迹或 SSH 时，另外复制对应的 `.vmod`，无需重新安装主程序。
 
-| 用途 | 0.2.4 文件 |
+| 用途 | 0.2.5 文件 |
 | --- | --- |
-| Full 解压版与安装版 | `Strelitzia-0.2.4-MITNC-1.1-windows-x64.zip`、`Strelitzia-0.2.4-MITNC-1.1-windows-x64-setup.exe` |
-| Lite 解压版与安装版 | `Strelitzia-0.2.4-MITNC-1.1-windows-x64-lite.zip`、`Strelitzia-0.2.4-MITNC-1.1-windows-x64-lite-setup.exe` |
-| Lite 轨迹模块 | `Strelitzia-0.2.4-MITNC-1.1-windows-x64-lite-trajectory.vmod` |
-| Lite SSH 模块 | `Strelitzia-0.2.4-MITNC-1.1-windows-x64-lite-ssh.vmod` |
-| SHA-256 清单 | `Strelitzia-0.2.4-MITNC-1.1-windows-x64-SHA256SUMS.txt`、`Strelitzia-0.2.4-MITNC-1.1-windows-x64-lite-SHA256SUMS.txt` |
+| Full 解压版与安装版 | `Strelitzia-0.2.5-windows-x64.zip`、`Strelitzia-0.2.5-windows-x64-setup.exe` |
+| Lite 解压版与安装版 | `Strelitzia-0.2.5-windows-x64-lite.zip`、`Strelitzia-0.2.5-windows-x64-lite-setup.exe` |
+| Lite 轨迹模块 | `Strelitzia-0.2.5-windows-x64-lite-trajectory.vmod` |
+| Lite SSH 模块 | `Strelitzia-0.2.5-windows-x64-lite-ssh.vmod` |
+| SHA-256 清单 | `Strelitzia-0.2.5-windows-x64-SHA256SUMS.txt`、`Strelitzia-0.2.5-windows-x64-lite-SHA256SUMS.txt` |
 
-完整解压 ZIP 后运行 `Strelitzia\Violet.exe`，随附八个合成示例。安装版写入 `%LOCALAPPDATA%\Programs\Violet`。Full 和 Lite 的安装版使用同一个目录，切换时先保存并关闭所有窗口。希望两版并存时可将 ZIP 分别解压到不同文件夹。
+完整解压 ZIP 后运行 `Strelitzia\Violet.exe`，随附九个示例，包括 `Golden-angle.epub`。安装版写入 `%LOCALAPPDATA%\Programs\Violet`。Full 和 Lite 的安装版使用同一个目录，切换时先保存并关闭所有窗口。希望两版并存时可将 ZIP 分别解压到不同文件夹。
 
 安装只面向当前用户，不要求管理员权限，不修改默认文件关联。更新前先保存并退出 Strelitzia 或旧版 Violet，再运行新安装包。可从 Windows 的“已安装的应用”中卸载。ZIP 版退出后可自行移除解压目录，请先移出存放在里面的个人文件。
 
-两版共用 `%APPDATA%\Violet\settings.toml` 和 `%LOCALAPPDATA%\Violet\State`。后者包含明文恢复草稿。卸载保留这两个位置。编辑含有隐私信息的轨迹时，请使用副本并妥善保管恢复稿。
+两版共用 `%APPDATA%\Violet\settings.toml` 和 `%LOCALAPPDATA%\Violet\State`。后者包含明文恢复草稿和 `reading-v1` 里的批注。卸载保留这两个位置。编辑含有隐私信息的轨迹时，请使用副本并妥善保管恢复稿。
 
 在下载目录的 PowerShell 里计算所选包的散列值，与清单里对应的一行核对。
 
 ```powershell
-Get-FileHash .\Strelitzia-0.2.4-MITNC-1.1-windows-x64.zip -Algorithm SHA256
-Get-FileHash .\Strelitzia-0.2.4-MITNC-1.1-windows-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Strelitzia-0.2.5-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\Strelitzia-0.2.5-windows-x64-setup.exe -Algorithm SHA256
 ```
+
+## 0.2.5 发布检查
+
+| Windows x64 | 主程序 | ZIP | 当前用户安装程序 |
+|---|---:|---:|---:|
+| Full | 36.93 MiB | 18.12 MiB | 13.36 MiB |
+| Lite | 36.28 MiB | 17.91 MiB | 13.21 MiB |
+
+在 Wine 10.0 下核对了两个安装包与便携包的主程序、许可和说明，使用 Windows Python 3.12.10 运行了带中文和空格路径的示例，并验证中文输出和 EPUB 批注保存。另检查了 Lite 两项原生模块的安装。本次没有覆盖 Windows 真机或原生 PDF 渲染。详见[验证记录](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-verification.json)。
 
 ## 0.2.4 本地发行
 

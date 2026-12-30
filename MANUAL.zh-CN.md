@@ -22,11 +22,11 @@ Strelitzia 原名 Violet。它使用 Rust 和 GPUI，面向 Ubuntu 和 Windows x
 
 **Full** 内置轨迹与 SSH。**Lite** 保留完整本地工作区、Markdown、TeX/PDF、代码和数据编辑，可分别安装同一次构建的轨迹与 SSH 离线包。`Ctrl+Shift+M` 管理模块，安装后当前窗口即可使用。Linux 目录内可直接运行 `dist/violet` 和 `dist/violet-lite`，或解压对应的 `.tar.xz`。
 
-下方的下载链接和文件名对应已公开的 0.2.4。阅读批注和按语言运行代码需要 0.2.5 或更新版本。
+[下载 0.2.5](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.5) · [语言模块合集](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-runners.zip) · [中文 EPUB 示例](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-Golden-angle-zh-CN.epub) · [校验清单](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-SHA256SUMS.txt)
 
-**Windows x64** 可完整解压 `Strelitzia-0.2.4-MITNC-1.1-windows-x64.zip` 或 `Strelitzia-0.2.4-MITNC-1.1-windows-x64-lite.zip` 后运行 `Violet.exe`，或运行相应的 `-setup.exe` 安装到当前用户。ZIP 的 `Examples` 目录包含排版、数据和轨迹示例。详见 [Windows 使用与构建说明](docs/windows.md)。
+**Windows x64** 可完整解压 `Strelitzia-0.2.5-windows-x64.zip` 或 `Strelitzia-0.2.5-windows-x64-lite.zip` 后运行 `Violet.exe`，或运行相应的 `-setup.exe` 安装到当前用户。ZIP 的 `Examples` 目录包含电子书、排版、代码、数据和轨迹示例。详见 [Windows 使用与构建说明](docs/windows.md)。
 
-**Ubuntu** 解压 `Strelitzia-0.2.4-MITNC-1.1-linux-x64.tar.xz` 或带 `-lite` 后缀的压缩包，在解压目录运行 `./violet`。需要在应用菜单中启动时，在同一目录运行 `./install-desktop.sh`。项目目录下可直接使用以下命令。
+**Ubuntu** 解压 `Strelitzia-0.2.5-linux-x64.tar.xz` 或带 `-lite` 后缀的压缩包，在解压目录运行 `./violet`。需要在应用菜单中启动时，在同一目录运行 `./install-desktop.sh`。项目目录下可直接使用以下命令。
 
 ```sh
 ./dist/violet docs/example 'docs/example/Gradient descent.md'
@@ -253,7 +253,7 @@ Linux 在检测到可访问的 Intel 核显主显示设备及对应 Vulkan 驱�
 
 [中文文档实测](docs/chinese.png) · [命令面板](docs/chinese-commands.png) · [字体授权](assets/fonts/OFL.txt)。`./dist/violet --font-license` 可查看随程序分发的授权。正常构建直接使用仓库中的字体文件。仅重新制作字库时需要 Debian `fonts-noto-cjk` 和 FontTools 4.60.1，运行 `python3 tools/subset-font.py`。`sh tools/smoke fonts` 在隔离桌面和仅有 DejaVu 的字体环境下测试双语命令及临时文件操作，需要 `xclip`、Fontconfig 和 ImageMagick。
 
-Windows 发行包使用[独立的构建脚本](docs/windows.md#从源码构建)。0.2.4 的文件清单可用 `python3 -B tools/verify-release.py dist` 离线核对。核对 Violet 0.2.0 使用 `--baseline`。以下为 Linux 构建流程。本机已在项目的 `target` 下准备 Rust 1.100.1、Cargo 依赖缓存和本地链接路径。以下命令不会切换系统默认工具链。
+Windows 发行包使用[独立的构建脚本](docs/windows.md#从源码构建)。0.2.5 的文件清单可用 `python3 -B tools/verify-release.py dist` 离线核对。核对 Violet 0.2.0 使用 `--baseline`。以下为 Linux 构建流程。本机已在项目的 `target` 下准备 Rust 1.100.1、Cargo 依赖缓存和本地链接路径。以下命令不会切换系统默认工具链。
 
 ```sh
 sh tools/cargo-local test --workspace --release --locked --offline
@@ -265,7 +265,7 @@ sh tools/cargo-local build --release --locked --offline
 
 `sh tools/verify` 离线测试并普通链接。发布构建区分[交互热路径](tools/interactive.toml)和低频依赖的优化级别。加入 [Tree-sitter 稠密表分块](tools/grammar_tables.py)、[Rope 叶节点复用](tools/rope_profile.py)、[表面配置复用](tools/surface.patch)和[可选首帧呈现观测](tools/first-frame.patch)。Full 为默认版本，Lite 和两份配套离线包使用 `VIOLET_EDITION=lite sh tools/verify packed`。两版都完成后用 `python3 -B tools/package-linux.py` 生成版本化归档和校验清单。
 
-`sh tools/verify packed` 启用 ELF 相对重定位压缩，链接器和目标系统加载器需支持该格式。0.2.4 使用普通打包链接。0.2.0 的历史发行版还按启动轨迹排列函数，`sh tools/verify profiled PROFILE` 会核对实际链接顺序。两种发行构建会在链接及顺序校验后，将静态符号保存到 `target/release/violet.debug`，剥离 `target/release/violet`，并把不含 sidecar 的单文件复制到 `dist/violet`。需要 GDB 函数符号时，使用 `target/release/violet` 并让 sidecar 留在同目录。当前 release profile 不含源码行调试信息。该步骤需要 GNU binutils 和 GNU coreutils。采集与对照步骤见下方测量记录。
+`sh tools/verify packed` 启用 ELF 相对重定位压缩，链接器和目标系统加载器需支持该格式。0.2.5 使用普通打包链接。0.2.0 的历史发行版还按启动轨迹排列函数，`sh tools/verify profiled PROFILE` 会核对实际链接顺序。两种发行构建会在链接及顺序校验后，将静态符号保存到 `target/release/violet.debug`，剥离 `target/release/violet`，并把不含 sidecar 的单文件复制到 `dist/violet`。需要 GDB 函数符号时，使用 `target/release/violet` 并让 sidecar 留在同目录。当前 release profile 不含源码行调试信息。该步骤需要 GNU binutils 和 GNU coreutils。采集与对照步骤见下方测量记录。
 
 Linux 发布脚本会把最终程序按 4 KiB 分块写进临时目录，核对内容后再原子替换 `dist/violet`。本机实测这能减少刚发布时映入进程的程序页。它不改变可执行文件的字节，复制到其他位置或重新读盘后，驻留量会随内核和文件系统变化。
 

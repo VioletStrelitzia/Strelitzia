@@ -6,6 +6,8 @@ Development continues from [the bilingual 0.2.4 tree](https://github.com/VioletS
 
 `tools/source-snapshot.py` records source files and packages in the versioned manifest. It also exports the language modules with their license. `tools/verify-release.py` checks the four desktop builds against those bytes and verifies the packaged EPUB example. These packages use [MITNC-1.1](LICENSE) for the project's own work.
 
+The [verification record](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-verification.json) refers to the [commit used for compilation](https://github.com/VioletStrelitzia/Strelitzia/commit/b6c160a2a23e74ccd9b99f965260a16060d7ea8e). The public tag adds the landing pages, English examples and screenshots, release guides and the brand kit export list. The [release manifest](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-manifest.json) identifies that tag's source tree. The application code, language recipes and pinned dependencies are identical.
+
 ## 0.2.4 public import
 
 The input archive was verified against its inventory of 536 files. Input archive SHA-256 `c7c542d70e80bb0898735fb05ee0a82bc0bff087dbf6651ed2c8f1cda6f82546`. This identifies the original archive used to prepare the public tree. It differs from the checksum of a public source download.
