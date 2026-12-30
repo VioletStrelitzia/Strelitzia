@@ -65,8 +65,15 @@ case "$mode" in
   packed|profiled)
     if [ "${VIOLET_PUBLISH:-1}" = 1 ]; then
       mkdir -p dist
-      next=$(mktemp dist/.violet-XXXXXX)
-      objcopy --remove-section=.gnu_debuglink target/release/violet "$next"
+      stage=$(mktemp -d dist/.violet-package-XXXXXX)
+      next=$stage/violet
+      trap 'rm -f -- "$stage/image" "$next"; rmdir "$stage"' EXIT
+      objcopy --remove-section=.gnu_debuglink target/release/violet "$stage/image"
+      # On Linux a large write can group unrelated executable and font
+      # pages in the page cache. Page-sized writes keep first use sparse.
+      # Only the publisher pays for the copy. The runtime image is identical.
+      dd if="$stage/image" of="$next" bs=4096 iflag=fullblock conv=fsync status=none
+      cmp "$stage/image" "$next"
       chmod 755 "$next"
       "$next" --version
       "$next" --font-license | cmp - assets/fonts/OFL.txt

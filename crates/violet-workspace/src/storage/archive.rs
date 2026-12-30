@@ -67,7 +67,9 @@ fn decompress(file: File, limit: u64) -> Result<Rope> {
         "Decompressed transcript too large"
     );
     ensure!(
-        !text.chunks().any(|s| s.as_bytes().contains(&0)),
+        !text
+            .chunks()
+            .any(|s| memchr::memchr(0, s.as_bytes()).is_some()),
         "Expected a text transcript"
     );
     Ok(text)

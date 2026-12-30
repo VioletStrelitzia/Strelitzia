@@ -112,7 +112,7 @@ impl Tail {
                 .take_while(|b| **b & 0xc0 == 0x80)
                 .count()
         };
-        let raw = String::from_utf8_lossy(&data[skip..]);
+        let raw = crate::storage::decode_text(&data[skip..]);
         let body = if start == 0 {
             raw.strip_prefix('\u{feff}').unwrap_or(&raw)
         } else {

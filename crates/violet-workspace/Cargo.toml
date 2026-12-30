@@ -13,6 +13,8 @@ grep-regex = "0.1"
 nucleo-matcher = "0.3"
 notify = "8"
 blake3 = "1"
+memchr = "2"
+simdutf8 = "0.1"
 tempfile.workspace = true
 russh-sftp = { version = "=4.0.0", features = ["raw-string"] }
 tokio = { version = "1", features = ["rt", "process", "time", "io-util"] }

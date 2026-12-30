@@ -1,6 +1,7 @@
 use crate::platform;
 use anyhow::{Context, Result, ensure};
 use std::{
+    borrow::Cow,
     fs::{self, File},
     io::{BufReader, BufWriter, Read, Seek, SeekFrom, Write},
     path::{Path, PathBuf},
@@ -28,6 +29,17 @@ pub struct Loaded {
     pub len: u64,
     pub bom: bool,
 }
+
+/// Validate whole input blocks with runtime CPU dispatch. Only malformed
+/// input needs replacement characters. The callers also use ownership as
+/// the lossless flag, so never allocate a copy for valid text.
+pub(crate) fn decode_text(bytes: &[u8]) -> Cow<'_, str> {
+    match simdutf8::basic::from_utf8(bytes) {
+        Ok(text) => Cow::Borrowed(text),
+        Err(_) => String::from_utf8_lossy(bytes),
+    }
+}
+
 // At most three continuation bytes belong to a UTF-8 scalar. Bound the
 // lookbehind even on malformed or binary input.
 fn utf8_boundary(bytes: &[u8], index: usize) -> usize {
@@ -124,8 +136,8 @@ fn decode_range(
         file,
         IO_BUFFER,
         |bytes, range| {
-            let text = String::from_utf8_lossy(&bytes[range]);
-            invalid |= matches!(text, std::borrow::Cow::Owned(_));
+            let text = decode_text(&bytes[range]);
+            invalid |= matches!(text, Cow::Owned(_));
             builder.append(&text);
             Ok(())
         },
@@ -189,7 +201,7 @@ fn read_blocks(
         };
         let split = utf8_boundary(bytes, limit);
         let take = begin..split.max(begin);
-        readonly |= bytes[take.clone()].contains(&0);
+        readonly = readonly || memchr::memchr(0, &bytes[take.clone()]).is_some();
         let mut tail = [0u8; 4];
         carry = filled - split;
         if !last {
@@ -394,6 +406,55 @@ pub fn restore(dir: &Path, path: &Path) -> Result<Option<(Rope, Digest)>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn block_validation_preserves_text_and_lossless_status() {
+        // Straddle the typical SIMD boundaries and exercise unaligned input,
+        // including incomplete sequences, overlong forms and UTF-16 surrogates.
+        for leading in 0..=65 {
+            for suffix in [
+                "中𠀀é\r\n".as_bytes(),
+                b"\0",
+                b"\x80",
+                b"\xc0\xaf",
+                b"\xe0\x80\x80",
+                b"\xed\xa0\x80",
+                b"\xf4\x90\x80\x80",
+                b"\xf0\x9f\x8c",
+            ] {
+                let mut src = vec![b'a'; 128 + leading];
+                src.extend_from_slice(suffix);
+                for offset in [0, 1, 3, 17, 64, 112] {
+                    let bytes = &src[offset..];
+                    let text = decode_text(bytes);
+                    assert_eq!(text, String::from_utf8_lossy(bytes));
+                    assert_eq!(
+                        matches!(text, Cow::Borrowed(_)),
+                        std::str::from_utf8(bytes).is_ok()
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_single_zero_or_invalid_byte_keeps_the_entire_file_readonly() -> Result<()> {
+        let path = PathBuf::from("text");
+        let mut data = vec![b'x'; IO_BUFFER * 3 + 7];
+        data[..3].copy_from_slice(UTF8_BOM);
+        for index in [3, IO_BUFFER - 1, IO_BUFFER, IO_BUFFER + 1, data.len() - 1] {
+            for value in [0, 0x80, 0xff, b'x'] {
+                data[index] = value;
+                let f = decode(path.clone(), data.len() as u64, 0, false, &data[..])?;
+                assert!(f.bom);
+                assert_eq!(f.readonly, value != b'x');
+                assert_eq!(f.hash, *blake3::hash(&data).as_bytes());
+                assert_eq!(f.rope, String::from_utf8_lossy(&data[3..]));
+            }
+        }
+        Ok(())
+    }
+
     #[test]
     #[ignore = "writes a 101 MiB local transcript"]
     fn large_trace_rechecks_the_tail_and_honours_the_paging_ceiling() -> Result<()> {

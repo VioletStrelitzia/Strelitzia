@@ -1,0 +1,1074 @@
+{
+  "date": "2026-12-29",
+  "version": "0.1.2",
+  "target": "x86_64-pc-windows-gnu",
+  "signed": false,
+  "build": {
+    "host": "Linux x86_64",
+    "rust": "1.100.1",
+    "mingw_gcc": "13.2.0-posix",
+    "nsis": "3.10",
+    "gpui": "0.3.0",
+    "shaders": "16 DXBC stages, fxc /O3, vs_4_1 and ps_4_1"
+  },
+  "artifacts": {
+    "Violet-0.1.2-windows-x64.zip": {
+      "bytes": 27811433,
+      "sha256": "b267a336c93c719b22e19eb3c52735f53f7d2a156241873bad4a70cd934f4e3a"
+    },
+    "Violet-0.1.2-windows-x64-setup.exe": {
+      "bytes": 20471980,
+      "sha256": "1649333a8772ce3cfc9270fb9b84c63cddc00600606cce3a01f38ff7881e838d"
+    },
+    "Violet.exe": {
+      "bytes": 63812608,
+      "sha256": "e30c19f6fc54b28ee20b4d53471c9af7b43923d7d42feecffbafebfec64bfc5f"
+    }
+  },
+  "archive_members": [
+    "Violet/Examples/Workspace.mmd",
+    "Violet/Examples/conversation.jsonl",
+    "Violet/Examples/measure.py",
+    "Violet/Examples/observations.csv",
+    "Violet/Examples/pipeline.yaml",
+    "Violet/Examples/report.toml",
+    "Violet/Examples/stations.json",
+    "Violet/Examples/typography.md",
+    "Violet/Fonts-OFL.txt",
+    "Violet/README.txt",
+    "Violet/ThirdPartyNotices.txt",
+    "Violet/Violet.exe"
+  ],
+  "pe_imports": [
+    "advapi32.dll",
+    "api-ms-win-core-synch-l1-2-0.dll",
+    "api-ms-win-core-winrt-error-l1-1-0.dll",
+    "api-ms-win-core-winrt-l1-1-0.dll",
+    "api-ms-win-shcore-scaling-l1-1-1.dll",
+    "bcryptprimitives.dll",
+    "combase.dll",
+    "comctl32.dll",
+    "d3d11.dll",
+    "dcomp.dll",
+    "dwmapi.dll",
+    "dwrite.dll",
+    "dxgi.dll",
+    "gdi32.dll",
+    "imm32.dll",
+    "kernel32.dll",
+    "ktmw32.dll",
+    "msvcrt.dll",
+    "ntdll.dll",
+    "ole32.dll",
+    "oleaut32.dll",
+    "propsys.dll",
+    "rpcrt4.dll",
+    "shell32.dll",
+    "uiautomationcore.dll",
+    "user32.dll",
+    "userenv.dll",
+    "winmm.dll",
+    "ws2_32.dll"
+  ],
+  "validation": {
+    "windows_environment": "Wine 10.0 on Linux in Xvfb",
+    "native_windows": false,
+    "windows_release_unit_tests": {
+      "passed": 126,
+      "failed": 0,
+      "ignored": 4
+    },
+    "windows_ignored_cases_rerun": {
+      "storage::tests::large_trace_rechecks_the_tail_and_honours_the_paging_ceiling": "passed",
+      "viewport::tests::reverse_lookup": "passed"
+    },
+    "windows_skipped": [
+      "service::tests::local_sftp",
+      "service::tests::sftp_window"
+    ],
+    "ui": {
+      "install": [
+        "坐标.md (1438 bytes)",
+        "采样 站点.csv (32 bytes)",
+        "示例.py (994 bytes)",
+        "损坏.txt (65540 bytes)",
+        "二进制.txt (65540 bytes)",
+        "conversation.jsonl (292 bytes)",
+        "stations.json (367 bytes)",
+        "report.toml (345 bytes)",
+        "pipeline.yaml (358 bytes)",
+        "流程图.mmd (130 bytes)",
+        "长轨迹.jsonl (25349615 bytes)",
+        "checksums, ZIP contents, per-user install, update and uninstall"
+      ],
+      "upgrade_from_0.1.1": [
+        "upgrade, installed bytes, shortcuts, registration, preferences and user documents",
+        "removed application, shortcut, registry entry and preserved synthetic notes, draft and settings"
+      ]
+    },
+    "alternating_edit_save_undo_close": [
+      [
+        "previous",
+        0,
+        true
+      ],
+      [
+        "next",
+        0,
+        true
+      ],
+      [
+        "next",
+        1,
+        true
+      ],
+      [
+        "previous",
+        1,
+        true
+      ],
+      [
+        "previous",
+        2,
+        true
+      ],
+      [
+        "next",
+        2,
+        true
+      ],
+      [
+        "next",
+        3,
+        true
+      ],
+      [
+        "previous",
+        3,
+        true
+      ],
+      [
+        "previous",
+        4,
+        true
+      ],
+      [
+        "next",
+        4,
+        true
+      ],
+      [
+        "next",
+        5,
+        true
+      ],
+      [
+        "previous",
+        5,
+        true
+      ],
+      [
+        "previous",
+        6,
+        true
+      ],
+      [
+        "next",
+        6,
+        true
+      ],
+      [
+        "next",
+        7,
+        true
+      ],
+      [
+        "previous",
+        7,
+        true
+      ]
+    ],
+    "checks": [
+      "Clippy -D warnings",
+      "DPI manifest, two embedded font faces and 16 shader stages verified",
+      "Installed and portable executable bytes identical",
+      "Damaged text and NUL after a 64 KiB boundary are read-only"
+    ],
+    "screens": {
+      "reader": {
+        "bytes": 120546,
+        "sha256": "4c51159b7c09fc50932187ea3543c6fb4cdce54f4edfb946c0e1758391bd8416"
+      },
+      "formula": {
+        "bytes": 136136,
+        "sha256": "af60f5481bb3ae9534652ec2f94210b2066cbf606455f84fc12f949acdc17c5f"
+      }
+    }
+  },
+  "trace_comparison": {
+    "environment": "Wine 10.0, Xvfb, software graphics, persistent private wineserver, no cache eviction",
+    "images": {
+      "previous": "d61d316694ccee4b0275a91a39d07d2a9c70bdd655844dc26fe2125bbabc6362",
+      "next": "e30c19f6fc54b28ee20b4d53471c9af7b43923d7d42feecffbafebfec64bfc5f"
+    },
+    "samples": [
+      {
+        "build": "previous",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 0,
+        "ready_ms": 1599.14,
+        "index_ms": 25.203,
+        "read_ms": 19.989,
+        "end_ms": 18.54
+      },
+      {
+        "build": "next",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 0,
+        "ready_ms": 671.35,
+        "index_ms": 23.713,
+        "read_ms": 13.013,
+        "end_ms": 23.25
+      },
+      {
+        "build": "previous",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 0,
+        "ready_ms": 588.77,
+        "index_ms": 31.766,
+        "read_ms": 13.077,
+        "end_ms": 19.91
+      },
+      {
+        "build": "next",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 0,
+        "ready_ms": 582.98,
+        "index_ms": 37.242,
+        "read_ms": 10.226,
+        "end_ms": 14.11
+      },
+      {
+        "build": "previous",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 0,
+        "ready_ms": 614.09,
+        "index_ms": 27.675,
+        "read_ms": 38.006,
+        "end_ms": 16.41
+      },
+      {
+        "build": "next",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 0,
+        "ready_ms": 630.29,
+        "index_ms": 24.859,
+        "read_ms": 27.15,
+        "end_ms": 13.25
+      },
+      {
+        "build": "previous",
+        "name": "large-history.jsonl",
+        "events": 100000,
+        "bytes": 114347234,
+        "round": 0,
+        "ready_ms": 656.88,
+        "index_ms": 88.123,
+        "read_ms": 80.955,
+        "end_ms": 19.64
+      },
+      {
+        "build": "next",
+        "name": "large-history.jsonl",
+        "events": 100000,
+        "bytes": 114347234,
+        "round": 0,
+        "ready_ms": 682.73,
+        "index_ms": 103.269,
+        "read_ms": 100.162,
+        "end_ms": 20.95
+      },
+      {
+        "build": "next",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 1,
+        "ready_ms": 618.62,
+        "index_ms": 21.725,
+        "read_ms": 19.72,
+        "end_ms": 23.67
+      },
+      {
+        "build": "previous",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 1,
+        "ready_ms": 637.38,
+        "index_ms": 23.994,
+        "read_ms": 16.63,
+        "end_ms": 20.69
+      },
+      {
+        "build": "next",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 1,
+        "ready_ms": 635.29,
+        "index_ms": 34.78,
+        "read_ms": 17.034,
+        "end_ms": 17.47
+      },
+      {
+        "build": "previous",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 1,
+        "ready_ms": 568.81,
+        "index_ms": 32.576,
+        "read_ms": 14.396,
+        "end_ms": 20.5
+      },
+      {
+        "build": "next",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 1,
+        "ready_ms": 660.21,
+        "index_ms": 30.411,
+        "read_ms": 48.962,
+        "end_ms": 15.31
+      },
+      {
+        "build": "previous",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 1,
+        "ready_ms": 634.91,
+        "index_ms": 30.158,
+        "read_ms": 33.194,
+        "end_ms": 18.89
+      },
+      {
+        "build": "next",
+        "name": "large-history.jsonl",
+        "events": 100000,
+        "bytes": 114347234,
+        "round": 1,
+        "ready_ms": 664.86,
+        "index_ms": 91.156,
+        "read_ms": 102.601,
+        "end_ms": 27.54
+      },
+      {
+        "build": "previous",
+        "name": "large-history.jsonl",
+        "events": 100000,
+        "bytes": 114347234,
+        "round": 1,
+        "ready_ms": 722.58,
+        "index_ms": 93.843,
+        "read_ms": 95.266,
+        "end_ms": 22.3
+      },
+      {
+        "build": "previous",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 2,
+        "ready_ms": 622.65,
+        "index_ms": 22.529,
+        "read_ms": 18.693,
+        "end_ms": 14.63
+      },
+      {
+        "build": "next",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 2,
+        "ready_ms": 615.02,
+        "index_ms": 26.517,
+        "read_ms": 15.988,
+        "end_ms": 19.87
+      },
+      {
+        "build": "previous",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 2,
+        "ready_ms": 720.34,
+        "index_ms": 44.501,
+        "read_ms": 25.442,
+        "end_ms": 18.52
+      },
+      {
+        "build": "next",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 2,
+        "ready_ms": 606.85,
+        "index_ms": 32.608,
+        "read_ms": 9.925,
+        "end_ms": 15.85
+      },
+      {
+        "build": "previous",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 2,
+        "ready_ms": 639.58,
+        "index_ms": 27.203,
+        "read_ms": 52.028,
+        "end_ms": 22.47
+      },
+      {
+        "build": "next",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 2,
+        "ready_ms": 684.1,
+        "index_ms": 27.931,
+        "read_ms": 36.806,
+        "end_ms": 26.12
+      },
+      {
+        "build": "previous",
+        "name": "large-history.jsonl",
+        "events": 100000,
+        "bytes": 114347234,
+        "round": 2,
+        "ready_ms": 687.16,
+        "index_ms": 90.286,
+        "read_ms": 120.89,
+        "end_ms": 20.29
+      },
+      {
+        "build": "next",
+        "name": "large-history.jsonl",
+        "events": 100000,
+        "bytes": 114347234,
+        "round": 2,
+        "ready_ms": 692.65,
+        "index_ms": 99.778,
+        "read_ms": 89.437,
+        "end_ms": 19.02
+      },
+      {
+        "build": "next",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 3,
+        "ready_ms": 644.89,
+        "index_ms": 27.415,
+        "read_ms": 19.651,
+        "end_ms": 18.98
+      },
+      {
+        "build": "previous",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 3,
+        "ready_ms": 614.51,
+        "index_ms": 27.155,
+        "read_ms": 17.17,
+        "end_ms": 22.14
+      },
+      {
+        "build": "next",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 3,
+        "ready_ms": 690.52,
+        "index_ms": 38.784,
+        "read_ms": 8.595,
+        "end_ms": 11.43
+      },
+      {
+        "build": "previous",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 3,
+        "ready_ms": 601.02,
+        "index_ms": 30.402,
+        "read_ms": 12.066,
+        "end_ms": 20.36
+      },
+      {
+        "build": "next",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 3,
+        "ready_ms": 608.82,
+        "index_ms": 24.361,
+        "read_ms": 39.715,
+        "end_ms": 14.89
+      },
+      {
+        "build": "previous",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 3,
+        "ready_ms": 584.5,
+        "index_ms": 28.369,
+        "read_ms": 34.433,
+        "end_ms": 19.05
+      },
+      {
+        "build": "next",
+        "name": "large-history.jsonl",
+        "events": 100000,
+        "bytes": 114347234,
+        "round": 3,
+        "ready_ms": 647.69,
+        "index_ms": 88.345,
+        "read_ms": 100.036,
+        "end_ms": 24.77
+      },
+      {
+        "build": "previous",
+        "name": "large-history.jsonl",
+        "events": 100000,
+        "bytes": 114347234,
+        "round": 3,
+        "ready_ms": 604.43,
+        "index_ms": 93.356,
+        "read_ms": 80.193,
+        "end_ms": 21.62
+      },
+      {
+        "build": "previous",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 4,
+        "ready_ms": 661.55,
+        "index_ms": 22.999,
+        "read_ms": 13.757,
+        "end_ms": 22.41
+      },
+      {
+        "build": "next",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 4,
+        "ready_ms": 699.97,
+        "index_ms": 22.854,
+        "read_ms": 11.51,
+        "end_ms": 18.33
+      },
+      {
+        "build": "previous",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 4,
+        "ready_ms": 655.39,
+        "index_ms": 44.204,
+        "read_ms": 17.369,
+        "end_ms": 21.8
+      },
+      {
+        "build": "next",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 4,
+        "ready_ms": 606.1,
+        "index_ms": 43.89,
+        "read_ms": 14.091,
+        "end_ms": 24.59
+      },
+      {
+        "build": "previous",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 4,
+        "ready_ms": 637.28,
+        "index_ms": 27.267,
+        "read_ms": 46.374,
+        "end_ms": 22.79
+      },
+      {
+        "build": "next",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 4,
+        "ready_ms": 616.68,
+        "index_ms": 25.695,
+        "read_ms": 34.507,
+        "end_ms": 28.03
+      },
+      {
+        "build": "previous",
+        "name": "large-history.jsonl",
+        "events": 100000,
+        "bytes": 114347234,
+        "round": 4,
+        "ready_ms": 708.11,
+        "index_ms": 102.846,
+        "read_ms": 117.847,
+        "end_ms": 12.76
+      },
+      {
+        "build": "next",
+        "name": "large-history.jsonl",
+        "events": 100000,
+        "bytes": 114347234,
+        "round": 4,
+        "ready_ms": 732.41,
+        "index_ms": 102.599,
+        "read_ms": 88.358,
+        "end_ms": 17.29
+      },
+      {
+        "build": "next",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 5,
+        "ready_ms": 649.72,
+        "index_ms": 25.262,
+        "read_ms": 10.723,
+        "end_ms": 21.67
+      },
+      {
+        "build": "previous",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 5,
+        "ready_ms": 645.25,
+        "index_ms": 27.65,
+        "read_ms": 11.775,
+        "end_ms": 19.79
+      },
+      {
+        "build": "next",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 5,
+        "ready_ms": 627.16,
+        "index_ms": 37.71,
+        "read_ms": 13.356,
+        "end_ms": 21.78
+      },
+      {
+        "build": "previous",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 5,
+        "ready_ms": 571.86,
+        "index_ms": 31.197,
+        "read_ms": 12.017,
+        "end_ms": 23.8
+      },
+      {
+        "build": "next",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 5,
+        "ready_ms": 734.22,
+        "index_ms": 25.304,
+        "read_ms": 29.942,
+        "end_ms": 19.86
+      },
+      {
+        "build": "previous",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 5,
+        "ready_ms": 709.41,
+        "index_ms": 28.407,
+        "read_ms": 48.561,
+        "end_ms": 20.26
+      },
+      {
+        "build": "next",
+        "name": "large-history.jsonl",
+        "events": 100000,
+        "bytes": 114347234,
+        "round": 5,
+        "ready_ms": 674.72,
+        "index_ms": 96.095,
+        "read_ms": 82.258,
+        "end_ms": 18.91
+      },
+      {
+        "build": "previous",
+        "name": "large-history.jsonl",
+        "events": 100000,
+        "bytes": 114347234,
+        "round": 5,
+        "ready_ms": 633.7,
+        "index_ms": 80.01,
+        "read_ms": 107.498,
+        "end_ms": 22.26
+      },
+      {
+        "build": "previous",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 6,
+        "ready_ms": 600.63,
+        "index_ms": 23.192,
+        "read_ms": 15.07,
+        "end_ms": 14.97
+      },
+      {
+        "build": "next",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 6,
+        "ready_ms": 681.17,
+        "index_ms": 27.73,
+        "read_ms": 21.071,
+        "end_ms": 22.33
+      },
+      {
+        "build": "previous",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 6,
+        "ready_ms": 760.62,
+        "index_ms": 42.997,
+        "read_ms": 17.353,
+        "end_ms": 20.94
+      },
+      {
+        "build": "next",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 6,
+        "ready_ms": 564.56,
+        "index_ms": 32.056,
+        "read_ms": 10.253,
+        "end_ms": 22.82
+      },
+      {
+        "build": "previous",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 6,
+        "ready_ms": 642.7,
+        "index_ms": 24.686,
+        "read_ms": 30.325,
+        "end_ms": 12.93
+      },
+      {
+        "build": "next",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 6,
+        "ready_ms": 610.66,
+        "index_ms": 27.645,
+        "read_ms": 39.118,
+        "end_ms": 11.46
+      },
+      {
+        "build": "previous",
+        "name": "large-history.jsonl",
+        "events": 100000,
+        "bytes": 114347234,
+        "round": 6,
+        "ready_ms": 666.35,
+        "index_ms": 99.689,
+        "read_ms": 88.986,
+        "end_ms": 13.64
+      },
+      {
+        "build": "next",
+        "name": "large-history.jsonl",
+        "events": 100000,
+        "bytes": 114347234,
+        "round": 6,
+        "ready_ms": 604.92,
+        "index_ms": 92.981,
+        "read_ms": 79.487,
+        "end_ms": 22.15
+      },
+      {
+        "build": "next",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 7,
+        "ready_ms": 599.98,
+        "index_ms": 24.831,
+        "read_ms": 13.585,
+        "end_ms": 18.17
+      },
+      {
+        "build": "previous",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 7,
+        "ready_ms": 585.62,
+        "index_ms": 20.058,
+        "read_ms": 15.049,
+        "end_ms": 18.09
+      },
+      {
+        "build": "next",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 7,
+        "ready_ms": 684.22,
+        "index_ms": 33.334,
+        "read_ms": 11.317,
+        "end_ms": 18.36
+      },
+      {
+        "build": "previous",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 7,
+        "ready_ms": 707.06,
+        "index_ms": 32.118,
+        "read_ms": 12.913,
+        "end_ms": 21.81
+      },
+      {
+        "build": "next",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 7,
+        "ready_ms": 605.33,
+        "index_ms": 26.997,
+        "read_ms": 23.091,
+        "end_ms": 22.03
+      },
+      {
+        "build": "previous",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 7,
+        "ready_ms": 647.81,
+        "index_ms": 26.762,
+        "read_ms": 39.062,
+        "end_ms": 29.06
+      },
+      {
+        "build": "next",
+        "name": "large-history.jsonl",
+        "events": 100000,
+        "bytes": 114347234,
+        "round": 7,
+        "ready_ms": 704.68,
+        "index_ms": 104.357,
+        "read_ms": 82.798,
+        "end_ms": 20.62
+      },
+      {
+        "build": "previous",
+        "name": "large-history.jsonl",
+        "events": 100000,
+        "bytes": 114347234,
+        "round": 7,
+        "ready_ms": 673.26,
+        "index_ms": 87.216,
+        "read_ms": 81.256,
+        "end_ms": 13.89
+      },
+      {
+        "build": "previous",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 8,
+        "ready_ms": 649.37,
+        "index_ms": 31.547,
+        "read_ms": 14.958,
+        "end_ms": 21.0
+      },
+      {
+        "build": "next",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 8,
+        "ready_ms": 613.19,
+        "index_ms": 23.932,
+        "read_ms": 14.782,
+        "end_ms": 15.9
+      },
+      {
+        "build": "previous",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 8,
+        "ready_ms": 632.92,
+        "index_ms": 30.738,
+        "read_ms": 12.775,
+        "end_ms": 20.97
+      },
+      {
+        "build": "next",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 8,
+        "ready_ms": 597.47,
+        "index_ms": 50.794,
+        "read_ms": 14.444,
+        "end_ms": 21.07
+      },
+      {
+        "build": "previous",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 8,
+        "ready_ms": 676.92,
+        "index_ms": 28.161,
+        "read_ms": 32.858,
+        "end_ms": 25.56
+      },
+      {
+        "build": "next",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 8,
+        "ready_ms": 617.97,
+        "index_ms": 26.62,
+        "read_ms": 31.59,
+        "end_ms": 22.51
+      },
+      {
+        "build": "previous",
+        "name": "large-history.jsonl",
+        "events": 100000,
+        "bytes": 114347234,
+        "round": 8,
+        "ready_ms": 692.59,
+        "index_ms": 103.375,
+        "read_ms": 108.109,
+        "end_ms": 28.19
+      },
+      {
+        "build": "next",
+        "name": "large-history.jsonl",
+        "events": 100000,
+        "bytes": 114347234,
+        "round": 8,
+        "ready_ms": 680.2,
+        "index_ms": 89.07,
+        "read_ms": 83.295,
+        "end_ms": 23.02
+      }
+    ],
+    "median_ms": {
+      "rollout.jsonl": {
+        "previous": {
+          "ready_ms": 630.01,
+          "read_ms": 15.06,
+          "end_ms": 20.24,
+          "index_ms": 23.59
+        },
+        "next": {
+          "ready_ms": 631.75,
+          "read_ms": 15.38,
+          "end_ms": 19.43,
+          "index_ms": 25.05
+        }
+      },
+      "messages.json": {
+        "previous": {
+          "ready_ms": 644.15,
+          "read_ms": 13.65,
+          "end_ms": 20.95,
+          "index_ms": 32.35
+        },
+        "next": {
+          "ready_ms": 617.0,
+          "read_ms": 12.34,
+          "end_ms": 19.71,
+          "index_ms": 36.25
+        }
+      },
+      "large.jsonl": {
+        "previous": {
+          "ready_ms": 641.14,
+          "read_ms": 36.75,
+          "end_ms": 21.37,
+          "index_ms": 27.71
+        },
+        "next": {
+          "ready_ms": 617.33,
+          "read_ms": 35.66,
+          "end_ms": 20.95,
+          "index_ms": 26.81
+        }
+      },
+      "large-history.jsonl": {
+        "previous": {
+          "ready_ms": 680.21,
+          "read_ms": 101.38,
+          "end_ms": 20.95,
+          "index_ms": 93.6
+        },
+        "next": {
+          "ready_ms": 677.46,
+          "read_ms": 85.83,
+          "end_ms": 21.38,
+          "index_ms": 94.54
+        }
+      }
+    },
+    "method": "One warm-up and eight alternating measured runs per build and file. Synthetic fixtures from benchmarks/trace-view.mjs. Timer starts at wine64 spawn and stops on receiving the first timeline viewport log with the expected event count. End uses the Ctrl+End request and last-row log. All input bytes checked after exit. Read measures the instrumented application file request, including queue time, file reading, UTF-8, fingerprinting, building the rope and checking for a draft. This measures a Linux compatibility environment, not native Windows latency."
+  },
+  "limitations": [
+    "No native Windows hardware run or Windows performance claim",
+    "No MSVC build tested",
+    "No built-in Windows TeX compilation or SyncTeX",
+    "PDF rendering requires native Windows.Data.Pdf. It is unavailable in this Wine environment."
+  ]
+}

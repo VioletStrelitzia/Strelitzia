@@ -10,7 +10,9 @@ use ws::SaveOutcome;
 mod initial;
 mod loading;
 mod queue;
+mod saving;
 pub(super) use loading::Launch;
+pub(super) use saving::{Save, Unconfirmed};
 
 pub(super) struct History {
     pub root: PathBuf,
@@ -76,7 +78,7 @@ pub enum Event {
     Saved(PathBuf, PathBuf, u64, u64, Result<SaveOutcome, String>),
     Settings(bool, Result<(), &'static str>),
     Verified(PathBuf, u64, Result<Digest, String>),
-    External(PathBuf, u64, Option<Digest>),
+    External(PathBuf, u64, Digest, Option<Digest>),
     Media(Asset, Result<Bitmap, String>),
     DiagramTile(u64, tiles::Tile, Result<Bitmap, String>),
     Message(String),
@@ -559,11 +561,19 @@ impl Violet {
         let Some(doc) = self.docs.get_mut(path) else {
             return;
         };
+        // A notification between rename and directory sync can be our own
+        // write, an external edit, or both. Compare once the final save has
+        // supplied the correct base hash, even if this tab remains visible.
+        if doc.save.is_some() {
+            doc.pending_external_check = true;
+            return;
+        }
         let generation = doc.generation;
+        let base = doc.hash;
         let p = path.to_owned();
-        doc.check_on_show = !self.jobs.files(ws::remote(&p), true, move |fs, s| {
+        doc.pending_external_check = !self.jobs.files(ws::remote(&p), true, move |fs, s| {
             let hash = fs.fingerprint(&p).ok();
-            let _ = s.send_blocking(Event::External(p, generation, hash));
+            let _ = s.send_blocking(Event::External(p, generation, base, hash));
         });
     }
     fn flush_watch(&mut self, cx: &mut Context<Self>) {
@@ -610,7 +620,6 @@ impl Violet {
                 && !tex::is_pdf(p)
                 && d.log.is_none()
                 && d.unknown.is_none()
-                && !d.saving
                 && d.pages.is_none()
                 && (all || paths.contains(p))
             {
@@ -619,7 +628,7 @@ impl Violet {
                     && following.contains(p)
                     && !self.panes.iter().any(|pane| pane.path == *p)
                 {
-                    d.check_on_show = true;
+                    d.pending_external_check = true;
                 } else {
                     check.push(p.clone());
                 }
@@ -977,7 +986,7 @@ impl Violet {
                     return;
                 }
                 let Some(start) = d.changed else { return };
-                if d.saving && !ws::remote(&path)
+                if d.save.is_some() && !ws::remote(&path)
                     || (start.elapsed() < Duration::from_secs(5)
                         && d.last_input.unwrap().elapsed() < Duration::from_millis(990))
                 {
@@ -993,69 +1002,6 @@ impl Violet {
             });
         })
         .detach();
-    }
-    pub fn save_file(&mut self, path: PathBuf, dest: PathBuf, force: Option<Digest>) {
-        let save_as = path != dest;
-        if save_as && (self.tabs.contains(&dest) || self.pending_save_as.contains(&dest)) {
-            self.message = "File already open".into();
-            return;
-        }
-        let Some(d) = self.docs.get_mut(&path) else {
-            return;
-        };
-        if d.saving || d.readonly {
-            return;
-        }
-        if self
-            .tree_busy
-            .as_ref()
-            .is_some_and(|p| path.starts_with(p) || dest.starts_with(p))
-        {
-            self.message = "File operation in progress".into();
-            return;
-        }
-        if d.unknown.is_some() && path == dest {
-            let generation = d.generation;
-            d.saving = self.jobs.files(true, true, move |fs, out| {
-                let result = fs.fingerprint(&path).map_err(|e| e.to_string());
-                let _ = out.send_blocking(Event::Verified(path, generation, result));
-            });
-            self.message = if d.saving {
-                "Verifying last save…"
-            } else {
-                "File queue busy"
-            }
-            .into();
-            return;
-        }
-        if d.conflict && force.is_none() && path == dest {
-            self.confirm_conflict(path);
-            return;
-        }
-        let expected = if path == dest {
-            Some(force.unwrap_or(d.hash))
-        } else {
-            None
-        };
-        let pending_destination = dest.clone();
-        let req = Write::Save {
-            src: path,
-            dest,
-            generation: d.generation,
-            serial: d.buffer.serial(),
-            rope: d.buffer.text().clone(),
-            bom: d.bom,
-            expected,
-        };
-        if self.jobs.write(req) {
-            d.saving = true;
-            if save_as {
-                self.pending_save_as.insert(pending_destination);
-            }
-            self.message = "Saving…".into()
-        } else {
-            self.message = "Save queue full; retry".into()
-        }
     }
     pub fn submit_media(&mut self) {
         if self.cache.pending.is_empty() {
@@ -1167,7 +1113,7 @@ impl Violet {
                     if d.unsaved() || composing {
                         d.conflict = true;
                         self.message = "Changed on disk · local edits preserved".into();
-                    } else if d.buffer.revision() == revision && !d.saving {
+                    } else if d.buffer.revision() == revision && d.save.is_none() {
                         self.receive(
                             Event::Loaded(
                                 OpenRequest::background(path, 0),
@@ -1183,7 +1129,7 @@ impl Violet {
             Event::Reload(p, g, rev, result) => {
                 if !self.composing_in(&p)
                     && self.docs.get(&p).is_some_and(|d| {
-                        d.generation == g && d.buffer.revision() == rev && !d.saving
+                        d.generation == g && d.buffer.revision() == rev && d.save.is_none()
                     })
                 {
                     match result {
@@ -1233,7 +1179,7 @@ impl Violet {
                     && !self
                         .docs
                         .get(&key)
-                        .is_some_and(|d| !d.unsaved() && !d.saving)
+                        .is_some_and(|d| !d.unsaved() && d.save.is_none())
                 {
                     return;
                 }
@@ -1432,14 +1378,16 @@ impl Violet {
                     .detach();
                 }
             }
-            Event::External(p, g, actual) => {
+            Event::External(p, g, base, actual) => {
                 let composing = self.composing_in(&p);
                 if let Some(d) = self.docs.get_mut(&p)
-                    && !d.saving
                     && d.generation == g
+                    && d.hash == base
                     && actual != Some(d.hash)
                 {
-                    if d.unsaved() || composing || actual.is_none() {
+                    if d.save.is_some() {
+                        d.pending_external_check = true;
+                    } else if d.unsaved() || composing || actual.is_none() {
                         d.conflict = true;
                         self.message = if self.chinese() {
                             format!("{} 已在磁盘上更改", filename(&p))
@@ -1451,105 +1399,9 @@ impl Violet {
                     }
                 }
             }
-            Event::Verified(path, g, result) => {
-                let Some(d) = self.docs.get_mut(&path).filter(|d| d.generation == g) else {
-                    return;
-                };
-                d.saving = false;
-                let Some((sent, serial)) = d.unknown else {
-                    return;
-                };
-                match result {
-                    Ok(hash) if hash == sent => self.receive(
-                        Event::Saved(path.clone(), path, g, serial, Ok(SaveOutcome::Saved(sent))),
-                        w,
-                        cx,
-                    ),
-                    Ok(hash) => {
-                        d.unknown = None;
-                        d.conflict = hash != d.hash;
-                        self.close_after_save = None;
-                        if d.conflict {
-                            self.dialog = Some(Dialog::Conflict(path, Some(hash)))
-                        } else {
-                            self.message = "Previous save not applied; save again to retry".into()
-                        }
-                    }
-                    Err(e) => {
-                        self.close_after_save = None;
-                        self.message = if self.chinese() {
-                            format!("尚未核实保存结果：{e}")
-                        } else {
-                            format!("Save still unverified: {e}")
-                        }
-                    }
-                }
-            }
+            Event::Verified(path, g, result) => self.verified(path, g, result, cx),
             Event::Saved(src, dest, g, serial, result) => {
-                if src != dest {
-                    self.pending_save_as.remove(&dest);
-                }
-                let Some(d) = self.docs.get_mut(&src) else {
-                    return;
-                };
-                if d.generation != g {
-                    return;
-                }
-                d.saving = false;
-                match result {
-                    Ok(SaveOutcome::Unknown(hash)) => {
-                        d.unknown = Some((hash, serial));
-                        self.jobs.write(Write::Journal(
-                            src.clone(),
-                            Some((d.buffer.text().clone(), d.hash)),
-                        ));
-                        self.close_after_save = None;
-                        self.message = "Save unconfirmed · save again to verify".into();
-                    }
-                    Ok(SaveOutcome::Saved(hash)) => {
-                        d.unknown = None;
-                        d.hash = hash;
-                        d.len = d.buffer.text().len_bytes() as u64;
-                        d.buffer.mark_saved(serial);
-                        if ws::remote(&dest) {
-                            let draft = d.buffer.dirty().then(|| (d.buffer.text().clone(), hash));
-                            self.jobs.write(Write::Journal(src.clone(), draft));
-                        }
-                        d.conflict = false;
-                        self.message = "Saved".into();
-                        if src != dest {
-                            self.rebind(&src, &dest);
-                            self.sync_watch();
-                        }
-                        let d = self.docs.get_mut(&dest).unwrap();
-                        if d.buffer.dirty() {
-                            d.changed = Some(Instant::now());
-                            d.last_input = d.changed;
-                            self.draft_timer(dest.clone(), g, cx);
-                        } else {
-                            d.changed = None;
-                        }
-                        if let Some(parent) = dest.parent() {
-                            self.refresh_git(parent.into());
-                        }
-                        if self.close_after_save.as_ref() == Some(&src)
-                            && !self.docs[&dest].buffer.dirty()
-                        {
-                            self.close_after_save = None;
-                            self.close(&dest, false);
-                        }
-                    }
-                    Err(e) => {
-                        self.close_after_save = None;
-                        if e == "File changed on disk" {
-                            self.message = "Conflict · local changes preserved".into();
-                            d.conflict = true;
-                            self.confirm_conflict(src)
-                        } else {
-                            self.message = e;
-                        }
-                    }
-                }
+                self.finish_save(src, dest, g, serial, result, cx)
             }
             Event::Conflict(p, g, actual) => {
                 if self

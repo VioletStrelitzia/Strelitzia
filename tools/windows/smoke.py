@@ -35,7 +35,7 @@ def wait_until(predicate, message):
         sleep(.08)
 
 
-def exercise(wine, binary, drive, name, data, keys, edited, expect=None, ready=None):
+def exercise(wine, binary, drive, name, data, keys, edited, expect=None, ready=None, readonly=False):
     doc = drive / "Violet 示例" / name
     doc.write_bytes(data)
     log = drive / "app.log"
@@ -66,6 +66,8 @@ def exercise(wine, binary, drive, name, data, keys, edited, expect=None, ready=N
                 key(chord)
             if expect:
                 wait_until(lambda: expect in trace(), f"Missing {expect} in {name}")
+            if readonly:
+                assert "editor ready" not in trace(), f"Unexpectedly editable: {name}"
             if edited is not None:
                 assert doc.read_bytes() == data, f"Unexpected write before Ctrl+S in {name}"
                 key("ctrl+s")
@@ -74,7 +76,12 @@ def exercise(wine, binary, drive, name, data, keys, edited, expect=None, ready=N
                 key("ctrl+s")
                 wait_until(lambda: doc.read_bytes() == data, f"Undo failed for {name}")
             key("alt+F4")
-            assert app.wait(timeout=12) == 0 and "panicked" not in trace(), trace()[-800:]
+            result = app.wait(timeout=12)
+            output = trace()
+            if result or "panicked" in output:
+                panic = output.find("panicked")
+                details = output[max(0, panic-160):panic+2400] if panic >= 0 else output[-1800:]
+                raise AssertionError(f"Exit {result} for {name}\n{details}")
             assert doc.read_bytes() == data
         finally:
             if app.poll() is None:
@@ -123,6 +130,12 @@ def test_packages(folder, root, wine, server):
              csv.replace("北京".encode(), b"x"))
     source = (portable / "Examples/measure.py").read_bytes()
     exercise(wine, binary, drive, "示例.py", source, ["ctrl+Home", "z"], b"z" + source)
+    # One malformed scalar or NUL outside the viewport must protect the
+    # whole original, including when a second read block is needed.
+    for name, bad_byte in [("损坏.txt", b"\xff"), ("二进制.txt", b"\0")]:
+        damaged = b"Station 000001\r\n" * 4096 + bad_byte + b"end"
+        exercise(wine, binary, drive, name, damaged, ["ctrl+Home", "x", "ctrl+s"], None,
+                 ready="first document paint", readonly=True)
     for name, marker in [("conversation.jsonl", "trajectory viewport"),
                          ("stations.json", "data viewport"), ("report.toml", "data viewport"),
                          ("pipeline.yaml", "data viewport")]:

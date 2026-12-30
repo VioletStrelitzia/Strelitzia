@@ -123,7 +123,7 @@ impl Violet {
     pub(super) fn request_chunk(&mut self, index: usize, forward: bool, jump: bool) {
         let path = self.panes[index].path.clone();
         let d = self.docs.get_mut(&path).unwrap();
-        if d.conflict || d.unsaved() || d.saving {
+        if d.conflict || d.unsaved() || d.save.is_some() {
             return;
         }
         let Some(pages) = d.pages.as_mut() else {
@@ -199,11 +199,9 @@ impl Violet {
         index: usize,
         result: Result<ws::Loaded, String>,
     ) {
-        let Some(d) = self
-            .docs
-            .get_mut(&path)
-            .filter(|d| d.generation == generation && !d.unsaved() && !d.saving && !d.conflict)
-        else {
+        let Some(d) = self.docs.get_mut(&path).filter(|d| {
+            d.generation == generation && !d.unsaved() && d.save.is_none() && !d.conflict
+        }) else {
             return;
         };
         let Some(pages) = d.pages.as_mut() else {

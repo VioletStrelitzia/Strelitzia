@@ -150,7 +150,7 @@ impl Violet {
             && self
                 .docs
                 .get(&config_path())
-                .is_some_and(|d| d.unsaved() || d.saving || d.conflict)
+                .is_some_and(|d| d.unsaved() || d.save.is_some() || d.conflict)
         {
             self.settings_error("Save or close the edited settings.toml first.");
         } else if self.jobs.write(jobs::Write::Settings(change)) {

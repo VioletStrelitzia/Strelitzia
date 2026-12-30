@@ -37,7 +37,7 @@ impl Worker {
             .name("violet-text".into())
             .spawn_scoped(scope, move || {
                 for (block, range) in rx {
-                    let value = String::from_utf8_lossy(&block[range]);
+                    let value = super::decode_text(&block[range]);
                     let invalid = matches!(value, std::borrow::Cow::Owned(_));
                     let text = Rope::from_str(&value);
                     if tx.send((block, text, invalid)).is_err() {

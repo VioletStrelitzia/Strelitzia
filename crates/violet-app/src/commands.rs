@@ -176,7 +176,7 @@ impl Violet {
                     self.save_as(p, cx)
                 } else {
                     self.save_file(p.clone(), p.clone(), None);
-                    if self.docs[&p].saving {
+                    if self.docs[&p].save.is_some() {
                         self.close_after_save = Some(p);
                     }
                 }

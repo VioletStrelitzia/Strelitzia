@@ -231,6 +231,7 @@ pub(super) fn chinese(label: &str) -> &str {
         "Fluid width" => "自适应宽度",
         "Saving…" => "正在保存…",
         "Saved" => "已保存",
+        "Saved · newer edits pending" => "已保存，后续编辑尚未保存",
         "Reloaded" => "已重新加载",
         "Updating…" => "正在更新…",
         "File already open" => "文件已打开",

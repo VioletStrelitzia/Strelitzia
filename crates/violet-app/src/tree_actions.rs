@@ -149,7 +149,7 @@ impl Violet {
             || self
                 .docs
                 .iter()
-                .any(|(p, d)| p.starts_with(&change.path) && (d.saving || d.unsaved()))
+                .any(|(p, d)| p.starts_with(&change.path) && (d.save.is_some() || d.unsaved()))
             || change
                 .destination
                 .as_ref()

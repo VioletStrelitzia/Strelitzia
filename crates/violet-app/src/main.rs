@@ -184,7 +184,7 @@ struct FileDoc {
     schema: Option<Arc<violet_document::data::trajectory::Schema>>,
     pages: Option<Box<paging::Pages>>,
     log: Option<Box<log_view::Follow>>,
-    check_on_show: bool,
+    pending_external_check: bool,
     buffer: Buffer,
     hash: Digest,
     readonly: bool,
@@ -192,8 +192,8 @@ struct FileDoc {
     offset: u64,
     len: u64,
     conflict: bool,
-    saving: bool,
-    unknown: Option<(Digest, u64)>,
+    save: Option<Box<jobs::Save>>,
+    unknown: Option<jobs::Unconfirmed>,
     doc: Arc<Document>,
     parsed: u64,
     pending: violet_document::Pending,
@@ -222,7 +222,7 @@ impl FileDoc {
             schema,
             pages: f.paged.then(|| Box::new(paging::Pages::new(&f))),
             log: None,
-            check_on_show: false,
+            pending_external_check: false,
             analysis,
             parse_due: None,
             lines: f.rope.len_lines(),
@@ -233,7 +233,7 @@ impl FileDoc {
             offset: f.offset,
             len: f.len,
             conflict: false,
-            saving: false,
+            save: None,
             unknown: None,
             doc: Default::default(),
             parsed: 0,
@@ -779,7 +779,7 @@ impl Violet {
             }
             *prev = pane;
         }
-        if self.docs.get(&p).is_some_and(|d| d.check_on_show) {
+        if self.docs.get(&p).is_some_and(|d| d.pending_external_check) {
             self.check_external(&p);
         }
         self.view_serial += 1;
@@ -817,7 +817,7 @@ impl Violet {
     fn close(&mut self, path: &Path, discard: bool) {
         self.enlarged = None;
         if let Some(d) = self.docs.get(path) {
-            if d.saving {
+            if d.save.is_some() {
                 self.message = "Saving…".into();
                 return;
             }
@@ -873,7 +873,7 @@ impl Violet {
     fn may_quit(&mut self, cx: &mut Context<Self>) -> bool {
         if self.settings.pending > 0
             || self.tree_busy.is_some()
-            || self.docs.values().any(|d| d.saving)
+            || self.docs.values().any(|d| d.save.is_some())
         {
             self.message = "Saving…".into();
             cx.notify();

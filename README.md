@@ -1,7 +1,6 @@
-> [**Violet 0.1.1**](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.1.1) · [Source record](SOURCE.md) · [MITNC-1.0](LICENSE) · [Latest release](https://github.com/VioletStrelitzia/Strelitzia/releases/latest)
+> [**Violet 0.1.2**](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.1.2) · [Source record](SOURCE.md) · [MITNC-1.0](LICENSE) · [Latest release](https://github.com/VioletStrelitzia/Strelitzia/releases/latest)
 >
 > This is an archived tag. Use the public SHA-256 list on the release page for downloads.
-> The source was reconstructed from development backups. See SOURCE.md for the limits of that reconstruction.
 
 # Violet
 
@@ -9,7 +8,7 @@ Violet 是面向 Ubuntu 和 Windows x64 的原生个人文件工作台，使用 
 
 ## 运行
 
-**Windows x64** 可完整解压 `Violet-0.1.1-windows-x64.zip` 后运行 `Violet.exe`，或运行 `Violet-0.1.1-windows-x64-setup.exe` 安装到当前用户。ZIP 的 `Examples` 目录包含排版、数据和轨迹示例。详见 [Windows 使用与构建说明](docs/windows.md)。
+**Windows x64** 可完整解压 `Violet-0.1.2-windows-x64.zip` 后运行 `Violet.exe`，或运行 `Violet-0.1.2-windows-x64-setup.exe` 安装到当前用户。ZIP 的 `Examples` 目录包含排版、数据和轨迹示例。详见 [Windows 使用与构建说明](docs/windows.md)。
 
 **Ubuntu** 可在本项目目录执行以下命令打开随附示例，也可以直接运行 `dist/violet`。
 
@@ -163,6 +162,7 @@ Linux 版的 PDF 预览依赖 Poppler 的 `pdfinfo` 和 `pdftocairo`。先显示
 - 单行超过 16 KiB 时使用局部显示，保留横向滚动以限制排版开销。拖动底部滑块、单击轨道或按住 `Shift` 滚轮横向浏览，`Home` / `End` 定位行首和行尾。
 - 普通文件超过 20 MiB 默认源码。普通文本和远程文件的编辑上限为 100 MiB，首块识别为轨迹的本地 JSON 或 JSONL 上限为 256 MiB。超限的未压缩文件使用 1 MiB 分块只读。滚动时按方向预取，最多保留相邻三块，连续浏览时行号跨页延续。可用 `Alt+PageUp/PageDown` 翻页，发现外部变化时用 `Ctrl+Alt+R` 重载。尚不支持直接定位到任意未读取的全局行号。超长单行按局部窗口加载。二进制或无效 UTF-8 保护性只读。支持本地 PNG、JPEG、WebP、GIF 首帧及基础 SVG 预览。
 - 普通文件写回前检查内容摘要，在同目录写临时文件、同步并替换，保留权限、UTF-8 BOM 和既有换行符。符号链接解析到目标。硬链接、不可写文件不自动替换。外部冲突可取消、重载、另存或确认覆盖。请避免多个实例同时编辑同一文件。
+- 本地文件保存期间仍可编辑。再次按 `Ctrl+S` 时，Violet 记住最后一次按键时的内容，等上一次写入成功后核对磁盘摘要再保存。之后继续输入的内容仍会标为未保存。若其他程序在此期间修改了文件，Violet 会重新检查磁盘内容，有本地改动时提示冲突。另存为和远程保存请等当前操作完成。
 - Windows 恢复稿在 `%LOCALAPPDATA%\Violet\State`。Linux 恢复稿在 `$XDG_STATE_HOME/violet/`，未设置时位于 `~/.local/state/violet/`。快照为本地明文，只在编辑后异步写入。停止输入后通常约 1 至 2 秒，连续输入时约 5 秒一次。强制退出可能丢失最后一小段输入。重新打开对应文件或无参数启动可恢复，原文件仍需手动保存。
 
 ## 会话与缓存
@@ -201,7 +201,9 @@ sh tools/cargo-local build --release --locked --offline
 
 全新环境需 Rust 1.100 或更新版本、C/C++ 工具链、pkg-config、Fontconfig、XKB、Wayland 和 XCB 开发文件，以及可用的 Vulkan 或 OpenGL 驱动。安装 Git 可启用仓库状态。首次构建用 `cargo build --release --locked`。`target` 包含这台机器专用的工具链和缓存，请勿把它当作源码分发。
 
-`sh tools/verify` 离线测试并普通链接。`sh tools/verify packed` 启用 ELF 相对重定位压缩，链接器和目标系统加载器需支持该格式。当前本机发行版额外按启动轨迹排列函数，`sh tools/verify profiled PROFILE` 会核对实际链接顺序。两种发行构建会在链接及顺序校验后，将静态符号保存到 `target/release/violet.debug`，剥离 `target/release/violet`，并把不含 sidecar 的单文件复制到 `dist/violet`。需要 GDB 函数符号时，使用 `target/release/violet` 并让 sidecar 留在同目录。当前 release profile 不含源码行调试信息。该步骤需要 GNU binutils。采集与对照步骤见下方测量记录。
+`sh tools/verify` 离线测试并普通链接。`sh tools/verify packed` 启用 ELF 相对重定位压缩，链接器和目标系统加载器需支持该格式。当前本机发行版额外按启动轨迹排列函数，`sh tools/verify profiled PROFILE` 会核对实际链接顺序。两种发行构建会在链接及顺序校验后，将静态符号保存到 `target/release/violet.debug`，剥离 `target/release/violet`，并把不含 sidecar 的单文件复制到 `dist/violet`。需要 GDB 函数符号时，使用 `target/release/violet` 并让 sidecar 留在同目录。当前 release profile 不含源码行调试信息。该步骤需要 GNU binutils 和 GNU coreutils。采集与对照步骤见下方测量记录。
+
+Linux 发布脚本会把最终程序按 4 KiB 分块写进临时目录，核对内容后再原子替换 `dist/violet`。本机实测这能减少刚发布时映入进程的程序页。它不改变可执行文件的字节，复制到其他位置或重新读盘后，驻留量会随内核和文件系统变化。
 
 为降低启动开销，Linux 发行版将系统字体元数据缓存到 `$XDG_CACHE_HOME/violet/font-catalog-v1`，默认位于 `~/.cache/violet/`。字体目录、文件身份或修改时间变化会触发刷新。禁用可设 `VIOLET_FONT_CACHE=0`。界面子集由 [ui-font.py](tools/ui-font.py) 从内嵌字库生成。构建使用现有文件，无需安装 FontTools。
 
