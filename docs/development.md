@@ -27,6 +27,14 @@
 - [另存和改名](../crates/violet-app/src/tree_actions.rs)会保留相同格式的当前文档模型。旧路径下仍在排队或运行的解析需要重新调度。改成其他格式时更新解析类型和轨迹映射，回到通用源码视图。
 - [保存队列](../crates/violet-app/src/commands/save_all.rs)固定本次请求涉及的路径、文档实例和编辑序列。只有本次写入已确认且文档仍是同一版本，才推进下一个文件。另存为请求携带本批编号，避免取消后延迟返回的系统对话框写入文件。
 
+## 文件名和正文
+
+[工作区匹配器](../crates/violet-workspace/src/review.rs)在同一遍目录访问中先匹配文件名，再按需读取正文。文件名命中只保存路径和可显示的片段，没有正文位置。两类结果使用不同的批次，分别检查取消和上限。只搜名称时跳过正文快照和正文读取。
+
+[结果列表](../crates/violet-app/src/review/results.rs)把文件名放在正文行之前，键盘选择记录结果类型和索引。文件名走[普通打开](../crates/violet-app/src/review/search.rs)，正文走带版本的位置跳转。构造替换集时只接收正文结果。
+
+[文件名搜索专项用例](../crates/violet-workspace/src/review/tests/filenames.rs)覆盖可见标签名、未保存文本、空文件、非文本和大文件、过滤与重复根目录、替换范围、任务取消和正文上限。可在本地运行 `sh tools/cargo-local test --locked --offline --release -p violet-workspace --lib --no-default-features review::tests::filenames::`。
+
 ## 一次替换的边界
 
 1. `snapshot_for_search` 借助 Rope 快照固定已打开文档的文本、版本和写入资格。工作区遍历使用同一条路径对应的内存内容。磁盘文件和缓冲区都提供 `Source`。`Location` 持有共享的来源和原文的字节区间。行列供显示，不能反过来替代字节区间。

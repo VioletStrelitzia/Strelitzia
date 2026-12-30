@@ -6,13 +6,13 @@
 
 本项目的 `target/` 中还装有本机工具链和历史实验。请保留 `target/toolchains`、`target/cargo-home`、`target/native` 和 `target/archives`。对这个目录做无范围限制的清理会连这些内容一起移除。
 
-## 0.2.2 发行文件
+## 0.2.3 发行文件
 
-`Strelitzia-0.2.2-source.tar.gz` 包含工作区实际源码、锁文件、界面与品牌资源、桌面补丁、构建配置和说明文档。版本化的程序、离线模块、平台清单和品牌包由总清单索引。Linux 两版使用 `packed` 链接。此次未采集性能数据或训练新的启动排序。
+`Strelitzia-0.2.3-source.tar.gz` 包含工作区实际源码、锁文件、界面与品牌资源、桌面补丁、构建配置和说明文档。版本化的程序、离线模块、平台清单和品牌包由总清单索引。Linux 两版使用 `packed` 链接。此次未采集性能数据或训练新的启动排序。
 
 在当前源码根目录使用 `python3 -B tools/verify-release.py dist` 离线比对当前版本各文件和包内成员。保留的 0.2.1 可以在 `dist` 下运行 `sha256sum -c Strelitzia-0.2.1-SHA256SUMS.txt`。历史 0.2.0 基线使用 `python3 -B tools/verify-release.py --baseline dist`。同名源码档案不会被快照工具覆盖。
 
-组装同类发行目录时，在配对的 Linux 与 Windows 包就绪后，先执行 `python3 -B tools/brand-kit.py --out dist`，再运行 `python3 -B tools/source-snapshot.py --out dist --include dist/Strelitzia-0.2.2-brand.zip`。品牌包包括可编辑图稿、图标、主题定义与窗口截图。重建 Windows 程序时，`tools/reproduce.py` 从已校验的 ZIP 内取得预期程序摘要。只有下方的历史版本使用训练数据和测量报告。
+组装同类发行目录时，在配对的 Linux 与 Windows 包就绪后，先执行 `python3 -B tools/brand-kit.py --out dist`，再运行 `python3 -B tools/source-snapshot.py --out dist --include dist/Strelitzia-0.2.3-brand.zip`。品牌包包括可编辑图稿、图标、主题定义与窗口截图。重建 Windows 程序时，`tools/reproduce.py` 从已校验的 ZIP 内取得预期程序摘要。只有下方的历史版本使用训练数据和测量报告。
 
 ## 查看与清理
 

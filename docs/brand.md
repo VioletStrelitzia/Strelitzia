@@ -53,9 +53,9 @@ AI 时代的轻量级个人编辑工作站
 
 [实际使用观察](experience.md) · [示例选择](brand/examples.png) · [编辑表格值](brand/cell.png) · [分栏](brand/split.png) · [退出前保存](brand/save.png)
 
-[阅读与大纲](brand/desktop.png) · [启动页](brand/home.png) · [代码](brand/code.png) · [表格查找](brand/search.png) · [结构树](brand/tree.png) · [轨迹](brand/trace.png) · [标签菜单](brand/tabs.png) · [连接表单](brand/connect.png)
+[阅读与大纲](brand/desktop.png) · [启动页](brand/home.png) · [代码](brand/code.png) · [文件名与正文](brand/filenames.png) · [表格查找](brand/search.png) · [结构树](brand/tree.png) · [轨迹](brand/trace.png) · [标签菜单](brand/tabs.png) · [连接表单](brand/connect.png)
 
-Windows 安装版在独立 Wine 环境中显示的[浅色首页](brand/windows-home.png)和[快速打开](brand/windows-picker.png)单独记录。
+Windows 安装版在独立 Wine 环境中显示的[浅色首页](brand/windows-home.png)、[快速打开](brand/windows-picker.png)和[文件名搜索](brand/windows-filenames.png)单独记录。
 
 在项目目录运行 `python3 -B tools/brand-kit.py --out dist`，可把六份 SVG 原稿、定稿及其桌面格式、配色和界面稿一起导出。已有同名包时请改用新的输出目录。
 

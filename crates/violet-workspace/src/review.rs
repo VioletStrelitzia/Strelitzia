@@ -74,6 +74,35 @@ pub struct SearchHit {
     pub checked: bool,
 }
 
+/// Name matches are navigation targets. They have no document offsets,
+/// replacements, hashes or checkboxes and cannot enter a ChangeSet.
+#[derive(Clone, Debug)]
+pub struct NameHit {
+    pub path: PathBuf,
+    pub preview: Snippet,
+}
+
+#[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SearchTarget {
+    #[default]
+    Both,
+    Names,
+    Contents,
+}
+
+pub enum Batch {
+    Names(Vec<NameHit>),
+    Contents(Vec<SearchHit>),
+}
+
+/// Files without a text buffer (e.g. images) are still searchable by name.
+/// A virtual tab may supply a title instead of exposing its internal key.
+pub struct SearchFile<'a> {
+    pub path: &'a Path,
+    pub title: Option<&'a str>,
+    pub buffer: Option<&'a OpenText>,
+}
+
 #[derive(Default, Clone)]
 pub struct Query {
     pub needle: String,
@@ -97,6 +126,8 @@ pub struct Report {
     pub skipped: usize,
     pub limited: bool,
     pub hits: usize,
+    pub names: usize,
+    pub names_limited: bool,
 }
 
 fn globs(s: &str) -> Result<GlobSet> {
@@ -244,17 +275,59 @@ struct Scan<'a, F> {
     stop: &'a Cancel,
     report: Report,
     remaining: usize,
+    target: SearchTarget,
+    names: Vec<NameHit>,
     batch: Vec<SearchHit>,
     emit: F,
 }
 
-impl<F: FnMut(Vec<SearchHit>)> Scan<'_, F> {
+impl<F: FnMut(Batch)> Scan<'_, F> {
+    fn contents(&self) -> bool {
+        self.target != SearchTarget::Names && !self.report.limited
+    }
+    fn names(&self) -> bool {
+        self.target != SearchTarget::Contents && !self.report.names_limited
+    }
     fn live(&self) -> bool {
-        !self.report.limited && !self.stop.stopped()
+        !self.stop.stopped() && (self.contents() || self.names())
     }
     fn flush(&mut self) {
-        if self.live() && !self.batch.is_empty() {
-            (self.emit)(std::mem::take(&mut self.batch));
+        if self.stop.stopped() {
+            return;
+        }
+        if !self.names.is_empty() {
+            (self.emit)(Batch::Names(std::mem::take(&mut self.names)));
+        }
+        if !self.batch.is_empty() && !self.stop.stopped() {
+            (self.emit)(Batch::Contents(std::mem::take(&mut self.batch)));
+        }
+    }
+    fn filename(&mut self, path: &Path, title: Option<&str>) {
+        if !self.names() {
+            return;
+        }
+        let name = match title {
+            Some(title) => Cow::Borrowed(title),
+            None => match path.file_name() {
+                Some(name) => name.to_string_lossy(),
+                None => return,
+            },
+        };
+        let Some(found) = self.pattern.re.find(&name) else {
+            return;
+        };
+        if self.report.names == LIMIT {
+            self.flush();
+            self.report.names_limited = true;
+            return;
+        }
+        self.names.push(NameHit {
+            path: path.to_owned(),
+            preview: snippet(&name, found.range(), None),
+        });
+        self.report.names += 1;
+        if self.report.names == 1 || self.names.len() == 64 {
+            self.flush()
         }
     }
     fn line(&mut self, source: &Arc<Source>, text: &str, base: usize, line: usize) -> Result<()> {
@@ -322,7 +395,7 @@ impl<F: FnMut(Vec<SearchHit>)> Scan<'_, F> {
         });
         let mut offset = 0;
         for (n, line) in doc.text.lines().enumerate() {
-            if !self.live() {
+            if self.stop.stopped() || !self.contents() {
                 break;
             }
             if line.len_bytes() > LINE_LIMIT + 2 {
@@ -374,14 +447,14 @@ impl<F: FnMut(Vec<SearchHit>)> Scan<'_, F> {
             if i < begin {
                 continue;
             }
-            if !self.live() {
+            if self.stop.stopped() || !self.contents() {
                 return Ok(());
             }
             self.line(&src, &text[begin..i], begin, n)?;
             begin = i + ch.len_utf8() + usize::from(ch == '\r' && body.get(i + 1) == Some(&b'\n'));
             n += 1;
         }
-        if self.live() {
+        if !self.stop.stopped() && self.contents() {
             self.line(&src, &text[begin..], begin, n)?
         }
         Ok(())
@@ -394,15 +467,45 @@ impl Pattern {
             |s: &GlobSet| s.is_match(path) || path.file_name().is_some_and(|p| s.is_match(p));
         (self.include.is_empty() || matches(&self.include)) && !matches(&self.exclude)
     }
+    /// Content-only entry point for callers that operate on text locations.
     pub fn run(
         &self,
         fs: &mut Workspace,
         roots: &[PathBuf],
         open: &[(PathBuf, OpenText)],
         stop: &Cancel,
-        emit: impl FnMut(Vec<SearchHit>),
+        mut emit: impl FnMut(Vec<SearchHit>),
+    ) -> Result<Report> {
+        let files = open.iter().map(|(path, buffer)| SearchFile {
+            path,
+            title: None,
+            buffer: Some(buffer),
+        });
+        self.search(fs, roots, files, stop, SearchTarget::Contents, |batch| {
+            if let Batch::Contents(hits) = batch {
+                emit(hits)
+            }
+        })
+    }
+
+    /// Visit once and match the basename before opening the file. Stop reading
+    /// contents at the text cap without hiding later names, and vice versa.
+    pub fn search<'a>(
+        &self,
+        fs: &mut Workspace,
+        roots: &[PathBuf],
+        open: impl Iterator<Item = SearchFile<'a>>,
+        stop: &Cancel,
+        target: SearchTarget,
+        emit: impl FnMut(Batch),
     ) -> Result<Report> {
         let mut scan = Scan {
+            target: if self.query.replacement.is_some() {
+                SearchTarget::Contents
+            } else {
+                target
+            },
+            names: vec![],
             pattern: self,
             stop,
             report: Report::default(),
@@ -410,17 +513,33 @@ impl Pattern {
             batch: vec![],
             emit,
         };
-        let overlays: HashMap<_, _> = open.iter().map(|(p, d)| (p.as_path(), d)).collect();
         if self.query.only_open {
-            for (path, doc) in open {
+            for SearchFile {
+                path,
+                title,
+                buffer,
+            } in open
+            {
                 if !scan.live() {
                     break;
                 }
-                if self.accepts(path) {
-                    scan.buffer(path, doc)?
+                let relative = title
+                    .map(Path::new)
+                    .or_else(|| roots.iter().find_map(|r| path.strip_prefix(r).ok()))
+                    .unwrap_or(path);
+                if self.accepts(relative) {
+                    scan.filename(path, title);
+                    if scan.live()
+                        && scan.contents()
+                        && let Some(doc) = buffer
+                    {
+                        scan.buffer(path, doc)?
+                    }
                 }
             }
         } else {
+            let overlays: HashMap<_, _> =
+                open.filter_map(|f| f.buffer.map(|b| (f.path, b))).collect();
             let mut seen = HashSet::new();
             let mut remote_budget = 64 << 20;
             let mut buf = vec![];
@@ -445,6 +564,10 @@ impl Pattern {
                         || (overlapping && !seen.insert(p.to_path_buf()))
                     {
                         return Ok(true);
+                    }
+                    scan.filename(p, None);
+                    if !scan.live() || !scan.contents() {
+                        return Ok(scan.live());
                     }
                     if let Some(doc) = overlays.get(p) {
                         scan.buffer(p, doc)?;

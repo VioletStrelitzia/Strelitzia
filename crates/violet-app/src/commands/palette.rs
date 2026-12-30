@@ -155,6 +155,7 @@ impl Violet {
     }
     fn show_palette(&mut self, kind: Kind, target: Option<PathBuf>, cx: &mut Context<Self>) {
         if kind.review() {
+            self.review.target = self.review.preferred_target;
             self.begin_review(kind, target, cx);
             return;
         }

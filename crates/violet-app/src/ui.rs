@@ -30,6 +30,7 @@ mod preferences;
 mod prompt;
 mod remote;
 mod review_panel;
+mod search_targets;
 mod sidebar;
 mod status;
 mod structured;

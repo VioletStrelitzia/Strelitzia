@@ -28,6 +28,17 @@ impl Violet {
 // hygiene: allow-long(reason="This is the flat English to Chinese message catalog.")
 pub(super) fn chinese(label: &str) -> &str {
     match label {
+        "Search filenames and contents" => "搜索文件名和正文",
+        "Search filenames only" => "只搜文件名",
+        "Search contents only" => "只搜正文",
+        "File names" => "文件名",
+        "Contents" => "正文",
+        "File name match" => "文件名匹配",
+        "Enter opens · Alt+Enter opens to the side" => "回车打开，Alt+回车在另一栏打开",
+        "First 10,000 of each type shown" => "文件名和正文各显示前 10,000 项",
+        "First 10,000 filenames shown" => "仅显示前 10,000 个匹配的文件名",
+        "No content matches. File names are unchanged." => "正文无匹配项，替换不会更改文件名。",
+        "Replace contents only · save manually" => "仅替换正文，应用后需手动保存",
         "Apply your edit before opening the dropped files?" => {
             "打开拖入的文件前，先应用当前编辑吗？"
         }

@@ -1,145 +1,145 @@
 {
   "linux": {
-    "cargo_lock": "94a59c6404d5f7bf080e20d0086f2de48bad45c5f54af0b3c8913c929e08c3c2",
-    "generated_lock": "beed2c705a6881b81f72b8e13b924cb88b749b346ed3523ff517a4d65110f424",
+    "cargo_lock": "38d03f631571c3e8f9baf35ab9a229450e8f60febbbda04291a6bcedabfceaa7",
+    "generated_lock": "8a942605b8465ba81442b7261106d8b8886e30b429766109f896445e79f55d85",
     "patches": {
       "codebook-tree-sitter-latex": {
-        "path": "gpui/66788eed66b2cc0cd6b4/codebook-tree-sitter-latex",
+        "path": "gpui/ff5985f688fde28354bf/codebook-tree-sitter-latex",
         "sha256": "d15fd22bfb0169c2a6ee38d7dc57654f4916908303d82a2ae67157263cb0dfc6"
       },
       "cosmic-text": {
-        "path": "gpui/66788eed66b2cc0cd6b4/cosmic-text",
+        "path": "gpui/ff5985f688fde28354bf/cosmic-text",
         "sha256": "d325c4a56a419696cb78c0ae2ced52f33a10bab8da6e1aa46358d34440f6de2c"
       },
       "fontdb": {
-        "path": "gpui/66788eed66b2cc0cd6b4/fontdb",
+        "path": "gpui/ff5985f688fde28354bf/fontdb",
         "sha256": "ed254daed5336517b7b4c7f63828fd7ba443c2ef3e6c76b4e0572a08c297a0e8"
       },
       "gpui": {
-        "path": "gpui/66788eed66b2cc0cd6b4/gpui",
+        "path": "gpui/ff5985f688fde28354bf/gpui",
         "sha256": "58d9bbdb3f3c9043c3170bbcec57e4fcad4f65fc819154e0d5425719b202aaff"
       },
       "gpui_platform_linux": {
-        "path": "gpui/66788eed66b2cc0cd6b4/rope-1024-3f44f03dfb91/desktop-04667e7bce322c77/gpui_platform_linux",
+        "path": "gpui/ff5985f688fde28354bf/rope-1024-3f44f03dfb91/desktop-1fb84b365341c7c5/gpui_platform_linux",
         "sha256": "c2820cc00460980dbb3fcdc07c596d1ca66f21c879f31658923fe323f9901988"
       },
       "gpui_renderer_wgpu": {
-        "path": "gpui/66788eed66b2cc0cd6b4/gpui_renderer_wgpu",
+        "path": "gpui/ff5985f688fde28354bf/gpui_renderer_wgpu",
         "sha256": "cf31b975e83fdef614a15010810f21097e2e98287d3631b83d3c2b60103f93f7"
       },
       "ropey": {
-        "path": "gpui/66788eed66b2cc0cd6b4/rope-1024-3f44f03dfb91/ropey-1.6.1",
+        "path": "gpui/ff5985f688fde28354bf/rope-1024-3f44f03dfb91/ropey-1.6.1",
         "sha256": "64c6bcb7e17ddd8e87dc459cfce4750951872c25621f11e7e72ed757669efa07"
       },
       "tree-sitter": {
-        "path": "gpui/66788eed66b2cc0cd6b4/tree-sitter",
+        "path": "gpui/ff5985f688fde28354bf/tree-sitter",
         "sha256": "da1dbfb242002164c3ffc87c5c22ec07c0511b28d258143a51f5c866178d6b12"
       },
       "tree-sitter-bash": {
-        "path": "gpui/66788eed66b2cc0cd6b4/tree-sitter-bash",
+        "path": "gpui/ff5985f688fde28354bf/tree-sitter-bash",
         "sha256": "479a8cf0fb2fc517e06d297c9177e2d6065cb609d02d92cbaf977ea795ba0e0f"
       },
       "tree-sitter-c": {
-        "path": "gpui/66788eed66b2cc0cd6b4/tree-sitter-c",
+        "path": "gpui/ff5985f688fde28354bf/tree-sitter-c",
         "sha256": "7e8c2e3dd8134053cd37f7180d96cae3e68279b66ea0dc0e103b7b65e8819447"
       },
       "tree-sitter-cpp": {
-        "path": "gpui/66788eed66b2cc0cd6b4/tree-sitter-cpp",
+        "path": "gpui/ff5985f688fde28354bf/tree-sitter-cpp",
         "sha256": "71c1d0c585aeaf013e02651646cef0a288bb6363ea83d33df7d39e5125f7318f"
       },
       "tree-sitter-json": {
-        "path": "gpui/66788eed66b2cc0cd6b4/tree-sitter-json",
+        "path": "gpui/ff5985f688fde28354bf/tree-sitter-json",
         "sha256": "f5f075560d5a11a415f2acaea68089a30a1609bd9a3a602f6449567dbc4c38a3"
       },
       "tree-sitter-python": {
-        "path": "gpui/66788eed66b2cc0cd6b4/tree-sitter-python",
+        "path": "gpui/ff5985f688fde28354bf/tree-sitter-python",
         "sha256": "37a97dfe389d4af7ee36e4ca4c494fd679872141d8552f1f58d1a792a2c8cf76"
       },
       "tree-sitter-rust": {
-        "path": "gpui/66788eed66b2cc0cd6b4/tree-sitter-rust",
+        "path": "gpui/ff5985f688fde28354bf/tree-sitter-rust",
         "sha256": "f0e701fa21eaef1d928541cee2869708ce8ddccef3310d9dcb7a3604a4e48955"
       },
       "tree-sitter-toml-ng": {
-        "path": "gpui/66788eed66b2cc0cd6b4/tree-sitter-toml-ng",
+        "path": "gpui/ff5985f688fde28354bf/tree-sitter-toml-ng",
         "sha256": "05d410183c613414d2d8a76d41add0dca65713d41b8426b651191b79cf81af9f"
       },
       "tree-sitter-yaml": {
-        "path": "gpui/66788eed66b2cc0cd6b4/tree-sitter-yaml",
+        "path": "gpui/ff5985f688fde28354bf/tree-sitter-yaml",
         "sha256": "7ce7b4cc5e717a7bcd6cc17e8796784559bcf76db051ff2c510c61ae441727e6"
       },
       "wgpu-core": {
-        "path": "gpui/66788eed66b2cc0cd6b4/wgpu-core",
+        "path": "gpui/ff5985f688fde28354bf/wgpu-core",
         "sha256": "f24412a0418f9f9552dd5c6c8ca3e0566833d89349292aac07159681aee0a7e5"
       },
       "wgpu-hal": {
-        "path": "gpui/66788eed66b2cc0cd6b4/wgpu-hal",
+        "path": "gpui/ff5985f688fde28354bf/wgpu-hal",
         "sha256": "266c16cfc853decf8b6bc500dcafe0bf07b75ad433f32987d3bea6ee73ad0fcb"
       },
       "zed-xim": {
-        "path": "gpui/66788eed66b2cc0cd6b4/zed-xim",
+        "path": "gpui/ff5985f688fde28354bf/zed-xim",
         "sha256": "fadb6796ebe72e791b978f0508ceec3bded899949165678e5a26cd35170a2ba4"
       }
     },
-    "target": "target/qa/strelitzia-022/linux"
+    "target": "target/qa/strelitzia-023/linux"
   },
-  "version": "0.2.2",
+  "version": "0.2.3",
   "windows": {
-    "cargo_lock": "94a59c6404d5f7bf080e20d0086f2de48bad45c5f54af0b3c8913c929e08c3c2",
-    "generated_lock": "289b8bd6fb2b028639064f941aa23d98defd74348cf20c7af4e7c07c238e61a7",
+    "cargo_lock": "38d03f631571c3e8f9baf35ab9a229450e8f60febbbda04291a6bcedabfceaa7",
+    "generated_lock": "cf55740a9237311489a26c711d63639554caddfbd2d725f38f63fb0e46b213d6",
     "patches": {
       "codebook-tree-sitter-latex": {
-        "path": "qa/strelitzia-022/win/build/violet-windows/78a7fa111689e477a274/codebook-tree-sitter-latex",
+        "path": "qa/strelitzia-023/win/build/violet-windows/5d491cdc3dfec46cd777/codebook-tree-sitter-latex",
         "sha256": "d15fd22bfb0169c2a6ee38d7dc57654f4916908303d82a2ae67157263cb0dfc6"
       },
       "gpui_platform_windows": {
-        "path": "qa/strelitzia-022/win/build/violet-windows/78a7fa111689e477a274/gpui_platform_windows",
+        "path": "qa/strelitzia-023/win/build/violet-windows/5d491cdc3dfec46cd777/gpui_platform_windows",
         "sha256": "9c0ad98513d1a9827f5f680abc6b9b6e0eaf404331c26238b3de021e8f0b2acc"
       },
       "gpui_renderer_d3d11": {
-        "path": "qa/strelitzia-022/win/build/violet-windows/78a7fa111689e477a274/gpui_renderer_d3d11",
+        "path": "qa/strelitzia-023/win/build/violet-windows/5d491cdc3dfec46cd777/gpui_renderer_d3d11",
         "sha256": "01f0aac3797ff6906e4e645609e19f7247455012ecec0adb27cf332d3e2e07d5"
       },
       "ropey": {
-        "path": "qa/strelitzia-022/win/build/violet-windows/78a7fa111689e477a274/rope-1024-3f44f03dfb91/ropey-1.6.1",
+        "path": "qa/strelitzia-023/win/build/violet-windows/5d491cdc3dfec46cd777/rope-1024-3f44f03dfb91/ropey-1.6.1",
         "sha256": "64c6bcb7e17ddd8e87dc459cfce4750951872c25621f11e7e72ed757669efa07"
       },
       "tree-sitter": {
-        "path": "qa/strelitzia-022/win/build/violet-windows/78a7fa111689e477a274/tree-sitter",
+        "path": "qa/strelitzia-023/win/build/violet-windows/5d491cdc3dfec46cd777/tree-sitter",
         "sha256": "da1dbfb242002164c3ffc87c5c22ec07c0511b28d258143a51f5c866178d6b12"
       },
       "tree-sitter-bash": {
-        "path": "qa/strelitzia-022/win/build/violet-windows/78a7fa111689e477a274/tree-sitter-bash",
+        "path": "qa/strelitzia-023/win/build/violet-windows/5d491cdc3dfec46cd777/tree-sitter-bash",
         "sha256": "479a8cf0fb2fc517e06d297c9177e2d6065cb609d02d92cbaf977ea795ba0e0f"
       },
       "tree-sitter-c": {
-        "path": "qa/strelitzia-022/win/build/violet-windows/78a7fa111689e477a274/tree-sitter-c",
+        "path": "qa/strelitzia-023/win/build/violet-windows/5d491cdc3dfec46cd777/tree-sitter-c",
         "sha256": "7e8c2e3dd8134053cd37f7180d96cae3e68279b66ea0dc0e103b7b65e8819447"
       },
       "tree-sitter-cpp": {
-        "path": "qa/strelitzia-022/win/build/violet-windows/78a7fa111689e477a274/tree-sitter-cpp",
+        "path": "qa/strelitzia-023/win/build/violet-windows/5d491cdc3dfec46cd777/tree-sitter-cpp",
         "sha256": "71c1d0c585aeaf013e02651646cef0a288bb6363ea83d33df7d39e5125f7318f"
       },
       "tree-sitter-json": {
-        "path": "qa/strelitzia-022/win/build/violet-windows/78a7fa111689e477a274/tree-sitter-json",
+        "path": "qa/strelitzia-023/win/build/violet-windows/5d491cdc3dfec46cd777/tree-sitter-json",
         "sha256": "f5f075560d5a11a415f2acaea68089a30a1609bd9a3a602f6449567dbc4c38a3"
       },
       "tree-sitter-python": {
-        "path": "qa/strelitzia-022/win/build/violet-windows/78a7fa111689e477a274/tree-sitter-python",
+        "path": "qa/strelitzia-023/win/build/violet-windows/5d491cdc3dfec46cd777/tree-sitter-python",
         "sha256": "37a97dfe389d4af7ee36e4ca4c494fd679872141d8552f1f58d1a792a2c8cf76"
       },
       "tree-sitter-rust": {
-        "path": "qa/strelitzia-022/win/build/violet-windows/78a7fa111689e477a274/tree-sitter-rust",
+        "path": "qa/strelitzia-023/win/build/violet-windows/5d491cdc3dfec46cd777/tree-sitter-rust",
         "sha256": "f0e701fa21eaef1d928541cee2869708ce8ddccef3310d9dcb7a3604a4e48955"
       },
       "tree-sitter-toml-ng": {
-        "path": "qa/strelitzia-022/win/build/violet-windows/78a7fa111689e477a274/tree-sitter-toml-ng",
+        "path": "qa/strelitzia-023/win/build/violet-windows/5d491cdc3dfec46cd777/tree-sitter-toml-ng",
         "sha256": "05d410183c613414d2d8a76d41add0dca65713d41b8426b651191b79cf81af9f"
       },
       "tree-sitter-yaml": {
-        "path": "qa/strelitzia-022/win/build/violet-windows/78a7fa111689e477a274/tree-sitter-yaml",
+        "path": "qa/strelitzia-023/win/build/violet-windows/5d491cdc3dfec46cd777/tree-sitter-yaml",
         "sha256": "7ce7b4cc5e717a7bcd6cc17e8796784559bcf76db051ff2c510c61ae441727e6"
       }
     },
-    "target": "target/qa/strelitzia-022/win/build"
+    "target": "target/qa/strelitzia-023/win/build"
   }
 }

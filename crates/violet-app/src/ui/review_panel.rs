@@ -1,6 +1,6 @@
 //! Persistent, virtualized workspace results. Only visible labels are shaped.
 use super::*;
-use crate::review::Row;
+use crate::review::{Row, Selected};
 
 pub(super) fn excerpt(snippet: &ws::review::Snippet, prefix: &str, color: u32) -> Div {
     let mut text = gpui::StyledText::new(format!("{prefix}{}", snippet.text));
@@ -26,7 +26,11 @@ impl Violet {
         let t = self.theme;
         let q = &self.review.query;
         let label = [
-            "Search text",
+            if q.replacement.is_some() || self.review.navigation.is_some() {
+                "Search text"
+            } else {
+                "Search"
+            },
             "Replacement",
             "Files to include",
             "Files to exclude",
@@ -335,7 +339,7 @@ impl Violet {
                         .child(self.tr(if deleting {
                             "Empty replacement removes matches · save manually"
                         } else {
-                            "In buffers only · save manually"
+                            "Replace contents only · save manually"
                         })),
                 )
             });
@@ -355,6 +359,9 @@ impl Violet {
                     .child(self.text_tool("folder", "Open folder", Icon::FolderOpen, true, cx)),
             );
         }
+        if normal && !replacing {
+            panel = panel.child(self.search_targets(cx));
+        }
         let info = if r.busy {
             self.tr("Search…").to_owned()
         } else if r.applying {
@@ -365,25 +372,39 @@ impl Violet {
             self.tr("No files open").to_owned()
         } else if normal && r.query.needle.is_empty() {
             self.tr("Type to search").to_owned()
-        } else if r.hits.is_empty() {
-            self.tr("No results").to_owned()
+        } else if r.hits.is_empty() && r.names.is_empty() {
+            self.tr(if normal && replacing {
+                "No content matches. File names are unchanged."
+            } else {
+                "No results"
+            })
+            .to_owned()
+        } else if normal && !replacing {
+            String::new()
         } else if self.chinese() {
             format!("{} 个结果 · {} 个文件", r.hits.len(), r.groups)
         } else {
             format!("{} results · {} files", r.hits.len(), r.groups)
         };
-        panel = panel.child(
-            div()
-                .px_1()
-                .text_color(rgb(t.muted))
-                .text_size(px(12.))
-                .max_h(px(58.))
-                .overflow_hidden()
-                .child(info),
-        );
+        panel = panel.when(!info.is_empty(), |s| {
+            s.child(
+                row()
+                    .gap_1()
+                    .child(
+                        space()
+                            .px_1()
+                            .text_color(rgb(t.muted))
+                            .text_size(px(12.))
+                            .max_h(px(58.))
+                            .overflow_hidden()
+                            .child(info),
+                    )
+                    .when(normal && replacing, |s| s.children(self.skipped_badge())),
+            )
+        });
         let list = uniform_list(
             "review-results",
-            r.rows.len(),
+            r.names.len() + r.rows.len(),
             cx.processor(move |v, range: Range<usize>, _, cx| {
                 range
                     .filter_map(|row_id| v.review_row(row_id, cx))
@@ -400,14 +421,17 @@ impl Violet {
         let r = &self.review;
         let t = self.theme;
         let replacing = r.query.replacement.is_some();
-        let (ix, header) = match r.rows.get(row_id)? {
+        if row_id < r.names.len() {
+            return self.name_result(row_id, cx);
+        }
+        let (ix, header) = match r.rows.get(row_id - r.names.len())? {
             Row::File(i) => (*i, true),
             Row::Hit(i) => (*i, false),
         };
         let hit = r.hits.get(ix)?;
         let loc = &hit.location;
         let path = &loc.source.path;
-        let selected = !header && r.selected == ix;
+        let selected = !header && r.selected() == Selected::Text(ix);
         let mut item = row()
             .id(("result", row_id))
             .w(px((self.docks.frame.left - 13.).max(128.)))

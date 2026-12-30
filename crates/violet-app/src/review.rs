@@ -3,139 +3,20 @@ use super::*;
 use commands::Kind;
 use gpui::ScrollStrategy;
 use ws::review::{
-    ChangeSet, Location, OpenText, PathCache, Query, Report, SearchHit, Staged, Version,
+    Batch, ChangeSet, Location, NameHit, OpenText, PathCache, Query, Report, SearchHit,
+    SearchTarget, Staged, Version,
 };
 
 pub enum Reply {
     Batch(Vec<SearchHit>),
+    Names(Vec<NameHit>),
     Complete(Result<Report, String>),
     Staged(Result<Vec<Staged>, String>),
 }
 
-#[derive(Clone, Copy)]
-pub enum Row {
-    File(usize),
-    Hit(usize),
-}
-
-#[derive(Default)]
-pub struct Review {
-    pub query: Query,
-    pub navigation: Option<navigation::Request>,
-    pub folder: Option<PathBuf>,
-    pub paths: PathCache,
-    pub hits: Vec<SearchHit>,
-    pub rows: Vec<Row>,
-    pub selected: usize,
-    pub checked: usize,
-    pub groups: usize,
-    pub scroll: UniformListScrollHandle,
-    pub busy: bool,
-    pub applying: bool,
-    pub note: String,
-    pub followed: Option<Version>,
-    pub show_filters: bool,
-    pub case_override: Option<bool>,
-    pub ready: bool,
-    pub token: Cancel,
-    pub id: u64,
-}
-impl Review {
-    pub fn clear(&mut self) {
-        self.token.stop();
-        self.token = Cancel::default();
-        self.id += 1;
-        self.busy = false;
-        self.applying = false;
-        self.ready = false;
-        self.navigation = None;
-        self.selected = 0;
-        self.followed = None;
-        self.checked = 0;
-        self.groups = 0;
-        self.note.clear();
-        self.hits.clear();
-        self.rows.clear();
-        self.scroll = Default::default();
-    }
-    fn add(&mut self, hits: Vec<SearchHit>) {
-        for hit in hits {
-            let n = self.hits.len();
-            if self
-                .hits
-                .last()
-                .is_none_or(|h| h.location.source.path != hit.location.source.path)
-            {
-                self.rows.push(Row::File(n));
-                self.groups += 1;
-            }
-            self.checked += usize::from(hit.checked);
-            self.rows.push(Row::Hit(n));
-            self.hits.push(hit);
-        }
-    }
-    pub fn toggle(&mut self, index: Option<usize>, file: bool) {
-        if self.applying {
-            return;
-        }
-        let Some(hit) = index.and_then(|i| self.hits.get(i)) else {
-            let on = self.checked == 0;
-            for hit in &mut self.hits {
-                hit.checked = on && hit.replacement.is_some();
-            }
-            self.recount();
-            return;
-        };
-        let path = hit.location.source.path.clone();
-        if file {
-            let on = !self
-                .hits
-                .iter()
-                .any(|h| h.location.source.path == path && h.checked);
-            for hit in self
-                .hits
-                .iter_mut()
-                .filter(|h| h.location.source.path == path)
-            {
-                hit.checked = on && hit.replacement.is_some();
-            }
-        } else if hit.replacement.is_some() {
-            let h = &mut self.hits[index.unwrap()];
-            h.checked = !h.checked;
-        }
-        self.recount();
-    }
-    fn recount(&mut self) {
-        self.checked = self.hits.iter().filter(|h| h.checked).count();
-    }
-    pub(super) fn group_hits(&self) -> &[SearchHit] {
-        let i = self.selected;
-        let Some(hit) = self.hits.get(i) else {
-            return &[];
-        };
-        let path = &hit.location.source.path;
-        // File groups are contiguous, and ordered by original byte offset.
-        let start = self.hits[..i].partition_point(|h| &h.location.source.path != path);
-        let end = i + self.hits[i..].partition_point(|h| &h.location.source.path == path);
-        &self.hits[start..end]
-    }
-    pub fn can_apply(&self) -> bool {
-        self.ready && !self.busy && !self.applying && self.checked > 0
-    }
-    pub fn cycle(&mut self, down: bool) {
-        let n = self.hits.len();
-        if n == 0 {
-            return;
-        }
-        self.selected = (self.selected + if down { 1 } else { n - 1 }) % n;
-        let ix = self.rows.partition_point(|r| match r {
-            Row::Hit(i) => *i < self.selected,
-            Row::File(i) => *i <= self.selected,
-        });
-        self.scroll.scroll_to_item(ix, ScrollStrategy::Nearest);
-    }
-}
-
+mod results;
+pub(crate) use results::{Review, Row, Selected};
+mod search;
 impl FileDoc {
     pub fn version(&self) -> Version {
         Version {
@@ -302,14 +183,16 @@ impl Violet {
         }
         let id = state.id;
         let token = state.token.clone();
-        let query = q.clone();
-        let roots = if query.only_open {
-            vec![]
+        let mut query = q.clone();
+        let roots = state
+            .folder
+            .as_ref()
+            .map_or_else(|| self.roots.clone(), |p| vec![p.clone()]);
+        query.only_open |= roots.is_empty();
+        let target = if query.replacement.is_some() {
+            SearchTarget::Contents
         } else {
-            state
-                .folder
-                .as_ref()
-                .map_or_else(|| self.roots.clone(), |p| vec![p.clone()])
+            state.target
         };
         state.busy = true;
         let wait = cx.background_executor().timer(Duration::from_millis(60));
@@ -319,8 +202,8 @@ impl Violet {
                 return;
             }
             let _ = this.update(cx, |v, cx| {
-                let open = v.search_snapshots();
                 if symbols {
+                    let open = v.search_snapshots();
                     let request = navigation::Request::Symbols(query.needle, false);
                     if !v.jobs.submit(false, move |out| {
                         let result = navigation::scan(&request, &roots, &open, &token, |items| {
@@ -337,8 +220,9 @@ impl Violet {
                     }
                     return;
                 }
+                let inputs = v.search_inputs(query.only_open, target);
                 if !v.jobs.files(
-                    roots.iter().any(|p| ws::remote(p)),
+                    !query.only_open && roots.iter().any(|p| ws::remote(p)),
                     false,
                     move |fs, out| {
                         if token.stopped() {
@@ -347,9 +231,13 @@ impl Violet {
                         let result = query
                             .compile()
                             .and_then(|q| {
-                                q.run(fs, &roots, &open, &token, |items| {
-                                    let _ =
-                                        out.send_blocking(Event::Review(id, Reply::Batch(items)));
+                                let open = inputs.iter().map(search::Input::borrow);
+                                q.search(fs, &roots, open, &token, target, |items| {
+                                    let reply = match items {
+                                        Batch::Names(names) => Reply::Names(names),
+                                        Batch::Contents(hits) => Reply::Batch(hits),
+                                    };
+                                    let _ = out.send_blocking(Event::Review(id, reply));
                                 })
                             })
                             .map_err(|e| e.to_string());
@@ -382,12 +270,21 @@ impl Violet {
         }
         match reply {
             Reply::Batch(hits) => self.review.add(hits),
+            Reply::Names(names) => self.review.names.extend(names),
             Reply::Complete(res) => {
                 self.review.busy = false;
                 self.review.ready = res.is_ok();
                 self.review.note = match res {
                     Err(e) => e,
+                    Ok(r) if r.limited && r.names_limited => {
+                        "First 10,000 of each type shown".into()
+                    }
+                    Ok(r) if r.names_limited => "First 10,000 filenames shown".into(),
                     Ok(r) if r.limited => "First 10,000 matches only".into(),
+                    Ok(r) if r.skipped > 0 && self.review.navigation.is_none() => {
+                        self.review.skipped = r.skipped;
+                        String::new()
+                    }
                     Ok(r) if r.skipped > 0 => format!("{} {}", self.tr("Skipped"), r.skipped),
                     Ok(_) => String::new(),
                 };
@@ -412,6 +309,7 @@ impl Violet {
                     }
                 }
                 tracing::info!(
+                    names = self.review.names.len(),
                     hits = self.review.hits.len(),
                     files = self.review.groups,
                     ready = self.review.ready,
@@ -449,8 +347,8 @@ impl Violet {
         let Some(h) = self.review.hits.get(index) else {
             return;
         };
-        self.review.selected = index;
         let loc = h.location.clone();
+        self.review.select(Selected::Text(index));
         if self.review_mode() {
             self.dismiss()
         }
@@ -494,7 +392,9 @@ impl Violet {
     pub(super) fn review_position(&self) -> Option<(usize, usize)> {
         let v = self.review.followed?;
         let pane = self.panes.get(self.active)?;
-        let i = self.review.selected;
+        let Selected::Text(i) = self.review.selected() else {
+            return None;
+        };
         let loc = &self.review.hits.get(i)?.location;
         (v == self.current().version()
             && loc.source.path == pane.path
@@ -507,16 +407,7 @@ impl Violet {
         };
         let next = (i + if forward { 1 } else { n - 1 }) % n;
         self.jump_review(next, false);
-        if let Some(row) = self
-            .review
-            .rows
-            .iter()
-            .position(|row| matches!(row,Row::Hit(ix) if *ix==next))
-        {
-            self.review
-                .scroll
-                .scroll_to_item(row, ScrollStrategy::Nearest);
-        }
+        self.review.show_selected();
         true
     }
     // Local find and event results keep just ranges/indices in memory. Resolve
@@ -727,8 +618,15 @@ impl Violet {
             }
             "up" | "down" => self.review.cycle(key == "down"),
             "enter" if control && p.kind == Kind::Batch => self.apply_review(cx),
-            "enter" => self.jump_review(self.review.selected, alt),
-            "x" if alt => self.review.toggle(Some(self.review.selected), shift),
+            "enter" => match self.review.selected() {
+                Selected::Name(i) => self.jump_name(i, alt),
+                Selected::Text(i) => self.jump_review(i, alt),
+            },
+            "x" if alt => {
+                if let Selected::Text(i) = self.review.selected() {
+                    self.review.toggle(Some(i), shift)
+                }
+            }
             "i" if alt => {
                 self.review.show_filters = true;
                 p.field = 2;

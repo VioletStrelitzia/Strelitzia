@@ -527,6 +527,7 @@ impl Violet {
                         ..Default::default()
                     };
                     self.review.case_override = Some(true);
+                    self.review.target = ws::review::SearchTarget::Contents;
                     self.begin_review(Kind::Search, None, cx);
                 }
             }

@@ -6,13 +6,13 @@
 
 在 `dist` 目录选择一个版本、一个安装方式。同一版本的 ZIP 和安装程序提供同一份可执行文件。Lite 需要轨迹或 SSH 时，另外复制对应的 `.vmod`，无需重新安装主程序。
 
-| 用途 | 0.2.2 文件 |
+| 用途 | 0.2.3 文件 |
 | --- | --- |
-| Full 解压版与安装版 | `Strelitzia-0.2.2-windows-x64.zip`、`Strelitzia-0.2.2-windows-x64-setup.exe` |
-| Lite 解压版与安装版 | `Strelitzia-0.2.2-windows-x64-lite.zip`、`Strelitzia-0.2.2-windows-x64-lite-setup.exe` |
-| Lite 轨迹模块 | `Strelitzia-0.2.2-windows-x64-lite-trajectory.vmod` |
-| Lite SSH 模块 | `Strelitzia-0.2.2-windows-x64-lite-ssh.vmod` |
-| SHA-256 清单 | `Strelitzia-0.2.2-windows-x64-SHA256SUMS.txt`、`Strelitzia-0.2.2-windows-x64-lite-SHA256SUMS.txt` |
+| Full 解压版与安装版 | `Strelitzia-0.2.3-windows-x64.zip`、`Strelitzia-0.2.3-windows-x64-setup.exe` |
+| Lite 解压版与安装版 | `Strelitzia-0.2.3-windows-x64-lite.zip`、`Strelitzia-0.2.3-windows-x64-lite-setup.exe` |
+| Lite 轨迹模块 | `Strelitzia-0.2.3-windows-x64-lite-trajectory.vmod` |
+| Lite SSH 模块 | `Strelitzia-0.2.3-windows-x64-lite-ssh.vmod` |
+| SHA-256 清单 | `Strelitzia-0.2.3-windows-x64-SHA256SUMS.txt`、`Strelitzia-0.2.3-windows-x64-lite-SHA256SUMS.txt` |
 
 完整解压 ZIP 后运行 `Strelitzia\Violet.exe`，随附八个合成示例。安装版写入 `%LOCALAPPDATA%\Programs\Violet`。Full 和 Lite 的安装版使用同一个目录，切换时先保存并关闭所有窗口。希望两版并存时可将 ZIP 分别解压到不同文件夹。
 
@@ -23,9 +23,20 @@
 在下载目录的 PowerShell 里计算所选包的散列值，与清单里对应的一行核对。
 
 ```powershell
-Get-FileHash .\Strelitzia-0.2.2-windows-x64.zip -Algorithm SHA256
-Get-FileHash .\Strelitzia-0.2.2-windows-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Strelitzia-0.2.3-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\Strelitzia-0.2.3-windows-x64-setup.exe -Algorithm SHA256
 ```
+
+## 0.2.3 本地发行
+
+| Windows x64 | 主程序 | ZIP | 当前用户安装程序 | 程序 SHA-256 前十位 |
+|---|---:|---:|---:|---|
+| Full | 38.26 MiB | 18.65 MiB | 13.75 MiB | `414ed37b6a` |
+| Lite | 37.74 MiB | 18.49 MiB | 13.66 MiB | `a955ac547d` |
+
+Full 和 Lite 都在独立 Wine 环境中安装并实际打开。安装后的程序分别与对应 ZIP 内的 `Violet.exe` 逐字节核对。用 `Ctrl+Shift+F` 查 `field-note` 时，两版均找到 `field-note.csv` 的文件名和 `readme.md` 的一处正文匹配。按回车后进入表格，文件内容保持不变。[查看窗口截图](brand/windows-filenames.png)
+
+安装包尚未签名。此次没有在 Windows 10 或 11 真机验收，也未运行性能基准或完整回归。
 
 ## 0.2.2 本地发行
 

@@ -30,8 +30,8 @@ def artwork():
     for name in ("writing", "table", "remote", "source"):
         assets[f"design/{name}.svg"] = doc / f"{name}.svg"
     for name in (
-        "desktop", "home", "code", "search", "tabs", "tree", "trace", "connect",
-        "examples", "cell", "split", "save", "windows-home", "windows-picker",
+        "desktop", "home", "code", "search", "filenames", "tabs", "tree", "trace", "connect",
+        "examples", "cell", "split", "save", "windows-home", "windows-picker", "windows-filenames",
     ):
         assets[f"screenshots/{name}.png"] = doc / f"{name}.png"
     for name in ("dark", "light"):
@@ -52,7 +52,8 @@ A lightweight personal editing workstation for the AI era.
 横向字标使用 Georgia 或系统衬线字体。单色 SVG 跟随 currentColor。
 主色为 #D97757、#8C5945 和 #7886AD。themes 目录是内置的深浅两套主题定义。
 concepts 包含六版原稿和对比图。design 是四张可编辑布局稿，screenshots 是原生窗口截图。
-截图中 windows- 开头的两张来自独立的 Wine 环境，其余为 Linux 原生窗口。
+截图中 windows- 开头的图片来自独立的 Wine 环境，其余为 Linux 原生窗口。
+本版新增 filenames.png 和 windows-filenames.png，其余界面沿用 0.2.2 示例。
 示例中的连接地址、轨迹和观测数据均为演示内容。
 """.encode("utf-8-sig")
     data["SHA256SUMS.txt"] = "".join(

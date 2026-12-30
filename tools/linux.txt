@@ -1,4 +1,4 @@
-Strelitzia 0.2.2 · Linux x86-64
+Strelitzia 0.2.3 · Linux x86-64
 鹤望兰，AI 时代的轻量级个人编辑工作站
 
 解压后运行 ./violet，或在终端执行 ./violet /path/to/notes。程序可独立移动。
@@ -11,7 +11,8 @@ Examples 下提供八份合成样本。
 按 F10 打开主菜单。右键编辑区或按 Shift+F10 查看当前可用的操作。
 按 Ctrl+O 打开文件，Ctrl+Shift+O 打开目录，Ctrl+P 查找文件。
 按 Ctrl+E 切换原位编辑与源码，Ctrl+Shift+E 切换只读阅读，Alt+Z 切换折行。
-按 Ctrl+Shift+F 搜索工作区，Ctrl+Shift+H 按文件或匹配项预览替换。
+按 Ctrl+Shift+F 同时搜索文件名和正文，可切换到只查名称或只查正文。
+Ctrl+Shift+H 按文件或匹配项预览替换，只会修改正文。
 Ctrl+Enter 应用勾选修改。每份文档可以独立撤销，Ctrl+S 手动保存当前文件。
 Ctrl+Alt+S 保存全部有改动的文档。保存中途取消时，已经完成的写入会保留。
 按 Ctrl+Shift+P 搜索更多命令，Ctrl+, 打开设置。
