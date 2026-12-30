@@ -1,4 +1,4 @@
-Strelitzia 0.2.4  ·  Windows x64
+Strelitzia 0.2.5  ·  Windows x64
 鹤望兰，AI 时代的轻量级个人编辑工作站
 
 使用 Windows 10 或 Windows 11 的 64 位版本，显卡驱动需要支持 Direct3D 11。
@@ -6,13 +6,24 @@ Strelitzia 0.2.4  ·  Windows x64
 按 Ctrl+O 选择文件，按 Ctrl+Shift+O 打开文件夹。也可以把文件拖入窗口。
 
 ZIP 版请先完整解压，然后运行 Violet.exe。Examples 目录包含排版、表格、代码、
-图表以及合成的对话轨迹。安装版会在开始菜单中添加 Strelitzia，桌面快捷方式可选。
+图表、电子书以及合成的对话轨迹。安装版会在开始菜单中添加 Strelitzia，桌面快捷方式可选。
 两种版本共用当前用户的配置与恢复草稿。
 为兼容旧版快捷方式、脚本及升级程序，主程序继续使用 Violet.exe 文件名。
 
 完整版内置轨迹和 SSH。Lite 版在设置中打开“离线模块”，分别选择与当前发行版
 匹配的 trajectory 和 ssh .vmod 文件。安装后当前窗口即可使用。两种安装包使用
 同一个安装位置，切换版本前应保存并退出。卸载应用保留个人设置、草稿和模块目录。
+
+运行代码与电子书
+  Ctrl+F5          在确认后运行当前本地源文件，首次可按语言启用模块
+  Shift+F5         停止运行，Ctrl+J 收起或展开输出
+  Ctrl+Shift+M     管理语言模块。解释器或编译器需自行安装并加入 PATH。
+  Ctrl+F           在 EPUB、FB2 或 PDF 中搜索
+  Ctrl+Alt+H       高亮选区，PDF 可直接拖动框选，Ctrl+Alt+Q 切换文字选择
+  Ctrl+Alt+C       添加评论，Ctrl+Enter 保存
+  Ctrl+Alt+Y       查看批注并返回原文
+只运行可信代码，程序具有当前用户的本机权限。未保存的编辑使用临时副本。
+EPUB、FB2、CBZ 与独立 PDF 的批注单独保存在本机 reading-v1 目录，原书不变。
 
 常用操作
   F10              主菜单

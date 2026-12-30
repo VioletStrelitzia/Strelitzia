@@ -4,6 +4,9 @@ use gpui::ScrollStrategy;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
+    BookFind,
+    Comment,
+    RunInput,
     Connect,
     Install(violet_modules::Kind),
     Value(data::Edit),
@@ -45,6 +48,9 @@ impl Kind {
     pub fn title(self) -> &'static str {
         match self {
             Self::Install(_) => "Full path to .vmod",
+            Self::RunInput => "Program input",
+            Self::BookFind => "Search in book",
+            Self::Comment => "Comment",
             Self::Connect => "SSH workspace",
             Self::Value(_) => "Edit value",
             Self::Entry(ws::Action::NewFile) => "New file",
@@ -75,6 +81,11 @@ impl Kind {
 }
 #[derive(Clone)]
 pub enum Choice {
+    Chapter {
+        unit: usize,
+        range: Range<usize>,
+        label: String,
+    },
     Example(usize),
     Open(Hit),
     Schema(String, String),
@@ -83,6 +94,7 @@ pub enum Choice {
 pub struct Palette {
     pub(crate) field_map: ui::FieldMap,
     pub message: Option<Box<trajectory::Body>>,
+    pub annotation: Option<Box<reading::Draft>>,
     pub target: Option<PathBuf>,
     pub kind: Kind,
     pub fields: [Buffer; 4],
@@ -106,6 +118,13 @@ impl Palette {
         }
     }
     pub fn edit(&mut self, s: &str) {
+        if self.kind == Kind::Comment
+            && s.len() + self.fields[0].text().len_bytes() - self.sel[0].range().len()
+                > reading::COMMENT_LIMIT
+        {
+            self.note = "Comment exceeds 16 KiB".into();
+            return;
+        }
         if let Some(body) = &mut self.message {
             let mut sel = vec![self.sel[0]];
             if s.len() + self.fields[0].text().len_bytes() - sel[0].range().len()
@@ -165,7 +184,12 @@ impl Violet {
         }
         if matches!(
             kind,
-            Kind::Search | Kind::SearchOpen | Kind::SearchFolder | Kind::Find | Kind::Replace
+            Kind::Search
+                | Kind::SearchOpen
+                | Kind::SearchFolder
+                | Kind::Find
+                | Kind::BookFind
+                | Kind::Replace
         ) && !self.panes.is_empty()
         {
             let r = self.pane().sel.last().unwrap().range();
@@ -173,11 +197,16 @@ impl Violet {
                 s = self.current().buffer.text().byte_slice(r).to_string();
             } else if kind.is_find() {
                 s = self.find.query.clone()
+            } else if kind == Kind::BookFind
+                && let Some(r) = self.reading()
+            {
+                s = r.search.query.clone()
             }
         }
         self.palette = Some(Palette {
             field_map: Default::default(),
             message: None,
+            annotation: None,
             target,
             kind,
             fields: std::array::from_fn(|i| {
@@ -221,6 +250,7 @@ impl Violet {
         self.palette = Some(Palette {
             field_map: Default::default(),
             message: None,
+            annotation: None,
             target: self.review.folder.clone(),
             kind,
             fields: values.map(|s| Buffer::new(Rope::from_str(s))),
@@ -237,6 +267,19 @@ impl Violet {
             note: String::new(),
         });
     }
+    fn match_commands(&self, q: &str) -> Vec<Choice> {
+        let term = q.trim_start_matches('>').trim().to_lowercase();
+        COMMANDS
+            .iter()
+            .filter(|spec| {
+                spec.id != "menu"
+                    && spec.available(self)
+                    && (spec.matches(&term)
+                        || self.keys_label(spec.id).to_lowercase().contains(&term))
+            })
+            .map(|spec| Choice::Command(spec.id, spec.visible_label(self)))
+            .collect()
+    }
     pub fn update_query(&mut self, cx: &mut Context<Self>) {
         let Some(p) = &mut self.palette else { return };
         self.search.stop();
@@ -251,17 +294,7 @@ impl Violet {
         self.query_scroll = Default::default();
         let q = p.query();
         if p.kind == Kind::Commands || (p.kind == Kind::Quick && q.starts_with('>')) {
-            let term = q.trim_start_matches('>').trim().to_lowercase();
-            let items = COMMANDS
-                .iter()
-                .filter(|spec| {
-                    spec.id != "menu"
-                        && spec.available(self)
-                        && (spec.matches(&term)
-                            || self.keys_label(spec.id).to_lowercase().contains(&term))
-                })
-                .map(|spec| Choice::Command(spec.id, spec.visible_label(self)))
-                .collect();
+            let items = self.match_commands(&q);
             self.palette.as_mut().unwrap().items = items;
             cx.notify();
             return;
@@ -286,6 +319,8 @@ impl Violet {
                     .map(Choice::Open)
                     .collect();
             }
+            Kind::BookFind => self.book_query(id, q, cx),
+            Kind::Comment => (),
             Kind::PdfFind | Kind::PdfOutline => {
                 let contents = p.kind == Kind::PdfOutline;
                 self.pdf_query(id, contents, q);
@@ -305,7 +340,12 @@ impl Violet {
                 }
             }
             Kind::Commands => unreachable!(),
-            Kind::Line | Kind::Entry(_) | Kind::Connect | Kind::Install(_) | Kind::Value(_) => {}
+            Kind::Line
+            | Kind::Entry(_)
+            | Kind::Connect
+            | Kind::Install(_)
+            | Kind::RunInput
+            | Kind::Value(_) => {}
             Kind::Find | Kind::Replace => {
                 if self.find.query != q {
                     self.find.query = q;
@@ -520,8 +560,15 @@ impl Violet {
             cx.notify();
             return;
         }
+        if p.kind == Kind::Comment {
+            self.commit_note();
+            cx.notify();
+            return;
+        }
         let q = p.query();
         match p.items.get(p.index).cloned() {
+            Some(Choice::Chapter { .. }) => self.choose_book_match(),
+            None if p.kind == Kind::RunInput => self.send_input(q),
             Some(Choice::Example(ix)) => self.open_example(ix),
             Some(Choice::Schema(id, _)) => self.set_schema(&id, cx),
             None if matches!(p.kind, Kind::Install(_)) => {

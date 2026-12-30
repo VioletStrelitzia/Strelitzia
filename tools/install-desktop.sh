@@ -32,8 +32,8 @@ Path=$base
 StartupWMClass=violet
 Terminal=false
 Categories=Utility;TextEditor;
-MimeType=text/plain;text/markdown;text/x-python;text/csv;application/json;application/pdf;
-Keywords=Violet;Strelitzia;SSH;Markdown;鹤望兰;
+MimeType=text/plain;text/markdown;text/x-python;text/csv;application/json;application/pdf;application/epub+zip;application/x-fictionbook+xml;application/vnd.comicbook+zip;
+Keywords=Violet;Strelitzia;SSH;Markdown;EPUB;PDF;鹤望兰;
 X-Strelitzia-Managed=true
 EOF
 chmod 644 "$temp"

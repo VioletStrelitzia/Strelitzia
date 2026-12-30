@@ -188,6 +188,18 @@ impl Violet {
                 self.tr(&self.message).to_owned()
             },
         ));
+        if let Some(reader) = self.reading() {
+            let format = reader.book.as_ref().map_or("PDF", |b| b.format);
+            return status.child(format).child(
+                row()
+                    .id("note-count")
+                    .gap_1()
+                    .cursor_pointer()
+                    .child(icon(Icon::MessagesSquare, 12.))
+                    .child(reader.notes.entries.len().to_string())
+                    .on_click(cx.listener(|v, _, w, cx| v.command("annotations", w, cx))),
+            );
+        }
         if !self.panes.is_empty() {
             let p = self.pane();
             let d = self.current();

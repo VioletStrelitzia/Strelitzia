@@ -4634,6 +4634,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "rawzip"
+version = "0.5.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ebe3170012078772481d436f07d89252ed3334a1173de1ea99247459a2931313"
+
+[[package]]
 name = "rayon"
 version = "1.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6131,7 +6137,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "violet-app"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -6149,6 +6155,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "tokio",
  "toml 0.9.12+spec-1.1.0",
  "tracing",
  "tracing-subscriber",
@@ -6165,7 +6172,7 @@ dependencies = [
 
 [[package]]
 name = "violet-core"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "criterion",
  "memchr",
@@ -6176,17 +6183,25 @@ dependencies = [
 
 [[package]]
 name = "violet-document"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
+ "anyhow",
+ "base64",
+ "blake3",
  "codebook-tree-sitter-latex",
+ "flate2",
+ "percent-encoding",
  "pulldown-cmark",
  "ratex-font",
  "ratex-layout",
  "ratex-parser",
  "ratex-render",
  "ratex-types",
+ "rawzip",
+ "roxmltree",
  "serde",
  "serde_json",
+ "tempfile",
  "tree-sitter",
  "tree-sitter-bash",
  "tree-sitter-c",
@@ -6203,7 +6218,7 @@ dependencies = [
 
 [[package]]
 name = "violet-editor"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "anyhow",
  "gpui",
@@ -6220,17 +6235,19 @@ dependencies = [
 
 [[package]]
 name = "violet-modules"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "anyhow",
  "blake3",
  "libloading",
+ "serde",
+ "serde_json",
  "tempfile",
 ]
 
 [[package]]
 name = "violet-records"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "serde",
  "serde_json",
@@ -6240,21 +6257,21 @@ dependencies = [
 
 [[package]]
 name = "violet-ssh-module"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "violet-workspace",
 ]
 
 [[package]]
 name = "violet-trajectory-module"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "violet-records",
 ]
 
 [[package]]
 name = "violet-workspace"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "anyhow",
  "blake3",

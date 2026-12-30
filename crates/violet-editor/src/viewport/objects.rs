@@ -4,6 +4,35 @@ use super::*;
 use std::sync::Arc;
 use violet_document::{InlineMetrics, OBJECT_ANCHOR};
 
+impl Viewport {
+    /// Book images each own a row and one byte anchor in the chapter.
+    pub fn book_images(&self) -> impl Iterator<Item = (usize, Bounds<Pixels>)> + '_ {
+        self.visible.iter().filter_map(|row| {
+            let image = row.images.first()?;
+            matches!(
+                row.content.objects().next(),
+                Some((_, violet_document::Media::BookImage { .. }))
+            )
+            .then(|| (row.content.start, image.bounds(row)))
+        })
+    }
+    pub fn diagram_at(&self, p: Point<Pixels>) -> Option<(usize, Bitmap)> {
+        let row = self.at(p)?;
+        if !row.content.text.is_empty() {
+            return None;
+        }
+        let image = row.images.first()?;
+        image
+            .bounds(row)
+            .contains(&p)
+            .then(|| (row.n, image.bitmap.clone()))
+    }
+    pub fn bounds_at(&self, b: usize) -> Option<Bounds<Pixels>> {
+        let row = self.visible.iter().find(|r| r.contains(b))?;
+        Some(row.caret_bounds(b))
+    }
+}
+
 pub(super) struct PlacedImage {
     pub bitmap: Bitmap,
     pub layout: ObjectBox,
@@ -133,7 +162,11 @@ impl<'a> Objects<'a> {
         let mut centered = false;
         let mut labels = Vec::new();
         for (part, media) in p.objects() {
-            let block = standalone && matches!(media, Media::Formula(_, true) | Media::Image(_));
+            let block = standalone
+                && matches!(
+                    media,
+                    Media::Formula(_, true) | Media::Image(_) | Media::BookImage { .. }
+                );
             let key = self.key(media, block);
             if let Some(bitmap) = fetch(&key) {
                 centered |= block;
@@ -150,7 +183,8 @@ impl<'a> Objects<'a> {
                     self.w.scale_factor(),
                 ));
             } else {
-                let label = match media {
+                let label: &str = match media {
+                    Media::BookImage { .. } => "▧",
                     Media::Formula(s, _) | Media::Image(s) => s,
                     Media::Diagram(_) => continue,
                 };

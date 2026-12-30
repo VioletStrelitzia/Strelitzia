@@ -20,7 +20,7 @@ pub(crate) const EXAMPLES: &[Example] = &[
         body: include_str!("../../../docs/data/observations.csv"),
     },
     Example {
-        title: "Python · navigate symbols",
+        title: "Python · run and navigate code",
         name: "train.py",
         body: include_str!("../../../docs/example/train.py"),
     },

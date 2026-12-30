@@ -1,4 +1,12 @@
-# Strelitzia 0.2.4 · Source record
+# Strelitzia · Source record
+
+## 0.2.5
+
+Development continues from [the bilingual 0.2.4 tree](https://github.com/VioletStrelitzia/Strelitzia/commit/6bcf54fb5196e729d4b09e3cd1be84277b5af940). The [language modules](crates/violet-modules/runners/) are small, platform-independent data files. Runtime and compiler binaries are supplied by the user. Book reading and local annotations are part of the application in both editions.
+
+`tools/source-snapshot.py` records source files and packages in the versioned manifest. It also exports the language modules with their license. `tools/verify-release.py` checks the four desktop builds against those bytes and verifies the packaged EPUB example. These packages use [MITNC-1.1](LICENSE) for the project's own work.
+
+## 0.2.4 public import
 
 The input archive was verified against its inventory of 536 files. Input archive SHA-256 `c7c542d70e80bb0898735fb05ee0a82bc0bff087dbf6651ed2c8f1cda6f82546`. This identifies the original archive used to prepare the public tree. It differs from the checksum of a public source download.
 

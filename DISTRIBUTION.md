@@ -6,11 +6,13 @@ The project started as **Violet**. The name became **Strelitzia** in 0.2.1. The 
 
 New copies on `main` use [MIT + No Capture, MITNC-1.1](LICENSE) for the project's own contributions. The [original tags](https://github.com/VioletStrelitzia/Strelitzia/tags) and original packages remain available under their original terms. GitHub’s automatic “Source code” links follow each tag and so contain the historical version of the license.
 
-For version 1.1, select downloads with `-MITNC-1.1-` in the file name, including the separately attached `-MITNC-1.1-source.tar.gz`. The application executable and optional module bytes match the original public downloads for the same platform and edition. License and explanatory files change, so archive and installer checksums change. Keep the notices and use the checksum file with the matching label.
+The 0.2.5 source and local packages use MITNC-1.1 with ordinary versioned names. The separately packaged `-runners.zip` carries the same pinned language modules as both editions. No interpreters or compilers are distributed.
+
+For the 0.1.0 through 0.2.4 reissues, select downloads with `-MITNC-1.1-` in the file name, including the separately attached `-MITNC-1.1-source.tar.gz`. The application executable and optional module bytes match the original public downloads for the same platform and edition. License and explanatory files change, so archive and installer checksums change. Keep the notices and use the checksum file with the matching label.
 
 ## Download verification
 
-Use the consolidated `{project}-{version}-MITNC-1.1-SHA256SUMS.txt` on the release page. Download it and the files you need to one directory.
+Use the consolidated `{project}-{version}-SHA256SUMS.txt` for 0.2.5 or `{project}-{version}-MITNC-1.1-SHA256SUMS.txt` for the reissues. Download it and the files you need to one directory.
 
 ```sh
 sha256sum --check --ignore-missing Strelitzia-0.2.4-MITNC-1.1-SHA256SUMS.txt

@@ -1,0 +1,1 @@
+{"tools":["python3","python"],"windows":["python","python3"],"arguments":["-X","utf8","-u","-B","{source}"]}

@@ -231,21 +231,6 @@ impl Viewport {
         let row = self.at(p).or_else(|| self.visible.last())?;
         Some(row.hit(p))
     }
-    pub fn diagram_at(&self, p: Point<Pixels>) -> Option<(usize, Bitmap)> {
-        let row = self.at(p)?;
-        if !row.content.text.is_empty() {
-            return None;
-        }
-        let image = row.images.first()?;
-        image
-            .bounds(row)
-            .contains(&p)
-            .then(|| (row.n, image.bitmap.clone()))
-    }
-    pub fn bounds_at(&self, b: usize) -> Option<Bounds<Pixels>> {
-        let row = self.visible.iter().find(|r| r.contains(b))?;
-        Some(row.caret_bounds(b))
-    }
     pub fn vertical(&self, b: usize, down: bool, page: bool) -> Option<usize> {
         let index = self.visible.iter().position(|r| r.contains(b))?;
         let row = &self.visible[index];
@@ -317,7 +302,9 @@ impl Viewport {
         }
         self.at(aim).map(|target| target.hit(aim))
     }
-    pub fn click_target(&self, p: Point<Pixels>) -> Option<String> {
+    /// Explicit document links only. A book can never turn plain words into
+    /// filesystem or OS targets, even when Ctrl is held.
+    pub fn link_at(&self, p: Point<Pixels>) -> Option<&str> {
         let row = self.at(p)?;
         let b = row.hit(p);
         for m in &row.content.row.marks {
@@ -325,9 +312,17 @@ impl Viewport {
                 && b <= m.outer.end
                 && let Some(link) = &m.link
             {
-                return Some(link.to_string());
+                return Some(link.as_ref());
             }
         }
+        None
+    }
+    pub fn click_target(&self, p: Point<Pixels>) -> Option<String> {
+        if let Some(link) = self.link_at(p) {
+            return Some(link.to_owned());
+        }
+        let row = self.at(p)?;
+        let b = row.hit(p);
         let index = row.content.visible(b);
         let s = &row.content.text;
         let i = s.floor_char_boundary(index.min(s.len()));
@@ -353,7 +348,16 @@ impl Viewport {
         self.heights = Default::default();
     }
 }
+/// Sorted by start byte. `through` is the prefix maximum end, so a long
+/// annotation can overlap shorter marks without a full scan on every row.
+pub struct Highlight {
+    pub range: Range<usize>,
+    pub through: usize,
+    pub color: u32,
+    pub underline: bool,
+}
 pub struct Page<'a> {
+    pub annotations: &'a [Highlight],
     pub first_line: usize,
     pub revision: u64,
     pub parsed: u64,

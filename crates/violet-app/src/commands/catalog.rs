@@ -35,6 +35,12 @@ enum Needs {
     Rich,
     TeX,
     Pdf,
+    Reading,
+    Book,
+    Runnable,
+    Running,
+    Console,
+    Stdin,
 }
 
 pub struct Spec {
@@ -80,6 +86,15 @@ impl Spec {
             Rich => path.is_some_and(|p| v.current().rich(p)),
             TeX => path.is_some_and(tex::is_tex),
             Pdf => path.is_some_and(|p| v.showing_pdf(p)),
+            Reading => v.reading().is_some(),
+            Book => v.book().is_some(),
+            Runnable => !v.running() && v.runner().is_some(),
+            Running => v.running(),
+            Console => v.console.is_some(),
+            Stdin => v
+                .console
+                .as_deref()
+                .is_some_and(crate::run::Console::accepts_input),
         }
     }
     pub fn visible_label(&self, v: &Violet) -> &'static str {
@@ -122,9 +137,23 @@ pub const COMMANDS: &[Spec] = &[
     entry!("search", "Search in workspace", "ctrl-shift-f", Workspace, Search, Always, "检索 全局 查找 全文 find grep"),
     entry!("workspace-replace", "Replace in workspace", "ctrl-shift-h", Workspace, ReplaceAll, Always, ""),
     entry!("search-open", "Search in open files", "ctrl-alt-f", Workspace, Files, Always, ""),
-    entry!("open", "Open file…", "ctrl-o", File, File, Always, ""),
+    entry!("open", "Open file…", "ctrl-o", File, File, Always, "电子书 漫画 阅读 打开图书 epub fb2 cbz pdf ebook"),
     entry!("folder", "Open folder…", "ctrl-shift-o", File, FolderOpen, Always, "打开目录 添加工作区 添加文件夹 open folder add folder"),
-    entry!("modules", "Offline modules", "ctrl-shift-m", Workspace, Package, Always, "插件 模块 扩展 extensions plugins"),
+    entry!("book-prev", "Previous chapter", "ctrl-pageup", View, ChevronLeft, Book, "上一章 上一页 epub"),
+    entry!("book-next", "Next chapter", "ctrl-pagedown", View, ChevronRight, Book, "下一章 下一页 epub"),
+    entry!("book-find", "Search in book", "", Edit, Search, Book, "全书查找 epub"),
+    entry!("book-width", "Cycle reading width", "", View, AlignLeft, Book, "阅读宽度"),
+    entry!("highlight", "Highlight", "ctrl-alt-h", Edit, PencilLine, Reading, "标注 划线 高亮 highlight"),
+    entry!("add-note", "Comment", "ctrl-alt-c", Edit, MessageSquare, Reading, "添加评论 笔记 批注 note annotate"),
+    entry!("annotations", "Annotations", "ctrl-alt-y", View, MessagesSquare, Reading, "全部高亮 评论 批注 笔记 notes annotations"),
+    entry!("modules", "Offline modules", "ctrl-shift-m", Workspace, Package, Always, "插件 模块 扩展 运行代码 语言模块 编译 extensions plugins run code language python javascript typescript rust c++ java go bash ruby"),
+    entry!("run-file", "Run current file", "ctrl-f5", Edit, Play, Runnable, "执行 编译 代码 运行 run code execute"),
+    entry!("stop-run", "Stop program", "shift-f5", Edit, Square, Running, "停止运行 cancel"),
+    entry!("run-output", "Toggle output", "ctrl-j", View, FileTerminal, Console, "终端 输出 console"),
+    entry!("run-input", "Send input", "", Edit, CornerDownLeft, Stdin, "标准输入 stdin"),
+    entry!("run-eof", "Close standard input", "", Edit, LogOut, Stdin, "eof"),
+    entry!("run-copy", "Copy output", "", Edit, Copy, Console, ""),
+    entry!("run-clear", "Clear output", "", Edit, Trash2, Console, ""),
     #[cfg(not(feature = "full"))]
     entry!("install-ssh", "Install SSH from path", "ctrl-alt-2", Workspace, Package, Always, ""),
     #[cfg(not(feature = "full"))]
@@ -209,6 +238,7 @@ pub const COMMANDS: &[Spec] = &[
     entry!("sync-pdf", "Locate source in PDF", "ctrl-alt-j", Edit, Locate, Pdf, ""),
     entry!("pdf-find", "Find PDF text", "", Edit, Search, Pdf, ""),
     entry!("pdf-contents", "PDF contents", "", Edit, ListTree, Pdf, ""),
+    entry!("pdf-region", "Select PDF area", "", Edit, Square, Pdf, "框选 区域 高亮 scanned"),
     entry!("pdf-select", "Select PDF text", "ctrl-alt-q", Edit, TextSelect, Pdf, ""),
     entry!("pdf-prev", "Previous PDF page", "ctrl-alt-pageup", View, ChevronLeft, Pdf, ""),
     entry!("pdf-next", "Next PDF page", "ctrl-alt-pagedown", View, ChevronRight, Pdf, ""),

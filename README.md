@@ -8,6 +8,8 @@
 
 ![在鹤望兰中并排阅读黄金角笔记与 Python 代码](docs/brand/spiral-zh.png)
 
+**0.2.5 源码版**　现在可按语言启用[代码运行](docs/modules.md#按语言运行代码)，或打开[电子书](docs/reading.md)给段落、插图和 PDF 写批注。试读[《叶片之间的黄金角》](docs/example/Spiral/Golden-angle.epub)。
+
 ## 下载 · 0.2.4 · MITNC-1.1
 
 | 平台 · x64 | Full | Lite |
@@ -78,6 +80,8 @@ cargo build --release --locked -p violet-app
 **Strelitzia** is a lightweight, native editor for notes, code, data and agent trajectories. Follow a link from a Markdown note into the function it describes, then open the results beside it.
 
 ![The golden angle, from a Markdown note to Python in a second pane](docs/brand/spiral-en.png)
+
+**In the 0.2.5 source tree** you can run local files with [per-language modules](docs/modules.md#按语言运行代码) and annotate [EPUB, FB2, CBZ and PDF](docs/reading.md) in both editions. Try [The Golden Angle](docs/example/Spiral/Golden-angle.epub).
 
 ## Download · 0.2.4 · MITNC-1.1
 

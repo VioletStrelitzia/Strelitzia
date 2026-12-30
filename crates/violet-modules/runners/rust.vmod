@@ -1,0 +1,1 @@
+{"tools":["rustc"],"arguments":["--edition=2024","--crate-name","strelitzia_run","{source}","-o","{output}"],"compile":true}

@@ -6,6 +6,8 @@
 
 ![在鹤望兰中并排阅读黄金角笔记与 Python 代码](docs/brand/spiral-zh.png)
 
+**0.2.5 源码版**　现在可按语言启用[代码运行](docs/modules.md#按语言运行代码)，或打开[电子书](docs/reading.md)给段落、插图和 PDF 写批注。试读[《叶片之间的黄金角》](docs/example/Spiral/Golden-angle.epub)。
+
 ## 下载 · 0.2.4 · MITNC-1.1
 
 | 平台 · x64 | Full | Lite |

@@ -7,7 +7,9 @@ use gpui::{
 };
 use tree_actions::{Item, Menu};
 use violet_document::Ink;
+mod annotations;
 mod chrome;
+mod console;
 mod dialog;
 mod fields;
 mod find_bar;
@@ -57,6 +59,8 @@ fn icon(i: Icon, sz: f32) -> Div {
 fn file_icon(p: &Path) -> Icon {
     if markdown(p) {
         Icon::FileText
+    } else if violet_document::book::supported(p) || tex::is_pdf(p) {
+        Icon::BookOpen
     } else if image(p) {
         Icon::Image
     } else {
@@ -276,7 +280,13 @@ impl Render for Violet {
                 }
             }
         }
-        main = main.child(center.child(content));
+        center = center.child(content);
+        if !self.zen
+            && let Some(console) = self.console.as_deref()
+        {
+            center = center.child(self.console_panel(console, cx));
+        }
+        main = main.child(center);
         if frame.right_docked {
             main = main.child(self.panel(Slot::Outline, cx))
         }

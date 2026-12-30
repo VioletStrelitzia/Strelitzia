@@ -1,12 +1,12 @@
-# Strelitzia 0.2.4 · 鹤望兰
+# Strelitzia 0.2.5 · 鹤望兰
 
-> 选择 MITNC-1.1 发行物时，下载文件名中含 `-MITNC-1.1-` 的包及配套校验清单。原标签与未加标记的旧包保留原许可。详见[发行说明](DISTRIBUTION.md)。
+> 0.2.5 使用 MITNC-1.1。选择 0.1.0 至 0.2.4 的历史发行物时，文件名中含 `-MITNC-1.1-` 的包使用新许可，原标签与原包保留原许可。详见[发行说明](DISTRIBUTION.md)。
 
 **AI 时代的轻量级个人编辑工作站**
 
 *A lightweight personal editing workstation for the AI era.*
 
-Strelitzia 原名 Violet。它使用 Rust 和 GPUI，面向 Ubuntu 和 Windows x64。可在同一个窗口浏览本地与 SSH 目录，编辑 Markdown、表格、配置文件、代码、Agent 轨迹、TeX 和普通文本，查看图片与本地 PDF。所有视图共用同一份可撤销的文本。编辑只在手动保存时写回原文件。
+Strelitzia 原名 Violet。它使用 Rust 和 GPUI，面向 Ubuntu 和 Windows x64。可在同一个窗口浏览本地与 SSH 目录，编辑 Markdown、表格、配置文件、代码、Agent 轨迹、TeX 和普通文本，阅读图片、本地 PDF 与电子书。可编辑视图共享可撤销的文本。编辑只在手动保存时写回原文件。
 
 [飞鹤标识与界面设计](docs/brand.md) · [日常编辑与跨文件替换](docs/workspace.md) · [离线模块](docs/modules.md) · [构建空间和恢复](docs/storage.md) · [Windows](docs/windows.md) · [性能与验证](docs/performance.md) · [0.2.0 性能基线](docs/performance-0.2.0.html) · [维护指南](docs/development.md) · [更新记录](CHANGELOG.md)
 
@@ -21,6 +21,8 @@ Strelitzia 原名 Violet。它使用 Rust 和 GPUI，面向 Ubuntu 和 Windows x
 ## 运行
 
 **Full** 内置轨迹与 SSH。**Lite** 保留完整本地工作区、Markdown、TeX/PDF、代码和数据编辑，可分别安装同一次构建的轨迹与 SSH 离线包。`Ctrl+Shift+M` 管理模块，安装后当前窗口即可使用。Linux 目录内可直接运行 `dist/violet` 和 `dist/violet-lite`，或解压对应的 `.tar.xz`。
+
+下方的下载链接和文件名对应已公开的 0.2.4。阅读批注和按语言运行代码需要 0.2.5 或更新版本。
 
 **Windows x64** 可完整解压 `Strelitzia-0.2.4-MITNC-1.1-windows-x64.zip` 或 `Strelitzia-0.2.4-MITNC-1.1-windows-x64-lite.zip` 后运行 `Violet.exe`，或运行相应的 `-setup.exe` 安装到当前用户。ZIP 的 `Examples` 目录包含排版、数据和轨迹示例。详见 [Windows 使用与构建说明](docs/windows.md)。
 
@@ -89,6 +91,8 @@ Strelitzia 原名 Violet。它使用 Rust 和 GPUI，面向 Ubuntu 和 Windows x
 - `Ctrl+\` 同时打开原文和轨迹，`Ctrl+Shift+T` 选择解析规则或普通 JSON 树。可在用户设置中定义一套字段映射，再挂载到任意 JSON 或 JSONL 后缀。见[轨迹操作与自定义 schema](docs/trajectories.md)和[内置映射](assets/trajectories.toml)。
 
 ## 轻量代码编辑
+
+按 `Ctrl+F5` 运行当前源文件。Full 和 Lite 都支持[按语言安装模块](docs/modules.md#按语言运行代码)，运行环境和编译器使用本机工具。请只运行可信代码。未保存的内容从临时副本运行。底部可发送标准输入和复制输出，`Ctrl+J` 收起或展开，`Shift+F5` 停止。
 
 打开 [Python 示例](docs/code/measure.py)，按 `Ctrl+Shift+B` 查看类和函数，或按 `Ctrl+R` 输入符号名。代码导航复用 Tree-sitter 的语法树，适用于 Python、Rust、C、C++ 和 Bash。默认不启动语言服务器。按需运行 `language-definition` 可以查询用户明确配置的本地语言服务，详见[设置与工作范围](docs/workspace.md#代码)。
 
@@ -181,6 +185,12 @@ Strelitzia 原名 Violet。它使用 Rust 和 GPUI，面向 Ubuntu 和 Windows x
 `Ctrl+Alt+L` 在只读标签中跟随磁盘文件末尾 64 KiB。按 `Ctrl+Alt+Space` 或点击暂停按钮暂时固定内容，继续时读取最新尾部。隐藏标签停止安排新检查。本地文件变化由监听唤醒，另有 2 秒后备检查；远程文件空闲时检查间隔从 1 秒逐步增至 8 秒。若服务器时间戳精度不足，同长度改写可能要到下一次完整核验才显示（约 30 秒后首次轮询）。
 
 `Ctrl+Alt+F` 使用发起搜索时的内存快照，不访问磁盘或重新连接远端。分块只读文件只搜已加载内容，最多展示 10,000 个匹配。输入含大写字母时区分大小写。
+
+## 电子书与阅读批注
+
+拖入 EPUB、FB2、FBZ、FB2.ZIP 或 CBZ，左右方向键翻章，`Ctrl+Shift+B` 展开书籍目录。EPUB 和 FB2 支持 `Ctrl+F` 全书搜索。可直接打开[《叶片之间的黄金角》](docs/example/Spiral/Golden-angle.epub) 试读。
+
+选中一段文字或框选插图后，按 `Ctrl+Alt+H` 高亮、`Ctrl+Alt+C` 写评论、`Ctrl+Enter` 保存。独立 PDF 同样支持文字和区域批注，扫描件可以框选。按 `Ctrl+Alt+Y` 查看批注，点击摘录返回原文。原书和批注分开保存，详见[阅读与备份](docs/reading.md)。
 
 ## TeX 与 PDF
 

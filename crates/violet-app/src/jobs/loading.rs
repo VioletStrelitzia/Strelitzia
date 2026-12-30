@@ -62,18 +62,10 @@ impl OpenRequest {
             let mut stream = None;
             let mut probed = false;
             let result = (|| -> anyhow::Result<_> {
-                let f = if tex::is_pdf(path) {
-                    anyhow::ensure!(path.is_absolute() && path.is_file(), "Select a local PDF");
-                    ws::Loaded {
-                        paged: false,
-                        path: path.to_owned(),
-                        rope: Rope::new(),
-                        hash: [0; 32],
-                        readonly: true,
-                        len: 0,
-                        bom: false,
-                        offset: 0,
-                    }
+                let f = if tex::is_pdf(path) || violet_document::book::supported(path) {
+                    let (file, reading) = reading::Reading::open(path)?;
+                    self.reading = Some(reading);
+                    file
                 } else if image(path) {
                     let label = "![](<violet-current-image>)";
                     let mut f = ws::Loaded {
@@ -175,6 +167,63 @@ impl OpenRequest {
 }
 
 impl Violet {
+    pub fn submit_media(&mut self) {
+        if self.cache.pending.is_empty() {
+            return;
+        }
+        let mut diagrams = self
+            .assets
+            .iter()
+            .filter(|a| matches!(a.media, violet_document::Media::Diagram(_)))
+            .count();
+        for asset in &self.cache.pending {
+            let diagram = matches!(asset.media, violet_document::Media::Diagram(_));
+            if self.assets.len() >= 8
+                || (diagram && diagrams >= 2)
+                || !self.assets.insert(asset.clone())
+            {
+                continue;
+            }
+            let key = asset.clone();
+            let remote = ws::remote(&key.path);
+            let book = if let violet_document::Media::BookImage { key: id, index } = key.media {
+                self.docs
+                    .get(&key.path)
+                    .and_then(|d| d.reading.as_ref())
+                    .and_then(|r| r.book.as_ref())
+                    .filter(|b| b.key() == id)
+                    .map(|b| (b.clone(), index))
+            } else {
+                None
+            };
+            if !self.jobs.files(remote, !diagram, move |fs, s| {
+                let start = Instant::now();
+                let b = if let Some((book, index)) = book {
+                    book.image(index as usize)
+                        .and_then(|data| key.decode_bytes(&data))
+                } else if remote {
+                    fs.bytes(&key.path, &mut (32 << 20), &Cancel::default())
+                        .and_then(|data| key.decode_bytes(&data))
+                } else {
+                    key.decode()
+                }
+                .map_err(|e| e.to_string());
+                if diagram {
+                    tracing::info!(
+                        elapsed_us = start.elapsed().as_micros(),
+                        ok = b.is_ok(),
+                        "diagram rendered"
+                    );
+                }
+                let _ = s.send_blocking(Event::Media(key, b));
+            }) {
+                self.assets.remove(asset);
+            } else if diagram {
+                diagrams += 1;
+            }
+        }
+    }
+
     pub(crate) fn opening(&mut self, path: &Path) {
         self.message = if self.chinese() {
             format!("正在打开 {}…", filename(path))
@@ -214,6 +263,7 @@ impl Violet {
             preview,
             resume_view,
             prepared: None,
+            reading: None,
         };
         if !request.submit(&self.jobs, &self.config, base_generation, None, token) {
             self.message = "File queue busy".into()
@@ -237,6 +287,7 @@ impl Violet {
             preview,
             resume_view,
             prepared,
+            reading,
         } = request;
         if let OpenAt::Search { query, view, .. } = &at
             && (self.open_id != id
@@ -271,7 +322,7 @@ impl Violet {
         let (f, draft) = match result {
             Ok(pair) => pair,
             Err(e) => {
-                self.message = format!("{}: {e}", filename(&key));
+                self.message = format!("{}: {}", filename(&key), self.tr(&e));
                 return;
             }
         };
@@ -292,6 +343,17 @@ impl Violet {
             |ticket| ticket.generation,
         );
         let mut d = FileDoc::new(f, generation, &self.config);
+        if let Some(reading) = reading {
+            if reading.book.is_some() && !self.places.contains_key(&p) {
+                let mut start = Place::new(p.clone(), false, self.width, &self.config);
+                start.anchor = boundary(d.buffer.text(), reading.progress.byte);
+                start.offset = reading.progress.offset;
+                start.sel[0] = Selection::at(start.anchor);
+                start.mode = Mode::Reading;
+                self.places.insert(p.clone(), start);
+            }
+            reading.attach(&mut d);
+        }
         if let Some(ticket) = prepared {
             ticket.attach(&mut d);
         }
@@ -300,6 +362,7 @@ impl Violet {
             && text != *d.buffer.text()
         {
             recovered = true;
+            d.drafted = true;
             d.conflict = hash != d.hash;
             d.hash = hash;
             d.lines = text.len_lines();

@@ -1,10 +1,14 @@
 # Strelitzia · Windows x64
 
-> 选择 MITNC-1.1 发行物时，下载文件名中含 `-MITNC-1.1-` 的包及配套校验清单。原标签与未加标记的旧包保留原许可。详见[发行说明](../DISTRIBUTION.md)。
+> 0.2.5 使用 MITNC-1.1。选择 0.1.0 至 0.2.4 的历史发行物时，文件名中含 `-MITNC-1.1-` 的包使用新许可，原标签与原包保留原许可。详见[发行说明](../DISTRIBUTION.md)。
 
 目标系统为 Windows 10 或 11 的 x64 版本，需要支持 Direct3D 11 的图形驱动。此版本尚未进行代码签名，Windows 可能提示发布者未知。保留 `Violet.exe` 和旧版安装位置，显示名称和快捷方式使用 Strelitzia。Windows 真机兼容性仍需另行确认。
 
 > 公开下载校验请用 [GitHub Release](https://github.com/VioletStrelitzia/Strelitzia/releases/latest) 页面随附的 SHA-256 清单。下文保留开发阶段原始包的核对步骤与记录，公开安装包及压缩包已补入许可证。
+
+## 0.2.5 的代码运行与阅读
+
+Full 和 Lite 均内置[电子书阅读与批注](reading.md)。框选 PDF 区域使用已有的页面图像，无需额外组件。按词选择仍需将 `pdftotext.exe` 放入 PATH。代码使用[按语言启用的离线模块](modules.md#按语言运行代码)，首次运行请确认解释器或编译器已经加入 PATH。把含空格或中文的源文件路径作为独立参数传给程序。
 
 ## 选择发行包
 

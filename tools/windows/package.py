@@ -16,7 +16,8 @@ ROOT = HERE.parent.parent
 VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["workspace"]["package"]["version"]
 STEM = f"Strelitzia-{VERSION}-windows-x64"
 SAMPLES = ["typography.md", "data/observations.csv", "data/stations.json", "data/report.toml",
-           "data/pipeline.yaml", "code/measure.py", "example/Workspace.mmd"]
+           "data/pipeline.yaml", "code/measure.py", "example/Workspace.mmd",
+           "example/Spiral/Golden-angle.epub"]
 
 
 def verify_exe(binary):
@@ -71,7 +72,8 @@ def dependencies(target):
 def notices(target):
     text = ["Strelitzia · Third-party notices", "",
             "Strelitzia uses local changes to GPUI, Ropey and Tree-sitter. The release can include",
-            "offline trajectory and SSH extensions built from the same workspace.", ""]
+            "offline trajectory and SSH extensions built from the same workspace.",
+            "Language modules call tools installed by the user. No toolchains are bundled.", ""]
     if "windows" in target:
         text += ["The Windows and Direct3D backends include local changes to font selection,",
                  "window creation, optional touchpad support and graphics compatibility.", ""]

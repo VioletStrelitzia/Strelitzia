@@ -108,6 +108,35 @@ fn save_as_does_not_replay_an_in_place_save() {
 }
 
 #[test]
+fn finish_waits_for_earlier_snapshots_and_only_clears_the_selected_draft() -> anyhow::Result<()> {
+    let temp = tempfile::tempdir()?;
+    let (jobs, events) = Jobs::new();
+    let dir = temp.path();
+    let writer = jobs.writer_in(dir.into());
+    let a = dir.join("临时运行.py");
+    let b = dir.join("keep.rs");
+    let snapshot = Rope::from_str("print('临时内容')");
+    for path in [&a, &b] {
+        writer
+            .try_send(Write::Journal(
+                path.clone(),
+                Some((snapshot.clone(), [5; 32])),
+            ))
+            .unwrap();
+    }
+    writer
+        .try_send(Write::FinishDrafts(vec![a.clone()]))
+        .unwrap();
+    assert!(matches!(
+        events.recv_blocking(),
+        Ok(Event::DraftsFinished(Ok(())))
+    ));
+    assert!(ws::restore(dir, &a)?.is_none());
+    assert_eq!(ws::restore(dir, &b)?.unwrap().0, snapshot);
+    Ok(())
+}
+
+#[test]
 fn writer_backpressure_keeps_document_dirty_and_retryable() {
     let (jobs, rx, mut d) = fixture();
     assert!(jobs.write(Write::Journal("other.txt".into(), None)));

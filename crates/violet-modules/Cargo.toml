@@ -9,3 +9,5 @@ anyhow.workspace = true
 libloading = "0.8"
 blake3 = "1"
 tempfile.workspace = true
+serde.workspace = true
+serde_json = "1"

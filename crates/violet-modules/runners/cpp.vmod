@@ -1,0 +1,1 @@
+{"tools":["g++","clang++","c++"],"arguments":["-std=c++20","-x","c++","{source}","-o","{output}"],"compile":true}

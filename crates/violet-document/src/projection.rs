@@ -228,7 +228,7 @@ impl Projection {
                         + match &m.media {
                             Some(Media::Image(s) | Media::Formula(s, _)) => s.len(),
                             Some(Media::Diagram(s)) => s.len(),
-                            None => 0,
+                            None | Some(Media::BookImage { .. }) => 0,
                         }
                 })
                 .sum::<usize>()

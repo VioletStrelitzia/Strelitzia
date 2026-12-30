@@ -169,6 +169,14 @@ impl Viewport {
         }
     }
 
+    pub fn at_vertical_edge(&self, down: bool) -> bool {
+        if down {
+            self.scroll_y() + 1. >= self.vertical_limit()
+        } else {
+            self.scroll_y() <= 1.
+        }
+    }
+
     pub fn scroll(&mut self, delta: Point<Pixels>) {
         self.follow = false;
         if delta.x != px(0.) {

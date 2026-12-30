@@ -546,6 +546,7 @@ impl Violet {
                         )
                     };
                     let cfg = Page {
+                        annotations: &[],
                         first_line: 0,
                         revision,
                         parsed: 0,
@@ -637,7 +638,9 @@ impl Violet {
 
     pub(super) fn message_input(&self, width: f32, height: f32, cx: &Context<Self>) -> Div {
         let t = self.theme;
-        let note = &self.palette.as_ref().unwrap().note;
+        let p = self.palette.as_ref().unwrap();
+        let note = &p.note;
+        let annotation = p.annotation.as_deref();
         let label = if note.is_empty() {
             "Ctrl+Enter applies changes · Esc cancels"
         } else {
@@ -646,8 +649,14 @@ impl Violet {
         div()
             .flex()
             .flex_col()
-            .w(px((width - 52.).clamp(270., 840.)))
-            .h(px((height * 0.72).clamp(160., 580.)))
+            .w(px((width - 52.).clamp(
+                270.,
+                if annotation.is_some() { 560. } else { 840. },
+            )))
+            .h(px((height * 0.72).clamp(
+                160.,
+                if annotation.is_some() { 300. } else { 580. },
+            )))
             .rounded(px(9.))
             .bg(rgb(t.paper))
             .shadow_lg()
@@ -661,12 +670,34 @@ impl Violet {
                     .gap_2()
                     .flex_shrink_0()
                     .child(icon(Icon::PencilLine, 15.))
-                    .child(space().child(self.tr("Edit message")))
+                    .child(space().truncate().child(self.tr(if annotation.is_some() {
+                        "Comment"
+                    } else {
+                        "Edit message"
+                    })))
                     .child(
                         action("cancel-message", Icon::X, self.tr("Cancel"), t, false)
                             .on_click(cx.listener(|v, _, _, cx| v.cancel_value(cx))),
                     ),
             )
+            .when_some(annotation, |d, draft| {
+                d.child(
+                    div()
+                        .mx_3()
+                        .p_2()
+                        .text_color(rgb(t.muted))
+                        .text_size(px(13.))
+                        .bg(rgb(t.panel))
+                        .border_l_2()
+                        .border_color(rgb(draft.note.tint()))
+                        .truncate()
+                        .child(if draft.note.quote.is_empty() {
+                            self.tr("Page note").to_owned()
+                        } else {
+                            draft.note.quote.replace('\n', " ")
+                        }),
+                )
+            })
             .child(self.message_canvas(None, cx))
             .child(
                 row()
@@ -691,7 +722,11 @@ impl Violet {
                             .bg(rgb(t.active))
                             .rounded(px(5.))
                             .text_color(rgb(t.link))
-                            .child(self.tr("Apply"))
+                            .child(self.tr(if annotation.is_some() {
+                                "Save"
+                            } else {
+                                "Apply"
+                            }))
                             .on_click(cx.listener(|v, _, w, cx| v.choose(false, w, cx))),
                     ),
             )

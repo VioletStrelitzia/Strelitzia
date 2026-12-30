@@ -254,8 +254,18 @@ impl Violet {
         if let Some(loc) = self.places.get_mut(&path) {
             loc.adjust(&changes)
         }
-        let timer = f.changed.is_none();
-        f.changed.get_or_insert(now);
+        // Undoing back to the saved buffer invalidates an earlier draft
+        // immediately. Do not wait another second, or start a writer for
+        // a quick edit/undo which never reached disk in the first place.
+        let clean = !f.unsaved() && f.save.is_none();
+        let cleared = clean && (!f.drafted || self.jobs.write(Write::Journal(path.clone(), None)));
+        let timer = !cleared && f.changed.is_none();
+        if cleared {
+            f.changed = None;
+            f.drafted = false;
+        } else {
+            f.changed.get_or_insert(now);
+        }
         f.last_input = Some(now);
         if needs_parse && active && self.data_mode() {
             // A field commit already represents a complete transaction. It
@@ -289,7 +299,8 @@ impl Violet {
                     return;
                 }
                 let Some(start) = d.changed else { return };
-                if d.save.is_some() && !ws::remote(&path)
+                if matches!(v.dialog, Some(Dialog::Finishing(_)))
+                    || d.save.is_some() && !ws::remote(&path)
                     || (start.elapsed() < Duration::from_secs(5)
                         && d.last_input.unwrap().elapsed() < Duration::from_millis(990))
                 {
@@ -298,6 +309,7 @@ impl Violet {
                 }
                 let draft = d.unsaved().then(|| (d.buffer.text().clone(), d.hash));
                 if v.jobs.write(Write::Journal(path.clone(), draft)) {
+                    d.drafted = d.unsaved();
                     d.changed = None
                 } else {
                     v.draft_timer(path, generation, cx)

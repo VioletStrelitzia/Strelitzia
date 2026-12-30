@@ -107,7 +107,9 @@ pub struct Asset {
 }
 impl Asset {
     pub fn new(media: &Media, file: &Path, dark: bool, size: f32) -> Self {
-        let path = if let Media::Image(s) = media {
+        let path = if matches!(media, Media::BookImage { .. }) {
+            file.to_owned()
+        } else if let Media::Image(s) = media {
             if s == "violet-current-image" {
                 file.to_owned()
             } else if !file.is_absolute() && Path::new(s).is_absolute() {
@@ -177,7 +179,11 @@ impl Asset {
                 }
                 return Ok(image);
             }
-            Media::Image(_) => {
+            Media::Image(_) | Media::BookImage { .. } => {
+                ensure!(
+                    remote.is_some() || !matches!(self.media, Media::BookImage { .. }),
+                    "Missing embedded image"
+                );
                 if remote.is_none() {
                     let info = self.path.metadata()?;
                     ensure!(info.is_file() && info.len() <= 32 << 20, "Image too large");

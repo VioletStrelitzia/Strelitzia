@@ -25,9 +25,11 @@ mod paging;
     all(test, target_os = "linux", target_arch = "x86_64")
 ))]
 mod prime;
+mod reading;
 mod remote;
 mod residency;
 mod review;
+mod run;
 mod session;
 mod settings;
 mod tabs;
@@ -197,6 +199,7 @@ impl Analysis {
 const ANALYSIS_LIMIT: usize = 20 << 20;
 
 struct FileDoc {
+    reading: Option<Box<reading::Reading>>,
     suggestion: Option<&'static str>,
     comparison: Option<Box<compare::Comparison>>,
     schema: Option<Arc<violet_document::data::trajectory::Schema>>,
@@ -222,6 +225,7 @@ struct FileDoc {
     cache_weight: usize,
     last_shown: u64,
     changed: Option<Instant>,
+    drafted: bool,
     last_input: Option<Instant>,
     generation: u64,
 }
@@ -237,6 +241,7 @@ impl FileDoc {
             config.detect_trajectory(&mut analysis, &f.path, &f.rope)
         };
         Self {
+            reading: None,
             schema,
             comparison: None,
             suggestion: None,
@@ -262,6 +267,7 @@ impl FileDoc {
             cache_weight: 0,
             last_shown: 0,
             changed: None,
+            drafted: false,
             last_input: None,
             generation,
         }
@@ -283,6 +289,7 @@ impl FileDoc {
 }
 #[derive(Clone, Debug)]
 struct Place {
+    chapter: Option<usize>,
     path: PathBuf,
     sel: Vec<Selection>,
     mode: Mode,
@@ -295,6 +302,7 @@ struct Place {
 impl Place {
     fn new(path: PathBuf, rich: bool, width: Width, config: &Config) -> Self {
         Self {
+            chapter: None,
             wrap: config.source_wrap.unwrap_or(true),
             path,
             sel: vec![Selection::at(0)],
@@ -313,6 +321,7 @@ impl Place {
     }
 }
 struct Pane {
+    chapter: Option<usize>,
     reader: Option<Box<trajectory::Reader>>,
     path: PathBuf,
     sel: Vec<Selection>,
@@ -325,6 +334,7 @@ struct Pane {
 impl Pane {
     fn place(&self) -> Place {
         Place {
+            chapter: self.chapter,
             path: self.path.clone(),
             sel: self.sel.clone(),
             mode: self.mode,
@@ -349,6 +359,7 @@ impl Pane {
             s.anchor = boundary(t, s.anchor);
         }
         Self {
+            chapter: place.chapter,
             reader: None,
             path: place.path,
             mode: place.mode,
@@ -382,6 +393,7 @@ enum Side {
 }
 #[derive(Clone, Copy)]
 enum Drag {
+    Illustration(usize),
     Field(usize),
     Pdf,
     Trace(usize),
@@ -411,6 +423,7 @@ struct Violet {
     config: Config,
     settings: settings::Panel,
     modules: modules::Panel,
+    console: Option<Box<run::Console>>,
     remote: Box<remote::Remote>,
     theme: Theme,
     fonts: AppFonts,
@@ -545,6 +558,7 @@ impl Violet {
             settings: Default::default(),
             remote: Default::default(),
             modules: Default::default(),
+            console: None,
             theme,
             fonts,
             width,
@@ -738,6 +752,9 @@ fn main() {
         #[cfg(not(feature = "full"))]
         println!(
             "  --install-module (trajectory|ssh) FILE.vmod\n  --enable-module (trajectory|ssh)\n  --disable-module (trajectory|ssh)\n  --uninstall-module (trajectory|ssh)"
+        );
+        println!(
+            "  --install-module LANGUAGE [FILE.vmod]\n  --enable-module LANGUAGE | --disable-module LANGUAGE | --uninstall-module LANGUAGE"
         );
         return;
     }

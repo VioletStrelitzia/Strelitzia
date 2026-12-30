@@ -143,6 +143,8 @@ impl Violet {
             self.cell_entries(&mut items);
         } else {
             self.menu_group(&mut items, &["cut", "copy", "paste", "select-all"]);
+            self.menu_group(&mut items, &["run-file", "stop-run"]);
+            self.menu_group(&mut items, &["highlight", "add-note", "annotations"]);
             if markdown(&pane.path) && self.writable() && doc.can_parse() {
                 let (list, table) = doc.doc.writing_targets(doc.buffer.text(), pane.cursor());
                 if list {

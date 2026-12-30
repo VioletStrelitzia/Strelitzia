@@ -7,7 +7,7 @@ pub(super) const RAIL: f32 = 48.;
 pub(super) const OUTLINE: f32 = 216.;
 pub(super) const DIVIDER: f32 = 3.;
 
-#[derive(Default, Copy, Clone, PartialEq)]
+#[derive(Default, Copy, Clone, PartialEq, Debug)]
 pub(super) struct Frame {
     pub width: f32,
     pub height: f32,
@@ -24,6 +24,7 @@ pub(super) struct Docks {
     pub side: Side,
     pub open: bool,
     pub outline: bool,
+    pub notes: bool,
     widths: [f32; 6],
     pub frame: Frame,
     peek: bool,
@@ -37,6 +38,7 @@ impl Default for Docks {
             side: Side::Files,
             open: true,
             outline: false,
+            notes: false,
             widths: [232., 350., 300., 296., 324., 315.],
             peek: false,
             frame: Frame::default(),
@@ -86,6 +88,9 @@ impl Docks {
     }
     pub fn toggle_outline(&mut self) {
         self.outline = !self.outline;
+        self.peek = false;
+    }
+    pub fn close_left_drawer(&mut self) {
         self.peek = false;
     }
     pub fn close_drawers(&mut self) {

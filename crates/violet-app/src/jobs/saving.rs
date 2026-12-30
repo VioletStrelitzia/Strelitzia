@@ -5,6 +5,63 @@ use super::*;
 #[cfg(test)]
 mod tests;
 
+impl Violet {
+    /// A clean buffer can still have an older crash-recovery draft on disk.
+    /// Send removals through the existing FIFO and wait asynchronously for
+    /// the writer, including deletions requested by tabs that already closed.
+    pub(crate) fn end_session(&mut self, discard: bool, cx: &mut Context<Self>) -> bool {
+        let mut remove = Vec::new();
+        let mut discarded = Vec::new();
+        for (path, doc) in &self.docs {
+            if doc.unsaved() {
+                if !discard {
+                    return false;
+                }
+                discarded.push(doc.version());
+            }
+            if doc.drafted {
+                remove.push(path.clone());
+            }
+        }
+        if remove.is_empty() && self.jobs.writer.get().is_none() {
+            self.remember_session();
+            return true;
+        }
+        if self.jobs.write(Write::FinishDrafts(remove)) {
+            self.open_dialog(Dialog::Finishing(discarded));
+        } else {
+            self.message = "Save queue full; retry".into();
+        }
+        cx.notify();
+        false
+    }
+
+    pub(super) fn finish_quit(
+        &mut self,
+        result: Result<(), String>,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(Dialog::Finishing(discarded)) = &self.dialog else {
+            return;
+        };
+        let changed = self
+            .docs
+            .values()
+            .any(|d| d.unsaved() && !discarded.contains(&d.version()));
+        self.dialog = None;
+        if let Err(e) = result {
+            self.message = format!("{} · {e}", self.tr("Could not clear the recovery draft"));
+        } else if changed {
+            self.message = "There are newer changes. Review before saving again.".into();
+        } else {
+            self.remember_session();
+            w.remove_window();
+        }
+        cx.notify();
+    }
+}
+
 struct Snapshot {
     serial: u64,
     text: Rope,
@@ -215,6 +272,7 @@ impl Violet {
         };
         match result {
             Ok(SaveOutcome::Unknown(hash)) => {
+                d.drafted = true;
                 d.unknown = Some(Unconfirmed {
                     hash,
                     serial,
@@ -255,6 +313,7 @@ impl Violet {
                     let draft = d.buffer.dirty().then(|| (d.buffer.text().clone(), hash));
                     self.jobs.write(Write::Journal(src.clone(), draft));
                 }
+                d.drafted = ws::remote(&dest) && d.buffer.dirty();
                 if src != dest {
                     self.rebind(&src, &dest);
                     self.sync_watch();

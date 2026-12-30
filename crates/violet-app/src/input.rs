@@ -215,7 +215,8 @@ impl Violet {
             }
             p.edit(s);
             if p.kind.review()
-                || (p.field == 0 && !matches!(p.kind, Kind::Value(_) | Kind::Connect))
+                || (p.field == 0
+                    && !matches!(p.kind, Kind::Value(_) | Kind::Comment | Kind::Connect))
             {
                 self.update_query(cx);
             } else {
@@ -294,6 +295,10 @@ impl Violet {
             self.data_down(e, cx);
             return;
         }
+        if self.current().reading.is_some() && self.select_illustration(i, e.position, true) {
+            cx.notify();
+            return;
+        }
         let p = self.pane();
         let file = self.current();
         if (p.mode == Mode::Reading || e.modifiers.control)
@@ -309,7 +314,16 @@ impl Violet {
             cx.notify();
             return;
         }
-        if e.modifiers.control
+        if file.reading.is_some()
+            && !e.modifiers.shift
+            && let Some(target) = p.view.link_at(e.position).map(str::to_owned)
+        {
+            self.follow_book_link(&target);
+            cx.notify();
+            return;
+        }
+        if file.reading.is_none()
+            && e.modifiers.control
             && let Some(target) = p.view.click_target(e.position)
         {
             if target.starts_with("https://") || target.starts_with("http://") {
@@ -464,6 +478,9 @@ impl Violet {
             Drag::Pdf => {
                 self.pdf_select(e.position, false);
             }
+            Drag::Illustration(i) => {
+                self.select_illustration(i, e.position, false);
+            }
             Drag::Trace(i) => {
                 let Some(r) = self.panes.get_mut(i).and_then(|p| p.reader.as_mut()) else {
                     return;
@@ -582,6 +599,13 @@ impl Violet {
                 .is_some_and(|p| p.kind == Kind::Connect)
         {
             self.dismiss();
+        } else if self.palette.is_none()
+            && !m.control
+            && !m.shift
+            && !m.alt
+            && self.reading_key(key, w)
+        {
+            // Reading has page navigation even when no text caret is visible.
         } else if self.review_key(key, m.control, m.shift, m.alt, cx) {
             // Sidebar navigation leaves the result set alive.
         } else if let Some(id) = self.binding(&chord) {
@@ -595,7 +619,7 @@ impl Violet {
             && self
                 .palette
                 .as_ref()
-                .is_some_and(|p| matches!(p.kind, Kind::Value(_)))
+                .is_some_and(|p| matches!(p.kind, Kind::Value(_) | Kind::Comment))
         {
             self.cancel_value(cx);
         } else if key == "escape" {

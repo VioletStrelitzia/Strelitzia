@@ -16,6 +16,8 @@ default = ["full"]
 full = ["violet-document/trajectory", "violet-workspace/ssh"]
 
 [dependencies]
+blake3 = "1"
+tokio = { version = "1", features = ["rt", "process", "time", "io-util", "macros", "sync"] }
 violet-modules.workspace = true
 resvg = { workspace = true, features = ["text", "system-fonts", "memmap-fonts"] }
 mermaid-rs-renderer = { version = "=0.3.1", default-features = false }

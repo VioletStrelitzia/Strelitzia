@@ -11,7 +11,10 @@ use tokio::io::AsyncReadExt;
 
 pub fn executable(name: &str) -> Result<PathBuf> {
     ensure!(
-        name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-'),
+        !name.is_empty()
+            && name
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'+')),
         "Invalid tool"
     );
     #[cfg(windows)]

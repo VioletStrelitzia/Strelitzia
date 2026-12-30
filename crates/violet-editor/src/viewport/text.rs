@@ -211,13 +211,20 @@ impl Visible {
                     }
                 }
             }
-            for selection in page
+            let notes = page.annotations;
+            let start = notes.partition_point(|item| item.through <= row.content.start);
+            let annotations = notes[start..]
+                .iter()
+                .take_while(|item| item.range.start < row.content.end)
+                .map(|item| (item.range.clone(), Some(item)));
+            let selected = page
                 .selections
                 .iter()
                 .map(|s| s.range())
                 .chain(page.highlight.clone())
                 .chain(page.marked.clone())
-            {
+                .map(|r| (r, None));
+            for (selection, annotation) in annotations.chain(selected) {
                 if selection.is_empty()
                     || selection.end <= row.content.start
                     || selection.start > row.content.end
@@ -225,7 +232,8 @@ impl Visible {
                     continue;
                 }
                 let (first, start_x) = row.visual_coords(row.content.visible(selection.start));
-                let ends_here = row.cell.is_some() || selection.end <= row.content.end;
+                let ends_here =
+                    annotation.is_some() || row.cell.is_some() || selection.end <= row.content.end;
                 let (last, end_x) = if ends_here {
                     row.visual_coords(row.content.visible(selection.end))
                 } else {
@@ -242,7 +250,7 @@ impl Visible {
                             break;
                         }
                         end_x
-                    } else if row.cell.is_some() {
+                    } else if row.cell.is_some() || annotation.is_some() {
                         origin.x + row.align_offset(line) + row.layout.line_width(line)
                     } else {
                         mask.right()
@@ -251,6 +259,19 @@ impl Visible {
                     let sy = origin.y + metrics.top;
                     let sel =
                         Bounds::new(point(sx, sy), size((ex - sx).max(px(2.)), metrics.height));
+                    if let Some(mark) = annotation {
+                        w.paint_quad(fill(sel, rgba((mark.color << 8) | 0x56)));
+                        if mark.underline {
+                            w.paint_quad(fill(
+                                Bounds::new(
+                                    point(sx, sel.bottom() - px(2.)),
+                                    size(sel.size.width, px(1.5)),
+                                ),
+                                rgba((mark.color << 8) | 0xcc),
+                            ));
+                        }
+                        continue;
+                    }
                     w.paint_quad(fill(
                         sel,
                         rgba(if page.highlight.as_ref() == Some(&selection) {

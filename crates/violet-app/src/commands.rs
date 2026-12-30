@@ -12,6 +12,17 @@ pub(crate) enum AfterValue {
 
 #[derive(Clone, Debug)]
 pub(crate) enum Dialog {
+    Finishing(Vec<ws::review::Version>),
+    DeleteNote(ws::review::Version, u64),
+    SavingNote,
+    DiscardNote(AfterValue),
+    Run {
+        path: PathBuf,
+        version: ws::review::Version,
+        module: violet_modules::Kind,
+        install: bool,
+        snapshot: bool,
+    },
     Delete(PathBuf, bool),
     Close(PathBuf),
     Quit,
@@ -29,6 +40,11 @@ pub(crate) use save_all::SaveAll;
 impl Dialog {
     pub(crate) fn choices(&self) -> &'static [&'static str] {
         match self {
+            Self::SavingNote | Self::Finishing(_) => &["Saving…"],
+            Self::DeleteNote(..) => &["Cancel", "Delete"],
+            Self::DiscardNote(_) => &["Keep editing", "Discard"],
+            Self::Run { install: true, .. } => &["Cancel", "Install and run"],
+            Self::Run { .. } => &["Cancel", "Run"],
             Self::Delete(..) => &["Cancel", "Delete"],
             Self::Close(_) => &["Cancel", "Discard", "Save"],
             Self::Quit => &["Discard all", "Cancel", "Save and quit"],
@@ -211,6 +227,15 @@ impl Violet {
         if self
             .palette
             .as_ref()
+            .is_some_and(|p| p.kind == Kind::Comment && p.fields[0].dirty())
+        {
+            self.open_dialog(Dialog::DiscardNote(after));
+            cx.notify();
+            return true;
+        }
+        if self
+            .palette
+            .as_ref()
             .is_some_and(|p| matches!(p.kind, Kind::Value(_)) && p.fields[0].dirty())
         {
             self.open_dialog(Dialog::PendingValue(after));
@@ -226,10 +251,37 @@ impl Violet {
         }
     }
     pub fn answer(&mut self, choice: &str, w: &mut Window, cx: &mut Context<Self>) {
+        if matches!(self.dialog, Some(Dialog::SavingNote | Dialog::Finishing(_))) {
+            return;
+        }
         let Some(dialog) = self.dialog.take() else {
             return;
         };
         match (dialog, choice) {
+            (Dialog::DiscardNote(after), "Discard") => {
+                self.dismiss();
+                match after {
+                    AfterValue::Quit => self.command("quit", w, cx),
+                    AfterValue::Close => self.command("close", w, cx),
+                    AfterValue::Drop(entries, skipped) => self.open_dropped(entries, skipped),
+                    AfterValue::Dismiss => {}
+                }
+            }
+            (Dialog::DeleteNote(version, id), "Delete")
+                if !self.panes.is_empty() && self.current().version() == version =>
+            {
+                self.change_note(reading::NoteChange::Delete(id), false)
+            }
+            (
+                Dialog::Run {
+                    path,
+                    version,
+                    module,
+                    install,
+                    ..
+                },
+                "Run" | "Install and run",
+            ) => self.start_run(path, version, module, install, cx),
             (Dialog::PendingValue(after), action @ ("Discard" | "Apply")) => {
                 if let Some(Kind::Value(edit)) = self.palette.as_ref().map(|p| p.kind) {
                     if action == "Apply" && !self.commit_cell(edit, cx) {
@@ -297,15 +349,7 @@ impl Violet {
             (Dialog::Conflict(p, _), "Compare") => self.inspection(p, ws::GitView::Disk),
             (Dialog::Conflict(p, _), "Save as…") => self.save_as(p, cx),
             (Dialog::Conflict(p, _), "Reload") => self.reload_discard(p),
-            (Dialog::Quit, "Discard all") => {
-                self.remember_session();
-                for (p, d) in &self.docs {
-                    if d.unsaved() {
-                        let _ = ws::journal(&ws::state_dir(), p, None);
-                    }
-                }
-                w.remove_window()
-            }
+            (Dialog::Quit, "Discard all") if self.end_session(true, cx) => w.remove_window(),
             _ => {}
         }
         cx.notify();
@@ -334,7 +378,9 @@ impl Violet {
             p.fields[ix].history(&mut selection, id == "redo");
             p.select(selection[0]);
             p.note.clear();
-            if p.kind.review() || (ix == 0 && !matches!(p.kind, Kind::Value(_) | Kind::Connect)) {
+            if p.kind.review()
+                || (ix == 0 && !matches!(p.kind, Kind::Value(_) | Kind::Comment | Kind::Connect))
+            {
                 self.update_query(cx);
             }
             w.notify_text_input_changed(&self.focus);
@@ -355,7 +401,10 @@ impl Violet {
             return;
         }
         if matches!(id, "find-next" | "find-previous")
-            && self.palette.as_ref().is_some_and(|p| p.kind.is_find())
+            && self
+                .palette
+                .as_ref()
+                .is_some_and(|p| p.kind.is_find() || p.kind == Kind::BookFind)
         {
             self.cycle_result(id == "find-next");
             cx.notify();
@@ -363,10 +412,32 @@ impl Violet {
         }
         if matches!(id, "find-next" | "find-previous")
             && self.palette.is_none()
-            && self.repeat_review(id == "find-next")
+            && (self.repeat_book_match(Some(id == "find-next"))
+                || self.repeat_review(id == "find-next"))
         {
             cx.notify();
             return;
+        }
+        if self
+            .palette
+            .as_ref()
+            .is_some_and(|p| p.kind == Kind::Comment)
+        {
+            if id == "save" {
+                self.commit_note();
+                cx.notify();
+                return;
+            }
+            if self.check_value(
+                match id {
+                    "close" => AfterValue::Close,
+                    "quit" => AfterValue::Quit,
+                    _ => AfterValue::Dismiss,
+                },
+                cx,
+            ) {
+                return;
+            }
         }
         if let Some(Kind::Value(edit)) = self.palette.as_ref().map(|p| p.kind) {
             if matches!(id, "save" | "save-as" | "save-all") && !self.commit_cell(edit, cx) {
@@ -406,6 +477,9 @@ impl Violet {
             "open" => self.picker(false, cx),
             "folder" => self.picker(true, cx),
             "modules" => self.open_modules(),
+            "run-file" => self.offer_run(),
+            "stop-run" | "run-output" | "run-copy" | "run-clear" | "run-close" | "run-input"
+            | "run-eof" => self.console_command(id, cx),
             "install-ssh" => self.palette(Kind::Install(violet_modules::Kind::Ssh), cx),
             "install-trajectory" => {
                 self.palette(Kind::Install(violet_modules::Kind::Trajectory), cx)
@@ -459,7 +533,19 @@ impl Violet {
                     cx,
                 );
             }
-            "outline" => self.docks.toggle_outline(),
+            "outline" if self.notes_open() => {
+                self.docks.notes = false;
+            }
+            "outline" => {
+                self.docks.notes = false;
+                self.docks.toggle_outline();
+            }
+            "annotations" => self.toggle_notes(),
+            "highlight" | "add-note" => self.annotate(id == "add-note", cx),
+            "book-prev" | "book-next" => self.turn_chapter(id == "book-next"),
+            "find" | "book-find" | "find-next" | "find-previous" if self.book().is_some() => {
+                self.palette(Kind::BookFind, cx)
+            }
             "files" | "git" | "remote" => {
                 self.history = None;
                 if id == "remote" {
@@ -551,8 +637,8 @@ impl Violet {
             "format" => self.format_selection(),
             "follow" => self.follow_log(cx),
             "pause-log" => self.pause_log(),
-            "pdf-select" | "typeset" | "sync-pdf" | "pdf-prev" | "pdf-next" | "pdf-out"
-            | "pdf-in" | "pdf-fit" | "pdf-close" => self.pdf_command(id, w),
+            "pdf-select" | "pdf-region" | "typeset" | "sync-pdf" | "pdf-prev" | "pdf-next"
+            | "pdf-out" | "pdf-in" | "pdf-fit" | "pdf-close" => self.pdf_command(id, w),
             "find-next" | "find-previous" if self.find.query.is_empty() => {
                 self.palette(Kind::Find, cx)
             }
@@ -613,7 +699,7 @@ impl Violet {
             "wrap" if self.pane().mode == Mode::Source => {
                 self.pane_mut().view.toggle_wrap();
             }
-            "width" => {
+            "width" | "book-width" => {
                 let width = self.pane().view.width.next();
                 self.set_reading_width(width);
                 self.message = match width {

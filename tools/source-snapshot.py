@@ -7,6 +7,7 @@ import subprocess
 import tarfile
 import tempfile
 import tomllib
+import zipfile
 from gzip import GzipFile
 from hashlib import sha256
 from pathlib import Path
@@ -113,11 +114,35 @@ def archive(dest, files):
     return recorded
 
 
+def runner_bundle(stage, files):
+    """Offer the same small language packages separately for both platforms."""
+    modules = {
+        Path(name).name: path
+        for name, path in files.items()
+        if name.startswith("crates/violet-modules/runners/") and name.endswith(".vmod")
+    }
+    if not modules:
+        return
+    if "LICENSE" in files:
+        modules["LICENSE.txt"] = files["LICENSE"]
+    dest = stage / (STEM + "-runners.zip")
+    with zipfile.ZipFile(dest, "x") as bundle:
+        for name, path in sorted(modules.items()):
+            item = zipfile.ZipInfo("runners/" + name)
+            item.external_attr = 0o100644 << 16
+            bundle.writestr(item, path.read_bytes(), compress_type=zipfile.ZIP_DEFLATED)
+    with zipfile.ZipFile(dest) as bundle:
+        if any(bundle.read("runners/" + name) != path.read_bytes() for name, path in modules.items()):
+            raise ValueError("Language package verification failed")
+
+
 def build(out, profiles, extra):
     out.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=out) as tmp:
         stage = Path(tmp)
-        sources_manifest = archive(stage / (STEM + "-source.tar.gz"), sources())
+        files = sources()
+        sources_manifest = archive(stage / (STEM + "-source.tar.gz"), files)
+        runner_bundle(stage, files)
         report = {
             "version": VERSION,
             "source": sources_manifest,

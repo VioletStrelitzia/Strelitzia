@@ -50,12 +50,64 @@ impl Violet {
                 }
             }))
     }
+    fn document_tools(
+        &self,
+        mut head: Div,
+        d: &FileDoc,
+        path: &Path,
+        width: f32,
+        cx: &Context<Self>,
+    ) -> Div {
+        if let Some(reader) = d.reading.as_ref()
+            && let Some(book) = reader.book.as_ref()
+        {
+            if width > 390. {
+                head = head.child(self.tool("book-find", Icon::Search, false, cx));
+            }
+            if width > 520. {
+                head = head.child(self.tool("book-width", Icon::AlignLeft, false, cx));
+            }
+            if book.sections() > 1 {
+                head = head
+                    .child(self.tool("book-prev", Icon::ChevronLeft, false, cx))
+                    .child(if reader.busy() {
+                        "…".to_owned()
+                    } else {
+                        format!("{} / {}", reader.unit + 1, book.sections())
+                    })
+                    .child(self.tool("book-next", Icon::ChevronRight, false, cx));
+            }
+            head =
+                self.annotation_tools(head, width > if self.chinese() { 654. } else { 776. }, cx);
+        }
+        if width > 365. && !image(path) && d.reading.is_none() {
+            head = head.child(self.tool("find", Icon::Search, false, cx));
+        }
+        if self.runner().is_some() {
+            let (id, label, symbol) = if self.running() {
+                ("stop-run", "Stop", Icon::Square)
+            } else {
+                ("run-file", "Run", Icon::Play)
+            };
+            head = head.child(if width > 440. {
+                self.text_tool(id, label, symbol, self.running(), cx)
+            } else {
+                self.tool(id, symbol, self.running(), cx)
+            });
+        }
+        head
+    }
     fn pane_header(&self, i: usize, cx: &Context<Self>) -> Div {
         let t = self.theme;
         let pane = &self.panes[i];
         let d = &self.docs[&pane.path];
         let path = &pane.path;
-        let title = self.relative_title(path, true);
+        let title = d
+            .reading
+            .as_ref()
+            .and_then(|r| r.book.as_ref())
+            .map(|b| b.title.clone())
+            .unwrap_or_else(|| self.relative_title(path, true));
         let active = i == self.active;
         let width = self.pane_width(i);
         let split = self.panes.len() == 2;
@@ -107,8 +159,8 @@ impl Violet {
                         cx.notify()
                     })),
             );
-        if show_tools && !image(path) {
-            head = head.child(self.tool("find", Icon::Search, false, cx));
+        if active {
+            head = self.document_tools(head, d, path, width, cx);
         }
         if width > 680. && path.is_absolute() && ws::archive_name(path).is_some() {
             head = head.child(if self.chinese() {
@@ -199,7 +251,7 @@ impl Violet {
         if active && d.pages.is_some() && d.conflict {
             head = head.child(self.tool("reload-pages", Icon::RefreshCw, true, cx));
         }
-        if active && !image(path) && d.log.is_none() && d.pages.is_none() {
+        if active && !image(path) && d.log.is_none() && d.pages.is_none() && d.reading.is_none() {
             head = head.child(
                 action(
                     "editor-actions",
@@ -303,6 +355,7 @@ impl Violet {
                                     .map(|g| g.colors.clone())
                             });
                     let page = Page {
+                        annotations: doc.reading.as_ref().map_or(&[], |r| r.marks.as_slice()),
                         first_line: doc.first_line(),
                         revision: doc.buffer.revision(),
                         parsed: doc.parsed,
@@ -368,6 +421,9 @@ impl Violet {
                         }
                     } else {
                         pane.view.paint(bounds, page, &mut v.cache, w, cx);
+                        if let Some(reader) = &doc.reading {
+                            reader.paint_images(&pane.view, w);
+                        }
                     }
                     if receive
                         && let Some(ime) = &mut v.ime
@@ -459,6 +515,10 @@ impl Violet {
                     if e.modifiers.shift && delta.x == px(0.) {
                         delta = point(delta.y, px(0.));
                     }
+                    if v.book_wheel(i, delta.y) {
+                        cx.notify();
+                        return;
+                    }
                     v.panes[i].view.scroll(delta);
                     if delta.y != px(0.) {
                         v.page_scroll(i, delta.y < px(0.));
@@ -466,7 +526,11 @@ impl Violet {
                     if let Some(cache) = &v.chrome
                         && v.docs[&v.panes[i].path].pages.is_none()
                     {
-                        cache.scrolled(cx);
+                        if v.docks.outline && v.docs[&v.panes[i].path].reading.is_some() {
+                            cache.editor_changed(true, cx);
+                        } else {
+                            cache.scrolled(cx);
+                        }
                     } else {
                         cx.notify();
                     }

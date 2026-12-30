@@ -4,6 +4,17 @@ impl Violet {
     fn question_title(&self, question: &Dialog) -> String {
         let cn = self.chinese();
         match question {
+            Dialog::DeleteNote(_, _) => self.tr("Delete this annotation?").into(),
+            Dialog::SavingNote | Dialog::Finishing(_) => self.tr("Saving…").into(),
+            Dialog::DiscardNote(_) => self.tr("Discard this comment?").into(),
+            Dialog::Run { path, module, .. } => {
+                let name = module.runner().unwrap().label;
+                if cn {
+                    format!("在本机运行“{}” · {name}", self.tab_title(path))
+                } else {
+                    format!("Run {} locally · {name}", self.tab_title(path))
+                }
+            }
             Dialog::About => format!("{}  ·  {}", env!("CARGO_PKG_VERSION"), modules::edition()),
             Dialog::Saving => {
                 let Some(batch) = self.save_all.as_ref() else {
@@ -79,6 +90,43 @@ impl Violet {
             }
         }
     }
+    fn run_details(&self, mut panel: Div, dialog: &Dialog) -> Div {
+        let t = self.theme;
+        if let Dialog::Run {
+            path,
+            module,
+            snapshot,
+            install,
+            ..
+        } = dialog
+        {
+            let runner = module.runner().unwrap();
+            panel = panel.child(
+                div()
+                    .text_size(px(13.))
+                    .text_color(rgb(t.focus))
+                    .child(format!(
+                        "{}   ·   {}",
+                        runner.tools,
+                        if untitled(path) {
+                            self.tr("Temporary folder").to_string()
+                        } else {
+                            ws::display_path(path)
+                        }
+                    )),
+            );
+            if *install {
+                panel = panel.child(div().text_size(px(13.)).text_color(rgb(t.muted))
+                    .child(self.tr("Enable the bundled language module. The toolchain must already be installed.")));
+            }
+            if *snapshot && !untitled(path) {
+                panel = panel.child(div().text_size(px(13.)).text_color(rgb(t.warning)).child(
+                    self.tr("Unsaved changes run from a temporary copy. Local imports may differ."),
+                ));
+            }
+        }
+        panel
+    }
     pub(super) fn question(&self, dialog: &Dialog, w: &Window, cx: &Context<Self>) -> Div {
         let t = self.theme;
         let size = w.viewport_size();
@@ -91,7 +139,13 @@ impl Violet {
             );
             let primary = matches!(
                 label,
-                "Save" | "Save and quit" | "Replace in source" | "Close" | "Apply"
+                "Save"
+                    | "Save and quit"
+                    | "Replace in source"
+                    | "Close"
+                    | "Apply"
+                    | "Run"
+                    | "Install and run"
             );
             row()
                 .id(label)
@@ -155,7 +209,14 @@ impl Violet {
             .gap_3()
             .w((size.width - px(28.)).min(px(if about { 408. } else { 526. })))
             .child(heading);
+        panel = self.run_details(panel, dialog);
         let note = match dialog {
+            Dialog::Run { path, .. } if untitled(path) => Some(
+                "Only run trusted code. The example runs with your permissions in a temporary folder.",
+            ),
+            Dialog::Run { .. } => Some(
+                "Only run trusted code. It has your permissions and runs in the file’s folder.",
+            ),
             Dialog::About => Some("A lightweight personal editing workstation for the AI era."),
             Dialog::SourceReplace => {
                 Some("Replacement changes the underlying text, including separators and quotes.")

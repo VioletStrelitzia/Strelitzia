@@ -294,6 +294,11 @@ impl Violet {
                                 (Icon::MessagesSquare, label, format!("#{}", index + 1))
                             } else {
                                 match p.items.get(ix)? {
+                                    Choice::Chapter { unit, label, .. } => (
+                                        Icon::BookOpen,
+                                        label.clone(),
+                                        format!("{} {}", v.tr("Chapter"), unit + 1),
+                                    ),
                                     Choice::Example(i) => {
                                         let example = examples::EXAMPLES.get(*i)?;
                                         (

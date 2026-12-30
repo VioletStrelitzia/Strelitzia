@@ -6,6 +6,7 @@ import runpy
 import tarfile
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
@@ -66,6 +67,19 @@ class SnapshotTest(unittest.TestCase):
             self.assertEqual(VERIFY["file_record"](self.out / name)["sha256"], value)
         with self.assertRaises(FileExistsError):
             self.snapshot()
+
+    def test_runner_bundle_keeps_exact_recipe_bytes(self):
+        recipe = self.root / "fixture.vmod"
+        recipe.write_bytes(b'{"tools":["tool"]}\n')
+        license_file = self.root / "LICENSE"
+        license_file.write_text("License text")
+        sources = {"crates/violet-modules/runners/fixture.vmod": recipe,
+                   "LICENSE": license_file, "other.vmod": recipe}
+        SNAPSHOT["runner_bundle"](self.out, sources)
+        with zipfile.ZipFile(self.out / (STEM + "-runners.zip")) as bundle:
+            self.assertEqual(set(bundle.namelist()), {"runners/fixture.vmod", "runners/LICENSE.txt"})
+            self.assertEqual(bundle.read("runners/fixture.vmod"), recipe.read_bytes())
+            self.assertEqual(bundle.read("runners/LICENSE.txt"), license_file.read_bytes())
 
     def test_reject_stale_full_and_swapped_profiles(self):
         binary = self.out / (STEM + "-linux-x64")

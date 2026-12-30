@@ -1,3 +1,4 @@
+mod annotations;
 #[cfg(not(windows))]
 mod engine;
 mod text;
@@ -48,6 +49,7 @@ struct Preview {
     scroll: Point<Pixels>,
     marker: Option<(f32, f32)>,
     text: text::Layer,
+    region: reading::geometry::Region,
     error: Option<String>,
     revision: Option<(u64, u64)>,
 }
@@ -161,6 +163,15 @@ impl Violet {
         };
         let Some(pdf) = p.pdf.clone() else { return };
         p.release(w);
+        if let Some(reader) = self
+            .docs
+            .get_mut(&p.source)
+            .and_then(|d| d.reading.as_mut())
+        {
+            reader.unit = p.page.saturating_sub(1);
+        }
+        p.region = Default::default();
+        p.error = None;
         p.text.reset();
         let load_text = p.text.enabled;
         p.scroll = Default::default();
@@ -358,7 +369,8 @@ impl Violet {
                 self.tex.preview = Some(Preview {
                     source: path.clone(),
                     pdf: None,
-                    page: 1,
+                    page: self.reading().map_or(1, |r| r.unit + 1),
+                    region: Default::default(),
                     bitmap: None,
                     tiles: Default::default(),
                     bounds: Default::default(),
@@ -384,9 +396,10 @@ impl Violet {
             }
             return;
         }
-        if id == "pdf-select" {
+        if matches!(id, "pdf-select" | "pdf-region") {
             let p = self.tex.preview.as_mut().unwrap();
-            p.text.enabled ^= true;
+            p.region = Default::default();
+            p.text.enabled = id != "pdf-region" && !p.text.enabled;
             p.text.reset();
             if p.text.enabled {
                 self.load_text()
@@ -417,9 +430,9 @@ impl Violet {
         }
     }
 
-    pub(super) fn pdf_pane(&self, standalone: bool, cx: &Context<Self>) -> Div {
-        let preview = self.tex.preview.as_ref().unwrap();
+    fn pdf_toolbar(&self, preview: &Preview, standalone: bool, cx: &Context<Self>) -> Div {
         let t = self.theme;
+        let width = self.docks.frame.center * if standalone { 1. } else { 0.5 };
         let mut bar = div()
             .flex()
             .items_center()
@@ -446,17 +459,38 @@ impl Violet {
                     .child(if self.tex.running { "Building…" } else { "" }),
             );
         bar = bar
-            .child(self.tool("pdf-find", Icon::Search, false, cx))
-            .child(self.tool("pdf-contents", Icon::ListTree, false, cx))
+            .when(width > 390., |s| {
+                s.child(self.tool("pdf-find", Icon::Search, false, cx))
+            })
+            .when(width > 460., |s| {
+                s.child(self.tool("pdf-contents", Icon::ListTree, false, cx))
+            })
             .child(self.tool("pdf-select", Icon::TextSelect, preview.text.enabled, cx));
+        if standalone {
+            bar = bar.child(self.tool("pdf-region", Icon::Square, !preview.text.enabled, cx));
+            bar = self.annotation_tools(bar, self.docks.frame.center > 760., cx);
+        }
         for (id, sym) in [
             ("pdf-out", Icon::Minus),
             ("pdf-fit", Icon::Maximize),
             ("pdf-in", Icon::Plus),
             ("pdf-close", Icon::X),
         ] {
-            bar = bar.child(self.tool(id, sym, false, cx));
+            let cutoff = match id {
+                "pdf-close" => 0.,
+                "pdf-fit" => 518.,
+                _ => 425.,
+            };
+            if width > cutoff {
+                bar = bar.child(self.tool(id, sym, false, cx));
+            }
         }
+        bar
+    }
+    pub(super) fn pdf_pane(&self, standalone: bool, cx: &Context<Self>) -> Div {
+        let preview = self.tex.preview.as_ref().unwrap();
+        let t = self.theme;
+        let bar = self.pdf_toolbar(preview, standalone, cx);
         let entity = cx.entity();
         let page = canvas(
             |_, _, _| (),
@@ -510,6 +544,18 @@ impl Violet {
                                     Event::Typeset(Update::Tile(request, key, tile))
                                 });
                             });
+                        if let Some(reader) =
+                            v.docs.get(&p.source).and_then(|d| d.reading.as_deref())
+                        {
+                            annotations::paint(
+                                p.page - 1,
+                                &p.region,
+                                &reader.notes,
+                                rect,
+                                bounds,
+                                w,
+                            );
+                        }
                         p.text.paint(rect, w);
                         if let Some((x, y)) = p.marker {
                             let (width, height) = rendered.points;
@@ -572,9 +618,27 @@ impl Violet {
                 .min_h_0()
                 .overflow_hidden()
                 .child(page)
-                .on_scroll(cx.listener(|v, e: &ScrollEvent, _, cx| {
+                .on_scroll(cx.listener(|v, e: &ScrollEvent, w, cx| {
                     if let Some(p) = &mut v.tex.preview {
                         let delta = e.delta.pixel_delta(px(30.));
+                        if !e.modifiers.shift
+                            && p.zoom <= 1.
+                            && p.bitmap.is_some()
+                            && let Some(r) =
+                                v.docs.get_mut(&p.source).and_then(|d| d.reading.as_mut())
+                            && r.wheel.turn(delta.y.into(), true, Instant::now())
+                        {
+                            v.pdf_command(
+                                if delta.y < px(0.) {
+                                    "pdf-next"
+                                } else {
+                                    "pdf-prev"
+                                },
+                                w,
+                            );
+                            cx.notify();
+                            return;
+                        }
                         if e.modifiers.shift {
                             p.scroll.x += delta.y
                         } else {
@@ -583,7 +647,7 @@ impl Violet {
                         cx.notify();
                     }
                 }))
-                .when(preview.text.enabled, |d| {
+                .when(standalone || preview.text.enabled, |d| {
                     d.cursor_text().on_mouse_down(
                         MouseButton::Left,
                         cx.listener(|v, e: &gpui::MouseDownEvent, _, cx| {

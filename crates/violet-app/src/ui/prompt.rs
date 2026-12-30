@@ -6,6 +6,11 @@ impl Violet {
     fn prompt_info(&self, p: &Palette) -> Option<(&'static str, Icon, String)> {
         use ws::Action;
         match p.kind {
+            Kind::RunInput => Some((
+                "Send",
+                Icon::CornerDownLeft,
+                self.console.as_ref()?.title.clone(),
+            )),
             Kind::Entry(action) => {
                 let target = p.target.as_ref()?;
                 let (label, symbol) = match action {

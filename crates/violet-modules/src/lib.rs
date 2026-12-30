@@ -1,4 +1,4 @@
-//! Versioned, release-pinned native extensions. There is no discovery by PATH,
+//! Release-pinned native extensions and declarative language runners. No discovery by PATH,
 //! current directory, project configuration or platform library search paths.
 use anyhow::{Context, Result, ensure};
 use libloading::Library;
@@ -14,20 +14,8 @@ use tempfile::NamedTempFile;
 pub const VERSION: u32 = 1;
 pub const LIMIT: u64 = 32 << 20;
 
-#[repr(u32)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
-    Trajectory = 1,
-    Ssh = 2,
-}
-impl Kind {
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::Trajectory => "trajectory",
-            Self::Ssh => "ssh",
-        }
-    }
-}
+pub mod runners;
+pub use runners::Kind;
 
 #[repr(C)]
 pub struct Header {
@@ -92,6 +80,8 @@ struct Slot {
     gate: Mutex<()>,
 }
 static REGISTRY: OnceLock<Vec<Slot>> = OnceLock::new();
+static STATE: OnceLock<PathBuf> = OnceLock::new();
+static RUNNERS: OnceLock<Vec<Slot>> = OnceLock::new();
 
 fn verified(path: &Path, hash: blake3::Hash) -> Result<Vec<u8>> {
     let mut f = open_regular(path)?;
@@ -178,6 +168,9 @@ impl Slot {
     }
     fn install(&self, path: &Path) -> Result<()> {
         let data = verified(path, self.expected)?;
+        self.install_bytes(&data)
+    }
+    fn install_bytes(&self, data: &[u8]) -> Result<()> {
         let _lock = self
             .gate
             .lock()
@@ -194,7 +187,7 @@ impl Slot {
         ensure!(dir.symlink_metadata()?.is_dir(), "Invalid module directory");
         if self.active.get().is_none() {
             let mut temp = NamedTempFile::new_in(dir)?;
-            temp.write_all(&data)?;
+            temp.write_all(data)?;
             temp.as_file().sync_all()?;
             temp.persist(&self.path)?;
         }
@@ -244,6 +237,7 @@ impl Slot {
         }
     }
     fn checked(&self) -> Result<&Active> {
+        ensure!(self.kind.runner().is_none(), "Not a native module");
         if let Some(active) = self.active.get() {
             return Ok(active);
         }
@@ -301,6 +295,7 @@ pub fn init(state: &Path, hashes: [Option<&str>; 2]) {
         if !state.is_absolute() {
             return Vec::new();
         }
+        let _ = STATE.set(state.join("modules").join("runners"));
         let base = state.join("modules").join(env!("CARGO_PKG_VERSION"));
         [Kind::Trajectory, Kind::Ssh]
             .into_iter()
@@ -316,6 +311,23 @@ pub fn init(state: &Path, hashes: [Option<&str>; 2]) {
     });
 }
 fn slot(kind: Kind) -> Result<&'static Slot> {
+    if kind.runner().is_some() {
+        let base = STATE.get().context("Absolute state directory required")?;
+        return RUNNERS
+            .get_or_init(|| {
+                runners::CATALOG
+                    .iter()
+                    .map(|runner| {
+                        let mut slot = Slot::new(base, runner.kind, blake3::hash(runner.package));
+                        slot.path.set_extension("vmod");
+                        slot
+                    })
+                    .collect()
+            })
+            .iter()
+            .find(|s| s.kind == kind)
+            .context("Unknown runner");
+    }
     REGISTRY
         .get()
         .and_then(|r| r.iter().find(|s| s.kind == kind))
@@ -327,12 +339,18 @@ pub fn status(kind: Kind) -> Status {
 pub fn install(kind: Kind, path: &Path) -> Result<()> {
     let s = slot(kind)?;
     s.install(path)?;
-    s.checked().map(|_| ())
+    if kind.runner().is_none() {
+        s.checked()?;
+    }
+    Ok(())
 }
 pub fn set_enabled(kind: Kind, enabled: bool) -> Result<()> {
     let s = slot(kind)?;
     s.enable(enabled)?;
-    if enabled && let Err(error) = s.checked() {
+    if enabled
+        && kind.runner().is_none()
+        && let Err(error) = s.checked()
+    {
         s.enable(false)?;
         return Err(error);
     }

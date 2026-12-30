@@ -1,20 +1,39 @@
 //! Only a user action can install a local file. Activating a reader reuses
 //! the current buffer and never implicitly reconnects to an SSH host.
 use super::*;
+use violet_modules::runners::CATALOG;
 use violet_modules::{Kind, Status};
 
 #[derive(Default)]
 pub struct Panel {
     pub busy: bool,
     pub note: String,
+    // No per-frame filesystem probes while typing with the module list open.
+    runners: std::cell::OnceCell<Box<[Status]>>,
+}
+impl Panel {
+    pub fn runners(&self) -> &[Status] {
+        self.runners.get_or_init(|| {
+            CATALOG
+                .iter()
+                .map(|r| violet_modules::status(r.kind))
+                .collect()
+        })
+    }
+    pub fn refresh(&mut self) {
+        self.runners.take();
+    }
 }
 
 pub fn available(kind: Kind) -> bool {
-    cfg!(feature = "full")
+    builtin(kind)
         || matches!(
             violet_modules::status(kind),
             Status::Installed | Status::Active | Status::Disabling | Status::Retiring
         )
+}
+fn builtin(kind: Kind) -> bool {
+    cfg!(feature = "full") && kind.runner().is_none()
 }
 pub fn edition() -> &'static str {
     if cfg!(feature = "full") {
@@ -24,7 +43,7 @@ pub fn edition() -> &'static str {
     }
 }
 pub fn label(kind: Kind) -> &'static str {
-    if cfg!(feature = "full") {
+    if builtin(kind) {
         return "Built in";
     }
     match violet_modules::status(kind) {
@@ -39,19 +58,24 @@ pub fn label(kind: Kind) -> &'static str {
 }
 pub enum Action {
     Install(PathBuf),
+    Bundled,
     Remove,
     Enable(bool),
 }
 fn change(kind: Kind, action: Action) -> anyhow::Result<()> {
-    anyhow::ensure!(!cfg!(feature = "full"), "Built in");
+    anyhow::ensure!(!builtin(kind), "Built in");
     match action {
         Action::Install(file) => violet_modules::install(kind, &file),
+        Action::Bundled => kind
+            .runner()
+            .ok_or_else(|| anyhow::anyhow!("Choose module"))?
+            .install(),
         Action::Enable(enabled) => violet_modules::set_enabled(kind, enabled),
         Action::Remove => violet_modules::uninstall(kind),
     }
 }
 fn diagnostic(kind: Kind) -> &'static str {
-    if !cfg!(feature = "full")
+    if !builtin(kind)
         && matches!(
             violet_modules::status(kind),
             Status::Installed | Status::Disabled
@@ -64,7 +88,6 @@ fn diagnostic(kind: Kind) -> &'static str {
 }
 
 pub fn configure(args: &[std::ffi::OsString]) -> bool {
-    #[cfg(not(feature = "full"))]
     violet_modules::init(
         &ws::state_dir(),
         [
@@ -83,6 +106,9 @@ pub fn configure(args: &[std::ffi::OsString]) -> bool {
             diagnostic(Kind::Trajectory),
             diagnostic(Kind::Ssh)
         );
+        for runner in CATALOG {
+            println!("{}={}", runner.kind.name(), diagnostic(runner.kind));
+        }
         return true;
     }
     let install = match cmd {
@@ -93,12 +119,17 @@ pub fn configure(args: &[std::ffi::OsString]) -> bool {
     let kind = match args.get(1).and_then(|v| v.to_str()) {
         Some("trajectory") => Kind::Trajectory,
         Some("ssh") => Kind::Ssh,
-        _ => {
-            eprintln!("Expected trajectory or ssh");
-            std::process::exit(2)
-        }
+        id => CATALOG
+            .iter()
+            .find(|r| Some(r.kind.name()) == id)
+            .map(|r| r.kind)
+            .unwrap_or_else(|| {
+                eprintln!("Unknown module. See --modules");
+                std::process::exit(2)
+            }),
     };
-    if args.len() != 2 + usize::from(install) {
+    let bundled = install && args.len() == 2 && kind.runner().is_some();
+    if !bundled && args.len() != 2 + usize::from(install) {
         eprintln!("Invalid module arguments");
         std::process::exit(2)
     }
@@ -106,6 +137,7 @@ pub fn configure(args: &[std::ffi::OsString]) -> bool {
         "--enable-module" => Action::Enable(true),
         "--disable-module" => Action::Enable(false),
         "--uninstall-module" => Action::Remove,
+        _ if bundled => Action::Bundled,
         _ => Action::Install(root_dir().join(&args[2])),
     };
     if let Err(e) = change(kind, action) {
@@ -119,6 +151,7 @@ pub fn configure(args: &[std::ffi::OsString]) -> bool {
 impl Violet {
     pub fn open_modules(&mut self) {
         self.dismiss();
+        self.modules.refresh();
         self.docks.show(Side::Modules);
     }
     pub fn pick_module(&mut self, kind: Kind, cx: &mut Context<Self>) {
@@ -159,7 +192,10 @@ impl Violet {
         if self.modules.busy {
             return;
         }
-        let install = matches!(action, Action::Install(_) | Action::Enable(true));
+        let install = matches!(
+            action,
+            Action::Install(_) | Action::Bundled | Action::Enable(true)
+        );
         self.remote.resume_install =
             kind == Kind::Ssh && install && self.docks.side == Side::Remote && self.docks.open;
         self.open_modules();
@@ -181,6 +217,7 @@ impl Violet {
         cx: &mut Context<Self>,
     ) {
         self.modules.busy = false;
+        self.modules.refresh();
         tracing::info!(
             name = kind.name(),
             install,

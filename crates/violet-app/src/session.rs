@@ -164,6 +164,9 @@ pub(super) fn save_state(dir: &Path, name: &str, raw: &str) -> anyhow::Result<()
 
 impl Violet {
     pub(super) fn remember_session(&self) {
+        for path in self.docs.keys() {
+            self.save_reading_position(path);
+        }
         if let Err(err) = self.navigation.save_recent() {
             tracing::warn!(%err,"Cannot save recent folders")
         }

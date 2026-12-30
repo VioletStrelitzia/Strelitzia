@@ -23,6 +23,9 @@ impl Violet {
             return 0;
         }
         let d = self.current();
+        if let Some(book) = self.book() {
+            return book.contents.len();
+        }
         if self.data_mode()
             && let Some(model) = d.model()
         {
@@ -39,6 +42,16 @@ impl Violet {
         let p = self.panes.get(self.active)?;
         let d = self.current();
         let text = d.buffer.text();
+        if let Some(book) = self.book() {
+            let item = book.contents.get(index)?;
+            return Some(Row {
+                label: item.label.clone(),
+                depth: f32::from(item.depth) * 10.,
+                active: false,
+                line: None,
+                cell: None,
+            });
+        }
         if self.data_mode()
             && let Some(model) = d.model()
         {
@@ -128,7 +141,9 @@ impl Violet {
         let Some(item) = self.heading_row(index) else {
             return;
         };
-        if let Some(cell) = item.cell {
+        if self.book().is_some() {
+            self.select_book_toc(index);
+        } else if let Some(cell) = item.cell {
             if !self.select_cell(cell)
                 && let Some(Model::Grid(grid)) = self.current().model()
                 && let Some(row) = (0..grid.rows()).find(|&n| cell.col < grid.width(n))
@@ -143,8 +158,13 @@ impl Violet {
     }
     pub(super) fn outline(&self, cx: &Context<Self>) -> Div {
         let t = self.theme;
+        if self.notes_open() {
+            return self.notes_panel(cx);
+        }
         let count = self.outline_len();
-        let title = if self.data_mode() && self.current().template().is_some_and(|s| s.is_table()) {
+        let title = if self.book().is_some() {
+            "Book contents"
+        } else if self.data_mode() && self.current().template().is_some_and(|s| s.is_table()) {
             "Columns"
         } else {
             "Outline"
@@ -153,9 +173,13 @@ impl Violet {
             "outline-list",
             count,
             cx.processor(move |v, range: Range<usize>, _, cx| {
+                let active = v
+                    .reading()
+                    .and_then(|r| r.current_toc(v.pane().view.anchor));
                 range
                     .filter_map(|index| {
-                        let item = v.heading_row(index)?;
+                        let mut item = v.heading_row(index)?;
+                        item.active |= active == Some(index);
                         Some(
                             row()
                                 .id(("heading", index))
@@ -214,6 +238,9 @@ impl Violet {
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(self.tr(title)),
                     )
+                    .when(self.reading().is_some(), |s| {
+                        s.child(self.tool("annotations", Icon::MessagesSquare, false, cx))
+                    })
                     .child(self.tool("outline", Icon::X, false, cx)),
             )
             .when(count == 0, |s| {

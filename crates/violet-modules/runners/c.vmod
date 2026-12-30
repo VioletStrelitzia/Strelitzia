@@ -1,0 +1,1 @@
+{"tools":["gcc","clang","cc"],"arguments":["-std=c17","-x","c","{source}","-o","{output}"],"compile":true}

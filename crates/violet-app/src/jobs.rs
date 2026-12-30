@@ -34,6 +34,7 @@ pub(super) struct OpenRequest {
     preview: bool,
     resume_view: Option<u64>,
     prepared: Option<initial::Ticket>,
+    reading: Option<Box<reading::Reading>>,
 }
 
 impl OpenRequest {
@@ -46,12 +47,15 @@ impl OpenRequest {
             preview: false,
             resume_view: None,
             prepared: None,
+            reading: None,
         }
     }
 }
 
 type LoadResult = Result<(ws::Loaded, Option<(Rope, Digest)>), String>;
 pub enum Event {
+    DraftsFinished(Result<(), String>),
+    Reading(Box<reading::Update>),
     Disconnected(String),
     Prompt(remote::askpass::Prompt),
     Connected(u64, Result<remote::ResultItem, String>),
@@ -96,6 +100,7 @@ pub enum Event {
     Conflict(PathBuf, u64, Option<Digest>),
 }
 pub enum Write {
+    FinishDrafts(Vec<PathBuf>),
     Settings(Option<settings::Change>),
     Journal(PathBuf, Option<(Rope, Digest)>),
     Save {
@@ -154,14 +159,25 @@ impl Jobs {
         )
     }
     fn start_writer(&self) -> Sender<Write> {
+        self.writer_in(ws::state_dir())
+    }
+    fn writer_in(&self, dir: PathBuf) -> Sender<Write> {
         let (writer, w) = bounded::<Write>(32);
         let send = self.out.clone();
         thread::Builder::new()
             .name("violet-writer".into())
             .spawn(move || {
-                let dir = ws::state_dir();
                 while let Ok(req) = w.recv_blocking() {
                     match req {
+                        Write::FinishDrafts(paths) => {
+                            // Ordered after all snapshots, including a large one still being
+                            // written at the moment the user undoes the last edit.
+                            let result = paths
+                                .iter()
+                                .try_for_each(|p| ws::journal(&dir, p, None))
+                                .map_err(|e| e.to_string());
+                            let _ = send.send_blocking(Event::DraftsFinished(result));
+                        }
                         Write::Settings(change) => {
                             let result = settings::write(&config_path(), change);
                             let _ = send.send_blocking(Event::Settings(change.is_none(), result));
@@ -378,7 +394,7 @@ impl Violet {
     fn editing_value(&self) -> bool {
         self.palette
             .as_ref()
-            .is_some_and(|p| matches!(p.kind, commands::Kind::Value(_)))
+            .is_some_and(|p| matches!(p.kind, commands::Kind::Value(_) | commands::Kind::Comment))
     }
     fn drop_blocked(&self) -> bool {
         self.dialog.is_some()
@@ -453,49 +469,6 @@ impl Violet {
         }
         cx.notify();
     }
-    pub fn submit_media(&mut self) {
-        if self.cache.pending.is_empty() {
-            return;
-        }
-        let mut diagrams = self
-            .assets
-            .iter()
-            .filter(|a| matches!(a.media, violet_document::Media::Diagram(_)))
-            .count();
-        for asset in &self.cache.pending {
-            let diagram = matches!(asset.media, violet_document::Media::Diagram(_));
-            if self.assets.len() >= 8
-                || (diagram && diagrams >= 2)
-                || !self.assets.insert(asset.clone())
-            {
-                continue;
-            }
-            let key = asset.clone();
-            let remote = ws::remote(&key.path);
-            if !self.jobs.files(remote, !diagram, move |fs, s| {
-                let start = Instant::now();
-                let b = if remote {
-                    fs.bytes(&key.path, &mut (32 << 20), &Cancel::default())
-                        .and_then(|data| key.decode_bytes(&data))
-                } else {
-                    key.decode()
-                }
-                .map_err(|e| e.to_string());
-                if diagram {
-                    tracing::info!(
-                        elapsed_us = start.elapsed().as_micros(),
-                        ok = b.is_ok(),
-                        "diagram rendered"
-                    );
-                }
-                let _ = s.send_blocking(Event::Media(key, b));
-            }) {
-                self.assets.remove(asset);
-            } else if diagram {
-                diagrams += 1;
-            }
-        }
-    }
     fn composing_in(&self, path: &Path) -> bool {
         self.ime.is_some()
             && self.palette.is_none()
@@ -521,6 +494,8 @@ impl Violet {
             cx.notify();
         }
         match event {
+            Event::DraftsFinished(result) => self.finish_quit(result, w, cx),
+            Event::Reading(update) => self.reading_update(*update),
             Event::Disconnected(host) => {
                 self.remote.lost(host);
                 self.message = "SSH disconnected".into()

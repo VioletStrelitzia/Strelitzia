@@ -210,6 +210,38 @@ impl Layer {
         let (a, b) = self.selected?;
         (a.max(b) < self.words.len()).then(|| a.min(b)..a.max(b) + 1)
     }
+    pub(super) fn passage(&self) -> Result<(reading::Anchor, String)> {
+        let Some(r) = self.range() else {
+            return Ok((reading::Anchor::Page, String::new()));
+        };
+        let mut boxes: Vec<[f32; 4]> = vec![];
+        let mut quote = String::new();
+        for word in &self.words[r] {
+            let [x, y, right, bottom] = word.coords.map(|c| c.clamp(0., 1.));
+            if x >= right || y >= bottom {
+                continue;
+            }
+            if quote.len() < 1024 {
+                if !quote.is_empty() {
+                    quote.push(' ');
+                }
+                quote.extend(word.label.chars().take(160));
+            }
+            if let Some(last) = boxes.last_mut()
+                && (last[1] - y).abs() < 0.002
+                && (last[3] - bottom).abs() < 0.002
+                && x >= last[0]
+                && x - last[2] < 0.025
+            {
+                last[2] = right.max(last[2]);
+            } else {
+                ensure!(boxes.len() < reading::MAX_BOXES, "Select a smaller passage");
+                boxes.push([x, y, right, bottom]);
+            }
+        }
+        ensure!(!boxes.is_empty(), "Select a passage to highlight");
+        Ok((reading::Anchor::Pdf(boxes), quote))
+    }
     pub(super) fn paint(&self, rect: Bounds<Pixels>, w: &mut Window) {
         let Some(r) = self.range() else { return };
         for word in &self.words[r] {
@@ -329,16 +361,29 @@ impl Violet {
                 Ok(words) => {
                     tracing::info!(page = p.page, words = words.len(), "PDF text layer");
                     if words.is_empty() {
+                        if is_pdf(&p.source) {
+                            p.text.enabled = false;
+                        }
                         self.message = "No text layer on this page".into()
                     }
                     p.text.words = words;
                 }
-                Err(e) => self.message = e,
+                Err(e) => {
+                    if is_pdf(&p.source) {
+                        p.text.enabled = false;
+                    }
+                    self.message = e;
+                }
             }
         }
     }
     pub(crate) fn pdf_select(&mut self, pos: Point<Pixels>, start: bool) -> bool {
-        let Some(p) = self.tex.preview.as_mut().filter(|p| p.text.enabled) else {
+        let Some(p) = self
+            .tex
+            .preview
+            .as_mut()
+            .filter(|p| p.text.enabled || is_pdf(&p.source))
+        else {
             return false;
         };
         let Some((x, y)) = p.position(pos) else {
@@ -347,6 +392,14 @@ impl Violet {
         let Some((w, h)) = p.bitmap.as_ref().map(|b| b.points) else {
             return false;
         };
+        if !p.text.enabled {
+            p.region
+                .drag(((x / w).clamp(0., 1.), (y / h).clamp(0., 1.)), start);
+            if start {
+                self.drag = Some(Drag::Pdf);
+            }
+            return true;
+        }
         let Some(index) = p.text.nearest((x / w, y / h)) else {
             return false;
         };
@@ -385,6 +438,7 @@ impl Violet {
     }
     pub(crate) fn clear_pdf_selection(&mut self) {
         if let Some(p) = &mut self.tex.preview {
+            p.region = Default::default();
             p.text.selected = None
         }
     }

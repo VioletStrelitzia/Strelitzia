@@ -1,4 +1,5 @@
 //! Source-backed document projections.
+pub mod book;
 pub mod code;
 pub mod data;
 mod incremental;
@@ -63,6 +64,7 @@ pub struct Span {
 pub enum Media {
     Formula(String, bool),
     Image(String),
+    BookImage { key: u64, index: u32 },
     Diagram(std::sync::Arc<str>),
 }
 pub const DIAGRAM_LIMIT: usize = 16 << 10;

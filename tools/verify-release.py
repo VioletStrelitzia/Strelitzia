@@ -287,6 +287,19 @@ def verify_desktop(directory, manifest, linux, windows):
     marks, frames = [], {}
     if brand in files:
         marks, frames = verify_artwork(directory / brand, source)
+    runners = {
+        "runners/" + PurePosixPath(n).name: record
+        for n, record in source.items()
+        if n.startswith("crates/violet-modules/runners/") and n.endswith(".vmod")
+    }
+    recipes = []
+    if runners:
+        name = STEM + "-runners.zip"
+        expected = {**runners, "runners/LICENSE.txt": source["LICENSE"]}
+        if name not in files or windows_members(directory / name) != expected:
+            raise ValueError("Offline language packages differ from source")
+        with zipfile.ZipFile(directory / name) as modules:
+            recipes = [modules.read(member) for member in runners]
     for suffix in ("", "-lite"):
         name = linux + suffix
         entries, _ = tar_members(directory / (name + ".tar.xz"), "Strelitzia")
@@ -307,6 +320,10 @@ def verify_desktop(directory, manifest, linux, windows):
             raise ValueError(f"Missing Windows application or documentation in {win}")
         if bundle["Strelitzia/Fonts-OFL.txt"] != source["assets/fonts/OFL.txt"]:
             raise ValueError("Incorrect Windows font license")
+        sample = "docs/example/Spiral/Golden-angle.epub"
+        if sample in source and (entries.get("Examples/Golden-angle.epub") != source[sample]
+                                 or bundle.get("Strelitzia/Examples/Golden-angle.epub") != source[sample]):
+            raise ValueError("Missing or changed EPUB example")
         for platform, executable in [(linux, name), (windows, win)]:
             if platform == linux:
                 data = (directory / name).read_bytes()
@@ -325,6 +342,8 @@ def verify_desktop(directory, manifest, linux, windows):
                         raise ValueError(f"Missing {px}px icon in {win} or its installer")
             if any(mark not in data for mark in marks):
                 raise ValueError(f"Embedded artwork differs from brand kit in {executable}")
+            if any(recipe not in data for recipe in recipes):
+                raise ValueError(f"Language package differs from {executable}")
             if suffix:
                 for kind in ["trajectory","ssh"]:
                     module = directory / (platform + "-lite-" + kind + ".vmod")

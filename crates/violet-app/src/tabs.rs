@@ -101,7 +101,7 @@ impl Violet {
             } else if place.mode == Mode::Live {
                 place.mode = Mode::Reading;
             }
-        } else if image(&p) {
+        } else if image(&p) || f.reading.is_some() {
             place.mode = Mode::Reading;
         } else if !f.rich(&p) {
             place.mode = Mode::Source;
@@ -120,6 +120,12 @@ impl Violet {
         } else if !untitled(&p) && place.mode != Mode::Source && t.len_bytes() > 0 {
             self.markdown_mode.apply(&mut place);
         }
+        let restore = place.chapter.map(|unit| (unit, place.anchor, place.offset));
+        place.chapter = f
+            .reading
+            .as_ref()
+            .filter(|r| r.book.is_some())
+            .map(|r| r.unit);
         let mut pane = Pane::from(place, t);
         if split && f.schema.is_some() && pane.mode == Mode::Source {
             let pos = pane.cursor();
@@ -163,6 +169,19 @@ impl Violet {
         }
         self.view_serial += 1;
         self.docs.get_mut(&p).unwrap().last_shown = self.view_serial;
+        if let Some((unit, byte, offset)) = restore
+            && self.pane().chapter.is_some_and(|n| unit != n)
+        {
+            self.visit_chapter(
+                unit,
+                reading::Destination {
+                    range: byte..byte,
+                    offset,
+                    restore: true,
+                    ..Default::default()
+                },
+            );
+        }
         self.trim_inactive();
         self.sync_watch();
     }
@@ -293,7 +312,7 @@ impl Violet {
         }
         self.enlarged = None;
         if let Some(d) = self.docs.get(path) {
-            if d.save.is_some() {
+            if d.save.is_some() || d.reading.as_ref().is_some_and(|r| r.saving) {
                 self.message = "Saving…".into();
                 return;
             }
@@ -319,8 +338,15 @@ impl Violet {
             self.navigation.gutter = None;
         }
         let index = self.tabs.iter().position(|p| p == path).unwrap_or(0);
-        if discard {
-            self.jobs.write(jobs::Write::Journal(path.into(), None));
+        if (discard
+            || self
+                .docs
+                .get(path)
+                .is_some_and(|d| d.drafted && !d.unsaved()))
+            && !self.jobs.write(jobs::Write::Journal(path.into(), None))
+        {
+            self.message = "Save queue full; retry".into();
+            return;
         }
         if path.is_absolute() && self.preview.as_deref() != Some(path) && !discard {
             if let Some(pane) = self.panes.iter().find(|p| p.path == path) {
@@ -336,6 +362,7 @@ impl Violet {
                 .docs
                 .get(path)
                 .is_some_and(|d| d.buffer.text().len_bytes() >= 4 << 20);
+        self.save_reading_position(path);
         if let Some(doc) = self.docs.remove(path) {
             let source = doc.log.as_ref().map_or(path, |log| log.source.as_path());
             self.release_remote_if_unused(source);
@@ -405,7 +432,10 @@ impl Violet {
             || self.modules.busy
             || self.settings.pending > 0
             || self.tree_busy.is_some()
-            || self.docs.values().any(|d| d.save.is_some())
+            || self
+                .docs
+                .values()
+                .any(|d| d.save.is_some() || d.reading.as_ref().is_some_and(|r| r.saving))
         {
             self.message = "Saving…".into();
             cx.notify();
@@ -416,7 +446,6 @@ impl Violet {
             cx.notify();
             return false;
         }
-        self.remember_session();
-        true
+        self.end_session(false, cx)
     }
 }

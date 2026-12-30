@@ -1,0 +1,1 @@
+{"tools":["go"],"arguments":["build","-o","{output}","{source}"],"compile":true}

@@ -1,0 +1,1 @@
+{"tools":["node"],"arguments":["--experimental-strip-types","{source}"]}
