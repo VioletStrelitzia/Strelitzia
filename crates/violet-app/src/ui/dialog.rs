@@ -7,8 +7,16 @@ impl Violet {
             Dialog::DeleteNote(_, _) => self.tr("Delete this annotation?").into(),
             Dialog::SavingNote | Dialog::Finishing(_) => self.tr("Saving…").into(),
             Dialog::DiscardNote(_) => self.tr("Discard this comment?").into(),
-            Dialog::Run { path, module, .. } => {
-                let name = module.runner().unwrap().label;
+            Dialog::Preview(_, tool) => {
+                if cn {
+                    format!("用本机 Python 和 {tool} 预览数据？")
+                } else {
+                    format!("Preview with local Python and {tool}?")
+                }
+            }
+            Dialog::Run(check) => {
+                let path = &check.path;
+                let name = check.module.runner().unwrap().label;
                 if cn {
                     format!("在本机运行“{}” · {name}", self.tab_title(path))
                 } else {
@@ -92,15 +100,21 @@ impl Violet {
     }
     fn run_details(&self, mut panel: Div, dialog: &Dialog) -> Div {
         let t = self.theme;
-        if let Dialog::Run {
-            path,
-            module,
-            snapshot,
-            install,
-            ..
-        } = dialog
-        {
-            let runner = module.runner().unwrap();
+        if let Dialog::Run(check) = dialog {
+            let runner = check.module.runner().unwrap();
+            let path = &check.path;
+            let Some(tool) = &check.tool else {
+                return panel.child(div().text_size(px(13.)).text_color(rgb(t.warning))
+                    .child(format!("{} · {}", runner.tools, self.tr("Not found on PATH"))))
+                    .child(div().text_size(px(13.)).text_color(rgb(t.muted))
+                        .child(self.tr("Install the tool and restart Strelitzia if PATH changes. Nothing has run.")));
+            };
+            panel = panel.child(
+                div()
+                    .text_size(px(13.))
+                    .text_color(rgb(t.muted))
+                    .child(ws::display_path(tool)),
+            );
             panel = panel.child(
                 div()
                     .text_size(px(13.))
@@ -115,11 +129,13 @@ impl Violet {
                         }
                     )),
             );
-            if *install {
-                panel = panel.child(div().text_size(px(13.)).text_color(rgb(t.muted))
-                    .child(self.tr("Enable the bundled language module. The toolchain must already be installed.")));
+            if check.install {
+                panel =
+                    panel.child(div().text_size(px(13.)).text_color(rgb(t.muted)).child(
+                        self.tr("Enable the included language module. No download is needed."),
+                    ));
             }
-            if *snapshot && !untitled(path) {
+            if check.snapshot && !untitled(path) {
                 panel = panel.child(div().text_size(px(13.)).text_color(rgb(t.warning)).child(
                     self.tr("Unsaved changes run from a temporary copy. Local imports may differ."),
                 ));
@@ -145,6 +161,7 @@ impl Violet {
                     | "Close"
                     | "Apply"
                     | "Run"
+                    | "Preview data"
                     | "Install and run"
             );
             row()
@@ -211,10 +228,14 @@ impl Violet {
             .child(heading);
         panel = self.run_details(panel, dialog);
         let note = match dialog {
-            Dialog::Run { path, .. } if untitled(path) => Some(
+            Dialog::Preview(..) => Some(
+                "Use the installed library for this file only. Read up to 1,000 rows and 128 columns per preview. No packages will be installed.",
+            ),
+            Dialog::Run(c) if c.tool.is_none() => None,
+            Dialog::Run(c) if untitled(&c.path) => Some(
                 "Only run trusted code. The example runs with your permissions in a temporary folder.",
             ),
-            Dialog::Run { .. } => Some(
+            Dialog::Run(_) => Some(
                 "Only run trusted code. It has your permissions and runs in the file’s folder.",
             ),
             Dialog::About => Some("A lightweight personal editing workstation for the AI era."),

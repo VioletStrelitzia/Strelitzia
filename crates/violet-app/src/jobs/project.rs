@@ -334,6 +334,7 @@ impl Violet {
             if !untitled(p)
                 && !compare::virtual_file(p)
                 && d.reading.is_none()
+                && d.workbook.is_none()
                 && d.log.is_none()
                 && d.unknown.is_none()
                 && d.pages.is_none()

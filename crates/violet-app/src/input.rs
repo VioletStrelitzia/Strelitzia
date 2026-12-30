@@ -447,7 +447,15 @@ impl Violet {
         cx.notify();
     }
     pub fn end_drag(&mut self, cx: &mut Context<Self>) {
-        if let Some(Drag::Select(i)) = self.drag.take()
+        let drag = self.drag.take();
+        if let Some(d) = drag
+            && self.reading().is_some_and(|r| !r.notes.entries.is_empty())
+            && let Some(id) = self.clicked_note(d)
+        {
+            self.reveal_note(id);
+            cx.notify();
+        }
+        if let Some(Drag::Select(i)) = drag
             && self.panes.get(i).is_some_and(|p| p.mode == Mode::Live)
         {
             cx.notify();
@@ -477,6 +485,16 @@ impl Violet {
             }
             Drag::Pdf => {
                 self.pdf_select(e.position, false);
+            }
+            Drag::Grid(i) if i == self.active && self.sheet().is_some() => {
+                let Some((cell, _)) = self
+                    .current()
+                    .model()
+                    .and_then(|m| self.pane().view.data_hit(m, e.position))
+                else {
+                    return;
+                };
+                self.extend_cells(cell, true);
             }
             Drag::Illustration(i) => {
                 self.select_illustration(i, e.position, false);
@@ -645,6 +663,7 @@ impl Violet {
                 let zen = self.zen;
                 let p = self.pane_mut();
                 p.sel.truncate(1);
+                p.cell_anchor = None;
                 if zen {
                     p.sel[0] = Selection::at(p.sel[0].head);
                 }

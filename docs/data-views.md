@@ -8,6 +8,33 @@ Strelitzia 以文件原文为准。CSV 用表格显示，JSON、TOML、YAML 用�
 
 带有对话、步骤或调用记录的 JSON 和 JSONL 可能自动进入[轨迹阅读器](trajectories.md)。用 `Ctrl+Shift+T` 可以改选普通树。
 
+## 工作表和数组（0.2.6 预览）
+
+从首页点「打开示例 → Excel」，或直接拖入[黄金角工作簿](example/Spiral/Angles.xlsx)。在第一张表点击某个转角，选「仅看同值行」比较不同点数的分布。清除筛选，切换到 Golden angle 表。按 `Ctrl+G` 输入 `C4`，下方会同时显示结果和公式。
+
+| 操作 | 方法 |
+| --- | --- |
+| 切换工作表或数组 | 点击表名或左右箭头。`Ctrl+Shift+J` 按名称或编号选择。 |
+| 查找 | `Ctrl+F` 搜当前视图，`F3` 继续。筛选或切表后重新定位。 |
+| 选一片数据 | 拖动，或用 Shift 加单击或方向键扩展选区。底栏显示两端地址与行列数。 |
+| 复制 | `Ctrl+C` 复制当前单元格。多格之间用制表符分隔，行之间用换行分隔。 |
+| 在副本上修改 | 点击「编辑 CSV 副本」或按 `Ctrl+Enter`。有矩形选区时只复制该区域，否则带走当前视图，包括筛选结果。 |
+
+工作簿是只读的，两个窗格共享同一张活动表。CSV 草稿可修改、撤销并手动另存，不保留样式、图表或宏。公式有缓存时优先展示结果，缺少缓存时按原文展示，应用不重算。不要把筛选后保留的公式引用当成新表的相对位置。用其他表格程序打开 CSV 前，请检查来自不可信文件的公式文本。
+
+### 直接读取
+
+- **Excel 与 OpenDocument**　可打开本地 XLSX、XLSM、XLTX、XLTM、ODS。按表读取单元格和常见日期，忽略外部工作表，不执行宏。Excel 工作表按文件中的顺序列出。按 `Ctrl+G` 可跳转到现有单元格。建议先将加密文件保存为未加密的副本。
+- **NumPy**　支持 NPY 1–3 和 NPZ 中的 NPY 成员。支持数值、复数、布尔、定长字节和 Unicode 字符串。向量按一列显示，多维数组保留末维为列，其余维度合并为行。列优先数组的转置缓冲上限为 12 MiB。不读取对象、Pickle、结构化字段或日期类型。
+- **Parquet**　直接从文件尾读取字段结构、物理与逻辑类型以及行数，无需 Python。元数据上限为 8 MiB。
+- **预览范围**　单张表最多显示 100,000 行、1,024 列、1,000,000 个单元格和 12 MiB 文本。单个工作表 XML 最大 96 MiB。工作簿保留列名、工作表目录及共享字符串等索引，显示时只加载当前表，筛选期间额外保留未筛选的表。受限的表格标有「部分预览」，查找、复制只覆盖已读部分。空白尾行、尾列不扩展为整片单元格。
+
+### 按需预览数据
+
+老式 XLS、Parquet、Feather V2、Arrow IPC 文件打开后会先显示概览或字段结构。点击「预览数据」并确认，才会用 PATH 中的本机 Python 3 只读提取数据。Parquet、Feather 和 Arrow 使用 PyArrow 21 或更新版本，Excel 97–2003 的 XLS 使用 xlrd。解释器使用隔离模式，所需库应装在对应解释器或虚拟环境中。安装 Python 运行模块不会安装这些库。
+
+每次预览最多 1,000 行、128 列、2 MiB 输出，单元格文本最多 4,096 个字符。XLS 和 Arrow IPC 文件大小上限为 32 MiB。解析进程结束后释放，重新打开文件须再次确认。预览不包含完整表格时会明确标示。CSV 副本只包含屏幕所用的数据，不能用于还原原文件。
+
 ## 操作
 
 打开 [观测表](data/observations.csv) 后，首行固定在表格上方。滚轮上下浏览，按住 Shift 滚轮横移，也可拖动滚动条。方向键按单元格移动，Tab 和 Shift+Tab 可以换行。Ctrl+Home 和 Ctrl+End 到达首格和末格。表格中的行号按照逻辑记录计算，引号内的换行不会多占一个记录号。底部状态栏仍显示原文件的行列位置。
@@ -54,6 +81,10 @@ json = { template = "json", view = "data" }
 - 单值编辑框限制为单行、16 KiB。编辑前检查文件身份、版本、可写状态和选中范围。输入不会重新序列化整个文件。遇到不支持的语法、超限或损坏数据时可返回源码。未保存的正文、原有 BOM 和其他字段沿用普通文件的保存流程。
 - 普通文件超过 20 MiB 默认用源码，超过 100 MiB 分块只读。首块识别为[轨迹](trajectories.md)的本地文件可以按记录建立索引，编辑上限为 256 MiB。表格最多索引 2,097,152 个单元格和 4,096 列。树最多 131,072 个节点，根深度为 0，最深 64。TOML 和 YAML 在 2 MiB、131,072 行或分隔符计数上限之外用普通文本，避免为极密集的配置构造大量语法节点。
 - 常规 JSON 在 64 KiB 内使用 Tree-sitter 高亮。更大的 JSON、JSONC 和逐行 JSON 按文本块记录词法状态，只为可见部分生成颜色，最多记录 8,192 个折叠区间。结构树按需建立。启动时如果参数只指定一份本地文件，且默认直接进入表格或结构树，读取线程会在开窗期间准备索引。批量打开、恢复稿、带行号的路径和其他标签仍在可见时调度。高亮可用不代表文件格式有效。
+
+## 工作簿读取实现
+
+[表格读取器](../crates/violet-document/src/sheets.rs)将当前工作表投影到现有虚拟表格。[切表与选区](../crates/violet-app/src/sheets.rs)按文档版本接收后台结果。格式参考可查阅 [SpreadsheetML](https://learn.microsoft.com/en-us/office/open-xml/spreadsheet/structure-of-a-spreadsheetml-document)、[OpenDocument](https://docs.oasis-open.org/office/OpenDocument/v1.3/os/part3-schema/OpenDocument-v1.3-os-part3-schema.html)、[NumPy 格式](https://numpy.org/doc/stable/reference/generated/numpy.lib.format.html)和 [Parquet](https://parquet.apache.org/docs/file-format/)。
 
 ## 实现位置
 

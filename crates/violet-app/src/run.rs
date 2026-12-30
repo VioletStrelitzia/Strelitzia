@@ -10,6 +10,7 @@ use violet_modules::{
 };
 use ws::review::Version;
 
+pub(crate) const INPUT_LIMIT: usize = process::INPUT_BYTES;
 const MAX_LINES: usize = 4096;
 const LINE_BYTES: usize = 4096;
 
@@ -74,7 +75,20 @@ impl Output {
     }
 }
 
+#[derive(Clone, Debug)]
+pub(crate) struct Check {
+    pub path: PathBuf,
+    pub version: Version,
+    pub module: violet_modules::Kind,
+    pub tool: Option<PathBuf>,
+    pub install: bool,
+    pub snapshot: bool,
+}
+
 pub(super) struct Console {
+    pub check: Check,
+    pub source_name: String,
+    pub started: bool,
     pub title: String,
     pub command: String,
     pub expanded: bool,
@@ -86,11 +100,46 @@ pub(super) struct Console {
     process: Option<Process>,
 }
 
+/// Accept a line number only. A child cannot choose what path we open or
+/// provide a command. Resolve the line against the original buffer/version.
+fn source_line(text: &str, name: &str) -> Option<usize> {
+    if name.is_empty() {
+        return None;
+    }
+    let (prefix, suffix) = text.rsplit_once(name)?;
+    if !prefix.is_empty() && !prefix.ends_with(['/', '\\', '"', ' ', '(']) {
+        return None;
+    }
+    let tail = suffix
+        .strip_prefix("\", line ")
+        .or_else(|| suffix.strip_prefix(": line "))
+        .or_else(|| suffix.strip_prefix(':'))?;
+    let n = tail.bytes().take_while(u8::is_ascii_digit).count();
+    if !(1..=9).contains(&n)
+        || !matches!(
+            tail.as_bytes().get(n),
+            None | Some(b':' | b',' | b')' | b' ')
+        )
+    {
+        return None;
+    }
+    tail[..n].parse().ok().filter(|n| *n > 0)
+}
+
 impl Console {
+    pub fn diagnostic(&self, text: &str) -> Option<usize> {
+        source_line(text, &self.source_name)
+    }
     fn receive(&mut self, message: Notice, zh: bool) {
         match message {
-            Notice::Compiling => self.stage = "Compiling…",
-            Notice::Executing => self.stage = "Running",
+            Notice::Compiling | Notice::Executing => {
+                self.started = true;
+                self.stage = if matches!(message, Notice::Compiling) {
+                    "Compiling…"
+                } else {
+                    "Running"
+                };
+            }
             Notice::Output(parts) => {
                 self.output.append(false, &parts[0], false);
                 self.output.append(true, &parts[1], false);
@@ -176,28 +225,66 @@ impl Violet {
             self.message = "Finish saving or resolve conflicts first".into();
             return;
         }
-        self.open_dialog(Dialog::Run {
-            path: self.pane().path.clone(),
-            version: doc.version(),
-            module: runner.kind,
-            install: violet_modules::status(runner.kind) != Status::Installed,
-            snapshot: doc.unsaved(),
-        });
+        let path = self.pane().path.clone();
+        let version = doc.version();
+        let snapshot = doc.unsaved() || untitled(&path);
+        if !self.jobs.submit(true, move |tx| {
+            let check = Check {
+                path,
+                version,
+                module: runner.kind,
+                install: violet_modules::status(runner.kind) != Status::Installed,
+                snapshot,
+                tool: modules::tool(runner),
+            };
+            let _ = tx.send_blocking(Event::RunCheck(Box::new(check)));
+        }) {
+            self.message = "File queue busy".into()
+        }
     }
-    pub(super) fn start_run(
-        &mut self,
-        path: PathBuf,
-        version: Version,
-        module: violet_modules::Kind,
-        install: bool,
-        cx: &mut Context<Self>,
-    ) {
+
+    pub(crate) fn confirm_run(&mut self, check: Check) {
+        if self.dialog.is_none()
+            && self.ime.is_none()
+            && self.palette.is_none()
+            && self.settings.row.is_none()
+            && self.remote.attempt.is_none()
+            && !self.running()
+            && self.same_run(&check)
+        {
+            self.open_dialog(Dialog::Run(Box::new(check)));
+        }
+    }
+
+    pub(crate) fn run_line(&mut self, line: usize) {
+        let Some(console) = &self.console else { return };
+        let run = &console.check;
+        if !self
+            .docs
+            .get(&run.path)
+            .is_some_and(|d| d.version() == run.version && line <= d.buffer.text().len_lines())
+        {
+            self.message = "Document changed. Run again.".into();
+            return;
+        }
+        self.open_at(run.path.clone(), Some(line).into(), false, false);
+    }
+
+    pub(crate) fn same_run(&self, check: &Check) -> bool {
+        self.runner().is_some_and(|r| r.kind == check.module)
+            && self.pane().path == check.path
+            && self.current().version() == check.version
+            && (self.current().unsaved() || untitled(&check.path)) == check.snapshot
+    }
+
+    pub(crate) fn start_run(&mut self, mut check: Check, cx: &mut Context<Self>) {
         let Some(runner) = self.runner() else { return };
+        let Some(tool) = check.tool.clone() else {
+            return;
+        };
         let doc = self.current();
         if self.running()
-            || runner.kind != module
-            || self.pane().path != path
-            || doc.version() != version
+            || !self.same_run(&check)
             || doc.conflict
             || doc.unknown.is_some()
             || doc.save.is_some()
@@ -205,6 +292,8 @@ impl Violet {
             self.message = "Document changed. Run again.".into();
             return;
         }
+        let path = check.path.clone();
+        let install = std::mem::take(&mut check.install);
         let snapshot = (doc.unsaved() || untitled(&path)).then(|| doc.buffer.text().clone());
         let title = format!("{}   ·   {}", runner.label, self.tab_title(&path));
         let path = if untitled(&path) {
@@ -213,8 +302,10 @@ impl Violet {
             path
         };
         let command = format!("{}   ·   {}", runner.tools, ws::display_path(&path));
+        let source_name = filename(&path);
         let source = Source {
             path,
+            tool,
             snapshot,
             runner,
             hash: doc.hash,
@@ -230,6 +321,9 @@ impl Violet {
         let rx = process.events.clone();
         self.preview = None;
         self.console = Some(Box::new(Console {
+            check,
+            source_name,
+            started: false,
             title,
             command,
             expanded: true,
@@ -246,11 +340,29 @@ impl Violet {
                 if this
                     .update(cx, |app, cx| {
                         let zh = app.chinese();
-                        if finished || matches!(event, Notice::Executing | Notice::Compiling) {
-                            app.modules.refresh();
+                        if app.docks.side == Side::Modules
+                            && app.docks.open
+                            && (finished || matches!(event, Notice::Executing | Notice::Compiling))
+                        {
+                            app.scan_tools();
                         }
                         if let Some(console) = &mut app.console {
                             console.receive(event, zh);
+                            if finished
+                                && app
+                                    .palette
+                                    .as_ref()
+                                    .is_some_and(|p| p.kind == commands::Kind::RunInput)
+                            {
+                                if app.ime.is_none()
+                                    && app.palette.as_ref().unwrap().fields[0].text().len_bytes()
+                                        == 0
+                                {
+                                    app.dismiss();
+                                } else if let Some(p) = &mut app.palette {
+                                    p.note = "Program ended · Esc to close".into();
+                                }
+                            }
                             cx.notify();
                         }
                     })
@@ -266,13 +378,20 @@ impl Violet {
     pub(super) fn console_command(&mut self, id: &str, cx: &mut Context<Self>) {
         let Some(c) = &mut self.console else { return };
         match id {
+            "rerun" if !c.running() && c.started => {
+                let check = c.check.clone();
+                self.start_run(check, cx);
+            }
             "stop-run" => {
                 if let Some(p) = &mut c.process {
                     p.stop();
                     c.stage = "Stopping…";
                 }
             }
-            "run-input" if c.accepts_input() => self.palette(commands::Kind::RunInput, cx),
+            "run-input" if c.accepts_input() => {
+                c.expanded = true;
+                self.palette(commands::Kind::RunInput, cx)
+            }
             "run-eof" => {
                 if let Some(p) = &mut c.process {
                     p.input.take();
@@ -302,7 +421,11 @@ impl Violet {
                 .and_then(|p| p.input.as_ref())
                 .is_some_and(|s| s.try_send(line).is_ok())
         {
-            self.dismiss();
+            if let Some(p) = &mut self.palette {
+                p.fields[0] = Buffer::new(Rope::new());
+                p.sel[0] = Selection::at(0);
+                p.note.clear();
+            }
         } else if let Some(p) = &mut self.palette {
             p.note = "Cannot send input. Check the running program and line length.".into();
         }

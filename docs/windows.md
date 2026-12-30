@@ -6,6 +6,12 @@
 
 > 公开下载校验请用 [GitHub Release](https://github.com/VioletStrelitzia/Strelitzia/releases/latest) 页面随附的 SHA-256 清单。下文保留开发阶段原始包的核对步骤与记录，公开安装包及压缩包已补入许可证。
 
+## 0.2.6 本地预览
+
+打开安装版或便携版，从「打开示例」选择 EPUB、PDF 或 Excel。也可把离线模块直接拖进窗口，校验后确认安装。表格转为独立 CSV 草稿时，原工作簿保持不变。Parquet 数据、旧 XLS 和 Feather 预览还需要本机的 Python 库，详见[工作表和数组](data-views.md)。
+
+已在临时 Wine 环境中安装 Full 与 Lite，核对了安装后程序与便携包的字节，并打开了 XLSX、MOBI、EPUB 和 NPZ。Wine 检查没有覆盖 Windows 系统 PDF 组件、中文输入法或真实显卡驱动。安装包未签名。
+
 ## 0.2.5 的代码运行与阅读
 
 Full 和 Lite 均内置[电子书阅读与批注](reading.md)。框选 PDF 区域使用已有的页面图像，无需额外组件。按词选择仍需将 `pdftotext.exe` 放入 PATH。代码使用[按语言启用的离线模块](modules.md#按语言运行代码)，首次运行请确认解释器或编译器已经加入 PATH。把含空格或中文的源文件路径作为独立参数传给程序。

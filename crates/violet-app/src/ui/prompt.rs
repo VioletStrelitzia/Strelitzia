@@ -31,6 +31,23 @@ impl Violet {
                     self.tr("Trajectory").to_owned()
                 },
             )),
+            Kind::Cell => Some((
+                "Go",
+                Icon::Locate,
+                format!("{}  ·  A1, B2…", self.sheet()?.label()),
+            )),
+            Kind::ReadingUnit => {
+                let (name, count) = self.reading_units()?;
+                Some((
+                    "Go",
+                    Icon::Locate,
+                    format!(
+                        "{}  ·  {}  1–{count}",
+                        self.tab_title(&self.pane().path),
+                        self.tr(name)
+                    ),
+                ))
+            }
             Kind::Line if !self.panes.is_empty() => {
                 let d = self.current();
                 let first = d.first_line() + 1;

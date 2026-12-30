@@ -8,6 +8,7 @@ pub(crate) use highlight::JsonSource;
 pub mod trajectory;
 mod tree;
 use super::{Document, Pending};
+pub(crate) use csv::encode;
 pub use csv::{Table, valid_separator};
 use std::ops::Range;
 pub use tree::{Entry, Kind, Tree};
@@ -70,6 +71,18 @@ pub struct Cell {
     pub col: usize,
 }
 
+/// Standard spreadsheet column names for unlabelled tables.
+pub fn column_label(index: usize) -> String {
+    let mut n = index.saturating_add(1);
+    let mut out = [0; 16];
+    let mut i = out.len();
+    while n > 0 {
+        i -= 1;
+        out[i] = b'A' + ((n - 1) % 26) as u8;
+        n = (n - 1) / 26;
+    }
+    std::str::from_utf8(&out[i..]).unwrap().to_owned()
+}
 pub use violet_records::Issue;
 
 #[derive(Debug)]

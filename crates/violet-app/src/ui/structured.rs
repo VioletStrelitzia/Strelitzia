@@ -95,9 +95,27 @@ impl Violet {
         };
         let source = &s.source;
         let cell = s.model.locate(pane.sel.last().unwrap().range().start);
-        let (location, group) = value_location(&s.model, source, cell);
+        let (location, group) = if d.workbook.is_some() {
+            let label = pane.rectangle(cell).map_or_else(
+                || sheets::address(cell),
+                |(a, b)| {
+                    format!(
+                        "{}:{}   ·   {} × {}",
+                        sheets::address(a),
+                        sheets::address(b),
+                        b.row - a.row + 1,
+                        b.col - a.col + 1
+                    )
+                },
+            );
+            (label, false)
+        } else {
+            value_location(&s.model, source, cell)
+        };
         let position = self.match_number(i);
-        let value = if let Some(hit) = pane.highlight.as_ref().filter(|_| d.model().is_some()) {
+        let value = if pane.cell_anchor.is_some() {
+            self.hint("copy", "Copy cells")
+        } else if let Some(hit) = pane.highlight.as_ref().filter(|_| d.model().is_some()) {
             let csv = matches!(s.model, Model::Grid(_));
             let field = s.model.range(cell);
             if let Some(text) = field
@@ -114,6 +132,23 @@ impl Violet {
                     self.tr("Source match"),
                     preview.map_or_else(String::new, |s| s.text)
                 )
+            }
+        } else if let Some(m) = d.workbook.as_ref() {
+            let preview = s
+                .model
+                .range(cell)
+                .map_or_else(String::new, |r| prefix(source, r, 192));
+            if let Some(f) = m.view.formula(cell) {
+                if preview.starts_with('=') {
+                    preview
+                } else {
+                    format!(
+                        "{preview}     fx   ={}",
+                        f.chars().take(192).collect::<String>()
+                    )
+                }
+            } else {
+                preview
             }
         } else if group {
             String::new()
@@ -140,7 +175,16 @@ impl Violet {
             return bar.child(self.tr("Updating…"));
         }
         for (label, icon_name, key, ctrl) in [
-            ("Copy value", Icon::Copy, "c", true),
+            (
+                if pane.cell_anchor.is_some() {
+                    "Copy cells"
+                } else {
+                    "Copy value"
+                },
+                Icon::Copy,
+                "c",
+                true,
+            ),
             ("Show source", Icon::CodeXml, "enter", true),
             (
                 if group {
@@ -157,6 +201,9 @@ impl Violet {
                 false,
             ),
         ] {
+            if d.workbook.is_some() && key == "enter" {
+                continue;
+            }
             if !ctrl && !group && (d.readonly || pane.mode == Mode::Reading) {
                 continue;
             }

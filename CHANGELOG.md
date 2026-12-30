@@ -1,5 +1,12 @@
 # Strelitzia 更新记录
 
+## 0.2.6 · 本地预览
+
+- 首页「打开示例」加入双语 EPUB、带插图的 PDF 和两张工作表组成的 Excel 示例。[离线模块](docs/modules.md)可从窗口打开或拖入，安装前校验内容。语言模块和本机工具分别显示状态。
+- 运行前显示解释器或编译器的位置。缺少工具时可以直接查看模块。运行面板支持连续输入、从报错跳回原文，以及在文件版本未变时重新运行。
+- [阅读与批注](docs/reading.md)支持未加密的传统 MOBI 和 PalmDOC。点击高亮能读完整评论，Ctrl+G 跳转到章节或页码，批注可导出为 Markdown 草稿。
+- [工作表与数组](docs/data-views.md)支持 XLSX、XLSM、ODS、NPY、NPZ 和 Parquet 字段结构。可以切表、查找、筛选、复制矩形选区或编辑 CSV 副本。老式 XLS、Parquet、Feather V2 和 Arrow IPC 的数据预览按需使用本机 Python 库。
+
 ## 0.2.5 · 运行代码与阅读批注
 
 - 支持十种独立的[语言运行模块](docs/modules.md#按语言运行代码)。`Ctrl+F5` 确认并运行，`Shift+F5` 停止。输出面板支持标准输入、标准错误和退出码。未保存内容使用临时副本。

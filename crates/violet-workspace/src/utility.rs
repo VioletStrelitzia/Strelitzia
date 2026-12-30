@@ -24,7 +24,17 @@ pub fn executable(name: &str) -> Result<PathBuf> {
     std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
         .filter(|dir| dir.is_absolute())
         .map(|dir| dir.join(leaf))
-        .find(|p| p.is_file())
+        .find(|p| {
+            let Ok(m) = p.metadata() else { return false };
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                if m.permissions().mode() & 0o111 == 0 {
+                    return false;
+                }
+            }
+            m.is_file()
+        })
         .with_context(|| format!("Install {name} and add it to PATH"))
 }
 

@@ -152,6 +152,9 @@ impl Violet {
     }
 
     pub(super) fn set_data_mode(&mut self, id: &str) {
+        if self.sheet().is_some() {
+            return;
+        }
         let pane = self.pane_mut();
         pane.mode = match (id, pane.mode) {
             ("source", _) | ("edit", Mode::Live | Mode::Reading) => Mode::Source,
@@ -192,6 +195,7 @@ impl Violet {
             return false;
         };
         let pane = self.pane_mut();
+        pane.cell_anchor = None;
         pane.sel = vec![Selection::at(range.start)];
         pane.highlight = None;
         pane.view.follow = true;
@@ -205,7 +209,10 @@ impl Violet {
         let Some((cell, toggle)) = self.pane().view.data_hit(model, e.position) else {
             return;
         };
-        if e.modifiers.control {
+        if self.sheet().is_some() && e.click_count == 1 {
+            self.extend_cells(cell, e.modifiers.shift);
+            self.drag = Some(Drag::Grid(self.active));
+        } else if e.modifiers.control && self.sheet().is_none() {
             if let Some(range) = model.range(cell) {
                 self.source_at(range);
             }
@@ -235,6 +242,10 @@ impl Violet {
             && tree.entries[cell.row].children != 0
         {
             self.toggle_group(cell);
+            return;
+        }
+        if d.workbook.is_some() {
+            self.message = "Read-only preview. Use Edit CSV copy to make changes.".into();
             return;
         }
         if !self.writable() {
@@ -323,7 +334,10 @@ impl Violet {
                     key
                 };
                 let next = pane.view.data_move(model, cell, key, ctrl, shift);
-                self.select_cell(next);
+                self.extend_cells(next, shift && key != "tab" && doc.workbook.is_some());
+            }
+            "c" if ctrl && pane.cell_anchor.is_some() && doc.workbook.is_some() => {
+                self.copy_cells(false)
             }
             "c" if ctrl => {
                 let part = pane.reader.as_ref().and_then(|r| {
@@ -334,6 +348,7 @@ impl Violet {
                     cx.write_to_clipboard(ClipboardItem::new_string(value));
                 }
             }
+            "enter" if ctrl && doc.workbook.is_some() => self.sheet_command("sheet-copy", cx),
             "enter" if ctrl => {
                 if let Some(range) = pane.highlight.clone().or_else(|| model.range(cell)) {
                     self.source_at(range);

@@ -33,6 +33,7 @@ mod prompt;
 mod remote;
 mod review_panel;
 mod search_targets;
+mod sheet;
 mod sidebar;
 mod status;
 mod structured;
@@ -66,7 +67,9 @@ fn file_icon(p: &Path) -> Icon {
     } else {
         match extension(p).as_str() {
             "json" | "jsonc" | "jsonl" | "ndjson" | "toml" | "yaml" | "yml" => Icon::Braces,
-            "csv" | "tsv" | "tab" => Icon::Table2,
+            "csv" | "tsv" | "tab" | "xlsx" | "xltx" | "xlsm" | "xltm" | "xls" | "ods" | "npy"
+            | "npz" | "parquet" | "feather" => Icon::Table2,
+            "vmod" => Icon::Package,
             "mmd" | "mermaid" => Icon::Workflow,
             "sh" => Icon::FileTerminal,
             "rs" | "py" | "c" | "cpp" | "cc" | "h" | "hpp" => Icon::FileCode,
@@ -106,7 +109,7 @@ fn action(id: &'static str, i: Icon, label: &str, t: Theme, on: bool) -> Statefu
         .child(icon(i, 16.))
 }
 impl Violet {
-    fn text_tool(
+    pub(crate) fn text_tool(
         &self,
         id: &'static str,
         label: &'static str,
@@ -201,6 +204,11 @@ impl Render for Violet {
             self.zen,
             self.review_mode(),
         );
+        let frame = if !split && self.reading().is_some() {
+            self.docks.dock_reader()
+        } else {
+            frame
+        };
         let center_width = frame.center;
         if self.panes.len() == 2 {
             let min = (212. / center_width.max(1.)).clamp(0.25, 0.5);

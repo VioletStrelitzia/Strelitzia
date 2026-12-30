@@ -6,6 +6,8 @@
 
 **Strelitzia（鹤望兰）** 是一款轻量的原生编辑工作站。在同一个窗口里读书、写 Markdown、运行代码，或对照数据表和 Agent 轨迹。
 
+> **0.2.6 本地预览**　首页「打开示例」可直接试读 EPUB、标记 PDF，或在 [Excel 工作簿](docs/example/Spiral/Angles.xlsx)里选几列另存为 CSV。新增[传统 MOBI 与批注导出](docs/reading.md)、[NumPy 和 Parquet 预览](docs/data-views.md)，支持拖入离线模块。[查看实际窗口与操作记录](docs/experience.md)。下方公开下载仍为 0.2.5。
+
 **0.2.5** 新增 10 个可独立启用的语言模块。Full 和 Lite 都能阅读 EPUB、FB2、CBZ 和 PDF，给文字和插图划重点、写评论。
 
 ![在《叶片之间的黄金角》中标记段落，右侧批注可跳回原文](docs/brand/reader-screen.png)
@@ -97,6 +99,8 @@ cargo build --release --locked -p violet-app
 [简体中文](https://github.com/VioletStrelitzia/Strelitzia#zh-cn) · **English** · [Download 0.2.5](#download) · [Release notes](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.5) · [Quick tour](#try-it) · [MITNC-1.1](LICENSE)
 
 **Strelitzia** is a lightweight, native editing workstation for reading, writing Markdown, running code and exploring data and agent sessions in one window.
+
+> **0.2.6 local preview** · Choose **Open an example** to try EPUB, PDF annotations or the [Excel workbook](docs/example/Spiral/Angles.xlsx). Drag across cells to copy a range, or press Ctrl+Enter to edit a CSV copy. This build also opens classic MOBI, NumPy arrays and Parquet schemas. Data previews for Parquet, Feather and legacy XLS use local Python libraries on request. [See the new workflows](docs/experience.md). Public downloads below are still 0.2.5.
 
 **New in 0.2.5** · Enable ten language runners individually. Read EPUB, FB2, CBZ and PDF in either edition, highlight passages and leave comments on text or figures.
 

@@ -11,15 +11,25 @@ const MAX_PAGES: usize = 2048;
 #[derive(Default)]
 pub(super) struct Layer {
     words: Vec<Word>,
+    lines: Vec<Line>,
     selected: Option<(usize, usize)>,
     pub enabled: bool,
     token: Cancel,
+    click: reading::geometry::Region,
 }
 impl Drop for Layer {
     fn drop(&mut self) {
         self.token.stop()
     }
 }
+struct Line {
+    first: usize,
+    end: usize,
+    top: f32,
+    bottom: f32,
+    through: f32,
+}
+
 pub(crate) struct Word {
     label: String,
     coords: [f32; 4],
@@ -192,16 +202,79 @@ impl Layer {
         self.token = Cancel::default();
         self.selected = None;
         self.words.clear();
+        self.lines.clear();
     }
-    fn nearest(&self, p: (f32, f32)) -> Option<usize> {
-        let mut best = f32::MAX;
+    /// Build short runs in extraction order, then index their vertical
+    /// extents. Preserve original word indices for copying and annotations.
+    fn set_words(&mut self, words: Vec<Word>) {
+        self.words = words;
+        self.lines.clear();
+        for (i, word) in self.words.iter().enumerate() {
+            let [_, top, _, bottom] = word.coords;
+            if let Some(last) = self.lines.last_mut() {
+                let overlap = last.bottom.min(bottom) - last.top.max(top);
+                if overlap > 0.5 * (bottom - top).min(last.bottom - last.top) {
+                    last.top = last.top.min(top);
+                    last.bottom = last.bottom.max(bottom);
+                    last.end = i + 1;
+                    continue;
+                }
+            }
+            self.lines.push(Line {
+                first: i,
+                end: i + 1,
+                top,
+                bottom,
+                through: bottom,
+            });
+        }
+        self.lines.sort_unstable_by(|a, b| a.top.total_cmp(&b.top));
+        let mut through = f32::NEG_INFINITY;
+        for line in &mut self.lines {
+            through = through.max(line.bottom);
+            line.through = through;
+        }
+    }
+
+    /// Dragging beyond a short line should reach its last word, even when
+    /// the header or a longer adjacent line is closer on the horizontal axis.
+    fn nearest(&self, (x, y): (f32, f32), start: bool) -> Option<usize> {
+        let split = self.lines.partition_point(|l| l.top <= y);
+        let mut best = (f32::INFINITY, f32::INFINITY);
         let mut index = None;
-        for (i, w) in self.words.iter().enumerate() {
-            let [x, y, r, b] = w.coords;
-            let dist = (p.0 - p.0.clamp(x, r)).abs() + 2. * (p.1 - p.1.clamp(y, b)).abs();
-            if dist < best {
-                index = Some(i);
-                best = dist
+        for above in [true, false] {
+            let mut lines = if above {
+                &self.lines[..split]
+            } else {
+                &self.lines[split..]
+            };
+            while let Some((line, rest)) = if above {
+                lines.split_last()
+            } else {
+                lines.split_first()
+            } {
+                lines = rest;
+                let limit = if start { best.0.min(0.012) } else { best.0 };
+                if y - line.through > limit || line.top - y > limit {
+                    break;
+                }
+                let dy = (y - y.clamp(line.top, line.bottom)).abs();
+                if dy > best.0
+                    || start && dy > (0.25 * (line.bottom - line.top)).clamp(0.003, 0.012)
+                {
+                    continue;
+                }
+                for (offset, word) in self.words[line.first..line.end].iter().enumerate() {
+                    let [left, _, right, _] = word.coords;
+                    let dx = (x - x.clamp(left, right)).abs();
+                    if (!start || dx <= 0.025) && (dy, dx) < best {
+                        best = (dy, dx);
+                        index = Some(line.first + offset);
+                        if best == (0., 0.) {
+                            return index;
+                        }
+                    }
+                }
             }
         }
         index
@@ -366,7 +439,7 @@ impl Violet {
                         }
                         self.message = "No text layer on this page".into()
                     }
-                    p.text.words = words;
+                    p.text.set_words(words);
                 }
                 Err(e) => {
                     if is_pdf(&p.source) {
@@ -392,6 +465,7 @@ impl Violet {
         let Some((w, h)) = p.bitmap.as_ref().map(|b| b.points) else {
             return false;
         };
+        p.text.click.drag((x / w, y / h), start);
         if !p.text.enabled {
             p.region
                 .drag(((x / w).clamp(0., 1.), (y / h).clamp(0., 1.)), start);
@@ -400,8 +474,12 @@ impl Violet {
             }
             return true;
         }
-        let Some(index) = p.text.nearest((x / w, y / h)) else {
-            return false;
+        let Some(index) = p.text.nearest((x / w, y / h), start) else {
+            if start {
+                p.text.selected = None;
+                self.drag = Some(Drag::Pdf);
+            }
+            return start;
         };
         if start {
             p.text.selected = Some((index, index));
@@ -410,6 +488,9 @@ impl Violet {
             *b = index
         }
         true
+    }
+    pub(crate) fn pdf_click(&self) -> Option<(f32, f32)> {
+        self.tex.preview.as_ref()?.text.click.click()
     }
     pub(crate) fn pdf_copy(&self, cx: &mut Context<Self>) -> bool {
         let Some(p) = self.tex.preview.as_ref().filter(|p| {
@@ -446,6 +527,28 @@ impl Violet {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn drag_past_a_short_title_stays_on_that_line_and_blank_clicks_clear() {
+        let mut layer = Layer::default();
+        let word = |text: &str, coords| Word {
+            label: text.into(),
+            coords,
+        };
+        layer.set_words(vec![
+            word("HEADER", [0.81, 0.05, 0.92, 0.07]),
+            word("A", [0.08, 0.13, 0.12, 0.17]),
+            word("title", [0.14, 0.13, 0.67, 0.17]),
+            word("Paragraph", [0.08, 0.20, 0.90, 0.23]),
+        ]);
+        assert_eq!(layer.nearest((0.09, 0.15), true), Some(1));
+        assert_eq!(layer.nearest((0.92, 0.15), false), Some(2));
+        assert_eq!(layer.nearest((0.92, 0.15), true), None);
+        assert_eq!(layer.nearest((0.1, 0.22), true), Some(3));
+        assert_eq!(layer.nearest((0.5, 0.72), true), None);
+        layer.reset();
+        assert_eq!(layer.nearest((0.2, 0.15), false), None);
+    }
+
     #[test]
     fn normalized_word_bounds_ignore_markup() {
         let source = r#"<page width="400" height="600"><word xMin="100" yMin="300" xMax="150" yMax="360">&amp;&lt;</word></page>"#;

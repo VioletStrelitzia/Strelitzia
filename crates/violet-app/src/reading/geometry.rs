@@ -15,6 +15,10 @@ impl Region {
         }
         self.end = pos;
     }
+    pub(crate) fn click(&self) -> Option<(f32, f32)> {
+        let (x, y) = self.start;
+        ((x - self.end.0).abs() < 0.003 && (y - self.end.1).abs() < 0.003).then_some((x, y))
+    }
     pub(crate) fn rect(&self) -> Option<[f32; 4]> {
         let (x, y) = self.start;
         let (a, b) = self.end;

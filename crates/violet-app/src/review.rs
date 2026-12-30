@@ -470,6 +470,7 @@ impl Violet {
             head: loc.range.end,
         }];
         pane.highlight = Some(loc.range);
+        pane.cell_anchor = None;
         pane.view.follow = true;
         true
     }

@@ -20,6 +20,7 @@ pub(super) struct Source {
     pub snapshot: Option<Rope>,
     pub runner: &'static Runner,
     pub install: bool,
+    pub tool: PathBuf,
 }
 
 pub(super) enum Notice {
@@ -95,20 +96,16 @@ async fn execute(
         snapshot,
         runner,
         install,
+        tool,
     } = source;
+    ensure!(
+        modules::tool(runner).as_ref() == Some(&tool),
+        "Runtime changed. Run again."
+    );
     if install {
         runner.install()?;
     }
     let recipe = runner.load()?;
-    let tools = if cfg!(windows) && !recipe.windows.is_empty() {
-        &recipe.windows
-    } else {
-        &recipe.tools
-    };
-    let exe = tools
-        .iter()
-        .find_map(|name| ws::utility::executable(name).ok())
-        .context("Runtime or compiler not found on PATH")?;
     let temp = (snapshot.is_some() || recipe.compile)
         .then(|| tempfile::Builder::new().prefix("strelitzia-run-").tempdir())
         .transpose()?;
@@ -144,7 +141,7 @@ async fn execute(
         dir.path()
             .join(format!("program{}", std::env::consts::EXE_SUFFIX))
     });
-    let mut command = Command::new(exe);
+    let mut command = Command::new(tool);
     for arg in recipe.arguments {
         match arg {
             "{source}" => command.arg(&file),

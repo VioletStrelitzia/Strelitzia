@@ -1,4 +1,5 @@
 //! Source-backed document projections.
+pub mod archive;
 pub mod book;
 pub mod code;
 pub mod data;
@@ -6,6 +7,7 @@ mod incremental;
 mod math;
 pub mod notes;
 mod projection;
+pub mod sheets;
 pub use math::{
     FormulaMetrics, FormulaStyle, InlineMetrics, RenderedFormula, formula, render_formula,
 };

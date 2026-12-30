@@ -333,6 +333,21 @@ fn slot(kind: Kind) -> Result<&'static Slot> {
         .and_then(|r| r.iter().find(|s| s.kind == kind))
         .context("Build has no matching offline modules")
 }
+/// Identify an explicit local package by its contents, never by an extension,
+/// version string, or a library entry point. Installation verifies it again.
+pub fn identify(path: &Path) -> Result<Kind> {
+    let mut f = open_regular(path)?;
+    let mut hash = blake3::Hasher::new();
+    let n = std::io::copy(&mut Read::by_ref(&mut f).take(LIMIT + 1), &mut hash)?;
+    ensure!(n <= LIMIT, "Invalid module length");
+    let digest = hash.finalize();
+    [Kind::Ssh, Kind::Trajectory]
+        .into_iter()
+        .chain(runners::CATALOG.iter().map(|r| r.kind))
+        .find(|&kind| slot(kind).is_ok_and(|s| s.expected == digest))
+        .context("Wrong module, version or platform")
+}
+
 pub fn status(kind: Kind) -> Status {
     slot(kind).map_or(Status::Unavailable, Slot::status)
 }

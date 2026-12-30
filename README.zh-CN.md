@@ -4,6 +4,8 @@
 
 **Strelitzia（鹤望兰）** 是一款轻量的原生编辑工作站。在同一个窗口里读书、写 Markdown、运行代码，或对照数据表和 Agent 轨迹。
 
+> **0.2.6 本地预览**　首页「打开示例」可直接试读 EPUB、标记 PDF，或在 [Excel 工作簿](docs/example/Spiral/Angles.xlsx)里选几列另存为 CSV。新增[传统 MOBI 与批注导出](docs/reading.md)、[NumPy 和 Parquet 预览](docs/data-views.md)，支持拖入离线模块。[查看实际窗口与操作记录](docs/experience.md)。下方公开下载仍为 0.2.5。
+
 **0.2.5** 新增 10 个可独立启用的语言模块。Full 和 Lite 都能阅读 EPUB、FB2、CBZ 和 PDF，给文字和插图划重点、写评论。
 
 ![在《叶片之间的黄金角》中标记段落，右侧批注可跳回原文](docs/brand/reader-screen.png)

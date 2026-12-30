@@ -61,6 +61,24 @@ impl Violet {
         if let Some(reader) = d.reading.as_ref()
             && let Some(book) = reader.book.as_ref()
         {
+            if width > 430. {
+                head = head.child(if width > 830. {
+                    self.text_tool(
+                        "outline",
+                        "Table of contents",
+                        Icon::ListTree,
+                        self.docks.outline && !self.notes_open(),
+                        cx,
+                    )
+                } else {
+                    self.tool(
+                        "outline",
+                        Icon::ListTree,
+                        self.docks.outline && !self.notes_open(),
+                        cx,
+                    )
+                });
+            }
             if width > 390. {
                 head = head.child(self.tool("book-find", Icon::Search, false, cx));
             }
@@ -70,11 +88,7 @@ impl Violet {
             if book.sections() > 1 {
                 head = head
                     .child(self.tool("book-prev", Icon::ChevronLeft, false, cx))
-                    .child(if reader.busy() {
-                        "…".to_owned()
-                    } else {
-                        format!("{} / {}", reader.unit + 1, book.sections())
-                    })
+                    .child(self.unit_button(reader.unit + 1, book.sections(), reader.busy(), cx))
                     .child(self.tool("book-next", Icon::ChevronRight, false, cx));
             }
             head =
@@ -182,7 +196,9 @@ impl Violet {
             }
             head = head.child(self.tool("wrap", Icon::WrapText, pane.view.wrap, cx));
         }
-        if let Some(template) = d.template() {
+        if let Some(mount) = d.workbook.as_deref() {
+            head = self.sheet_header(head, i, mount, cx);
+        } else if let Some(template) = d.template() {
             head = self.data_header(head, i, template, cx);
         } else if active && d.supports_traces() {
             head = head.child(self.tool("trajectory", Icon::Route, false, cx));
@@ -409,6 +425,7 @@ impl Violet {
                             model,
                             chinese,
                             related: &related,
+                            corner: pane.cell_anchor,
                         };
                         pane.view.paint_data(bounds, &page, view, w, cx);
                         if let Some(started) = started {

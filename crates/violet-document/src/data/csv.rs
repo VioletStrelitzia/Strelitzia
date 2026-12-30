@@ -286,7 +286,7 @@ pub(super) fn decode(raw: &str) -> String {
     }
 }
 
-pub(super) fn encode(value: &str, separator: u8, quoted: bool) -> String {
+pub(crate) fn encode(value: &str, separator: u8, quoted: bool) -> String {
     if quoted || value.as_bytes().contains(&separator) || value.contains(['"', '\n', '\r']) {
         format!("\"{}\"", value.replace('"', "\"\""))
     } else {

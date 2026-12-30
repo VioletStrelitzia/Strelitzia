@@ -76,7 +76,24 @@ pub struct Recipe<'a> {
     pub compile: bool,
 }
 
+impl Recipe<'_> {
+    pub fn candidates(&self) -> &[&str] {
+        if cfg!(windows) && !self.windows.is_empty() {
+            &self.windows
+        } else {
+            &self.tools
+        }
+    }
+}
+
 impl Runner {
+    /// Inspect tool names only. Running still requires a verified installed module.
+    pub fn recipe(&self) -> Result<Recipe<'static>> {
+        Ok(serde_json::from_slice(self.package)?)
+    }
+    pub fn matches(&self, bytes: &[u8]) -> bool {
+        self.package == bytes
+    }
     pub fn install(&self) -> Result<()> {
         slot(self.kind)?.install_bytes(self.package)
     }
@@ -88,7 +105,7 @@ impl Runner {
             "Enable the language module first"
         );
         verified(&module.path, module.expected)?;
-        Ok(serde_json::from_slice(self.package)?)
+        self.recipe()
     }
 }
 
@@ -112,11 +129,13 @@ mod tests {
             assert_eq!(plan.compile, plan.arguments.contains(&"{output}"));
             let s = slot(r.kind)?;
             assert!(s.checked().is_err());
+            assert_eq!(super::super::identify(&s.path)?, r.kind);
             s.enable(false)?;
             assert!(r.load().is_err());
             s.enable(true)?;
             r.load()?;
             std::fs::write(&s.path, b"{}")?;
+            assert!(super::super::identify(&s.path).is_err());
             assert!(r.load().is_err());
             assert!(super::super::install(r.kind, &s.path).is_err());
             r.install()?;

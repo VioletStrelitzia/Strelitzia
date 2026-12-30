@@ -131,7 +131,7 @@ impl Violet {
         let t = self.theme;
         let hint = match p.category() {
             Kind::Quick => "Type a name or path · Alt+Enter opens to the side",
-            Kind::Examples => "Editable copies · your files stay untouched",
+            Kind::Examples => "Try editing, running code and taking reading notes",
             Kind::Commands => "Search by action or shortcut",
             _ => "Open a recent folder",
         };

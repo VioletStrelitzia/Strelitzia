@@ -1,4 +1,5 @@
 //! Translate presentation strings only. Commands, session modes and paths keep their IDs.
+mod activities;
 use super::Violet;
 use serde::Deserialize;
 
@@ -33,111 +34,6 @@ pub(super) fn chinese(label: &str) -> &str {
         "Only run trusted code. The example runs with your permissions in a temporary folder." => {
             "请只运行可信代码。示例将以你的权限在临时目录中运行。"
         }
-        "Book contents" => "图书目录",
-        "Previous chapter" => "上一章",
-        "Next chapter" => "下一章",
-        "Chapter" => "章节",
-        "Search in book" => "搜索全书",
-        "End of book" => "已到书末",
-        "Beginning of book" => "已到书首",
-        "Highlight" => "高亮",
-        "Comment" => "评论",
-        "Annotations" => "批注",
-        "Delete annotation" => "删除批注",
-        "Delete this annotation?" => "删除这条批注和高亮？",
-        "Change highlight color" => "更换高亮颜色",
-        "Edit comment" => "编辑评论",
-        "Add comment…" => "添加评论…",
-        "Discard this comment?" => "放弃未保存的评论？",
-        "Comment exceeds 16 KiB" => "评论不能超过 16 KiB。",
-        "Select a passage to highlight" => "请先选中要高亮的文字。",
-        "Select text or drag a box on the PDF" => "请选择文字，或在 PDF 页上拖动框选区域。",
-        "Selected area" => "框选区域",
-        "Select PDF area" => "框选 PDF 区域",
-        "Wait for the page to load" => "请等当前页面加载完成。",
-        "Select a smaller passage" => "选中范围过大，请缩小选区。",
-        "Enter a comment" => "请填写评论。",
-        "Page note" => "整页评论",
-        "Please wait…" => "请稍候…",
-        "Cannot read annotations. Original data preserved." => "无法读取批注，已保留原文件。",
-        "Annotations saved locally" => "批注已保存在本机",
-        "Saved locally · source unchanged" => "本地保存 · 原文件未改动",
-        "Annotations changed in another window. Reopen this book." => {
-            "其他窗口已修改批注，请重新打开这本书。"
-        }
-        "Another window is saving annotations" => "其他窗口正在保存批注，请稍后再试。",
-        "Annotation file too large" => "批注容量已达 4 MiB 上限。",
-        "Annotation limit reached" => "批注数量已达上限。",
-        "Drag an area or select text, then highlight or comment. You can also comment on a page." => {
-            "框选区域或选中文字后，可以高亮或评论。未选择时可对整页写评论。"
-        }
-        "Select a passage and choose Highlight or Comment. Click a note to return to its place." => {
-            "选中文字后，点「高亮」或「评论」。点击批注可返回原文。"
-        }
-        "Select a local book" => "请选择本地电子书。",
-        "Invalid book archive" => "文件不是有效的电子书压缩包。",
-        "Encrypted books are not supported" => "不支持加密电子书。",
-        "Missing EPUB package" => "未找到 EPUB 内容清单。",
-        "Missing EPUB container" => "未找到 EPUB 容器信息。",
-        "Empty EPUB" => "这本 EPUB 没有可阅读的章节。",
-        "Missing or external EPUB chapter" => "EPUB 有章节缺失或引用了外部内容。",
-        "Book resource too large" => "图书资源超过大小限制。",
-        "Invalid comic page count" => "漫画中没有可读取的图片，或页数超过上限。",
-        "FictionBook too large" => "FB2 文件过大。",
-        "Invalid FictionBook" => "无法识别该 FB2 图书。",
-        "Book text must be UTF-8 or UTF-16" => "电子书正文需使用 UTF-8 或 UTF-16 编码。",
-        "Unsafe path in book" => "电子书内的文件路径无效。",
-        "Duplicate path in book" => "电子书包含重复路径。",
-        "Book chapter too complex" => "本章内容过于复杂。",
-        "Run code" => "运行代码",
-        "Install languages individually. Runtimes and compilers use your PATH." => {
-            "按语言安装模块。需要事先将对应解释器或编译器加入 PATH。"
-        }
-        "Run" => "运行",
-        "Run current file" => "运行当前文件",
-        "Install and run" => "启用并运行",
-        "Enable the bundled language module. The toolchain must already be installed." => {
-            "将启用对应的离线语言模块。请先在本机安装所需工具。"
-        }
-        "Unsaved changes run from a temporary copy. Local imports may differ." => {
-            "本次运行未保存内容的临时副本，部分相对导入可能不同。"
-        }
-        "Only run trusted code. It has your permissions and runs in the file’s folder." => {
-            "请只运行可信代码。程序以你的权限在源文件所在目录运行。"
-        }
-        "Stop" => "停止",
-        "Stop program" => "停止程序",
-        "Toggle output" => "展开或收起运行输出",
-        "Input" => "输入",
-        "Send input" => "发送输入",
-        "Program input" => "向程序输入一行",
-        "Send" => "发送",
-        "Close standard input" => "结束标准输入",
-        "Copy output" => "复制输出",
-        "Clear output" => "清空输出",
-        "Output copied" => "已复制输出",
-        "Output truncated" => "输出已截断",
-        "Pending output" => "等待输出",
-        "Running" => "运行中",
-        "Starting…" => "准备中…",
-        "Stopping…" => "正在停止…",
-        "Stopped" => "已停止",
-        "Run timed out" => "运行超过两分钟，已停止",
-        "Run failed" => "运行失败",
-        "Process terminated" => "进程已终止",
-        "Exit code" => "退出码",
-        "Output limit reached. Program stopped." => "输出超过 256 KiB，程序已停止。",
-        "Document changed. Run again." => "文档已更改，请重新运行。",
-        "Choose a local source file up to 8 MiB" => "请选择不超过 8 MiB 的受支持本地源文件。",
-        "Finish saving or resolve conflicts first" => "请先完成保存或解决文件冲突。",
-        "Runtime or compiler not found on PATH" => {
-            "未找到运行环境或编译器。请在「模块」中查看所需工具，并将它加入 PATH。"
-        }
-        "Cannot send input. Check the running program and line length." => {
-            "发送失败，请确认程序仍在运行且单行不超过 8 KiB。"
-        }
-        "File changed on disk. Reopen it before running." => "磁盘文件已变化，请重新打开后运行。",
-        "Enable the language module first" => "请先启用对应的语言模块。",
         "Search filenames and contents" => "搜索文件名和正文",
         "Search filenames only" => "只搜文件名",
         "Search contents only" => "只搜正文",
@@ -239,6 +135,11 @@ pub(super) fn chinese(label: &str) -> &str {
         "Remove matches" => "删除匹配内容",
         "Recent" => "最近",
         "Examples" => "示例",
+        "EPUB · highlight a passage" => "EPUB · 试读与高亮",
+        "PDF · comment on a figure" => "PDF · 框选插图写评论",
+        "Excel · compare two sheets" => "Excel · 对照两张工作表",
+        "Schema" => "字段结构",
+        "Sample file differs from the packaged example" => "示例副本已被修改，原文件已保留。",
         "No recent folders yet" => "还没有最近使用的文件夹",
         "No matching folders" => "未找到匹配的文件夹",
         "Open a folder to search its files" => "打开文件夹后，可以按名称查找其中的文件。",
@@ -249,8 +150,8 @@ pub(super) fn chinese(label: &str) -> &str {
         "Type a name or path · Alt+Enter opens to the side" => {
             "输入文件名或路径 · Alt+Enter 在另一栏打开"
         }
-        "Editable copies · your files stay untouched" => {
-            "每次打开一份可编辑的副本，保存时再选择位置"
+        "Try editing, running code and taking reading notes" => {
+            "可试写文档、运行代码，或给电子书和 PDF 写批注"
         }
         "Search by action or shortcut" => "输入操作名称或快捷键查找命令",
         "Open a recent folder" => "选择文件夹加入工作区",
@@ -752,7 +653,7 @@ pub(super) fn chinese(label: &str) -> &str {
         "Build queue busy" => "编译队列忙，请重试",
         "Sync queue busy" => "同步队列忙，请重试",
         "Git queue busy" => "Git 队列忙，请重试",
-        _ => label,
+        _ => activities::chinese(label),
     }
 }
 

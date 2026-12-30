@@ -320,10 +320,11 @@ def verify_desktop(directory, manifest, linux, windows):
             raise ValueError(f"Missing Windows application or documentation in {win}")
         if bundle["Strelitzia/Fonts-OFL.txt"] != source["assets/fonts/OFL.txt"]:
             raise ValueError("Incorrect Windows font license")
-        sample = "docs/example/Spiral/Golden-angle.epub"
-        if sample in source and (entries.get("Examples/Golden-angle.epub") != source[sample]
-                                 or bundle.get("Strelitzia/Examples/Golden-angle.epub") != source[sample]):
-            raise ValueError("Missing or changed EPUB example")
+        for filename in ("Golden-angle.epub", "Golden-angle-en.epub", "Spiral-study.pdf", "Angles.xlsx"):
+            sample = "docs/example/Spiral/" + filename
+            if sample in source and (entries.get("Examples/" + filename) != source[sample]
+                                     or bundle.get("Strelitzia/Examples/" + filename) != source[sample]):
+                raise ValueError(f"Missing or changed example: {filename}")
         for platform, executable in [(linux, name), (windows, win)]:
             if platform == linux:
                 data = (directory / name).read_bytes()

@@ -32,8 +32,8 @@ Path=$base
 StartupWMClass=violet
 Terminal=false
 Categories=Utility;TextEditor;
-MimeType=text/plain;text/markdown;text/x-python;text/csv;application/json;application/pdf;application/epub+zip;application/x-fictionbook+xml;application/vnd.comicbook+zip;
-Keywords=Violet;Strelitzia;SSH;Markdown;EPUB;PDF;鹤望兰;
+MimeType=text/plain;text/markdown;text/x-python;text/csv;application/json;application/pdf;application/epub+zip;application/x-fictionbook+xml;application/vnd.comicbook+zip;application/x-mobipocket-ebook;application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;application/vnd.oasis.opendocument.spreadsheet;application/vnd.ms-excel;application/vnd.apache.parquet;
+Keywords=Violet;Strelitzia;SSH;Markdown;EPUB;MOBI;PDF;Excel;NumPy;Parquet;鹤望兰;
 X-Strelitzia-Managed=true
 EOF
 chmod 644 "$temp"

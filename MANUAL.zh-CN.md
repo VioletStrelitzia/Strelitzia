@@ -1,6 +1,6 @@
-# Strelitzia 0.2.5 · 鹤望兰
+# Strelitzia 0.2.6 · 鹤望兰（本地预览）
 
-> 0.2.5 使用 MITNC-1.1。选择 0.1.0 至 0.2.4 的历史发行物时，文件名中含 `-MITNC-1.1-` 的包使用新许可，原标签与原包保留原许可。详见[发行说明](DISTRIBUTION.md)。
+> 本手册包含 0.2.6 的新功能。公开下载链接仍对应 0.2.5，两版均沿用 MITNC-1.1。选择 0.1.0 至 0.2.4 的历史发行物时，文件名中含 `-MITNC-1.1-` 的包使用新许可，原标签与原包保留原许可。详见[发行说明](DISTRIBUTION.md)。
 
 **AI 时代的轻量级个人编辑工作站**
 
@@ -10,7 +10,7 @@ Strelitzia 原名 Violet。它使用 Rust 和 GPUI，面向 Ubuntu 和 Windows x
 
 [飞鹤标识与界面设计](docs/brand.md) · [日常编辑与跨文件替换](docs/workspace.md) · [离线模块](docs/modules.md) · [构建空间和恢复](docs/storage.md) · [Windows](docs/windows.md) · [性能与验证](docs/performance.md) · [0.2.0 性能基线](docs/performance-0.2.0.html) · [维护指南](docs/development.md) · [更新记录](CHANGELOG.md)
 
-第一次使用可以点首页的「打开示例」，试写一段带公式的笔记，或在 CSV 里双击单元格。示例是可编辑的独立副本。想找其他功能，按 `Ctrl+P` 切到「命令」，输入中文、英文或快捷键。
+第一次使用可以点首页的「打开示例」，试写一段带公式的笔记，或在 CSV 里双击单元格。文本示例可另存为独立文件。也可试读 EPUB、标记 PDF 或切换 Excel 工作表。想找其他功能，按 `Ctrl+P` 切到「命令」，输入中文、英文或快捷键。
 
 [启动页](docs/brand/f-plus-home.png) · [中文写作](docs/brand/f-plus-editor.png) · [命令面板](docs/brand/f-plus-commands.png) · [F+ 飞鹤与功能图标](docs/brand.md) · [0.2.2 使用观察](docs/experience.md)
 
@@ -92,7 +92,7 @@ Strelitzia 原名 Violet。它使用 Rust 和 GPUI，面向 Ubuntu 和 Windows x
 
 ## 轻量代码编辑
 
-按 `Ctrl+F5` 运行当前源文件。Full 和 Lite 都支持[按语言安装模块](docs/modules.md#按语言运行代码)，运行环境和编译器使用本机工具。请只运行可信代码。未保存的内容从临时副本运行。底部可发送标准输入和复制输出，`Ctrl+J` 收起或展开，`Shift+F5` 停止。
+按 `Ctrl+F5` 运行当前源文件。Full 和 Lite 都支持[按语言安装模块](docs/modules.md#按语言运行代码)，运行环境和编译器使用本机工具。请只运行可信代码。未保存的内容从临时副本运行。底部可复制输出，按 `Ctrl+Alt+Enter` 聚焦输入行，回车发送，`Ctrl+J` 收起或展开，`Shift+F5` 停止。
 
 打开 [Python 示例](docs/code/measure.py)，按 `Ctrl+Shift+B` 查看类和函数，或按 `Ctrl+R` 输入符号名。代码导航复用 Tree-sitter 的语法树，适用于 Python、Rust、C、C++ 和 Bash。默认不启动语言服务器。按需运行 `language-definition` 可以查询用户明确配置的本地语言服务，详见[设置与工作范围](docs/workspace.md#代码)。
 
@@ -186,11 +186,17 @@ Strelitzia 原名 Violet。它使用 Rust 和 GPUI，面向 Ubuntu 和 Windows x
 
 `Ctrl+Alt+F` 使用发起搜索时的内存快照，不访问磁盘或重新连接远端。分块只读文件只搜已加载内容，最多展示 10,000 个匹配。输入含大写字母时区分大小写。
 
+## 工作表与科学数据
+
+在首页选择「打开示例 → Excel」。点击工作表名称，或按 Ctrl+Shift+J 搜索表名。Ctrl+G 可以输入 C4。试着拖选一块数据，Ctrl+C 复制为制表符分隔的文本，Ctrl+Enter 新建可编辑的 CSV 草稿。没有多格选区时，会复制整张当前预览或筛选结果。
+
+XLSX、XLSM、ODS、NPY、NPZ 和 Parquet 字段结构由本机直接读取。XLS、Parquet 数据、Arrow IPC 和 Feather V2 另有可选的 Python 读取入口。[格式、依赖与预览上限](docs/data-views.md)说明了各类文件的支持范围。
+
 ## 电子书与阅读批注
 
-拖入 EPUB、FB2、FBZ、FB2.ZIP 或 CBZ，左右方向键翻章，`Ctrl+Shift+B` 展开书籍目录。EPUB 和 FB2 支持 `Ctrl+F` 全书搜索。可直接打开[《叶片之间的黄金角》](docs/example/Spiral/Golden-angle.epub) 试读。
+拖入 EPUB、未加密的传统 MOBI、PalmDOC、FB2、FBZ、FB2.ZIP 或 CBZ，左右方向键翻章，`Ctrl+Shift+B` 展开书籍目录。EPUB、传统 MOBI、PalmDOC 和 FB2 支持 `Ctrl+F` 全书搜索。可直接打开[《叶片之间的黄金角》](docs/example/Spiral/Golden-angle.epub) 试读。
 
-选中一段文字或框选插图后，按 `Ctrl+Alt+H` 高亮、`Ctrl+Alt+C` 写评论、`Ctrl+Enter` 保存。独立 PDF 同样支持文字和区域批注，扫描件可以框选。按 `Ctrl+Alt+Y` 查看批注，点击摘录返回原文。原书和批注分开保存，详见[阅读与备份](docs/reading.md)。
+选中一段文字或框选插图后，按 `Ctrl+Alt+H` 高亮、`Ctrl+Alt+C` 写评论、`Ctrl+Enter` 保存。独立 PDF 同样支持文字和区域批注，扫描件可以框选。按 `Ctrl+Alt+Y` 查看批注，点击摘录返回原文。点击页码或章号可输入编号跳转。在批注列表下方可导出为 Markdown 草稿。原书和批注分开保存，详见[阅读与备份](docs/reading.md)。
 
 ## TeX 与 PDF
 

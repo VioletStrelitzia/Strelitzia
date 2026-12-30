@@ -59,10 +59,22 @@ impl OpenRequest {
         jobs.files(ws::remote(&self.key), true, move |fs, s| {
             let queue_us = queued.map(|t| t.elapsed().as_micros());
             let path = &self.key;
+            if !background && modules::package_path(path) {
+                let result = modules::inspect(self.key).map_err(|e| e.to_string());
+                let _ = s.send_blocking(Event::Package(self.id, result));
+                return;
+            }
             let mut stream = None;
             let mut probed = false;
             let result = (|| -> anyhow::Result<_> {
-                let f = if tex::is_pdf(path) || violet_document::book::supported(path) {
+                let f = if violet_document::sheets::supported(path) {
+                    let (file, workbook) = sheets::Mount::open(path, self.sheet, &token)?;
+                    self.workbook = Some(workbook);
+                    file
+                } else if tex::is_pdf(path)
+                    || violet_document::book::supported(path)
+                    || (!ws::remote(path) && violet_document::book::is_palm_text(path))
+                {
                     let (file, reading) = reading::Reading::open(path)?;
                     self.reading = Some(reading);
                     file
@@ -147,7 +159,12 @@ impl OpenRequest {
             }
             let indexing = initial.and_then(|(template, generation)| {
                 let (f, draft) = result.as_ref().ok()?;
-                if draft.is_some() || &f.path != path || token.stopped() {
+                if draft.is_some()
+                    || self.workbook.is_some()
+                    || self.reading.is_some()
+                    || &f.path != path
+                    || token.stopped()
+                {
                     return None;
                 }
                 let mut job = initial::Index::plan(f, template, generation, &select)?;
@@ -257,6 +274,12 @@ impl Violet {
         }
         let request = OpenRequest {
             id,
+            sheet: self
+                .places
+                .get(&path)
+                .and_then(|p| p.chapter)
+                .unwrap_or_default(),
+            workbook: None,
             key: path,
             at,
             split,
@@ -288,6 +311,8 @@ impl Violet {
             resume_view,
             prepared,
             reading,
+            workbook,
+            sheet: _,
         } = request;
         if let OpenAt::Search { query, view, .. } = &at
             && (self.open_id != id
@@ -343,6 +368,9 @@ impl Violet {
             |ticket| ticket.generation,
         );
         let mut d = FileDoc::new(f, generation, &self.config);
+        if let Some(workbook) = workbook {
+            workbook.attach(&mut d);
+        }
         if let Some(reading) = reading {
             if reading.book.is_some() && !self.places.contains_key(&p) {
                 let mut start = Place::new(p.clone(), false, self.width, &self.config);

@@ -1,0 +1,4 @@
+# Built-in document samples must be byte-identical on all platforms.
+*.pdf binary
+*.epub binary
+*.xlsx binary

@@ -1,6 +1,25 @@
 use super::*;
 
 #[test]
+fn diagnostics_only_link_the_run_buffer() {
+    for (line, file, want) in [
+        (
+            r#"  File "C:\work\试验.py", line 3, in main"#,
+            "试验.py",
+            Some(3),
+        ),
+        ("   --> /tmp/a b.rs:19:4", "a b.rs", Some(19)),
+        ("    at main (/tmp/f.js:8:27)", "f.js", Some(8)),
+        ("word.py:3", "d.py", None),
+        ("x.c:0:10", "x.c", None),
+        ("x.c:90a", "x.c", None),
+        ("x.c:1: warning", "x.c", Some(1)),
+    ] {
+        assert_eq!(source_line(line, file), want);
+    }
+}
+
+#[test]
 fn split_utf8_crlf_stderr_and_output_bounds() {
     let bytes = "实验🍊\r\nnext".as_bytes();
     for n in 1..bytes.len() {
@@ -39,6 +58,7 @@ fn explicit_run_stdin_snapshot_stop_limit_and_changed_source() -> anyhow::Result
             snapshot: text.map(Rope::from_str),
             runner: runners::for_extension("sh").unwrap(),
             install: true,
+            tool: ws::utility::executable("bash")?,
         })
     };
     fn collect(process: Process) -> (Result<Option<i32>, String>, [Vec<u8>; 2]) {

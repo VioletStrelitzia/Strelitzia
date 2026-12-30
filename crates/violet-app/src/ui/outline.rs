@@ -65,7 +65,7 @@ impl Violet {
                         String::new()
                     };
                     if label.is_empty() {
-                        label = format!("{} {}", self.tr("Column"), index + 1)
+                        label = violet_document::data::column_label(index)
                     }
                     let row = if index < g.width(selection.row) {
                         selection.row

@@ -4,25 +4,15 @@ use super::*;
 use violet_modules::runners::CATALOG;
 use violet_modules::{Kind, Status};
 
+mod packages;
+pub(crate) use packages::{Inventory, Package, inspect, package_path, tool};
 #[derive(Default)]
 pub struct Panel {
     pub busy: bool,
     pub note: String,
-    // No per-frame filesystem probes while typing with the module list open.
-    runners: std::cell::OnceCell<Box<[Status]>>,
-}
-impl Panel {
-    pub fn runners(&self) -> &[Status] {
-        self.runners.get_or_init(|| {
-            CATALOG
-                .iter()
-                .map(|r| violet_modules::status(r.kind))
-                .collect()
-        })
-    }
-    pub fn refresh(&mut self) {
-        self.runners.take();
-    }
+    pub package: Option<Package>,
+    pub inventory: Option<Inventory>,
+    pub request: u64,
 }
 
 pub fn available(kind: Kind) -> bool {
@@ -42,11 +32,14 @@ pub fn edition() -> &'static str {
         "Lite"
     }
 }
-pub fn label(kind: Kind) -> &'static str {
+fn label(kind: Kind) -> &'static str {
+    state_label(kind, violet_modules::status(kind))
+}
+pub fn state_label(kind: Kind, state: Status) -> &'static str {
     if builtin(kind) {
         return "Built in";
     }
-    match violet_modules::status(kind) {
+    match state {
         Status::Missing => "Not installed",
         Status::Installed => "Installed",
         Status::Disabled => "Disabled",
@@ -151,8 +144,10 @@ pub fn configure(args: &[std::ffi::OsString]) -> bool {
 impl Violet {
     pub fn open_modules(&mut self) {
         self.dismiss();
-        self.modules.refresh();
+        self.modules.package = None;
+        self.modules.note.clear();
         self.docks.show(Side::Modules);
+        self.scan_tools();
     }
     pub fn pick_module(&mut self, kind: Kind, cx: &mut Context<Self>) {
         if self.modules.busy {
@@ -217,7 +212,7 @@ impl Violet {
         cx: &mut Context<Self>,
     ) {
         self.modules.busy = false;
-        self.modules.refresh();
+        self.scan_tools();
         tracing::info!(
             name = kind.name(),
             install,

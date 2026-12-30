@@ -16,7 +16,7 @@ struct Member {
     protected: bool,
 }
 
-pub(super) struct Archive {
+pub struct Archive {
     zip: ZipArchive<FileReader>,
     items: Vec<Member>,
     by_name: HashMap<Arc<str>, usize>,
@@ -110,30 +110,46 @@ impl Archive {
     }
 
     pub fn read(&self, index: usize, limit: u64) -> Result<Vec<u8>> {
+        self.stream(index, limit, |input, len| {
+            let mut data = Vec::with_capacity(len.min(128 << 10) as usize);
+            input.read_to_end(&mut data)?;
+            ensure!(data.len() as u64 == len, "Invalid book resource size");
+            Ok(data)
+        })
+    }
+
+    /// A sheet or array may stop after a bounded preview. A complete
+    /// member is CRC checked by rawzip. A prefix is never used as a package.
+    pub(crate) fn stream<T>(
+        &self,
+        index: usize,
+        limit: u64,
+        read: impl FnOnce(&mut dyn Read, u64) -> Result<T>,
+    ) -> Result<T> {
         let m = self.items.get(index).context("Missing resource in book")?;
         ensure!(!m.protected, "Encrypted books are not supported");
         let len = m.location.uncompressed_size_hint();
         let packed = m.location.compressed_size_hint();
         ensure!(
-            len <= limit && packed <= limit + (128 << 10) && len <= (64 << 10) + packed * 512,
+            len <= limit
+                && packed <= limit.saturating_add(128 << 10)
+                && len
+                    <= (64u64 << 10).saturating_add(packed.saturating_mul(if limit > 128 << 20 {
+                        1024
+                    } else {
+                        512
+                    })),
             "Book resource too large"
         );
         let entry = self.zip.get_entry(m.location)?;
-        let mut data = Vec::with_capacity(len.min(128 << 10) as usize);
-        let mut decode = |reader: &mut dyn Read| -> Result<()> {
-            entry
-                .verifying_reader(reader)
-                .take(len + 1)
-                .read_to_end(&mut data)?;
-            ensure!(data.len() as u64 == len, "Invalid book resource size");
-            Ok(())
+        let decode = |reader: &mut dyn Read| -> Result<T> {
+            read(&mut entry.verifying_reader(reader).take(len + 1), len)
         };
         match m.method {
-            CompressionMethod::STORE => decode(&mut entry.reader())?,
-            CompressionMethod::DEFLATE => decode(&mut DeflateDecoder::new(entry.reader()))?,
+            CompressionMethod::STORE => decode(&mut entry.reader()),
+            CompressionMethod::DEFLATE => decode(&mut DeflateDecoder::new(entry.reader())),
             _ => bail!("Unsupported book compression"),
         }
-        Ok(data)
     }
 }
 
@@ -164,4 +180,25 @@ pub(super) fn resolve(base: &str, href: &str) -> Option<String> {
     }
     let path = parts.join("/");
     (path.len() <= MAX_NAME && !path.is_empty()).then_some(path)
+}
+
+#[cfg(test)]
+pub(crate) fn zipped(ext: &str, members: &[(&str, &[u8])]) -> Result<tempfile::NamedTempFile> {
+    use std::io::Write;
+    let mut file = tempfile::Builder::new().suffix(ext).tempfile()?;
+    let mut zip = rawzip::ZipArchiveWriter::new(&mut file);
+    for &(name, data) in members {
+        let (mut entry, config) = zip
+            .new_file(name)
+            .compression_method(rawzip::CompressionMethod::DEFLATE)
+            .start()?;
+        let encoder = flate2::write::DeflateEncoder::new(&mut entry, flate2::Compression::fast());
+        let mut writer = config.wrap(encoder);
+        writer.write_all(data)?;
+        let (encoder, descriptor) = writer.finish()?;
+        encoder.finish()?;
+        entry.finish(descriptor)?;
+    }
+    zip.finish()?;
+    Ok(file)
 }

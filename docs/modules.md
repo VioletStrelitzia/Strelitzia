@@ -10,7 +10,9 @@
 
 可下载[图中的 Python 示例](example/Spiral/angles.py)试跑。它只向控制台输出黄金角和前五片叶子的坐标。
 
-打开本地源文件，点击右上角「运行」或按 `Ctrl+F5`。第一次可以在确认框里启用对应模块。也可按 `Ctrl+Shift+M` 在「运行代码」下逐项安装、停用、启用或卸载。Full 和 Lite 的语言模块相同，默认都未安装。每次执行前都会显示文件名和所需工具，默认选中取消。
+**0.2.6 预览**　首页有「模块与运行环境」入口。当前文件使用的语言排在最前面。面板分别显示模块状态和 PATH 中找到的命令，悬停可看路径。检测只确认命令是否存在，不执行工具或判断版本。更换环境后可刷新，更改 PATH 后请重新启动应用。
+
+打开本地源文件，点击右上角「运行」或按 `Ctrl+F5`。第一次可以在确认框里启用对应模块。也可按 `Ctrl+Shift+M` 在「运行代码」下逐项安装、停用、启用或卸载。Full 和 Lite 的语言模块相同，默认都未安装。首次运行会显示文件名、工具的实际位置和运行方式，默认选中取消。缺少工具时不会安装或执行代码。文件和保存状态没有变化时，输出面板提供「重新运行」。修改内容后需重新确认。
 
 已经保存的文件在源文件所在目录执行，启动前复核磁盘内容。未保存的改动使用临时副本，程序仍以原目录为工作目录，依赖源文件物理位置的相对导入可能有区别。首页的 Python 示例会在独立临时目录里运行。支持单文件程序，输入文件上限为 8 MiB。远程、只读、冲突、分块浏览和正在保存的文件不执行。
 
@@ -29,9 +31,10 @@
 
 工具需在启动 Strelitzia 时就可从 PATH 中的绝对目录找到。Windows 使用对应的 .exe。程序不会为你安装运行时，也不会读取项目中的启动命令。**只运行自己信任的程序和项目**，它们能以你的权限访问本机和环境变量，语言工具自身也可能读写缓存或访问网络。
 
-- 窗口底部可查看输出、标准错误和退出码。按 `Ctrl+J` 收起或展开。「输入」按行发送标准输入，回车提交，旁边的退出图标关闭标准输入。此面板适合普通控制台程序，不模拟交互式终端。
+- 窗口底部可查看输出、标准错误和退出码。按 `Ctrl+J` 收起或展开。点击底部输入行或按 `Ctrl+Alt+Enter`，回车发送一行，可连续输入，单行最多 8 KiB。「EOF」结束输入。带箭头的诊断行可跳回同一版本的源码，输出内容不能指定要打开的其他路径。此面板适合普通控制台程序，不模拟交互式终端。
 - `Shift+F5` 停止当前运行。每个窗口一次只运行一个程序。编译失败不会启动目标文件。编译和运行共享 120 秒与 256 KiB 输出上限，达到保护条件时会停止。显示最多 4,096 行。编译产物和副本在任务结束时清理。
-- 可按需解压 [Strelitzia-0.2.5-runners.zip](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-runners.zip)，单独选择要安装的文件。也可从程序内直接启用。[语言包目录](../crates/violet-modules/runners)里的每份 `.vmod` 只定义工具与固定参数。程序内含相同的离线包，按内容摘要独立安装在 `modules/runners`。安装时和运行前都核对字节，拒绝改写或错配的包。解释器直接接收参数和路径，不用 shell 拼接命令。切换模块状态不会中断正在运行的程序。
+- 0.2.6 可以拖入单个 `.vmod` 或 `runners.zip`，也可点「打开离线包」。校验后点击「安装」或「补齐语言模块」。补装只处理缺少的语言，保留主动停用的模块。直接打开文件不会执行其中的内容。
+- 0.2.5 可按需解压 [Strelitzia-0.2.5-runners.zip](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-runners.zip)，单独选择要安装的文件。也可从程序内直接启用。[语言包目录](../crates/violet-modules/runners)里的每份 `.vmod` 只定义工具与固定参数。程序内含相同的离线包，按内容摘要独立安装在 `modules/runners`。安装时和运行前都核对字节，拒绝改写或错配的包。解释器直接接收参数和路径，不用 shell 拼接命令。切换模块状态不会中断正在运行的程序。
 
 ```sh
 ./violet --modules
@@ -41,6 +44,17 @@
 ./violet --enable-module python
 ./violet --uninstall-module cpp
 ```
+
+## 0.2.6 本地预览包
+
+两种版本均包含试读、Excel 和 PDF 示例。Linux 的便携包是 tar.xz，Windows 的便携包是 ZIP。表中使用 MiB，单文件大小取自实际构建，未计可选外部工具。
+
+| 平台 | Full 主程序 | Lite 主程序 | Full 便携包 | Lite 便携包 |
+| --- | ---: | ---: | ---: | ---: |
+| Linux x64 | 48.71 | 47.89 | 16.80 | 16.63 |
+| Windows x64 | 37.59 | 36.98 | 18.50 | 18.31 |
+
+升级到这套 Lite 时，请选用配套的 0.2.6 SSH 和轨迹包。0.2.5 的已安装模块和恢复稿会保留。语言模块按内容核对，相同配方可以继续使用。
 
 ## 0.2.5 下载与大小
 
@@ -77,8 +91,8 @@ Linux 的本地操作也可通过命令行完成。Windows 解压 ZIP 后在程�
 
 ~~~sh
 ./violet --modules
-./violet --install-module trajectory /media/usb/Strelitzia-0.2.5-linux-x64-lite-trajectory.vmod
-./violet --install-module ssh /media/usb/Strelitzia-0.2.5-linux-x64-lite-ssh.vmod
+./violet --install-module trajectory /media/usb/Strelitzia-0.2.6-linux-x64-lite-trajectory.vmod
+./violet --install-module ssh /media/usb/Strelitzia-0.2.6-linux-x64-lite-ssh.vmod
 ./violet --disable-module ssh
 ./violet --enable-module ssh
 ./violet --uninstall-module trajectory
@@ -89,7 +103,7 @@ Linux 的本地操作也可通过命令行完成。Windows 解压 ZIP 后在程�
 ## 本地状态和版本
 
 - Linux 使用 `$XDG_STATE_HOME/violet/modules/<版本>/`，未设置时使用 `~/.local/state/violet/modules/<版本>/`。Windows 使用 `%LOCALAPPDATA%\Violet\State\modules\<版本>\`。
-- 只有选择安装时才读取外部包。构建 Lite 前先生成两个本地动态库，检查平台类型和长度，把最终文件的 BLAKE3 摘要分别编入主程序。安装和每个进程首次加载时都核对内容。发行目录的 SHA-256 清单可用于复制后的文件比对。匹配性校验以你持有的主程序为信任起点。
+- 用户主动打开或选择外部包时读取并校验，确认安装后才写入模块目录。构建 Lite 前先生成两个本地动态库，检查平台类型和长度，把最终文件的 BLAKE3 摘要分别编入主程序。安装和每个进程首次加载时都核对内容。发行目录的 SHA-256 清单可用于复制后的文件比对。匹配性校验以你持有的主程序为信任起点。
 - 每个版本和摘要使用独立文件名。切换主程序后若提示未安装，请选择新版本配套包。升级不同版本的主程序不会删除旧版本的模块，旧包不会自动进入新进程。卸载应用时保留个人设置、草稿和模块目录。
 - 工作区里的库、脚本、同名模块、轨迹内容和仓库配置不会被当作插件发现。模块拥有与 Strelitzia 相同的本地进程权限。首版只接受内嵌摘要对应的构建产物，没有后台服务或在线下载器。
 

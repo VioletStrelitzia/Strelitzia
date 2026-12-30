@@ -5,6 +5,9 @@ use gpui::ScrollStrategy;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     BookFind,
+    ReadingUnit,
+    Sheets,
+    Cell,
     Comment,
     RunInput,
     Connect,
@@ -50,6 +53,9 @@ impl Kind {
             Self::Install(_) => "Full path to .vmod",
             Self::RunInput => "Program input",
             Self::BookFind => "Search in book",
+            Self::Sheets => "Sheets and arrays",
+            Self::Cell => "Go to cell",
+            Self::ReadingUnit => "Go to chapter or page",
             Self::Comment => "Comment",
             Self::Connect => "SSH workspace",
             Self::Value(_) => "Edit value",
@@ -87,6 +93,7 @@ pub enum Choice {
         label: String,
     },
     Example(usize),
+    Sheet(usize),
     Open(Hit),
     Schema(String, String),
     Command(&'static str, &'static str),
@@ -118,6 +125,13 @@ impl Palette {
         }
     }
     pub fn edit(&mut self, s: &str) {
+        if self.kind == Kind::RunInput
+            && s.len() + self.fields[0].text().len_bytes() - self.sel[0].range().len()
+                > run::INPUT_LIMIT
+        {
+            self.note = "Input exceeds 8 KiB".into();
+            return;
+        }
         if self.kind == Kind::Comment
             && s.len() + self.fields[0].text().len_bytes() - self.sel[0].range().len()
                 > reading::COMMENT_LIMIT
@@ -300,24 +314,21 @@ impl Violet {
             return;
         }
         match p.kind {
-            Kind::Examples => {
-                let term = q.trim().to_lowercase();
-                p.items = examples::EXAMPLES
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, item)| {
-                        item.title.to_lowercase().contains(&term)
-                            || item.name.to_lowercase().contains(&term)
-                            || language::chinese(item.title).to_lowercase().contains(&term)
-                    })
-                    .map(|(i, _)| Choice::Example(i))
-                    .collect()
-            }
+            Kind::Examples => p.items = examples::choices(&q),
             Kind::Workspaces => {
                 p.items = ws::quick_hits(&[], self.navigation.recent_roots.iter(), &q)
                     .into_iter()
                     .map(Choice::Open)
                     .collect();
+            }
+            Kind::Sheets => {
+                if let Some(m) = self
+                    .panes
+                    .get(self.active)
+                    .and_then(|pane| self.docs[&pane.path].workbook.as_ref())
+                {
+                    p.items = m.choices(&q);
+                }
             }
             Kind::BookFind => self.book_query(id, q, cx),
             Kind::Comment => (),
@@ -341,6 +352,8 @@ impl Violet {
             }
             Kind::Commands => unreachable!(),
             Kind::Line
+            | Kind::ReadingUnit
+            | Kind::Cell
             | Kind::Entry(_)
             | Kind::Connect
             | Kind::Install(_)
@@ -568,6 +581,8 @@ impl Violet {
         let q = p.query();
         match p.items.get(p.index).cloned() {
             Some(Choice::Chapter { .. }) => self.choose_book_match(),
+            Some(Choice::Sheet(i)) => self.switch_sheet(i, None),
+            None if p.kind == Kind::Cell => self.goto_cell(&q),
             None if p.kind == Kind::RunInput => self.send_input(q),
             Some(Choice::Example(ix)) => self.open_example(ix),
             Some(Choice::Schema(id, _)) => self.set_schema(&id, cx),
@@ -621,6 +636,9 @@ impl Violet {
                 };
                 self.dismiss();
                 self.open(path, (file != q).then_some(n), split, false)
+            }
+            None if p.kind == Kind::ReadingUnit => {
+                self.goto_unit(&q, w);
             }
             None if p.kind == Kind::Line && !self.panes.is_empty() => {
                 let first = self.current().first_line();

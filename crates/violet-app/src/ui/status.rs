@@ -188,6 +188,38 @@ impl Violet {
                 self.tr(&self.message).to_owned()
             },
         ));
+        if let Some(s) = self.sheet() {
+            let view = &s.view;
+            let schema = s.book.format == "Parquet" && s.index == 0 && !s.filtered();
+            return status
+                .child(s.book.format)
+                .when(width >= 620. && !view.detail.is_empty(), |d| {
+                    d.child(if schema {
+                        view.detail.replace(" RG", self.tr(" row groups"))
+                    } else {
+                        format!("{} {}", self.tr("Original shape"), view.detail)
+                    })
+                })
+                .when(view.partial, |d| {
+                    d.child(
+                        div()
+                            .text_color(rgb(self.theme.warning))
+                            .child(self.tr("Partial preview")),
+                    )
+                })
+                .when(s.filtered(), |d| d.child(self.tr("Filtered")))
+                .when(
+                    !schema
+                        && (view.detail.is_empty() || s.filtered() || view.partial || width < 620.),
+                    |d| {
+                        d.child(format!(
+                            "{} × {}",
+                            view.rows.saturating_sub(usize::from(view.template.header)),
+                            view.columns
+                        ))
+                    },
+                );
+        }
         if let Some(reader) = self.reading() {
             let format = reader.book.as_ref().map_or("PDF", |b| b.format);
             return status.child(format).child(

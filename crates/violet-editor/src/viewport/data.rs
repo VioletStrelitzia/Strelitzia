@@ -117,6 +117,7 @@ pub struct DataView<'a> {
     pub model: &'a Model,
     pub chinese: bool,
     pub related: Related<'a>,
+    pub corner: Option<Cell>,
 }
 
 impl Viewport {
@@ -263,6 +264,7 @@ impl Viewport {
         let DataView {
             model,
             chinese,
+            corner,
             related,
         } = view;
         let t = page.theme;
@@ -365,6 +367,7 @@ impl Viewport {
             chinese,
             shaped: 0,
             selected,
+            corner,
             scroll: self.x as f32,
         };
         w.with_content_mask(Some(ContentMask { bounds }), |w| {
@@ -407,6 +410,7 @@ struct Painter<'a> {
     chinese: bool,
     shaped: usize,
     selected: Cell,
+    corner: Option<Cell>,
     scroll: f32,
 }
 
@@ -436,8 +440,16 @@ impl Painter<'_> {
             }
             let width = layout.edges[col + 1] - layout.edges[col];
             let active = row == Some(selected.row) && selected.col == col;
-            if active {
+            let in_selection = self.corner.is_some_and(|c| {
+                row.is_some_and(|r| {
+                    (c.row.min(selected.row)..=c.row.max(selected.row)).contains(&r)
+                        && (c.col.min(selected.col)..=c.col.max(selected.col)).contains(&col)
+                })
+            });
+            if active || in_selection {
                 w.paint_quad(fill(rect(x, top, width, self.step), rgb(t.active)));
+            }
+            if active {
                 w.paint_quad(fill(rect(x, top, 2., self.step), rgb(t.link)));
                 if self.page.highlight.is_some() {
                     w.paint_quad(fill(rect(x, top, width, 1.), rgb(t.link)));
@@ -462,7 +474,7 @@ impl Painter<'_> {
                     String::new()
                 }
             } else {
-                format!("{} {}", if self.chinese { "列" } else { "Column" }, col + 1)
+                violet_document::data::column_label(col)
             };
             let color = if active {
                 t.link

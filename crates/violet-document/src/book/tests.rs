@@ -1,24 +1,7 @@
 use super::*;
 use std::io::Write;
 
-fn zipped(ext: &str, members: &[(&str, &[u8])]) -> Result<tempfile::NamedTempFile> {
-    let mut file = tempfile::Builder::new().suffix(ext).tempfile()?;
-    let mut zip = rawzip::ZipArchiveWriter::new(&mut file);
-    for &(name, data) in members {
-        let (mut entry, config) = zip
-            .new_file(name)
-            .compression_method(rawzip::CompressionMethod::DEFLATE)
-            .start()?;
-        let encoder = flate2::write::DeflateEncoder::new(&mut entry, flate2::Compression::fast());
-        let mut writer = config.wrap(encoder);
-        writer.write_all(data)?;
-        let (encoder, descriptor) = writer.finish()?;
-        encoder.finish()?;
-        entry.finish(descriptor)?;
-    }
-    zip.finish()?;
-    Ok(file)
-}
+use crate::archive::zipped;
 
 #[test]
 fn spine_not_archive_order_lazy_chapters_toc_links_and_images() -> Result<()> {
@@ -135,5 +118,47 @@ fn fictionbook_comics_and_member_limits() -> Result<()> {
     std::fs::write(invalid.path(), bytes)?;
     assert!(Book::open(invalid.path()).is_err());
     assert!(xml_text(b"<!DOCTYPE test [<!ENTITY a 'x'>]>".to_vec()).is_err());
+    Ok(())
+}
+
+fn mobi_sample(html: &[u8], encrypted: bool, version: u8) -> Result<tempfile::NamedTempFile> {
+    let mut file = tempfile::Builder::new().suffix(".mobi").tempfile()?;
+    let mut bytes = vec![0u8; 104 + 248];
+    bytes[60..68].copy_from_slice(b"BOOKMOBI");
+    bytes[77] = 3;
+    for (i, offset) in [104usize, 352, 352 + html.len()].iter().enumerate() {
+        bytes[78 + i * 8..82 + i * 8].copy_from_slice(&(*offset as u32).to_be_bytes());
+    }
+    let header = &mut bytes[104..];
+    header[1] = 1;
+    header[4..8].copy_from_slice(&(html.len() as u32).to_be_bytes());
+    header[9] = 1;
+    header[13] = encrypted as u8;
+    header[16..20].copy_from_slice(b"MOBI");
+    header[23] = 232;
+    header[28..32].copy_from_slice(&65001u32.to_be_bytes());
+    header[39] = version;
+    header[111] = 2;
+    bytes.extend_from_slice(html);
+    bytes.extend_from_slice(b"inline");
+    file.write_all(&bytes)?;
+    Ok(file)
+}
+
+#[test]
+fn mobi_chapters_are_inert_and_resources_remain_file_backed() -> Result<()> {
+    let x = "<html><head><title>not shown</title></head><body><p>起点&nbsp;🌕</p><script>never()</script><mbp:pagebreak/><p><font size=7>Next</font></p><img recindex=0001><img src='file:///etc/passwd'></body></html>";
+    let f = mobi_sample(x.as_bytes(), false, 6)?;
+    let b = Book::open(f.path())?;
+    assert_eq!(b.format, "MOBI");
+    assert_eq!(b.sections(), 2);
+    assert_eq!(b.chapter(0)?.text.to_string(), "起点 🌕");
+    assert!(b.chapter(1)?.text.to_string().contains("Next"));
+    assert_eq!(b.image(2)?, b"inline");
+    assert!(b.image(0).is_err());
+    assert!(b.image(3).is_err());
+    assert!(Book::open(mobi_sample(x.as_bytes(), true, 6)?.path()).is_err());
+    assert!(Book::open(mobi_sample(x.as_bytes(), false, 8)?.path()).is_err());
+    assert!(Book::open(mobi_sample(b"", false, 6)?.path()).is_err());
     Ok(())
 }

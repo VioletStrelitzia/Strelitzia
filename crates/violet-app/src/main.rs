@@ -32,6 +32,7 @@ mod review;
 mod run;
 mod session;
 mod settings;
+mod sheets;
 mod tabs;
 mod tex;
 mod tiles;
@@ -200,6 +201,7 @@ const ANALYSIS_LIMIT: usize = 20 << 20;
 
 struct FileDoc {
     reading: Option<Box<reading::Reading>>,
+    workbook: Option<Box<sheets::Mount>>,
     suggestion: Option<&'static str>,
     comparison: Option<Box<compare::Comparison>>,
     schema: Option<Arc<violet_document::data::trajectory::Schema>>,
@@ -242,6 +244,7 @@ impl FileDoc {
         };
         Self {
             reading: None,
+            workbook: None,
             schema,
             comparison: None,
             suggestion: None,
@@ -323,6 +326,7 @@ impl Place {
 struct Pane {
     chapter: Option<usize>,
     reader: Option<Box<trajectory::Reader>>,
+    cell_anchor: Option<violet_document::data::Cell>,
     path: PathBuf,
     sel: Vec<Selection>,
     mode: Mode,
@@ -361,6 +365,7 @@ impl Pane {
         Self {
             chapter: place.chapter,
             reader: None,
+            cell_anchor: None,
             path: place.path,
             mode: place.mode,
             sel,
@@ -394,6 +399,7 @@ enum Side {
 #[derive(Clone, Copy)]
 enum Drag {
     Illustration(usize),
+    Grid(usize),
     Field(usize),
     Pdf,
     Trace(usize),

@@ -17,7 +17,8 @@ VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["work
 STEM = f"Strelitzia-{VERSION}-windows-x64"
 SAMPLES = ["typography.md", "data/observations.csv", "data/stations.json", "data/report.toml",
            "data/pipeline.yaml", "code/measure.py", "example/Workspace.mmd",
-           "example/Spiral/Golden-angle.epub"]
+           "example/Spiral/Golden-angle.epub", "example/Spiral/Golden-angle-en.epub",
+           "example/Spiral/Spiral-study.pdf", "example/Spiral/Angles.xlsx"]
 
 
 def verify_exe(binary):

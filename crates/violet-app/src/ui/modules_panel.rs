@@ -1,35 +1,130 @@
 use super::*;
 use violet_modules::{Kind as Module, Status};
 impl Violet {
+    fn package_controls(&self, cx: &Context<Self>) -> Div {
+        let t = self.theme;
+        let mut area = div().flex().flex_col().gap_1().px_1();
+        let Some(package) = &self.modules.package else {
+            return area.child(
+                row()
+                    .gap_1()
+                    .child(
+                        row()
+                            .id("package-open")
+                            .gap_2()
+                            .h(px(28.))
+                            .px_2()
+                            .rounded(px(5.))
+                            .cursor_pointer()
+                            .text_color(rgb(t.link))
+                            .hover(move |s| s.bg(rgb(t.hover)))
+                            .child(icon(Icon::FolderOpen, 15.))
+                            .child(self.tr("Open offline package"))
+                            .on_click(cx.listener(|v, _, _, cx| v.pick_package(cx))),
+                    )
+                    .child(space())
+                    .child(
+                        action(
+                            "refresh-tools",
+                            Icon::RefreshCw,
+                            self.tr("Refresh tools"),
+                            t,
+                            false,
+                        )
+                        .on_click(cx.listener(|v, _, _, cx| {
+                            v.scan_tools();
+                            cx.notify();
+                        })),
+                    ),
+            );
+        };
+        let (name, action_name) = match package {
+            modules::Package::Single(kind, _) => (
+                kind.runner().map_or_else(
+                    || {
+                        self.tr(if *kind == Module::Ssh {
+                            "SSH / SFTP"
+                        } else {
+                            "Trajectory"
+                        })
+                    },
+                    |r| r.label,
+                ),
+                "Install",
+            ),
+            modules::Package::Languages => ("runners.zip", "Install missing"),
+        };
+        area = area.bg(rgb(t.raised)).rounded(px(5.)).p_2().child(
+            row()
+                .gap_1()
+                .child(icon(Icon::Check, 14.).text_color(rgb(t.success)))
+                .child(self.tr("Verified"))
+                .child(name)
+                .child(space())
+                .child(
+                    action("cancel-package", Icon::X, self.tr("Cancel"), t, false).on_click(
+                        cx.listener(|v, _, _, cx| {
+                            v.modules.package = None;
+                            cx.notify();
+                        }),
+                    ),
+                ),
+        );
+        if let modules::Package::Single(_, path) = package {
+            area = area.child(
+                div()
+                    .text_color(rgb(t.faint))
+                    .text_size(px(12.))
+                    .truncate()
+                    .child(filename(path)),
+            );
+        } else {
+            area = area.child(
+                div()
+                    .text_color(rgb(t.faint))
+                    .text_size(px(12.))
+                    .child(self.tr(
+                    "Install missing languages or choose one below. Disabled languages stay off.",
+                )),
+            );
+        }
+        area.child(
+            row()
+                .id("install-package")
+                .h(px(29.))
+                .gap_1()
+                .justify_center()
+                .rounded(px(4.))
+                .bg(rgb(t.active))
+                .text_color(rgb(t.link))
+                .cursor_pointer()
+                .hover(move |s| s.bg(rgb(t.hover)))
+                .child(icon(Icon::Plus, 14.))
+                .child(self.tr(action_name))
+                .on_click(cx.listener(|v, _, _, cx| v.accept_package(cx))),
+        )
+    }
     fn language_modules(&self, mut panel: Div, cx: &Context<Self>) -> Div {
         let t = self.theme;
-        panel = panel
-            .child(
-                row()
-                    .gap_2()
-                    .px_1()
-                    .pt_2()
-                    .child(icon(Icon::Play, 14.))
-                    .child(self.tr("Run code"))
-                    .child(space())
-                    .child(self.keys_label("run-file")),
-            )
-            .child(
-                div()
-                    .px_1()
-                    .text_size(px(12.))
-                    .text_color(rgb(t.muted))
-                    .child(self.tr(
-                        "Install languages individually. Runtimes and compilers use your PATH.",
-                    )),
-            );
-        for (runner, &state) in violet_modules::runners::CATALOG
+        panel = panel.child(row().gap_2().px_1().pt_1().child(icon(Icon::Play, 14.))
+            .child(self.tr("Run code")).child(space()).child(self.keys_label("run-file")))
+            .child(div().px_1().text_size(px(12.)).text_color(rgb(t.muted))
+                .child(self.tr("Language modules are included. Install the compiler or runtime separately on PATH.")));
+        let Some(info) = self.modules.inventory.as_ref() else {
+            return panel.child("…");
+        };
+        let current = self.runner().map(|r| r.kind);
+        let catalog = violet_modules::runners::CATALOG
             .iter()
-            .zip(self.modules.runners())
+            .zip(info.entries.iter());
+        for (runner, entry) in catalog
+            .clone()
+            .filter(|(r, _)| Some(r.kind) == current)
+            .chain(catalog.filter(|(r, _)| Some(r.kind) != current))
         {
             let kind = runner.kind;
-            let installed = matches!(state, Status::Installed | Status::Disabled);
-            let enabled = state == Status::Installed;
+            let installed = matches!(entry.state, Status::Installed | Status::Disabled);
+            let enabled = entry.state == Status::Installed;
             let label = self.tr(if !installed {
                 "Install"
             } else if enabled {
@@ -45,7 +140,7 @@ impl Violet {
                 .cursor_pointer()
                 .rounded(px(4.))
                 .text_size(px(12.))
-                .text_color(rgb(if enabled { t.success } else { t.link }))
+                .text_color(rgb(if enabled { t.muted } else { t.link }))
                 .hover(move |s| s.bg(rgb(t.hover)))
                 .child(icon(if installed { Icon::Power } else { Icon::Plus }, 13.))
                 .child(label)
@@ -60,50 +155,92 @@ impl Violet {
                         cx,
                     )
                 }));
+            let hint = entry.tool.as_ref().map_or_else(
+                || format!("{} · {}", runner.tools, self.tr("Not found on PATH")),
+                |p| ws::display_path(p),
+            );
+            let state = self.tr(if enabled {
+                "Enabled"
+            } else if installed {
+                "Disabled"
+            } else {
+                "Not installed"
+            });
+            let status = if let Some(p) = &entry.tool {
+                if self.chinese() {
+                    format!("已找到 {} · 需 {}", filename(p), runner.tools)
+                } else {
+                    format!("{} on PATH · needs {}", filename(p), runner.tools)
+                }
+            } else {
+                format!("{} · {}", self.tr("Missing tool"), runner.tools)
+            };
             panel = panel.child(
                 row()
                     .id(kind.name())
                     .gap_1()
                     .px_2()
-                    .h(px(38.))
+                    .h(px(46.))
                     .rounded(px(5.))
                     .bg(rgb(t.raised))
-                    .child(runner.label)
                     .child(
-                        space()
-                            .truncate()
-                            .text_size(px(11.))
-                            .text_color(rgb(t.faint))
-                            .child(runner.tools),
-                    )
-                    .when(!self.modules.busy && state != Status::Unavailable, |d| {
-                        d.child(toggle).child(
-                            action(
-                                "runner-file",
-                                if installed {
-                                    Icon::Trash2
-                                } else {
-                                    Icon::FolderOpen
-                                },
-                                self.tr(if installed {
-                                    "Uninstall"
-                                } else {
-                                    "Choose module"
-                                }),
-                                t,
-                                false,
+                        div()
+                            .flex()
+                            .flex_col()
+                            .min_w_0()
+                            .flex_1()
+                            .child(
+                                row().gap_2().child(runner.label).child(
+                                    div()
+                                        .text_size(px(11.))
+                                        .text_color(rgb(if enabled { t.success } else { t.faint }))
+                                        .child(state),
+                                ),
                             )
-                            .on_click(cx.listener(
-                                move |v, _, _, cx| {
-                                    if installed {
-                                        v.change_module(kind, modules::Action::Remove, cx)
+                            .child(
+                                div()
+                                    .truncate()
+                                    .text_size(px(11.))
+                                    .text_color(rgb(if entry.tool.is_some() {
+                                        t.faint
                                     } else {
-                                        v.pick_module(kind, cx)
-                                    }
-                                },
-                            )),
-                        )
-                    }),
+                                        t.warning
+                                    }))
+                                    .child(status),
+                            ),
+                    )
+                    .tooltip(move |_, cx| cx.new(|_| Tip(hint.clone(), t)).into())
+                    .when(
+                        !self.modules.busy && entry.state != Status::Unavailable,
+                        |d| {
+                            d.child(toggle).child(
+                                action(
+                                    "runner-file",
+                                    if installed {
+                                        Icon::Trash2
+                                    } else {
+                                        Icon::FolderOpen
+                                    },
+                                    self.tr(if installed {
+                                        "Uninstall"
+                                    } else {
+                                        "Choose module"
+                                    }),
+                                    t,
+                                    false,
+                                )
+                                .on_click(cx.listener(
+                                    move |v, _, _, cx| {
+                                        if installed {
+                                            v.change_module(kind, modules::Action::Remove, cx)
+                                        } else {
+                                            v.pick_module(kind, cx)
+                                        }
+                                    },
+                                )),
+                            )
+                        },
+                    ),
             );
         }
         panel
@@ -111,7 +248,13 @@ impl Violet {
     pub(super) fn module_panel(&self, cx: &Context<Self>) -> Div {
         let t = self.theme;
         let full = cfg!(feature = "full");
-        let mut panel = div().flex().flex_col().gap_2().p_2().text_size(px(13.));
+        let mut panel = div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .p_2()
+            .text_size(px(13.))
+            .child(self.package_controls(cx));
         for (kind, title, symbol, command) in [
             (
                 Module::Trajectory,
@@ -121,7 +264,13 @@ impl Violet {
             ),
             (Module::Ssh, "SSH / SFTP", Icon::Server, "install-ssh"),
         ] {
-            let state = violet_modules::status(kind);
+            let state = self
+                .modules
+                .inventory
+                .as_ref()
+                .map_or(Status::Unavailable, |i| {
+                    i.native[usize::from(kind == Module::Ssh)]
+                });
             let mut top = row()
                 .gap_2()
                 .h(px(30.))
@@ -132,7 +281,7 @@ impl Violet {
                     div()
                         .text_color(rgb(t.link))
                         .text_size(px(12.))
-                        .child(self.tr(modules::label(kind))),
+                        .child(self.tr(modules::state_label(kind, state))),
                 );
             if !full && !self.modules.busy && state != Status::Unavailable {
                 let remove = matches!(

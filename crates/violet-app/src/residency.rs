@@ -105,12 +105,16 @@ impl Violet {
         // A read-only book has no undo history. Its text, projection and the
         // archive descriptor form a single mount. Drop them together under
         // pressure, keeping the tab and reading position for lazy reopen.
-        if self.docs.values().any(|d| d.reading.is_some()) {
+        if self
+            .docs
+            .values()
+            .any(|d| d.reading.is_some() || d.workbook.is_some())
+        {
             let mut books: Vec<_> = self
                 .docs
                 .iter()
                 .filter(|(path, d)| {
-                    d.reading.as_ref().is_some_and(|r| !r.saving)
+                    (d.reading.as_ref().is_some_and(|r| !r.saving) || d.workbook.is_some())
                         && !self.panes.iter().any(|p| p.path == **path)
                         && !d.unsaved()
                 })
@@ -132,6 +136,7 @@ impl Violet {
             .iter_mut()
             .filter(|(path, d)| {
                 d.reading.is_none()
+                    && d.workbook.is_none()
                     && d.cache_weight != 0
                     && !self.panes.iter().any(|pane| pane.path == **path)
             })
@@ -182,8 +187,11 @@ impl Violet {
             text,
             history: doc.buffer.history_bytes(),
             layout,
-            derived: doc.doc.cache_weight(text).saturating_sub(text)
-                + doc.reading.as_ref().map_or(0, |r| r.extra_bytes())
+            derived: if doc.workbook.is_some() {
+                doc.cache_weight.saturating_sub(text)
+            } else {
+                doc.doc.cache_weight(text).saturating_sub(text)
+            } + doc.reading.as_ref().map_or(0, |r| r.extra_bytes())
                 + self
                     .navigation
                     .gutter

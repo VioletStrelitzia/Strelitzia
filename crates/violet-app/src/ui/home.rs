@@ -23,6 +23,7 @@ impl Violet {
             ("folder", "Open folder"),
             ("ssh", "Connect via SSH"),
             ("examples", "Open an example"),
+            ("modules", "Modules and runtimes"),
             ("search", "Search workspace"),
             ("commands", "Browse commands"),
         ] {

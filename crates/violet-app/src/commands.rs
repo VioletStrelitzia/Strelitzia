@@ -16,13 +16,8 @@ pub(crate) enum Dialog {
     DeleteNote(ws::review::Version, u64),
     SavingNote,
     DiscardNote(AfterValue),
-    Run {
-        path: PathBuf,
-        version: ws::review::Version,
-        module: violet_modules::Kind,
-        install: bool,
-        snapshot: bool,
-    },
+    Run(Box<run::Check>),
+    Preview(ws::review::Version, &'static str),
     Delete(PathBuf, bool),
     Close(PathBuf),
     Quit,
@@ -43,8 +38,10 @@ impl Dialog {
             Self::SavingNote | Self::Finishing(_) => &["Saving…"],
             Self::DeleteNote(..) => &["Cancel", "Delete"],
             Self::DiscardNote(_) => &["Keep editing", "Discard"],
-            Self::Run { install: true, .. } => &["Cancel", "Install and run"],
-            Self::Run { .. } => &["Cancel", "Run"],
+            Self::Preview(..) => &["Cancel", "Preview data"],
+            Self::Run(c) if c.tool.is_none() => &["Cancel", "Modules and runtimes"],
+            Self::Run(c) if c.install => &["Cancel", "Install and run"],
+            Self::Run(_) => &["Cancel", "Run"],
             Self::Delete(..) => &["Cancel", "Delete"],
             Self::Close(_) => &["Cancel", "Discard", "Save"],
             Self::Quit => &["Discard all", "Cancel", "Save and quit"],
@@ -272,16 +269,9 @@ impl Violet {
             {
                 self.change_note(reading::NoteChange::Delete(id), false)
             }
-            (
-                Dialog::Run {
-                    path,
-                    version,
-                    module,
-                    install,
-                    ..
-                },
-                "Run" | "Install and run",
-            ) => self.start_run(path, version, module, install, cx),
+            (Dialog::Run(check), "Run" | "Install and run") => self.start_run(*check, cx),
+            (Dialog::Run(_), "Modules and runtimes") => self.open_modules(),
+            (Dialog::Preview(version, _), "Preview data") => self.approve_preview(version),
             (Dialog::PendingValue(after), action @ ("Discard" | "Apply")) => {
                 if let Some(Kind::Value(edit)) = self.palette.as_ref().map(|p| p.kind) {
                     if action == "Apply" && !self.commit_cell(edit, cx) {
@@ -476,10 +466,13 @@ impl Violet {
             "scratch" => self.blank(),
             "open" => self.picker(false, cx),
             "folder" => self.picker(true, cx),
+            "sheet-list" | "sheet-prev" | "sheet-next" | "sheet-filter" | "sheet-copy"
+            | "sheet-preview" => self.sheet_command(id, cx),
+            "line" if self.sheet().is_some() => self.palette(Kind::Cell, cx),
             "modules" => self.open_modules(),
             "run-file" => self.offer_run(),
-            "stop-run" | "run-output" | "run-copy" | "run-clear" | "run-close" | "run-input"
-            | "run-eof" => self.console_command(id, cx),
+            "rerun" | "stop-run" | "run-output" | "run-copy" | "run-clear" | "run-close"
+            | "run-input" | "run-eof" => self.console_command(id, cx),
             "install-ssh" => self.palette(Kind::Install(violet_modules::Kind::Ssh), cx),
             "install-trajectory" => {
                 self.palette(Kind::Install(violet_modules::Kind::Trajectory), cx)
@@ -541,6 +534,10 @@ impl Violet {
                 self.docks.toggle_outline();
             }
             "annotations" => self.toggle_notes(),
+            "export-notes" => self.export_notes(),
+            "line" | "reading-go" if self.reading_units().is_some() => {
+                self.palette(Kind::ReadingUnit, cx)
+            }
             "highlight" | "add-note" => self.annotate(id == "add-note", cx),
             "book-prev" | "book-next" => self.turn_chapter(id == "book-next"),
             "find" | "book-find" | "find-next" | "find-previous" if self.book().is_some() => {

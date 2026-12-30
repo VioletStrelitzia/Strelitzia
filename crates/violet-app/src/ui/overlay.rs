@@ -122,7 +122,11 @@ impl Violet {
         if p.kind == Kind::Connect {
             return Some(self.ssh_form(p, w, cx));
         }
-        if p.kind.review() {
+        if p.kind.review()
+            || (p.kind == Kind::RunInput
+                && !self.zen
+                && self.console.as_ref().is_some_and(|c| c.expanded))
+        {
             return None;
         }
         if p.message.is_some() {
@@ -299,6 +303,18 @@ impl Violet {
                                         label.clone(),
                                         format!("{} {}", v.tr("Chapter"), unit + 1),
                                     ),
+                                    Choice::Sheet(i) => {
+                                        let m = v.sheet()?;
+                                        (
+                                            if m.index == *i {
+                                                Icon::Check
+                                            } else {
+                                                Icon::Table2
+                                            },
+                                            m.names().get(*i)?.clone(),
+                                            format!("{} / {}", i + 1, m.names().len()),
+                                        )
+                                    }
                                     Choice::Example(i) => {
                                         let example = examples::EXAMPLES.get(*i)?;
                                         (

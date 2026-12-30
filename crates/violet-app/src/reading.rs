@@ -27,6 +27,7 @@ pub(crate) struct Reading {
     name: String,
     pub progress: Position,
     pub notes: Arc<Notes>,
+    pub focus: Option<usize>,
     pub damaged: bool,
     pub marks: Vec<Highlight>,
     pub saving: bool,
@@ -112,6 +113,7 @@ impl Reading {
             saving: false,
             pending: None,
             notes: Arc::new(notes.unwrap_or_default()),
+            focus: None,
             damaged,
             marks: Vec::new(),
         });
@@ -248,6 +250,40 @@ impl Violet {
             tracing::warn!(%e, "Cannot save reading position");
         }
     }
+    pub(crate) fn reading_units(&self) -> Option<(&'static str, usize)> {
+        let r = self.reading()?;
+        match &r.book {
+            Some(b) => Some((
+                if b.format == "CBZ" { "Page" } else { "Chapter" },
+                b.sections(),
+            )),
+            None => Some(("Page", self.pdf_pages()?)),
+        }
+    }
+
+    pub(crate) fn goto_unit(&mut self, q: &str, w: &mut Window) {
+        let Some((_, count)) = self.reading_units() else {
+            return;
+        };
+        if let Ok(n) = q.trim().parse::<usize>()
+            && (1..=count).contains(&n)
+        {
+            self.dismiss();
+            self.docks.close_drawers();
+            if self.book().is_some() {
+                self.visit_chapter(n - 1, Destination::default())
+            } else {
+                self.visit_pdf_note(n, w)
+            }
+        } else if let Some(p) = &mut self.palette {
+            p.note = "Enter a number in the range shown.".into();
+            p.sel[0] = Selection {
+                anchor: 0,
+                head: q.len(),
+            };
+        }
+    }
+
     pub(crate) fn select_book_toc(&mut self, index: usize) {
         let Some(entry) = self.book().and_then(|b| b.contents.get(index)) else {
             return;

@@ -25,6 +25,7 @@ pub(super) struct Docks {
     pub open: bool,
     pub outline: bool,
     pub notes: bool,
+    pub note_scroll: Option<UniformListScrollHandle>,
     widths: [f32; 6],
     pub frame: Frame,
     peek: bool,
@@ -39,6 +40,7 @@ impl Default for Docks {
             open: true,
             outline: false,
             notes: false,
+            note_scroll: None,
             widths: [232., 350., 300., 296., 324., 315.],
             peek: false,
             frame: Frame::default(),
@@ -104,6 +106,16 @@ impl Docks {
         let max = (self.frame.width * 0.46).max(minimum);
         self.widths[self.side.group()] = (x - self.frame.rail).clamp(minimum, max);
     }
+    /// A reading pane can remain useful at a narrower measure. Keep the
+    /// note drawer off the text and annotation buttons whenever possible.
+    pub fn dock_reader(&mut self) -> Frame {
+        if self.frame.right_floating && self.frame.center >= OUTLINE + 430. {
+            self.frame.right_floating = false;
+            self.frame.right_docked = true;
+            self.frame.center -= OUTLINE;
+        }
+        self.frame
+    }
     pub fn layout(
         &mut self,
         width: f32,
@@ -119,6 +131,10 @@ impl Docks {
         let present = self.open && (!zen || reviewing);
         let left_docked = present && available - left - DIVIDER >= want;
         let center = available - if left_docked { left + DIVIDER } else { 0. };
+        if self.side == Side::Modules && self.frame.left_docked && !left_docked && present {
+            // A focused installation must not disappear during a resize.
+            self.peek = true;
+        }
         if left_docked || !present {
             self.peek = false;
         }
@@ -157,4 +173,19 @@ fn drawers_do_not_consume_document_space_or_change_preferred_widths() {
     let narrow = d.layout(520., 320., false, false, true);
     assert!(narrow.left_floating && !narrow.right_floating && narrow.left == 380.);
     assert_eq!(d.layout(520., 320., false, true, false).center, 520.);
+}
+
+#[test]
+fn reading_and_module_controls_survive_compact_windows() {
+    let mut docks = Docks::default();
+    docks.show(Side::Modules);
+    assert!(docks.layout(1250., 820., false, false, false).left_docked);
+    assert!(docks.layout(750., 560., false, false, false).left_floating);
+    docks.close_left_drawer();
+    docks.outline = true;
+    docks.layout(750., 560., false, false, false);
+    let frame = docks.dock_reader();
+    assert!(frame.right_docked && !frame.right_floating && frame.center >= 430.);
+    docks.layout(540., 400., false, false, false);
+    assert!(docks.dock_reader().right_floating);
 }

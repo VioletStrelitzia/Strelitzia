@@ -398,8 +398,12 @@ impl Violet {
         }
         if matches!(id, "pdf-select" | "pdf-region") {
             let p = self.tex.preview.as_mut().unwrap();
+            let enabled = id == "pdf-select" && (is_pdf(&p.source) || !p.text.enabled);
+            if enabled == p.text.enabled {
+                return;
+            }
             p.region = Default::default();
-            p.text.enabled = id != "pdf-region" && !p.text.enabled;
+            p.text.enabled = enabled;
             p.text.reset();
             if p.text.enabled {
                 self.load_text()
@@ -430,6 +434,9 @@ impl Violet {
         }
     }
 
+    pub(crate) fn pdf_pages(&self) -> Option<usize> {
+        self.tex.preview.as_ref()?.pdf.as_ref().map(|p| p.pages)
+    }
     fn pdf_toolbar(&self, preview: &Preview, standalone: bool, cx: &Context<Self>) -> Div {
         let t = self.theme;
         let width = self.docks.frame.center * if standalone { 1. } else { 0.5 };
@@ -445,10 +452,12 @@ impl Violet {
             .bg(rgb(t.paper))
             .overflow_hidden()
             .child(self.tool("pdf-prev", Icon::ChevronLeft, false, cx))
-            .child(if let Some(pdf) = &preview.pdf {
-                format!("{} / {}", preview.page, pdf.pages)
-            } else {
-                "PDF".to_string()
+            .when_some(preview.pdf.as_ref(), |s, pdf| {
+                if standalone {
+                    s.child(self.unit_button(preview.page, pdf.pages, false, cx))
+                } else {
+                    s.child(format!("{} / {}", preview.page, pdf.pages))
+                }
             })
             .child(self.tool("pdf-next", Icon::ChevronRight, false, cx))
             .child(
@@ -465,10 +474,30 @@ impl Violet {
             .when(width > 460., |s| {
                 s.child(self.tool("pdf-contents", Icon::ListTree, false, cx))
             })
-            .child(self.tool("pdf-select", Icon::TextSelect, preview.text.enabled, cx));
+            .child(if width > 554. {
+                self.text_tool(
+                    "pdf-select",
+                    "Select text",
+                    Icon::TextSelect,
+                    preview.text.enabled,
+                    cx,
+                )
+            } else {
+                self.tool("pdf-select", Icon::TextSelect, preview.text.enabled, cx)
+            });
         if standalone {
-            bar = bar.child(self.tool("pdf-region", Icon::Square, !preview.text.enabled, cx));
-            bar = self.annotation_tools(bar, self.docks.frame.center > 760., cx);
+            bar = bar.child(if width > 554. {
+                self.text_tool(
+                    "pdf-region",
+                    "Area",
+                    Icon::Square,
+                    !preview.text.enabled,
+                    cx,
+                )
+            } else {
+                self.tool("pdf-region", Icon::Square, !preview.text.enabled, cx)
+            });
+            bar = self.annotation_tools(bar, width > if self.chinese() { 745. } else { 845. }, cx);
         }
         for (id, sym) in [
             ("pdf-out", Icon::Minus),

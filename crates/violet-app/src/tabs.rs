@@ -84,7 +84,9 @@ impl Violet {
                 );
                 Place::new(p.clone(), rich, self.width, &self.config)
             });
-        if matches!(f.analysis, Analysis::Mermaid) {
+        if f.workbook.is_some() {
+            place.mode = Mode::Live;
+        } else if matches!(f.analysis, Analysis::Mermaid) {
             if line.is_some()
                 || !f.can_parse()
                 || t.len_bytes() > violet_document::DIAGRAM_LIMIT
@@ -125,7 +127,8 @@ impl Violet {
             .reading
             .as_ref()
             .filter(|r| r.book.is_some())
-            .map(|r| r.unit);
+            .map(|r| r.unit)
+            .or_else(|| f.workbook.as_ref().map(|s| s.index));
         let mut pane = Pane::from(place, t);
         if split && f.schema.is_some() && pane.mode == Mode::Source {
             let pos = pane.cursor();
@@ -172,15 +175,19 @@ impl Violet {
         if let Some((unit, byte, offset)) = restore
             && self.pane().chapter.is_some_and(|n| unit != n)
         {
-            self.visit_chapter(
-                unit,
-                reading::Destination {
-                    range: byte..byte,
-                    offset,
-                    restore: true,
-                    ..Default::default()
-                },
-            );
+            if self.sheet().is_some() {
+                self.switch_sheet(unit, None);
+            } else {
+                self.visit_chapter(
+                    unit,
+                    reading::Destination {
+                        range: byte..byte,
+                        offset,
+                        restore: true,
+                        ..Default::default()
+                    },
+                );
+            }
         }
         self.trim_inactive();
         self.sync_watch();
@@ -390,6 +397,58 @@ impl Violet {
         self.new_document(None, "")
     }
     pub(super) fn new_document(&mut self, sample: Option<&'static str>, body: &str) {
+        self.new_buffer(sample, Rope::from_str(body));
+    }
+    pub(super) fn open_copy(
+        &mut self,
+        version: ws::review::Version,
+        name: &'static str,
+        text: Rope,
+        cx: &mut Context<Self>,
+    ) {
+        if self.panes.is_empty()
+            || self.current().version() != version
+            || self.ime.is_some()
+            || self.palette.is_some()
+            || self.dialog.is_some()
+            || self.settings.row.is_some()
+        {
+            self.message = "Document changed".into();
+            return;
+        }
+        let source = self.sheet().map(|m| m.view.clone());
+        self.new_buffer(Some(name), text);
+        let path = self.pane().path.clone();
+        let d = self.docs.get_mut(&path).unwrap();
+        if let Some(s) = &source {
+            let mut template = s.template;
+            if d.buffer.text().is_instance(&s.text) {
+                d.doc = s.doc.clone();
+                d.parse = ParseState::Ready;
+                d.parsed = d.buffer.revision();
+                d.cache_weight = s.bytes();
+            } else {
+                template.header = false;
+                d.parse = ParseState::Deferred;
+            }
+            d.analysis = Analysis::Data(template);
+            self.panes[self.active].mode = Mode::Live;
+        }
+        d.buffer.recovered();
+        d.changed = Some(Instant::now());
+        d.last_input = d.changed;
+        let generation = d.generation;
+        self.draft_timer(path, generation, cx);
+        self.message = if name == "annotations.md" {
+            "Annotation draft created. Save as a separate file."
+        } else if source.is_some_and(|s|s.formulas>0) {
+            "CSV draft contains cached values or formula text. Review before opening in a spreadsheet."
+        } else {
+            "Editable CSV copy. Save as a separate file."
+        }
+        .into();
+    }
+    fn new_buffer(&mut self, sample: Option<&'static str>, body: Rope) {
         self.docks.close_drawers();
         self.new_id += 1;
         let stamp = std::time::SystemTime::now()
@@ -404,11 +463,11 @@ impl Violet {
         let f = ws::Loaded {
             paged: false,
             path: p.clone(),
-            rope: Rope::from_str(body),
+            len: body.len_bytes() as u64,
+            rope: body,
             hash: [0; 32],
             readonly: false,
             bom: false,
-            len: body.len() as u64,
             offset: 0,
         };
         let mut file = FileDoc::new(f, self.serial, &self.config);

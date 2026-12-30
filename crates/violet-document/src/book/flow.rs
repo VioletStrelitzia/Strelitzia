@@ -1,5 +1,6 @@
 //! Project inert XML text directly into the native read-only layout. Book
 //! content is never interpreted as Markdown, an OS path, a script or a URL.
+pub(super) mod palm;
 use super::{Chapter, Document, Toc};
 use crate::{Ink, Mark, Media, Row};
 use anyhow::{Result, ensure};

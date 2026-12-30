@@ -13,6 +13,10 @@ anyhow.workspace = true
 base64 = "0.23"
 blake3 = "1"
 flate2 = "1"
+half = { version="2",default-features=false }
+jiff = { version = "1", default-features = false, features = ["std"] }
+encoding_rs = "0.8"
+quick-xml = "0.41"
 percent-encoding = "2"
 rawzip = "0.5.3"
 roxmltree = "0.21"

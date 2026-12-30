@@ -1,14 +1,14 @@
 //! Read-only book model. Archive metadata stays resident. Text and images are
 //! requested separately, so visiting a chapter never expands the whole EPUB.
-mod archive;
 mod epub;
 mod flow;
+mod palm;
 #[cfg(test)]
 mod tests;
 
 use super::Document;
+use crate::archive::{Archive, decode, resolve};
 use anyhow::{Context, Result, bail, ensure};
-use archive::{Archive, decode, resolve};
 use base64::prelude::*;
 use roxmltree::{Document as Xml, Node, ParsingOptions};
 use std::{collections::HashMap, fs::File, io::Read, path::Path, sync::Arc};
@@ -44,6 +44,7 @@ pub struct Toc {
 }
 
 enum Source {
+    Palm(Box<palm::Palm>),
     Paged {
         zip: Archive,
         spine: Vec<usize>,
@@ -67,7 +68,7 @@ pub fn supported(path: &Path) -> bool {
     let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
         return false;
     };
-    ["epub", "cbz", "fb2", "fbz"]
+    ["epub", "cbz", "fb2", "fbz", "mobi", "prc", "azw", "azw3"]
         .iter()
         .any(|s| ext.eq_ignore_ascii_case(s))
         || (ext.eq_ignore_ascii_case("zip")
@@ -77,9 +78,28 @@ pub fn supported(path: &Path) -> bool {
                 .is_some_and(|s| s.eq_ignore_ascii_case("fb2")))
 }
 
+/// .pdb is also widely used for plain-text protein structures. Probe this
+/// ambiguous extension only on the file queue, never in the file tree.
+pub fn is_palm_text(path: &Path) -> bool {
+    if !path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("pdb"))
+        || !path.is_file()
+    {
+        return false;
+    }
+    let mut header = [0u8; 68];
+    File::open(path)
+        .and_then(|mut f| f.read_exact(&mut header))
+        .is_ok()
+        && matches!(&header[60..], b"TEXtREAd" | b"BOOKMOBI")
+}
 impl Book {
     pub fn open(path: &Path) -> Result<Self> {
-        ensure!(supported(path), "Unsupported book format");
+        ensure!(
+            supported(path) || is_palm_text(path),
+            "Unsupported book format"
+        );
         ensure!(path.is_file(), "Select a local book");
         let file = File::open(path)?;
         ensure!(file.metadata()?.is_file(), "Select a local book");
@@ -89,6 +109,9 @@ impl Book {
             .unwrap()
             .to_string_lossy()
             .to_ascii_lowercase();
+        if matches!(ext.as_str(), "mobi" | "prc" | "azw" | "azw3" | "pdb") {
+            return palm::open(file, &fallback);
+        }
         if ext == "fb2" {
             let mut xml = Vec::new();
             file.take(FICTION_LIMIT + 1).read_to_end(&mut xml)?;
@@ -180,6 +203,7 @@ impl Book {
                 .map(|e| e.label.capacity() + e.fragment.capacity())
                 .sum::<usize>();
         toc + match &self.source {
+            Source::Palm(book) => book.bytes(),
             Source::Paged {
                 zip,
                 spine,
@@ -199,6 +223,7 @@ impl Book {
         match &self.source {
             Source::Paged { spine, .. } => spine.len(),
             Source::Fiction { .. } => 1,
+            Source::Palm(book) => book.count(),
         }
     }
     pub fn key(&self) -> u64 {
@@ -208,6 +233,7 @@ impl Book {
         match &self.source {
             Source::Paged { zip, spine, .. } => spine.get(section).map_or(0, |&id| zip.length(id)),
             Source::Fiction { chapter, .. } => chapter.text.len_bytes() as u64,
+            Source::Palm(book) => book.size(section),
         }
     }
 
@@ -220,6 +246,7 @@ impl Book {
                 positions,
             } => (zip, spine, positions),
             Source::Fiction { chapter, .. } => return Ok(chapter.clone()),
+            Source::Palm(book) => return book.chapter(self.key(), index),
         };
         let member = spine[index];
         let name = zip.name(member);
@@ -257,6 +284,7 @@ impl Book {
     pub fn image(&self, index: usize) -> Result<Vec<u8>> {
         match &self.source {
             Source::Paged { zip, .. } => zip.read(index, IMAGE_LIMIT),
+            Source::Palm(book) => book.image(index),
             Source::Fiction { images, .. } => {
                 let data = images.get(index).context("Missing image")?;
                 Ok(BASE64_STANDARD.decode(data.as_bytes())?)

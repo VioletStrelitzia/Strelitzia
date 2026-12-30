@@ -134,6 +134,42 @@ impl Notes {
         notes.bytes = data.len() + notes.entries.capacity() * size_of::<Note>();
         Ok(notes)
     }
+    /// Keep untrusted book passages as text. In particular, a quote must
+    /// not turn into an image, link or executable diagram in the new note.
+    pub(super) fn markdown(&self, title: &str, unit: &str) -> Rope {
+        fn plain(value: &str) -> String {
+            let mut out = String::with_capacity(value.len());
+            for c in value.chars() {
+                if "\\[]#*_!-$>+~`|<".contains(c) {
+                    out.push('\\')
+                }
+                out.push(if c.is_control() { ' ' } else { c });
+            }
+            out
+        }
+        let mut body = violet_core::RopeBuilder::new();
+        body.append(&format!("# {}\n", plain(title)));
+        let mut last = None;
+        for note in &self.entries {
+            if last != Some(note.unit) {
+                body.append(&format!("\n## {unit} {}\n", note.unit + 1));
+                last = Some(note.unit);
+            }
+            if !note.quote.is_empty() {
+                body.append("\n> ");
+                body.append(&plain(&note.quote));
+                body.append("\n");
+            }
+            if !note.comment.is_empty() {
+                body.append("\n");
+                for line in note.comment.lines() {
+                    body.append(&plain(line));
+                    body.append("\n");
+                }
+            }
+        }
+        body.finish()
+    }
     pub fn on(&self, unit: usize) -> &[Note] {
         let first = self.entries.partition_point(|n| n.unit < unit);
         let end = self.entries.partition_point(|n| n.unit <= unit);
@@ -232,6 +268,24 @@ pub(super) fn pdf_key(path: &Path) -> Result<[u8; 32]> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn markdown_groups_notes_and_keeps_embedded_content_inert() {
+        let mut notes = Notes::default();
+        notes.entries.push(Note {
+            id: 1,
+            unit: 4,
+            anchor: Anchor::Text(0..4),
+            quote: "![A](file.png)\n# chapter".into(),
+            comment: "第一行\n**hello** 🌷".into(),
+            color: 1,
+        });
+        let text = notes.markdown("my *book*", "Chapter").to_string();
+        assert!(text.contains("## Chapter 5"));
+        assert!(text.contains(r"\!\[A\](file.png) \# chapter"));
+        assert!(text.contains(r"\*\*hello\*\* 🌷"));
+        assert!(!text.contains("!["));
+    }
 
     #[test]
     fn preserve_source_reject_stale_and_invalid_writes_reopen_normally() -> Result<()> {
