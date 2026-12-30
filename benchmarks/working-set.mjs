@@ -40,6 +40,11 @@ for (const dir of directories) {
             }
             if (row.round===0) continue; // Only startup runs have a warm-up.
             if(typeof row.loader_in_process==='boolean') (run.loader_in_process??=[]).push(row.loader_in_process);
+            if(row.toggle) run.toggle=row.toggle;
+            if(Number.isFinite(row.file_load_us)) {
+                run.reads_us??={columns:'task build round queued_us ready_us',samples:[]};
+                run.reads_us.samples.push([row.task,row.build,row.round,row.file_queue_us,row.file_load_us]);
+            }
             if(row.new_catalog_bytes!==undefined) (run.new_catalog_bytes??=[]).push(row.new_catalog_bytes);
             if(row.fresh_cache_home) (run.driver_cache_files??=[]).push(row.driver_cache_files);
             if (typeof row.swap === 'number') (run.swap_pss_kib ??= []).push(row.swap);

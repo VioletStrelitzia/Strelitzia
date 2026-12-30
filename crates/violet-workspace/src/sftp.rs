@@ -226,9 +226,8 @@ impl Session {
                             ready.insert(pos, data);
                         }
                     })
-                    .map(|data| {
+                    .inspect(|data| {
                         offset += data.len() as u64;
-                        data
                     })
                     .map_err(io::Error::other)
                 },

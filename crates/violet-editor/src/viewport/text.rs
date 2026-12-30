@@ -103,7 +103,7 @@ impl TextStyle {
             let source = &line.unwrapped_layout;
             let indent = source.x_for_index(at).min(width * 0.4);
             if let Some(indented) =
-                inline::Inline::new(source, p, &runs, wrap, inline::Kind::Source(indent), &[])
+                inline::Inline::indented(source.clone(), p, &runs, width, indent)
             {
                 return Some(RowLayout::new(
                     Shaping::Inline(Box::new(indented)),
@@ -268,11 +268,23 @@ impl Visible {
                 Shaping::Inline(layout) => layout.paint(row, &visible, w),
             };
             #[cfg(violet_text_layers)]
-            if row.cell.is_none() {
-                w.paint_cached_text(&row.layout, origin, first_height, glyphs);
-            } else {
-                // Cells can share a layout at different positions and alignments.
-                glyphs(w);
+            {
+                // An intrinsic label is independent of grid alignment only
+                // on the left. Do not cache centered/right-aligned cells,
+                // mixed content, or cells whose wraps may be clipped.
+                static LABELS: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| {
+                    std::env::var_os("VIOLET_CELL_REPLAY").is_none_or(|v| v != "0")
+                });
+                let label = row.cell.is_some()
+                    && matches!(align, TextAlign::Left)
+                    && row.layout.wrap_boundaries.is_empty()
+                    && matches!(row.layout.text, Shaping::Native(_))
+                    && *LABELS;
+                if row.cell.is_none() || label {
+                    w.paint_cached_text(&row.layout, origin, first_height, glyphs);
+                } else {
+                    glyphs(w);
+                }
             }
             #[cfg(not(violet_text_layers))]
             glyphs(w);

@@ -46,7 +46,6 @@ pub(super) struct Inline {
 pub(super) enum Kind {
     Prose,
     Cell,
-    Source(Pixels),
 }
 
 // The projection already expands tabs. Align a continuation with the text
@@ -89,6 +88,69 @@ struct Span {
 }
 
 impl Inline {
+    /// Source text changes only the continuation indent. GPUI has already
+    /// shaped and positioned every glyph, including the font fallbacks.
+    /// Keep its immutable layout and split just the colour runs at wraps.
+    pub(super) fn indented(
+        source: std::sync::Arc<LineLayout>,
+        p: &Projection,
+        runs: &[TextRun],
+        width: Pixels,
+        indent: Pixels,
+    ) -> Option<Self> {
+        let mut previous = 0;
+        let mut styles = p.parts.iter().zip(runs).peekable();
+        let mut spans: Vec<Span> = Vec::with_capacity(source.runs.len());
+        for (ri, run) in source.runs.iter().enumerate() {
+            let mut end = 0;
+            for (gi, glyph) in run.glyphs.iter().enumerate() {
+                if glyph.index < previous {
+                    // Native bidi shaping owns the visual order.
+                    return None;
+                }
+                previous = glyph.index;
+                if glyph.index >= end {
+                    while styles
+                        .next_if(|(part, _)| part.visible.end <= glyph.index)
+                        .is_some()
+                    {}
+                    let (part, style) = *styles.peek()?;
+                    end = part.visible.end;
+                    let x = glyph.position.x;
+                    if let Some(last) = spans.last_mut() {
+                        last.width = x - last.x;
+                    }
+                    spans.push(Span {
+                        line: 0,
+                        run: ri,
+                        glyphs: gi..gi,
+                        x,
+                        width: px(0.),
+                        size: source.font_size,
+                        ink: Ink::Normal,
+                        object: None,
+                        color: style.color,
+                    });
+                }
+                spans.last_mut()?.glyphs.end = gi + 1;
+            }
+        }
+        let last = spans.last_mut()?;
+        last.width = source.width - last.x;
+        let mut layout = WrappedLineLayout {
+            unwrapped_layout: source,
+            wrap_width: Some(width),
+            ..Default::default()
+        };
+        wrap(&mut layout, p, width, indent);
+        let spans = split_spans(spans, &layout);
+        Some(Self {
+            layout,
+            indent,
+            spans,
+        })
+    }
+
     pub(super) fn new(
         source: &LineLayout,
         p: &Projection,
@@ -114,10 +176,7 @@ impl Inline {
             runs: Vec::with_capacity(source.runs.len()),
             ..Default::default()
         };
-        let mut indent = match kind {
-            Kind::Source(indent) => indent,
-            _ => px(0.),
-        };
+        let mut indent = px(0.);
         let mut styles = p.parts.iter().zip(runs).peekable();
         let mut previous = 0;
         let mut x = px(0.);
@@ -158,13 +217,7 @@ impl Inline {
                             indent = wrap_width.map_or(px(0.), |width| x.min(width * 0.4));
                         }
                     }
-                    // Syntax colors come from the run. Source tokens don't get
-                    // Markdown decorations, font size changes or extra padding.
-                    let ink = if matches!(kind, Kind::Source(_)) {
-                        Ink::Normal
-                    } else {
-                        part.ink
-                    };
+                    let ink = part.ink;
                     let size = match ink {
                         Ink::Code => code_size,
                         Ink::ListMarker if p.text[part.visible.clone()].starts_with('•') => {
@@ -694,6 +747,38 @@ mod tests {
             assert_eq!(p.source(layout.hit(0, end - px(9.))), before);
             assert_eq!(p.source(layout.hit(0, end - px(1.))), text.len());
         }
+    }
+
+    #[test]
+    fn indented_lines_share_the_original_glyphs_and_preserve_wrap_positions() {
+        let (p, line) = row("甲乙丙丁戊己庚辛壬癸", &[], 200.);
+        let source = line.layout.unwrapped_layout;
+        let runs = vec![TextRun::default(); p.parts.len()];
+        let indented = Inline::indented(source.clone(), &p, &runs, px(40.), px(10.)).unwrap();
+        assert!(std::sync::Arc::ptr_eq(
+            &source,
+            &indented.layout.unwrapped_layout
+        ));
+        let layout = RowLayout::new(Shaping::Inline(Box::new(indented)), px(20.), Box::default());
+        assert_eq!(layout.wrap_boundaries.len(), 2);
+        for (line, index) in [0, 4, 7].into_iter().enumerate() {
+            assert_eq!(layout.coords(3 * index), (line, px(0.)));
+            assert_eq!(layout.hit(line, px(0.)), 3 * index);
+            assert_eq!(
+                layout.indent(line),
+                if line == 0 { px(0.) } else { px(10.) }
+            );
+        }
+        let mut backwards = source.runs[0].glyphs.clone().into_vec();
+        backwards.reverse();
+        let reordered = LineLayout {
+            runs: vec![ShapedRun {
+                font_id: FontId(0),
+                glyphs: ShapedGlyphs::from_vec(backwards),
+            }],
+            ..Default::default()
+        };
+        assert!(Inline::indented(reordered.into(), &p, &runs, px(40.), px(10.)).is_none());
     }
 
     #[test]

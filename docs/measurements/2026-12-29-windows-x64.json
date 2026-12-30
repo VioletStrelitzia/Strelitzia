@@ -1,0 +1,1133 @@
+{
+  "date": "2026-12-29",
+  "version": "0.1.1",
+  "target": "x86_64-pc-windows-gnu",
+  "signed": false,
+  "build": {
+    "host": "Linux x86_64",
+    "rust": "1.100.1",
+    "mingw_gcc": "13.2.0-posix",
+    "nsis": "3.10",
+    "gpui": "0.3.0",
+    "shaders": "16 DXBC stages, fxc /O3, vs_4_1 and ps_4_1"
+  },
+  "artifacts": {
+    "Violet-0.1.1-windows-x64.zip": {
+      "bytes": 27804289,
+      "sha256": "c0e52a63b24ab401d4c7577a40ac1bba29926bdb1fb04260ef0fc1efdf4ab5fe"
+    },
+    "Violet-0.1.1-windows-x64-setup.exe": {
+      "bytes": 20467203,
+      "sha256": "8ac4daa963af46e8a3ed68e25734c0eb7392645bee20b3bc3996c514130828e7"
+    },
+    "Violet.exe": {
+      "bytes": 63800320,
+      "sha256": "d61d316694ccee4b0275a91a39d07d2a9c70bdd655844dc26fe2125bbabc6362"
+    }
+  },
+  "archive_members": [
+    "Violet/Examples/Workspace.mmd",
+    "Violet/Examples/conversation.jsonl",
+    "Violet/Examples/measure.py",
+    "Violet/Examples/observations.csv",
+    "Violet/Examples/pipeline.yaml",
+    "Violet/Examples/report.toml",
+    "Violet/Examples/stations.json",
+    "Violet/Examples/typography.md",
+    "Violet/Fonts-OFL.txt",
+    "Violet/README.txt",
+    "Violet/ThirdPartyNotices.txt",
+    "Violet/Violet.exe"
+  ],
+  "pe_imports": [
+    "advapi32.dll",
+    "api-ms-win-core-synch-l1-2-0.dll",
+    "api-ms-win-core-winrt-error-l1-1-0.dll",
+    "api-ms-win-core-winrt-l1-1-0.dll",
+    "api-ms-win-shcore-scaling-l1-1-1.dll",
+    "bcryptprimitives.dll",
+    "combase.dll",
+    "comctl32.dll",
+    "d3d11.dll",
+    "dcomp.dll",
+    "dwmapi.dll",
+    "dwrite.dll",
+    "dxgi.dll",
+    "gdi32.dll",
+    "imm32.dll",
+    "kernel32.dll",
+    "ktmw32.dll",
+    "msvcrt.dll",
+    "ntdll.dll",
+    "ole32.dll",
+    "oleaut32.dll",
+    "propsys.dll",
+    "rpcrt4.dll",
+    "shell32.dll",
+    "uiautomationcore.dll",
+    "user32.dll",
+    "userenv.dll",
+    "winmm.dll",
+    "ws2_32.dll"
+  ],
+  "validation": {
+    "windows_environment": "Wine 10.0 on Linux in Xvfb",
+    "native_windows": false,
+    "windows_release_unit_tests": {
+      "passed": 120,
+      "failed": 0,
+      "ignored": 4
+    },
+    "windows_ignored_cases_rerun": {
+      "storage::tests::large_trace_rechecks_the_tail_and_honours_the_paging_ceiling": "passed",
+      "viewport::tests::reverse_lookup": "passed"
+    },
+    "windows_skipped": [
+      "service::tests::local_sftp",
+      "service::tests::sftp_window"
+    ],
+    "ui": {
+      "install": [
+        "坐标.md (1438 bytes)",
+        "采样 站点.csv (32 bytes)",
+        "示例.py (994 bytes)",
+        "conversation.jsonl (292 bytes)",
+        "stations.json (367 bytes)",
+        "report.toml (345 bytes)",
+        "pipeline.yaml (358 bytes)",
+        "流程图.mmd (130 bytes)",
+        "长轨迹.jsonl (25349615 bytes)",
+        "checksums, ZIP contents, per-user install, update and uninstall"
+      ],
+      "upgrade_from_0.1.0": [
+        "upgrade, installed bytes, shortcuts, registration, preferences and user documents",
+        "removed application, shortcut, registry entry and preserved synthetic notes, draft and settings"
+      ]
+    },
+    "repeat": {
+      "complete_installer_suites_passed": 2,
+      "alternating_markdown_edit_save_undo_close": [
+        [
+          "previous",
+          0,
+          true
+        ],
+        [
+          "next",
+          0,
+          true
+        ],
+        [
+          "next",
+          1,
+          true
+        ],
+        [
+          "previous",
+          1,
+          true
+        ],
+        [
+          "previous",
+          2,
+          true
+        ],
+        [
+          "next",
+          2,
+          true
+        ],
+        [
+          "next",
+          3,
+          true
+        ],
+        [
+          "previous",
+          3,
+          true
+        ],
+        [
+          "previous",
+          4,
+          true
+        ],
+        [
+          "next",
+          4,
+          true
+        ],
+        [
+          "next",
+          5,
+          true
+        ],
+        [
+          "previous",
+          5,
+          true
+        ],
+        [
+          "previous",
+          6,
+          true
+        ],
+        [
+          "next",
+          6,
+          true
+        ],
+        [
+          "next",
+          7,
+          true
+        ],
+        [
+          "previous",
+          7,
+          true
+        ]
+      ],
+      "note": "The first isolated run failed an exit-status / panic assertion after verifying the restored Markdown bytes. The test did not yet record the specific exit status. It now reports the status and panic text. Two additional full runs and eight additional edit/close cycles per version passed. The original cause is unresolved."
+    },
+    "checks": [
+      "Windows x64 GUI PE",
+      "Both embedded font faces",
+      "16 D3D11 shader stages",
+      "DPI manifest",
+      "No debug symbols",
+      "Installation matches portable binary",
+      "Windows code and tests passed Clippy with -D warnings"
+    ]
+  },
+  "trace_comparison": {
+    "environment": "Wine 10.0, Xvfb, software graphics, persistent private wineserver, no cache eviction",
+    "images": {
+      "previous": "ef02d242be9c92652af5ed4c96cb9193b39260710b82fea613f3790e315c441d",
+      "next": "d61d316694ccee4b0275a91a39d07d2a9c70bdd655844dc26fe2125bbabc6362"
+    },
+    "samples": [
+      {
+        "build": "previous",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 0,
+        "ready_ms": 1556.46,
+        "end_ms": 20.4,
+        "batch": 1
+      },
+      {
+        "build": "next",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 0,
+        "ready_ms": 650.43,
+        "index_ms": 24.785,
+        "end_ms": 10.06,
+        "batch": 1
+      },
+      {
+        "build": "previous",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 0,
+        "ready_ms": 608.75,
+        "end_ms": 16.11,
+        "batch": 1
+      },
+      {
+        "build": "next",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 0,
+        "ready_ms": 657.14,
+        "index_ms": 34.783,
+        "end_ms": 24.31,
+        "batch": 1
+      },
+      {
+        "build": "previous",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 0,
+        "ready_ms": 707.25,
+        "end_ms": 18.27,
+        "batch": 1
+      },
+      {
+        "build": "next",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 0,
+        "ready_ms": 641.52,
+        "index_ms": 26.814,
+        "end_ms": 25.03,
+        "batch": 1
+      },
+      {
+        "build": "next",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 1,
+        "ready_ms": 741.35,
+        "index_ms": 30.496,
+        "end_ms": 18.66,
+        "batch": 1
+      },
+      {
+        "build": "previous",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 1,
+        "ready_ms": 671.88,
+        "end_ms": 17.92,
+        "batch": 1
+      },
+      {
+        "build": "next",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 1,
+        "ready_ms": 665.78,
+        "index_ms": 29.884,
+        "end_ms": 22.75,
+        "batch": 1
+      },
+      {
+        "build": "previous",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 1,
+        "ready_ms": 832.49,
+        "end_ms": 18.32,
+        "batch": 1
+      },
+      {
+        "build": "next",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 1,
+        "ready_ms": 722.09,
+        "index_ms": 26.573,
+        "end_ms": 21.95,
+        "batch": 1
+      },
+      {
+        "build": "previous",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 1,
+        "ready_ms": 938.3,
+        "end_ms": 14.69,
+        "batch": 1
+      },
+      {
+        "build": "previous",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 2,
+        "ready_ms": 648.7,
+        "end_ms": 20.81,
+        "batch": 1
+      },
+      {
+        "build": "next",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 2,
+        "ready_ms": 611.62,
+        "index_ms": 26.519,
+        "end_ms": 21.36,
+        "batch": 1
+      },
+      {
+        "build": "previous",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 2,
+        "ready_ms": 800.91,
+        "end_ms": 21.76,
+        "batch": 1
+      },
+      {
+        "build": "next",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 2,
+        "ready_ms": 558.99,
+        "index_ms": 37.717,
+        "end_ms": 17.88,
+        "batch": 1
+      },
+      {
+        "build": "previous",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 2,
+        "ready_ms": 681.92,
+        "end_ms": 21.81,
+        "batch": 1
+      },
+      {
+        "build": "next",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 2,
+        "ready_ms": 835.26,
+        "index_ms": 30.939,
+        "end_ms": 21.21,
+        "batch": 1
+      },
+      {
+        "build": "next",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 3,
+        "ready_ms": 615.05,
+        "index_ms": 24.257,
+        "end_ms": 17.72,
+        "batch": 1
+      },
+      {
+        "build": "previous",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 3,
+        "ready_ms": 895.95,
+        "end_ms": 22.3,
+        "batch": 1
+      },
+      {
+        "build": "next",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 3,
+        "ready_ms": 592.76,
+        "index_ms": 30.833,
+        "end_ms": 23.08,
+        "batch": 1
+      },
+      {
+        "build": "previous",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 3,
+        "ready_ms": 668.43,
+        "end_ms": 14.17,
+        "batch": 1
+      },
+      {
+        "build": "next",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 3,
+        "ready_ms": 741.28,
+        "index_ms": 32.338,
+        "end_ms": 11.76,
+        "batch": 1
+      },
+      {
+        "build": "previous",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 3,
+        "ready_ms": 625.3,
+        "end_ms": 20.41,
+        "batch": 1
+      },
+      {
+        "build": "previous",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 4,
+        "ready_ms": 707.42,
+        "end_ms": 19.45,
+        "batch": 1
+      },
+      {
+        "build": "next",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 4,
+        "ready_ms": 699.49,
+        "index_ms": 27.388,
+        "end_ms": 19.65,
+        "batch": 1
+      },
+      {
+        "build": "previous",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 4,
+        "ready_ms": 722.52,
+        "end_ms": 19.33,
+        "batch": 1
+      },
+      {
+        "build": "next",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 4,
+        "ready_ms": 640.99,
+        "index_ms": 37.361,
+        "end_ms": 21.11,
+        "batch": 1
+      },
+      {
+        "build": "previous",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 4,
+        "ready_ms": 651.69,
+        "end_ms": 19.74,
+        "batch": 1
+      },
+      {
+        "build": "next",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 4,
+        "ready_ms": 626.29,
+        "index_ms": 24.223,
+        "end_ms": 22.75,
+        "batch": 1
+      },
+      {
+        "build": "previous",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 0,
+        "ready_ms": 1372.31,
+        "end_ms": 13.5,
+        "batch": 2
+      },
+      {
+        "build": "next",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 0,
+        "ready_ms": 561.71,
+        "index_ms": 21.602,
+        "end_ms": 21.63,
+        "batch": 2
+      },
+      {
+        "build": "previous",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 0,
+        "ready_ms": 586.03,
+        "end_ms": 12.79,
+        "batch": 2
+      },
+      {
+        "build": "next",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 0,
+        "ready_ms": 602.19,
+        "index_ms": 36.141,
+        "end_ms": 18.08,
+        "batch": 2
+      },
+      {
+        "build": "previous",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 0,
+        "ready_ms": 613.66,
+        "end_ms": 19.15,
+        "batch": 2
+      },
+      {
+        "build": "next",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 0,
+        "ready_ms": 544.24,
+        "index_ms": 21.214,
+        "end_ms": 17.89,
+        "batch": 2
+      },
+      {
+        "build": "next",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 1,
+        "ready_ms": 587.92,
+        "index_ms": 19.037,
+        "end_ms": 9.13,
+        "batch": 2
+      },
+      {
+        "build": "previous",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 1,
+        "ready_ms": 630.96,
+        "end_ms": 19.46,
+        "batch": 2
+      },
+      {
+        "build": "next",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 1,
+        "ready_ms": 568.5,
+        "index_ms": 36.171,
+        "end_ms": 16.73,
+        "batch": 2
+      },
+      {
+        "build": "previous",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 1,
+        "ready_ms": 635.96,
+        "end_ms": 16.52,
+        "batch": 2
+      },
+      {
+        "build": "next",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 1,
+        "ready_ms": 550.76,
+        "index_ms": 21.708,
+        "end_ms": 18.3,
+        "batch": 2
+      },
+      {
+        "build": "previous",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 1,
+        "ready_ms": 648.78,
+        "end_ms": 10.15,
+        "batch": 2
+      },
+      {
+        "build": "previous",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 2,
+        "ready_ms": 592.75,
+        "end_ms": 16.89,
+        "batch": 2
+      },
+      {
+        "build": "next",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 2,
+        "ready_ms": 587.65,
+        "index_ms": 19.787,
+        "end_ms": 10.57,
+        "batch": 2
+      },
+      {
+        "build": "previous",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 2,
+        "ready_ms": 609.81,
+        "end_ms": 15.47,
+        "batch": 2
+      },
+      {
+        "build": "next",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 2,
+        "ready_ms": 544.42,
+        "index_ms": 27.038,
+        "end_ms": 15.02,
+        "batch": 2
+      },
+      {
+        "build": "previous",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 2,
+        "ready_ms": 668.21,
+        "end_ms": 19.68,
+        "batch": 2
+      },
+      {
+        "build": "next",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 2,
+        "ready_ms": 580.22,
+        "index_ms": 23.609,
+        "end_ms": 22.67,
+        "batch": 2
+      },
+      {
+        "build": "next",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 3,
+        "ready_ms": 579.69,
+        "index_ms": 18.702,
+        "end_ms": 13.98,
+        "batch": 2
+      },
+      {
+        "build": "previous",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 3,
+        "ready_ms": 628.8,
+        "end_ms": 18.16,
+        "batch": 2
+      },
+      {
+        "build": "next",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 3,
+        "ready_ms": 565.95,
+        "index_ms": 29.91,
+        "end_ms": 17.39,
+        "batch": 2
+      },
+      {
+        "build": "previous",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 3,
+        "ready_ms": 577.96,
+        "end_ms": 15.55,
+        "batch": 2
+      },
+      {
+        "build": "next",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 3,
+        "ready_ms": 628.28,
+        "index_ms": 23.32,
+        "end_ms": 19.05,
+        "batch": 2
+      },
+      {
+        "build": "previous",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 3,
+        "ready_ms": 766.06,
+        "end_ms": 20.16,
+        "batch": 2
+      },
+      {
+        "build": "previous",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 4,
+        "ready_ms": 643.41,
+        "end_ms": 17.42,
+        "batch": 2
+      },
+      {
+        "build": "next",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 4,
+        "ready_ms": 684.42,
+        "index_ms": 24.454,
+        "end_ms": 9.08,
+        "batch": 2
+      },
+      {
+        "build": "previous",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 4,
+        "ready_ms": 729.46,
+        "end_ms": 12.77,
+        "batch": 2
+      },
+      {
+        "build": "next",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 4,
+        "ready_ms": 691.38,
+        "index_ms": 37.541,
+        "end_ms": 12.2,
+        "batch": 2
+      },
+      {
+        "build": "previous",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 4,
+        "ready_ms": 737.62,
+        "end_ms": 14.06,
+        "batch": 2
+      },
+      {
+        "build": "next",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 4,
+        "ready_ms": 655.07,
+        "index_ms": 28.428,
+        "end_ms": 17.88,
+        "batch": 2
+      },
+      {
+        "build": "next",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 5,
+        "ready_ms": 582.05,
+        "index_ms": 25.5,
+        "end_ms": 20.13,
+        "batch": 2
+      },
+      {
+        "build": "previous",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 5,
+        "ready_ms": 592.68,
+        "end_ms": 12.76,
+        "batch": 2
+      },
+      {
+        "build": "next",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 5,
+        "ready_ms": 591.9,
+        "index_ms": 38.151,
+        "end_ms": 17.83,
+        "batch": 2
+      },
+      {
+        "build": "previous",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 5,
+        "ready_ms": 635.71,
+        "end_ms": 12.95,
+        "batch": 2
+      },
+      {
+        "build": "next",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 5,
+        "ready_ms": 655.02,
+        "index_ms": 23.776,
+        "end_ms": 21.3,
+        "batch": 2
+      },
+      {
+        "build": "previous",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 5,
+        "ready_ms": 735.48,
+        "end_ms": 10.83,
+        "batch": 2
+      },
+      {
+        "build": "previous",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 6,
+        "ready_ms": 651.06,
+        "end_ms": 19.03,
+        "batch": 2
+      },
+      {
+        "build": "next",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 6,
+        "ready_ms": 655.69,
+        "index_ms": 20.051,
+        "end_ms": 19.55,
+        "batch": 2
+      },
+      {
+        "build": "previous",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 6,
+        "ready_ms": 617.42,
+        "end_ms": 21.13,
+        "batch": 2
+      },
+      {
+        "build": "next",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 6,
+        "ready_ms": 637.81,
+        "index_ms": 30.048,
+        "end_ms": 16.29,
+        "batch": 2
+      },
+      {
+        "build": "previous",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 6,
+        "ready_ms": 771.61,
+        "end_ms": 15.72,
+        "batch": 2
+      },
+      {
+        "build": "next",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 6,
+        "ready_ms": 718.63,
+        "index_ms": 28.482,
+        "end_ms": 12.65,
+        "batch": 2
+      },
+      {
+        "build": "next",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 7,
+        "ready_ms": 676.69,
+        "index_ms": 23.798,
+        "end_ms": 22.01,
+        "batch": 2
+      },
+      {
+        "build": "previous",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 7,
+        "ready_ms": 760.11,
+        "end_ms": 13.08,
+        "batch": 2
+      },
+      {
+        "build": "next",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 7,
+        "ready_ms": 662.61,
+        "index_ms": 47.667,
+        "end_ms": 18.47,
+        "batch": 2
+      },
+      {
+        "build": "previous",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 7,
+        "ready_ms": 709.1,
+        "end_ms": 14.94,
+        "batch": 2
+      },
+      {
+        "build": "next",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 7,
+        "ready_ms": 695.82,
+        "index_ms": 26.801,
+        "end_ms": 12.64,
+        "batch": 2
+      },
+      {
+        "build": "previous",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 7,
+        "ready_ms": 739.09,
+        "end_ms": 20.02,
+        "batch": 2
+      },
+      {
+        "build": "previous",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 8,
+        "ready_ms": 626.79,
+        "end_ms": 20.13,
+        "batch": 2
+      },
+      {
+        "build": "next",
+        "name": "rollout.jsonl",
+        "events": 40000,
+        "bytes": 4892234,
+        "round": 8,
+        "ready_ms": 562.39,
+        "index_ms": 19.878,
+        "end_ms": 11.62,
+        "batch": 2
+      },
+      {
+        "build": "previous",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 8,
+        "ready_ms": 621.02,
+        "end_ms": 16.4,
+        "batch": 2
+      },
+      {
+        "build": "next",
+        "name": "messages.json",
+        "events": 60000,
+        "bytes": 3757795,
+        "round": 8,
+        "ready_ms": 545.88,
+        "index_ms": 30.362,
+        "end_ms": 18.64,
+        "batch": 2
+      },
+      {
+        "build": "previous",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 8,
+        "ready_ms": 672.76,
+        "end_ms": 9.38,
+        "batch": 2
+      },
+      {
+        "build": "next",
+        "name": "large.jsonl",
+        "events": 24000,
+        "bytes": 27412233,
+        "round": 8,
+        "ready_ms": 738.3,
+        "index_ms": 24.04,
+        "end_ms": 17.64,
+        "batch": 2
+      }
+    ],
+    "median_ms": {
+      "rollout.jsonl": {
+        "previous": {
+          "ready_ms": 646.06,
+          "end_ms": 18.59
+        },
+        "next": {
+          "ready_ms": 613.34,
+          "end_ms": 18.19
+        }
+      },
+      "messages.json": {
+        "previous": {
+          "ready_ms": 652.19,
+          "end_ms": 15.97
+        },
+        "next": {
+          "ready_ms": 592.33,
+          "end_ms": 17.85
+        }
+      },
+      "large.jsonl": {
+        "previous": {
+          "ready_ms": 708.7,
+          "end_ms": 17.7
+        },
+        "next": {
+          "ready_ms": 675.45,
+          "end_ms": 18.68
+        }
+      }
+    },
+    "method": "Two batches with one warm-up each. Four and eight measured rounds per build and file, alternating the launch order. Synthetic fixtures from benchmarks/trace-view.mjs. Timer starts at wine64 spawn and stops on receiving the first timeline viewport log with the expected event count. End uses the Ctrl+End request and last-row log. All input bytes checked after exit. This measures a Linux compatibility environment, not native Windows latency."
+  },
+  "limitations": [
+    "No native Windows hardware run or Windows performance claim",
+    "No MSVC build tested",
+    "No built-in Windows TeX compilation or SyncTeX",
+    "PDF rendering requires native Windows.Data.Pdf. It is unavailable in this Wine environment."
+  ]
+}

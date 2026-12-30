@@ -423,13 +423,14 @@
 +            weight_axes: WeightAxes::default(),
              font_matches_cache: HashMap::default(),
              font_codepoint_support_info_cache: HashMap::default(),
-@@ -291,4 +300,5 @@
+@@ -291,4 +300,6 @@
      pub fn db_mut(&mut self) -> &mut fontdb::Database {
          self.font_matches_cache.clear();
 +        self.weight_axes.clear();
++        self.shape_buffer.word_cache.clear();
          &mut self.db
      }
-@@ -374,9 +384,10 @@
+@@ -374,9 +385,10 @@
                      .db
                      .faces()
 -                    .map(|face| FontMatchKey::new(attrs, face, &self.db))
@@ -442,13 +443,42 @@
 +                font_match_keys.sort_unstable();
 
                  // db.query is better than above, but returns just one font
-@@ -400,5 +411,5 @@
+@@ -400,5 +412,5 @@
                      } else if let Some(face) = self.db.face(id) {
                          // else insert in front
 -                        let match_key = FontMatchKey::new(attrs, face, &self.db);
 +                        let match_key = FontMatchKey::new(attrs, face, &self.db, &mut self.weight_axes);
                          font_match_keys.insert(0, match_key);
                      } else {
+--- a/cosmic-text/src/shape.rs
++++ b/cosmic-text/src/shape.rs
+@@ -84,7 +84,11 @@
+ const NUM_SHAPE_PLANS: usize = 6;
+
++#[path = "word_cache.rs"]
++mod word_cache;
++
+ /// A set of buffers containing allocations for shaped text.
+ #[derive(Default)]
+ pub struct ShapeBuffer {
++    pub(crate) word_cache: word_cache::WordCache,
+     /// Cache for harfrust shape plans. Stores up to [`NUM_SHAPE_PLANS`] plans at once. Inserting a new one past that
+     /// will remove the one that was least recently added (not least recently used).
+@@ -818,4 +822,14 @@
+         let span_rtl = level.is_rtl();
+
++        if shaping == Shaping::Advanced
++            && word_cache::try_shape(
++                font_system, line, attrs_list, &word_range, span_rtl, &mut glyphs,
++            ).is_some()
++        {
++            self.blank = blank;
++            self.glyphs = glyphs;
++            return;
++        }
++
+         // Fast path optimization: For simple ASCII words, skip expensive grapheme iteration
+         let is_simple_ascii =
 --- a/gpui/Cargo.toml
 +++ b/gpui/Cargo.toml
 @@ -371,16 +371,10 @@
@@ -1223,3 +1253,88 @@
      fn has_xim(&self) -> bool {
          self.ximc.is_some() && self.xim_handler.is_some()
      }
+--- a/gpui/src/text_system/line_layout.rs
++++ b/gpui/src/text_system/line_layout.rs
+@@ -836,7 +836,15 @@
+             drop(state);
+             let text = SharedString::from(text);
+             let unwrapped_layout = self.layout_line::<&SharedString>(&text, font_size, runs, None);
+-            let wrap_boundaries = if let Some(wrap_width) = wrap_width {
++            // The wrap walk can only split after a glyph whose next
++            // position exceeds the available width. A short table label
++            // typically has no such glyph. Check the offset glyphs too.
++            let wrap_boundaries = if let Some(wrap_width) = wrap_width
++                && (unwrapped_layout.width > wrap_width
++                    || unwrapped_layout.runs.iter().any(|run| {
++                        run.glyphs.iter().any(|glyph| glyph.position.x > wrap_width)
++                    }))
++            {
+                 unwrapped_layout.compute_wrap_boundaries(
+                     text.as_ref(),
+                     wrap_width,
+--- a/gpui_platform_linux/src/linux/platform.rs
++++ b/gpui_platform_linux/src/linux/platform.rs
+@@ -103,6 +103,8 @@
+     )]
+     power_sender: Sender<SystemPowerEvent>,
+     power_listener_started: bool,
++    #[cfg(any(feature = "wayland", feature = "x11"))]
++    power_bus: Arc<smol::lock::OnceCell<ashpd::zbus::Connection>>,
+     power_mode: PowerMode,
+     #[cfg(any(feature = "wayland", feature = "x11"))]
+     power_mode_listener: Option<Task<()>>,
+@@ -157,6 +159,8 @@
+             ),
+             power_sender,
+             power_listener_started: false,
++            #[cfg(any(feature = "wayland", feature = "x11"))]
++            power_bus: Default::default(),
+             power_mode: PowerMode::Unknown,
+             #[cfg(any(feature = "wayland", feature = "x11"))]
+             power_mode_listener: None,
+@@ -169,10 +173,11 @@
+     pub(crate) fn start_power_listener(&mut self) {
+         if !self.power_listener_started {
+             #[cfg(all(target_os = "linux", any(feature = "wayland", feature = "x11")))]
+-            smol::spawn({
++            self.background_executor.spawn({
+                 let power_sender = self.power_sender.clone();
++                let bus = self.power_bus.clone();
+                 async move {
+-                    if let Err(error) = listen_for_system_power_events(power_sender).await {
++                    if let Err(error) = listen_for_system_power_events(power_sender, &bus).await {
+                         log::debug!("failed to listen for system sleep/wake events: {error:?}");
+                     }
+                 }
+@@ -264,12 +269,15 @@
+ #[cfg(all(target_os = "linux", any(feature = "wayland", feature = "x11")))]
+ async fn listen_for_system_power_events(
+     power_sender: Sender<SystemPowerEvent>,
++    bus: &smol::lock::OnceCell<ashpd::zbus::Connection>,
+ ) -> anyhow::Result<()> {
+     use futures::StreamExt as _;
+
+-    let connection = ashpd::zbus::Connection::system().await?;
++    // Login events and power profiles use independent subscriptions on
++    // the same system bus. A failed initialization can still be retried.
++    let connection = bus.get_or_try_init(ashpd::zbus::Connection::system).await?;
+     let proxy = ashpd::zbus::Proxy::new(
+-        &connection,
++        connection,
+         "org.freedesktop.login1",
+         "/org/freedesktop/login1",
+         "org.freedesktop.login1.Manager",
+@@ -619,10 +627,11 @@
+             #[cfg(any(feature = "wayland", feature = "x11"))]
+             if common.power_mode_listener.is_none() {
+                 let sender = common.power_sender.clone();
++                let bus = common.power_bus.clone();
+                 common.power_mode_listener = Some(common.background_executor.spawn(async move {
+                     let result = async {
+-                        let connection = ashpd::zbus::Connection::system().await?;
+-                        crate::linux::power::monitor_power_mode(&connection, |mode| {
++                        let connection = bus.get_or_try_init(ashpd::zbus::Connection::system).await?;
++                        crate::linux::power::monitor_power_mode(connection, |mode| {
+                             sender.send(SystemPowerEvent::ModeChanged(mode))?;
+                             Ok(())
+                         })

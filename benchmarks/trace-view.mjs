@@ -3,10 +3,46 @@
 import assert from 'node:assert/strict';
 import {spawn, execFileSync} from 'node:child_process';
 import {once} from 'node:events';
+import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {setTimeout as wait} from 'node:timers/promises';
 import {memory} from './residency.mjs';
+
+async function fingerprint(file, end) {
+    const hash=createHash('sha256');
+    for await(const block of fs.createReadStream(file,{end:end-1}))hash.update(block);
+    return hash;
+}
+
+// Edit only the final field of the synthetic log. Hash the unchanged prefix
+// in a stream to avoid loading a second 100 MiB text into the benchmark host.
+async function editTail(x,file,n,bytes) {
+    const tail=body=>Buffer.from(JSON.stringify({
+        type:'response_item',payload:{type:'message',role:'assistant',content:body},
+    })+'\n');
+    const before=tail('本次读数为 '+(n-1)+'。');
+    const updated=tail('x');
+    const original=(await fingerprint(file,bytes)).digest('hex');
+    const prefix=await fingerprint(file,bytes-before.length);
+    assert.equal(prefix.copy().update(before).digest('hex'),original);
+    const save=async (expected,length)=>{
+        const ino=fs.statSync(file).ino;
+        x('key','ctrl+s');
+        for(let i=0;i<600 && fs.statSync(file).ino===ino;i++)await wait(20);
+        assert.notEqual(fs.statSync(file).ino,ino,'Missing atomic save');
+        assert.equal(fs.statSync(file).size,length);
+        assert.equal((await fingerprint(file,length)).digest('hex'),expected);
+        await wait(250);
+    };
+    for(const key of ['Return','ctrl+a','x','ctrl+Return']) {
+        x('key','--clearmodifiers',key);await wait(190);
+    }
+    assert.equal((await fingerprint(file,bytes)).digest('hex'),original,'Edit wrote before save');
+    await save(prefix.update(updated).digest('hex'),bytes-before.length+updated.length);
+    x('key','ctrl+z');await wait(230);
+    await save(original,bytes);
+}
 
 export async function traceView(root,env,images,rounds) {
     assert(process.env.XAUTHORITY?.includes('xvfb-run'));
@@ -16,6 +52,7 @@ export async function traceView(root,env,images,rounds) {
         ['messages.json',30000,2],
         ['large.jsonl',6000,4],
     ];
+    if(process.env.VIOLET_TRACE_LONG==='1')tasks.push(['large-history.jsonl',25000,4]);
     for(const [name,n] of tasks) {
         const lines=name.endsWith('jsonl');
         const extra=name.startsWith('large') ? 'sample only '.repeat(340):'';
@@ -60,6 +97,7 @@ export async function traceView(root,env,images,rounds) {
                     x('getwindowgeometry',id).includes('1440x960'));
                 assert(id);x('windowfocus',id);await wait(180);
                 const before=memory(proc.pid,true);
+                const index=log.match(/initial data indexed elapsed_us=(\d+)/);
                 log='';
                 const keys=spawn('xdotool',['key','--repeat','60','--delay','42','Down']);
                 assert.equal((await once(keys,'exit'))[0],0);
@@ -74,7 +112,10 @@ export async function traceView(root,env,images,rounds) {
                 x('key','ctrl+End');await wait(350);
                 assert(log.includes('trajectory viewport rows='+(n*per)+' event='+(n*per)),log.slice(-480));
                 const after=memory(proc.pid);
+                const edit=name==='large-history.jsonl';
+                if(edit)await editTail(x,file,n,bytes);
                 const row={build,name,round,adapter,bytes,rows:n*per,ready_ms:+ready.toFixed(2),
+                    index_us:index?Number(index[1]):null,tail_edit_verified:edit,
                     pss_kib:before.pss,anon_kib:before.anon,swap_pss_kib:before.swap,major_faults:before.major_faults,
                     final_pss_kib:after.pss,final_swap_pss_kib:after.swap,frames:paint.length,distinct_events:visited.size,
                     median_us:paint[paint.length>>1],p99_us:paint[Math.ceil(.99*paint.length)-1],last_event_verified:true};

@@ -258,7 +258,7 @@ impl Violet {
         let created = if change.action == Action::CopyFile {
             change.destination.clone()
         } else {
-            Some(path.clone()).filter(|_| change.action == Action::NewFile)
+            (change.action == Action::NewFile).then(|| path.clone())
         };
         let refresh = change
             .destination

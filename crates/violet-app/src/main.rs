@@ -442,10 +442,10 @@ type AppFonts = Arc<LazyLock<Fonts, Box<dyn FnOnce() -> Fonts + Send + Sync>>>;
 impl Violet {
     fn prepare_fonts(
         app: &gpui::Application,
+        config: &Config,
         open: &[PathBuf],
         start: Instant,
-    ) -> (Config, AppFonts) {
-        let config = Config::load();
+    ) -> AppFonts {
         let settings = config.fonts.clone();
         let text = app.text_system();
         let document = open.first().map(|path| markdown(path));
@@ -476,13 +476,15 @@ impl Violet {
                 tracing::info!(elapsed_ms = start.elapsed().as_millis(), "fonts ready");
             })
             .detach();
-        (config, fonts)
+        fonts
     }
 
     fn prepare(
         roots: Vec<PathBuf>,
         open: Vec<PathBuf>,
-        (config, fonts): (Config, AppFonts),
+        config: Config,
+        fonts: AppFonts,
+        launch: jobs::Launch,
         start: Instant,
         cx: &mut gpui::App,
     ) -> (Self, async_channel::Receiver<Event>) {
@@ -493,7 +495,11 @@ impl Violet {
             Some("full") => Width::Full,
             _ => Width::Fluid,
         };
-        let (jobs, rx) = Jobs::new();
+        let jobs::Launch {
+            jobs,
+            events: rx,
+            first,
+        } = launch;
         let out = jobs.out.clone();
         let watcher = ws::watch(move |files| {
             let _ = out.try_send(Event::Changed(files));
@@ -551,8 +557,8 @@ impl Violet {
             drag: None,
             ime: None,
             message: String::new(),
-            serial: 0,
-            open_id: 0,
+            serial: u64::from(first.is_some()),
+            open_id: u64::from(first.is_some()),
             first_paint: true,
             first_render: true,
             start,
@@ -576,9 +582,10 @@ impl Violet {
         {
             app.add_root(root);
         }
-        let single = open.len() == 1;
-        for p in open {
-            if !single || !app.open_initial_data(&p) {
+        if let Some(first) = first {
+            app.opening(&first);
+        } else {
+            for p in open {
                 app.open(p, None, false, false)
             }
         }
@@ -804,7 +811,7 @@ impl Violet {
         } else if !untitled(&path) && !log_view::is_log(&path) {
             self.places.insert(path.clone(), to);
             self.open_id += 1;
-            self.load_file(path, None, false, false, None, self.open_id | (1 << 63));
+            self.load_file(path, None, false, false, self.open_id | (1 << 63));
         }
     }
     fn close(&mut self, path: &Path, discard: bool) {
@@ -905,10 +912,10 @@ fn main() {
         println!("Violet {}", env!("CARGO_PKG_VERSION"));
         return;
     }
-    #[cfg(target_os = "linux")]
-    graphics::prepare();
     #[cfg(violet_startup_plan)]
     prime::run();
+    #[cfg(target_os = "linux")]
+    graphics::prepare();
     tracing_subscriber::fmt()
         .with_max_level(if std::env::var_os("VIOLET_TRACE").is_some() {
             tracing::Level::INFO
@@ -962,6 +969,8 @@ fn main() {
     }
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     residency::prepare_allocator(parallel_input);
+    let config = Config::load();
+    let launch = jobs::Launch::begin(&config, &open);
     tracing::info!(
         elapsed_ms = start.elapsed().as_millis(),
         "creating platform"
@@ -971,10 +980,11 @@ fn main() {
         elapsed_ms = start.elapsed().as_millis(),
         "text system ready"
     );
-    let typography = Violet::prepare_fonts(&app, &open, start);
+    let fonts = Violet::prepare_fonts(&app, &config, &open, start);
     app.run(move |cx| {
         tracing::info!(elapsed_ms = start.elapsed().as_millis(), "platform ready");
-        let (mut workbench, events) = Violet::prepare(roots, open, typography, start, cx);
+        let (mut workbench, events) =
+            Violet::prepare(roots, open, config, fonts, launch, start, cx);
         cx.on_window_closed(|cx, _| {
             if cx.windows().is_empty() {
                 cx.quit()

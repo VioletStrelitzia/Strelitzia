@@ -68,7 +68,7 @@ pub(super) fn run() {
     for (i, _) in plan
         .bytes()
         .enumerate()
-        .filter(|(_, b)| matches!(b, b'r' | b't'))
+        .filter(|(_, b)| matches!(b, b'r' | b't' | b'x'))
         .take(MAX_BLOCKS)
     {
         // SAFETY: valid descriptor owned here, offsets bounded by plan length.

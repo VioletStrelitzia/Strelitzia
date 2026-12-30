@@ -10,7 +10,7 @@ const page = 4096;
 const block = 128 << 10;
 const run = promisify(execFile);
 
-export function recordPages(pid) {
+export function recordPages(pid, includeCode=false) {
     if (process.platform !== 'linux' || process.arch !== 'x64') return [];
     const proc = '/proc/' + pid;
     const image = fs.readlinkSync(proc + '/exe');
@@ -19,9 +19,9 @@ export function recordPages(pid) {
     try {
         const maps = fs.readFileSync(proc + '/maps', 'utf8');
         for (const line of maps.split('\n')) {
-            const entry = /^([\da-f]+)-([\da-f]+) r--p ([\da-f]+) \S+ \d+ +(.+)$/.exec(line);
-            if (!entry || entry[4] !== image) continue;
-            const [start,end,base] = entry.slice(1,4).map(s=>parseInt(s,16));
+            const entry = /^([\da-f]+)-([\da-f]+) (r-[x-]p) ([\da-f]+) \S+ \d+ +(.+)$/.exec(line);
+            if (!entry || entry[5] !== image || (!includeCode && entry[3] !== 'r--p')) continue;
+            const [start,end,base] = [entry[1],entry[2],entry[4]].map(s=>parseInt(s,16));
             const bytes = Buffer.alloc((end-start)/page*8);
             assert.equal(fs.readSync(fd,bytes,0,bytes.length,start/page*8),bytes.length);
             for (let i=7;i<bytes.length;i+=8) {
@@ -78,11 +78,47 @@ export async function planPages(image, directory, hotBytes) {
     console.log('Startup read-ahead (KiB)',plan.filter(Boolean).length*block/1024);
 }
 
+// Native execution can touch code not seen under Callgrind, e.g. vector
+// routines and driver-specific paths. Revisit the *already ordered* image
+// and spend only unused slots. Do not widen the contiguous residency probe.
+export async function refinePages(image, previous, directory, samples) {
+    assert(samples.length===3 && samples.every(s=>s.length), 'Missing native page samples');
+    await verifyPages(image,previous);
+    const plan=[...fs.readFileSync(path.join(previous,'startup.pages'),'utf8').trim().padEnd(512,'.')];
+    const {ro,code}=await sections(image);
+    const weights=new Map();
+    for(const sample of samples) {
+        for(const offset of new Set(sample)) {
+            if(!Number.isSafeInteger(offset)) continue;
+            const b=Math.floor(offset/block);
+            if(plan[b]!=='.') continue;
+            const kind=offset>=ro[0] && offset<ro[1] ? 'r' :
+                offset>=code[0] && offset<code[1] ? 'x' : null;
+            if(!kind) continue;
+            const row=weights.get(b) || {b,kind,count:0};
+            row.count++;
+            weights.set(b,row);
+        }
+    }
+    const before=plan.filter(x=>x!=='.').length;
+    let left=112-before;
+    for(const {b,kind,count} of [...weights.values()].sort((a,b)=>b.count-a.count||a.b-b.b)) {
+        if(left<=0 || count<8*samples.length) break;
+        plan[b]=kind;
+        left--;
+    }
+    const hints=plan.join('').replace(/\.+$/,'');
+    assert(hints.length<=512 && hints.includes('t'));
+    fs.copyFileSync(path.join(previous,'startup.order'),path.join(directory,'startup.order'),fs.constants.COPYFILE_EXCL);
+    fs.writeFileSync(path.join(directory,'startup.pages'),hints+'\n',{flag:'wx'});
+    console.log('Native hints added (KiB)',(112-before-left)*block/1024);
+}
+
 export async function verifyPages(image, directory) {
     const file = path.join(directory,'startup.pages');
     if (!fs.existsSync(file)) return;
     const plan=fs.readFileSync(file,'utf8').trim();
-    assert(/^[.rt]{1,512}$/.test(plan) && plan.replaceAll('.','').length<=112);
+    assert(/^[.rtx]{1,512}$/.test(plan) && plan.replaceAll('.','').length<=112);
     const {ro,code}=await sections(image);
     for (const [b,kind] of [...plan].entries()) {
         if (kind==='.') continue;
@@ -99,7 +135,7 @@ if (process.argv[2] === '--object') {
     const folder=process.argv[3];
     const file=folder && path.join(folder,'startup.pages');
     const plan=file && fs.existsSync(file) ? fs.readFileSync(file,'utf8').trim() : '';
-    assert(/^[.rt]{0,512}$/.test(plan) && plan.replaceAll('.','').length<=112);
+    assert(/^[.rtx]{0,512}$/.test(plan) && plan.replaceAll('.','').length<=112);
     const input=[
         '.section .rodata.violet,"a",@progbits',
         '.globl violet_startup_plan',

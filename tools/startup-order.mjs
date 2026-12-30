@@ -42,13 +42,13 @@ if (!stdout.trim()) {
     stdout = await symbols(debug);
 }
 // Local symbols may occur in several codegen units. Count each name once.
-const sizes = new Map([...stdout.matchAll(/^[a-f0-9]+ ([a-f0-9]+) [tT] (_R\S+)$/gm)]
+const sizes = new Map([...stdout.matchAll(/^[a-f0-9]+ ([a-f0-9]+) [tT] (_R\S+|_start|main)$/gm)]
     .map(([,size,name])=>[name,parseInt(size,16)]));
 const functions = new Set(sizes.keys());
 assert(functions.size, 'No Rust text symbols in executable or matching debug file');
 if (directory === '--symbols') {
     assert(stdout.includes('violet_workspace'), 'No Violet workspace symbols');
-    console.log(`Verified ${functions.size} Rust functions`);
+    console.log(`Verified ${functions.size} text symbols`);
     process.exit(0);
 }
 if (mode === '--check') {
@@ -64,7 +64,7 @@ if (mode === '--check') {
 const images = JSON.parse(fs.readFileSync(path.join(directory, 'images.json'), 'utf8'));
 assert.equal(createHash('sha256').update(fs.readFileSync(image)).digest('hex'),
     images.current.sha256, 'Training traces belong to a different executable');
-const ordered = new Set();
+const used = new Set();
 for (let i=0; i<3; i++) {
     const trace = fs.readFileSync(path.join(directory,`calls-${i}`),'utf8');
     assert(/^totals: [1-9]/m.test(trace), 'Incomplete profile');
@@ -72,13 +72,27 @@ for (let i=0; i<3; i++) {
     let matched = 0;
     for (const name of functions) {
         if (hits.has(name)) {
-            ordered.add(name);
+            used.add(name);
             matched++;
         }
     }
     assert(hits.size>0 && matched>hits.size*0.9,'Profile does not match this build');
-    console.log(`calls-${i}: ${matched} matched; ${ordered.size} cumulative`);
+    console.log(`calls-${i}: ${matched} matched; ${used.size} cumulative`);
 }
+// Place the ELF entry points and common Rust startup path in one contiguous
+// prefix. Until main runs no application read-ahead hints can have been issued.
+const ordered = new Set();
+const bootPath = path.join(directory, 'calls-boot');
+if (fs.existsSync(bootPath)) {
+    const trace = fs.readFileSync(bootPath,'utf8');
+    assert(/^totals: [1-9]/m.test(trace),'Incomplete loader profile');
+    const entry = new Set([...trace.matchAll(/^fn=(_R\S+)$/gm)].map(m=>m[1]));
+    for (const name of ['_start','main']) if (functions.has(name)) ordered.add(name);
+    for (const name of used) if (entry.has(name)) ordered.add(name);
+    assert(ordered.size>2,'No common startup functions');
+    console.log('Bootstrap symbols:', ordered.size);
+}
+for (const name of used) ordered.add(name);
 await planPages(image,directory,[...ordered].reduce((n,key)=>n+sizes.get(key),0));
 fs.writeFileSync(order,[...ordered].join('\n')+'\n',{flag:'wx'});
 console.log('Symbol order:',order);

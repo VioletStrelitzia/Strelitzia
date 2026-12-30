@@ -27,7 +27,7 @@ impl Enlarged {
             self.pan = Point::default();
         } else {
             let scale = (self.zoom * factor).clamp(0.4, 6.);
-            self.pan = self.pan * (scale / self.zoom);
+            self.pan *= scale / self.zoom;
             self.zoom = scale;
         }
     }

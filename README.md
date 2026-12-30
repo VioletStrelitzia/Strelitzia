@@ -1,4 +1,4 @@
-> [**Violet 0.1.0**](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.1.0) · [Source record](SOURCE.md) · [MITNC-1.0](LICENSE) · [Latest release](https://github.com/VioletStrelitzia/Strelitzia/releases/latest)
+> [**Violet 0.1.1**](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.1.1) · [Source record](SOURCE.md) · [MITNC-1.0](LICENSE) · [Latest release](https://github.com/VioletStrelitzia/Strelitzia/releases/latest)
 >
 > This is an archived tag. Use the public SHA-256 list on the release page for downloads.
 > The source was reconstructed from development backups. See SOURCE.md for the limits of that reconstruction.
@@ -9,7 +9,7 @@ Violet 是面向 Ubuntu 和 Windows x64 的原生个人文件工作台，使用 
 
 ## 运行
 
-**Windows x64** 可完整解压 ZIP 后运行 `Violet.exe`，或运行 `-setup.exe` 安装到当前用户。ZIP 的 `Examples` 目录包含排版、数据和轨迹示例。详见 [Windows 使用与构建说明](docs/windows.md)。
+**Windows x64** 可完整解压 `Violet-0.1.1-windows-x64.zip` 后运行 `Violet.exe`，或运行 `Violet-0.1.1-windows-x64-setup.exe` 安装到当前用户。ZIP 的 `Examples` 目录包含排版、数据和轨迹示例。详见 [Windows 使用与构建说明](docs/windows.md)。
 
 **Ubuntu** 可在本项目目录执行以下命令打开随附示例，也可以直接运行 `dist/violet`。
 
@@ -167,6 +167,8 @@ Linux 版的 PDF 预览依赖 Poppler 的 `pdfinfo` 和 `pdftocairo`。先显示
 
 ## 会话与缓存
 
+直接打开单个本地文档时，读取与窗口初始化并行进行。表格和轨迹的索引在后台完成。修改文本、换用另一套轨迹规则或关闭标签时，过期的索引结果不能覆盖新内容。批量打开仍走常规文件队列，恢复会话时优先加载活动标签和草稿。
+
 Markdown 默认正文 19 px，行高 1.68。正文中的行内代码使用正文的 82% 字号，表格内使用单元格字号的 90%。普通参数和版本号使用中性色，常见文件名及路径用灰绿色，以 `--` 加英文字母开头的选项用陶土色，文档链接用蓝色下划线。颜色仅根据显示文本判断，不查询文件系统。双向文字出现非顺序字形时沿用原生整行布局。
 
 Markdown 会跨文档记住最近选择的阅读模式或实时预览（`Ctrl+Shift+E`）。切换标签、打开其他文档和前进后退都沿用该偏好。正常退出时，偏好单独保存在状态目录的 `markdown-mode`，无需开启 `restore_session`。源码模式只属于当前文档，新建的未命名文档仍可直接输入。
@@ -211,6 +213,8 @@ Linux 发行构建按绘制需求建立 Vulkan 管线。在支持预编译着色
 
 训练前使用 `VIOLET_PUBLISH=0 sh tools/verify packed` 保留已安装版本。源码、工具链、构建参数或补丁发生变化时要重新训练。排序脚本会校验采集时的程序摘要，主程序已剥离时通过构建 ID 和 GNU debug link 校验码读取对应的符号文件。通过验证后才会替换发行文件。
 
-Linux x86-64 的启动训练还会采集本次子进程映射的程序只读数据页，生成[预读范围](tools/startup-pages.mjs)。缺少页信息时仍可只做函数排序。发行版一次查询已排序启动代码区的页驻留情况，超过一半页面未缓存时才向内核提出有限的程序文件预读请求。禁用可设 `VIOLET_READAHEAD=0`。字体目录、GPU 驱动、工作区和文档各有自己的缓存。
+Linux 发行构建会复用[字体、样式、文字和方向都相同的短片段](tools/word_cache.rs)。缓存最多保留 256 项，字体库变化时清空。源码续行共用原始字形位置。表格里位置、裁剪和排版都没变的左对齐单行单元格可以复用上一帧的文字，选区与光标独立重绘。`sh tools/smoke reuse` 对照开关缓存时的窗口像素。
+
+Linux x86-64 的启动训练会把程序入口和启动时共用的函数集中排列，再按测试进程实际用过的程序文件页补充[预读范围](tools/startup-pages.mjs)。缺少页信息时仍可只做函数排序。发行版一次查询已排序启动代码区的页驻留情况，超过一半页面未缓存时才向内核提出最多 14 MiB 的程序文件预读请求。禁用可设 `VIOLET_READAHEAD=0`。字体目录、GPU 驱动、工作区和文档各有自己的缓存。
 
 详见 [实际测量与复测](docs/performance.md)。

@@ -69,7 +69,7 @@ impl HistoryCursor {
             "History changed. Reopen the repository."
         );
         let mut result = HistoryPage::default();
-        for record in fields.chunks_exact(4) {
+        for record in fields.as_chunks::<4>().0 {
             let id = object_id(record[0])?;
             if result.rows.len() == PAGE {
                 self.page += 1;

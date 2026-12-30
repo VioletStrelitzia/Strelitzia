@@ -6,7 +6,7 @@ mod update;
 use super::{Document, Format, Issue, JsonSource, Kind, Model, Tree};
 pub use schema::{Part, Schema};
 use serde::Deserialize;
-use std::{collections::HashMap, ops::Range};
+use std::{borrow::Cow, collections::HashMap, ops::Range};
 use violet_core::Rope;
 
 pub const EDIT_LIMIT: usize = 256 << 10;
@@ -59,16 +59,23 @@ impl Span {
     fn range(self) -> Range<usize> {
         self.a as usize..self.b as usize
     }
-    fn label(self, text: &Rope, max: usize) -> Option<String> {
+    fn read<'a>(self, text: &'a Rope, max: usize) -> Option<Cow<'a, str>> {
         if self.b == 0 || self.range().len() > max {
             return None;
         }
-        let raw = text.get_byte_slice(self.range())?.to_string();
-        if raw.starts_with('"') {
-            serde_json::from_str(&raw).ok()
-        } else {
-            Some(raw)
+        let raw = Cow::from(text.get_byte_slice(self.range())?);
+        if !raw.starts_with('"') {
+            return Some(raw);
         }
+        if let Cow::Borrowed(s) = raw
+            && !s.contains('\\')
+        {
+            return serde_json::from_str::<&str>(s).ok().map(Cow::Borrowed);
+        }
+        serde_json::from_str::<String>(&raw).ok().map(Cow::Owned)
+    }
+    fn label(self, text: &Rope, max: usize) -> Option<String> {
+        self.read(text, max).map(Cow::into_owned)
     }
 }
 
@@ -116,15 +123,21 @@ impl Event {
     /// surrogate escape. The result is only for display, never for editing.
     fn excerpt(&self, t: &Rope, count: usize, multiline: bool) -> String {
         let raw = t.byte_slice(self.range());
-        let mut head = raw
-            .chars()
-            .take(count.saturating_mul(2).saturating_add(12))
-            .collect::<String>();
-        let truncated = head.len() < raw.len_bytes();
+        let limit = count.saturating_mul(2).saturating_add(12);
+        let truncated = raw.len_chars() > limit;
+        let head: Cow<'_, str> = if truncated { raw.slice(..limit) } else { raw }.into();
         let value = if self.kind == Kind::String {
             if !truncated {
-                serde_json::from_str::<String>(&head).unwrap_or(head)
+                if let Some(s) = head.strip_prefix('"').and_then(|v| v.strip_suffix('"'))
+                    && !s.contains('\\')
+                {
+                    return Self::clip(s, count, multiline, false);
+                }
+                serde_json::from_str::<String>(&head)
+                    .map(Cow::Owned)
+                    .unwrap_or(head)
             } else {
+                let mut head = head.into_owned();
                 let mut decoded = None;
                 for _ in 0..=12 {
                     head.push('"');
@@ -135,35 +148,38 @@ impl Event {
                     head.pop();
                     head.pop();
                 }
-                decoded.unwrap_or(head)
+                Cow::Owned(decoded.unwrap_or(head))
             }
         } else {
             head
         };
-        let mut s = value
-            .chars()
-            .take(count)
-            .map(|c| {
+        Self::clip(&value, count, multiline, truncated)
+    }
+    fn clip(value: &str, count: usize, multiline: bool, truncated: bool) -> String {
+        let mut s = String::with_capacity(value.len().min(count.saturating_mul(3)));
+        let mut chars = value.chars();
+        for c in chars.by_ref().take(count) {
+            s.push(
                 if c.is_control() && !(multiline && matches!(c, '\n' | '\r' | '\t')) {
                     ' '
                 } else {
                     c
-                }
-            })
-            .collect::<String>();
+                },
+            );
+        }
         if multiline
             && truncated
             && let Some(at) = s.find(";base64,")
         {
             s.truncate(at + ";base64,".len());
         }
-        if truncated || s.len() < value.len() {
+        if truncated || !chars.as_str().is_empty() {
             s.push('…')
         }
         s
     }
     pub fn value(&self, t: &Rope) -> Option<String> {
-        let raw: std::borrow::Cow<'_, str> = t.get_byte_slice(self.range())?.into();
+        let raw: Cow<'_, str> = t.get_byte_slice(self.range())?.into();
         if self.kind == Kind::String {
             serde_json::from_str(&raw).ok()
         } else {
@@ -258,10 +274,19 @@ impl Timeline {
         schema: &Schema,
         cancelled: &impl Fn() -> bool,
     ) -> Result<Self, Issue> {
+        // A common JSONL record contributes one event. Bound the initial
+        // allocation for sparse, malformed or whitespace-heavy inputs.
+        let capacity = if format == Format::JsonLines && t.len_lines() >= 1024 {
+            t.len_lines().min(t.len_bytes() / 32).min(16_384)
+        } else {
+            0
+        };
         let mut timeline = Self {
             schema: schema.identity(),
+            events: Vec::with_capacity(capacity),
             ..Self::default()
         };
+        let mut chunk = Chunk::default();
         Tree::read_json(
             format,
             t,
@@ -271,8 +296,7 @@ impl Timeline {
                 if cancelled() {
                     return Err(Issue::Cancelled);
                 }
-                let record =
-                    Record::new(tree, t, format == Format::JsonLines, streamed.unwrap_or(0));
+                let record = Record::new(tree, t, streamed.unwrap_or(0), &mut chunk);
                 if let Some(row) = streamed {
                     return record.append(row, schema, &mut timeline);
                 }
@@ -290,11 +314,7 @@ impl Timeline {
                     if row == 0 {
                         record.append(row, schema, &mut timeline)?
                     } else {
-                        Record::new(tree, t, format == Format::JsonLines, row).append(
-                            row,
-                            schema,
-                            &mut timeline,
-                        )?
+                        Record::new(tree, t, row, &mut chunk).append(row, schema, &mut timeline)?
                     }
                 }
                 Ok(())
@@ -311,7 +331,7 @@ impl Timeline {
         Ok(self)
     }
     fn associate(&mut self, t: &Rope, cancelled: &impl Fn() -> bool) -> Result<(), Issue> {
-        let mut pending: HashMap<String, Option<usize>> = HashMap::new();
+        let mut pending: HashMap<Cow<'_, str>, Option<usize>> = HashMap::new();
         let mut allocated = 0;
         for i in 0..self.events.len() {
             if i % 512 == 0 && cancelled() {
@@ -324,7 +344,7 @@ impl Timeline {
             if !matches!(role, Role::Call | Role::Result | Role::Error) {
                 continue;
             }
-            let Some(id) = self.events[i].id(t).filter(|s| !s.is_empty()) else {
+            let Some(id) = self.events[i].link.read(t, 512).filter(|s| !s.is_empty()) else {
                 continue;
             };
             if role == Role::Call {
@@ -335,8 +355,11 @@ impl Timeline {
                     allocated += id.len();
                     pending.insert(id, Some(i));
                 }
-            } else if let Some(Some(call)) = pending.remove(&id) {
+            } else if let Some(call) = pending.remove(&id) {
+                // Ambiguous outstanding IDs own space too, even though no
+                // event can be linked when the result is finally received.
                 allocated -= id.len();
+                let Some(call) = call else { continue };
                 self.events[i].pair = Some(call as u32);
                 self.events[call].pair = Some(i as u32);
                 if self.events[i].name.b == 0 {
@@ -349,6 +372,30 @@ impl Timeline {
     }
 }
 
+/// Neighbouring records commonly reside in the same rope leaf. The cache
+/// borrows one leaf only for the duration of this scan, never across edits.
+#[derive(Default)]
+struct Chunk<'a> {
+    bytes: &'a str,
+    offset: usize,
+}
+
+impl<'a> Chunk<'a> {
+    fn fragment(&mut self, text: &'a Rope, range: Range<usize>) -> Option<Cow<'a, str>> {
+        if range.len() > 16 << 10 {
+            return None;
+        }
+        if range.start < self.offset || range.start >= self.offset + self.bytes.len() {
+            (self.bytes, self.offset, ..) = text.chunk_at_byte(range.start);
+        }
+        if range.end <= self.offset + self.bytes.len() {
+            let local = range.start - self.offset..range.end - self.offset;
+            return Some(Cow::Borrowed(&self.bytes[local]));
+        }
+        Some(text.byte_slice(range).into())
+    }
+}
+
 /// Path selection runs against validated node boundaries. A field name is
 /// matched as a complete JSON key, never by substring search in message text.
 struct Record<'a> {
@@ -356,28 +403,20 @@ struct Record<'a> {
     text: &'a Rope,
     lines: bool,
     offset: usize,
-    fragment: Option<std::borrow::Cow<'a, str>>,
+    fragment: Option<Cow<'a, str>>,
 }
 impl<'a> Record<'a> {
     // Most records fit into one rope chunk. For a split small record, copy
     // it just once instead of walking the rope for every field selector.
-    fn new(tree: &'a Tree, text: &'a Rope, lines: bool, row: usize) -> Self {
+    fn new<'t: 'a>(tree: &'a Tree, text: &'t Rope, row: usize, chunk: &mut Chunk<'t>) -> Self {
         let r = tree.entries[row].range();
         let offset = r.start;
-        let fragment = (r.len() <= 16 << 10).then(|| {
-            let view = text.byte_slice(r);
-            if let Some(raw) = view.as_str() {
-                std::borrow::Cow::Borrowed(raw)
-            } else {
-                std::borrow::Cow::Owned(view.to_string())
-            }
-        });
         Self {
             tree,
             text,
-            lines,
+            lines: tree.format == Format::JsonLines,
             offset,
-            fragment,
+            fragment: chunk.fragment(text, r),
         }
     }
     fn local(&self, r: Range<usize>) -> Option<&str> {
@@ -460,6 +499,28 @@ impl<'a> Record<'a> {
             schema.classify(&span.label(self.text, 128)?)
         })
     }
+    fn matches(&self, row: usize, path: &str, values: &[String]) -> bool {
+        let Some(index) = self.select(row, path) else {
+            return false;
+        };
+        let span = self.span(Some(index));
+        if span.range().len() > 128 {
+            return false;
+        }
+        if let Some(raw) = self.local(span.range())
+            && !raw.contains('\\')
+        {
+            // The JSON parser already checked both quotes and all control
+            // characters. Unescaped conditions require no further decoding.
+            let label = raw
+                .strip_prefix('"')
+                .and_then(|v| v.strip_suffix('"'))
+                .unwrap_or(raw);
+            return values.iter().any(|v| v == label);
+        }
+        span.read(self.text, 128)
+            .is_some_and(|s| values.iter().any(|v| v == &*s))
+    }
     fn append(&self, row: usize, schema: &Schema, timeline: &mut Timeline) -> Result<(), Issue> {
         let base = timeline.events.len();
         let role = self.role(row, &schema.role, schema).unwrap_or(Role::Event);
@@ -470,10 +531,7 @@ impl<'a> Record<'a> {
         timeline.records += 1;
         for part in &schema.parts {
             if let Some(when) = &part.when
-                && !self
-                    .span(self.select(row, when))
-                    .label(self.text, 128)
-                    .is_some_and(|v| part.values.contains(&v))
+                && !self.matches(row, when, &part.values)
             {
                 continue;
             }

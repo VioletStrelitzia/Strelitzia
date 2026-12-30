@@ -1,6 +1,6 @@
 # Violet · Windows x64
 
-目标系统为 Windows 10 或 11 的 x64 版本，需要支持 Direct3D 11 的图形驱动。此版本尚未进行代码签名，Windows 可能提示发布者未知。当前验证环境是 Linux 上的 Wine 10。请参阅[本次验证记录](measurements/2026-12-28-windows-x64.json)。
+目标系统为 Windows 10 或 11 的 x64 版本，需要支持 Direct3D 11 的图形驱动。此版本尚未进行代码签名，Windows 可能提示发布者未知。当前验证环境是 Linux 上的 Wine 10。请参阅 [0.1.1 验证记录](measurements/2026-12-29-windows-x64.json)和 [0.1.0 验证记录](measurements/2026-12-28-windows-x64.json)。
 
 ## 选择发行包
 
@@ -8,9 +8,9 @@
 
 | 文件 | 使用方式 |
 | --- | --- |
-| `Violet-0.1.0-windows-x64.zip` | 解压整个压缩包，双击 `Violet\Violet.exe`。`Examples` 随附八个示例，适合先试用。 |
-| `Violet-0.1.0-windows-x64-setup.exe` | 安装到 `%LOCALAPPDATA%\Programs\Violet`，从开始菜单启动。可勾选桌面快捷方式和安装后启动。 |
-| `Violet-0.1.0-windows-x64-SHA256SUMS.txt` | 对照两个发行文件的 SHA-256。 |
+| `Violet-0.1.1-windows-x64.zip` | 解压整个压缩包，双击 `Violet\Violet.exe`。`Examples` 随附八个示例，适合先试用。 |
+| `Violet-0.1.1-windows-x64-setup.exe` | 安装到 `%LOCALAPPDATA%\Programs\Violet`，从开始菜单启动。可勾选桌面快捷方式和安装后启动。 |
+| `Violet-0.1.1-windows-x64-SHA256SUMS.txt` | 对照两个发行文件的 SHA-256。 |
 
 安装只面向当前用户，不要求管理员权限，不修改默认文件关联。更新前先保存并退出 Violet，再运行新安装包。可从 Windows 的“已安装的应用”中卸载。ZIP 版退出后可自行移除解压目录，请先移出存放在里面的个人文件。
 
@@ -19,8 +19,8 @@
 在下载目录的 PowerShell 里计算所选包的散列值，与清单里对应的一行核对。
 
 ```powershell
-Get-FileHash .\Violet-0.1.0-windows-x64.zip -Algorithm SHA256
-Get-FileHash .\Violet-0.1.0-windows-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Violet-0.1.1-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\Violet-0.1.1-windows-x64-setup.exe -Algorithm SHA256
 ```
 
 ## 上手
@@ -32,7 +32,25 @@ Get-FileHash .\Violet-0.1.0-windows-x64-setup.exe -Algorithm SHA256
 - Git 面板需要可在命令行调用的 Git。远程目录使用 OpenSSH 客户端，需预先配置非交互认证和主机校验。
 - 本地 PDF 预览调用 Windows 系统组件。Wine 缺少该组件，已验证不可用时的提示，实际渲染仍待 Windows 真机确认。独立的 `.tex` 文档需先在外部编译，再按 `Ctrl+Alt+B` 打开旁边的同名 PDF。Windows 版暂不支持内置 TeX 编译和 SyncTeX。
 
-下图为 ZIP 版在 Wine 中的实际窗口。另见[暗色主题截图](windows-dark.png)。
+0.1.1 会在开窗时并行读取单个本地文档。打开轨迹时，读取完成即可开始索引，编辑和保存仍使用原始文件的内容。测试中从 0.1.0 升级再卸载，测试笔记、配置和恢复稿均逐字节保留。另在 10 万条消息的样本中编辑末条并撤销，保存结果与原始文件一致。
+
+### Windows 包验证
+
+0.1.1 的主程序为 x86-64 图形应用，SHA-256 前八位为 `d61d3166`。安装版与 ZIP 内的主程序已逐字节核对。Wine 10 环境下通过 120 项常规测试及行号反查、101 MiB 轨迹读写两项补测。两项需要本地 SFTP 测试服务的用例在 Linux 上验证。
+
+首次全流程测试中，Markdown 保存与撤销的文件核对成功，但关闭窗口时退出检查失败。旧测试没有记录具体退出码，无法确定原因。补充诊断信息后，两次全新环境完整验收通过，另用 0.1.0 与 0.1.1 交替重复编辑、保存、撤销和关闭各 8 次，均未复现。
+
+以下为同一 Wine 环境中的合成轨迹测试。每种输入、每个版本共 12 次计时，分两组，各预热一次，交替启动。首屏计至窗口首次报告全部事件数，跳转计至按下 `Ctrl+End` 后报告选中最后一条。单位为毫秒，表中为中位数。窗口由 Xvfb 和软件图形驱动呈现。详细条件和逐轮结果见[验证记录](measurements/2026-12-29-windows-x64.json)。
+
+| 输入 | 事件数 | 首屏 0.1.0 → 0.1.1 | 跳到末条 0.1.0 → 0.1.1 |
+| --- | ---: | ---: | ---: |
+| Codex 结构 JSONL | 40,000 | 646.06 → 613.34 | 18.59 → 18.19 |
+| 消息数组 JSON | 60,000 | 652.19 → 592.33 | 15.97 → 17.85 |
+| 含较长工具输出的 JSONL | 24,000 | 708.70 → 675.45 | 17.70 → 18.68 |
+
+三份样本的首屏中位数均有下降，后两项跳转中位数上升。批次间波动较大，Windows 真机的性能、显示缩放、输入法和 PDF 预览仍需单独验证。
+
+下图为 0.1.0 ZIP 版在 Wine 中的实际窗口。另见[暗色主题截图](windows-dark.png)。
 
 ![中文文档与公式](windows.png)
 

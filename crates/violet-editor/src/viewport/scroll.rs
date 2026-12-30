@@ -254,9 +254,11 @@ mod tests {
 
     #[test]
     fn scrollbar_tracks_wrapped_height_and_grab_point() {
-        let mut view = Viewport::default();
-        view.bounds = rect(60., 80., 800., 600.);
-        view.top_padding = 10.;
+        let mut view = Viewport {
+            bounds: rect(60., 80., 800., 600.),
+            top_padding: 10.,
+            ..Viewport::default()
+        };
         view.heights.reset(1, 20., 800);
         assert!(view.bar(false).is_none() && view.bar(true).is_none());
         view.heights.put(0, 2400.);

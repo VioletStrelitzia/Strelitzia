@@ -73,7 +73,7 @@ impl Heights {
         let mut at = row + 1;
         while at <= self.count {
             *self.delta.entry(at).or_default() += f64::from(offset);
-            at += at & at.wrapping_neg();
+            at += at.isolate_lowest_one();
         }
     }
     fn y(&self, mut row: usize) -> f32 {

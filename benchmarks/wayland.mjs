@@ -23,11 +23,22 @@ const rounds=Number(process.env.VIOLET_ROUNDS || 1);
 const idleOnly=process.env.VIOLET_IDLE_ONLY==='1';
 const training=process.env.VIOLET_TRAIN==='1';
 const massif=process.env.VIOLET_MASSIF==='1';
-const profiling=training||massif;
+const refine=process.env.VIOLET_REFINE;
+const profiling=training||massif||!!refine;
 const cold=process.env.VIOLET_COLD_COPY==='1';
 const copies=new Set();
 const candidates=[['current',path.resolve(process.env.VIOLET_BINARY || path.join(project,'target/release/violet'))]];
 if(process.env.VIOLET_COMPARE) candidates.push(['baseline',path.resolve(process.env.VIOLET_COMPARE)]);
+// Interleave one binary with and without a single startup optimization.
+// Changing the link layout in a second build would also change page faults.
+const toggle=process.env.VIOLET_STARTUP_AB;
+if(toggle) {
+    assert(['VIOLET_READAHEAD','VIOLET_PIPELINE_PREPARE','VIOLET_WORD_CACHE'].includes(toggle));
+    assert(!profiling && candidates.length===1 && rounds>1 && !(toggle in env));
+    assert(!['VIOLET_TRACE_VIEW','VIOLET_DATA_VIEW','VIOLET_MD_TABS','VIOLET_CONTINUOUS','VIOLET_VIEWPORT']
+        .some(k=>process.env[k]),'Only supported for startup comparisons');
+    candidates.push(['baseline',candidates[0][1]]);
+}
 if(process.env.VIOLET_SYSTEM_GPU) delete env.VK_DRIVER_FILES;
 
 // Only advise our own fresh, single-link copies. Leave the user's executable,
@@ -79,7 +90,13 @@ async function sample([build,binary], task, round, collectPages) {
     const state={build,round,task:path.basename(task)};
     const freshHome=process.env.VIOLET_FRESH_CACHE_HOME==='1';
     const fresh=freshHome||process.env.VIOLET_FRESH_FONTS==='1';
-    const childEnv=fresh?{...env,VIOLET_FONT_CACHE:path.join(root,'font-catalog-'+measurements.length)}:env;
+    const childEnv=fresh||toggle?{...env}:env;
+    if(fresh) childEnv.VIOLET_FONT_CACHE=path.join(root,'font-catalog-'+measurements.length);
+    if(toggle) {
+        state.toggle=toggle;
+        state.enabled=build==='current';
+        if(!state.enabled) childEnv[toggle]='0';
+    }
     if(fresh)assert(!fs.existsSync(childEnv.VIOLET_FONT_CACHE));
     if(freshHome) {
         assert(!profiling,'Fresh cache home is a timing experiment');
@@ -143,6 +160,11 @@ async function sample([build,binary], task, round, collectPages) {
         state.anon_kib=state.anon;
         state.adapter=logs.match(/Selected GPU adapter: ([^\n]+)/)?.[1];
         state.loader_in_process=logs.includes('integrated loader configured in process');
+        const load=logs.match(/file load finished elapsed_us=(\d+) queue_us=(\d+)/);
+        if(load) {
+            state.file_load_us=Number(load[1]);
+            state.file_queue_us=Number(load[2]);
+        }
         if(fresh){
             state.new_catalog_bytes=fs.statSync(path.join(childEnv.VIOLET_FONT_CACHE,'violet','font-catalog-v1')).size;
             assert(state.new_catalog_bytes>8);
@@ -190,10 +212,25 @@ try{
             candidate[1]=copy;
         }
     }
-    if(profiling){
+    if(refine) {
+        assert(!training && !massif && !cold && candidates.length===1);
+        const file=candidates[0][1];
+        execFileSync(process.execPath,[path.join(project,'tools/startup-order.mjs'),file,refine,'--check']);
+        const {recordPages,refinePages}=await import('../tools/startup-pages.mjs');
+        const samples=[];
+        for(const task of [empty,example,large]) {
+            samples.push(await sample(candidates[0],task,0,pid=>recordPages(pid,true)));
+        }
+        fs.writeFileSync(path.join(root,'data-pages.json'),JSON.stringify(samples));
+        await refinePages(file,refine,root,samples);
+        console.log('Refined profile',root);
+    }else if(profiling){
         if(massif && training) throw Error('Select one profiler at a time');
         console.log(massif?'Heap directory':'Training directory',root);
         if (training) {
+            execFileSync('valgrind', ['--tool=callgrind','--demangle=no','--compress-strings=no',
+                '--callgrind-out-file='+path.join(root,'calls-boot'), candidates[0][1], '--version'],
+                {env,timeout:30000,stdio:'ignore'});
             const {recordPages}=await import('../tools/startup-pages.mjs');
             const samples=[];
             try {
@@ -223,7 +260,11 @@ try{
         const {viewport}=await import('./viewport.mjs');
         await viewport(root, env, process.env.VIOLET_REVERSE === '1' ? candidates.toReversed() : candidates);
     }else{
-    const tasks=process.env.VIOLET_EXAMPLES?[
+    const requested=process.env.VIOLET_STARTUP_TASK;
+    const singleTask=new Map([['empty',empty],['markdown',example],['large',large]]);
+    if(requested)assert(singleTask.has(requested) && !idleOnly && !process.env.VIOLET_EXAMPLES
+        && !process.env.VIOLET_MILLION,'Choose a single synthetic startup task');
+    const tasks=requested?[singleTask.get(requested)]:process.env.VIOLET_EXAMPLES?[
         'code/measure.py','data/observations.csv','data/stations.json','data/report.toml','data/pipeline.yaml',
     ].map(name=>path.join(project,'docs',name)):idleOnly?[empty]:rounds===1?[empty,example,large,example]:[empty,example,large];
     if(process.env.VIOLET_MILLION)tasks.push(process.env.VIOLET_MILLION);

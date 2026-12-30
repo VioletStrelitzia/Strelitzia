@@ -33,8 +33,12 @@ impl Timeline {
         schema: &Schema,
         cancel: &(impl Fn() -> bool + Sync),
     ) -> Result<Self, Issue> {
+        // Many short records spend most of their time in schema selection.
+        // Keep sparse files on one worker until the byte threshold is met.
+        let bytes = text.len_bytes();
         if format == Format::JsonLines
-            && (8 << 20..=u32::MAX as usize).contains(&text.len_bytes())
+            && (1 << 20..=u32::MAX as usize).contains(&bytes)
+            && (bytes >= 8 << 20 || text.len_lines() >= 4096)
             && (16..=MAX_EVENTS + 1).contains(&text.len_lines())
             && thread::available_parallelism().is_ok_and(|p| p.get() >= 6)
             && !BUSY.swap(true, Ordering::Acquire)
@@ -105,12 +109,14 @@ impl Timeline {
         if count > MAX_EVENTS {
             return Err(Issue::Limit);
         }
-        let mut all = Self {
-            schema: schema.identity(),
-            events: Vec::with_capacity(count),
-            ..Self::default()
-        };
-        for (offset, mut part) in cuts.into_iter().zip(parts) {
+        // The first slice is already at the final byte and turn offsets.
+        // Grow its allocation in place when possible, instead of keeping a
+        // separate full-sized destination alive alongside all four inputs.
+        let mut parts = parts.into_iter();
+        let mut all = parts.next().ok_or(Issue::Empty)?;
+        all.schema = schema.identity();
+        all.events.reserve_exact(count - all.events.len());
+        for (offset, mut part) in cuts.into_iter().skip(1).zip(parts) {
             for block in part.events.chunks_mut(1024) {
                 if cancel() {
                     return Err(Issue::Cancelled);
@@ -195,5 +201,32 @@ mod tests {
                 .turns,
             1
         );
+    }
+
+    #[test]
+    fn ambiguous_ids_release_their_budget_before_later_pairs() {
+        // Two calls share the largest permitted ID. A result consumes the
+        // ambiguity without associating either call. Repeat past MAX_IDS.
+        let id = "x".repeat(510);
+        let call = format!("{{\"role\":\"call\",\"id\":\"{id}\",\"content\":\"?\"}}\n");
+        let result = format!("{{\"role\":\"tool\",\"id\":\"{id}\",\"content\":\"!\"}}\n");
+        let input = format!(
+            "{call}{call}{result}{{\"role\":\"call\",\"id\":\"tail\",\"content\":\"?\"}}\n\
+             {{\"role\":\"tool\",\"id\":\"t\\u0061il\",\"content\":\"!\"}}\n"
+        );
+        let text = Rope::from_str(&input);
+        let mut trace = Timeline::scan(&text, Format::JsonLines, &schema(), &|| false).unwrap();
+        let suffix = trace.events.split_off(3);
+        let duplicate = trace.events.clone();
+        // Reuse spans in this association-only test to avoid a large fixture.
+        for _ in 0..super::super::MAX_IDS / id.len() {
+            trace.events.extend_from_slice(&duplicate);
+        }
+        let tail = trace.events.len();
+        trace.events.extend(suffix);
+        trace.associate(&text, &|| false).unwrap();
+        assert!(trace.events[..tail].iter().all(|e| e.pair.is_none()));
+        assert_eq!(trace.events[tail + 1].pair, Some(tail as u32));
+        assert_eq!(trace.pairs, 1);
     }
 }

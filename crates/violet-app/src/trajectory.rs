@@ -48,6 +48,14 @@ static BUILTINS: LazyLock<Registry> = LazyLock::new(|| {
 });
 
 impl Registry {
+    fn select(&self, id: &str, text: &Rope) -> Option<Arc<Schema>> {
+        match id {
+            AUTO => self.detect(text),
+            RAW => None,
+            _ => self.0.get(id).or_else(|| BUILTINS.0.get(id)).cloned(),
+        }
+    }
+
     fn detect(&self, t: &Rope) -> Option<Arc<Schema>> {
         let probe = Schema::probe(t);
         if self.0.is_empty()
@@ -76,6 +84,12 @@ impl Config {
     /// Called in the file worker only on the first page of a large local
     /// file. The ordinary JSON and remote file limits remain in force.
     pub(super) fn trace_probe(&self) -> impl Fn(&Path, &Rope) -> bool + use<> {
+        let select = self.trace_selector();
+        move |path, text| select(path, text).is_some()
+    }
+
+    /// The storage probe and initial index must use the same user overrides.
+    pub(super) fn trace_selector(&self) -> impl Fn(&Path, &Rope) -> Option<Arc<Schema>> + use<> {
         let formats = self.formats.clone();
         let registry = self.trajectories.clone();
         move |path, page| {
@@ -85,13 +99,9 @@ impl Config {
                 .map(|m| m.0)
                 .or_else(|| violet_document::data::Template::builtin(&ext));
             if !template.is_some_and(|t| json(t.format)) {
-                return false;
+                return None;
             }
-            match mount.and_then(|m| m.1.as_deref()).unwrap_or(AUTO) {
-                RAW => false,
-                AUTO => registry.detect(page).is_some(),
-                id => registry.0.contains_key(id) || BUILTINS.0.contains_key(id),
-            }
+            registry.select(mount.and_then(|m| m.1.as_deref()).unwrap_or(AUTO), page)
         }
     }
 
@@ -108,19 +118,6 @@ impl Config {
                     .map(|(s, v)| (s.as_str(), v)),
             )
     }
-    fn detect(&self, t: &Rope) -> Option<Arc<Schema>> {
-        self.trajectories.detect(t)
-    }
-    fn pick(&self, id: &str, t: &Rope) -> Option<Arc<Schema>> {
-        match id {
-            AUTO => self.detect(t),
-            RAW => None,
-            _ => self
-                .schemas()
-                .find(|(key, _)| *key == id)
-                .map(|(_, s)| s.clone()),
-        }
-    }
     pub(super) fn detect_trajectory(
         &self,
         analysis: &mut Analysis,
@@ -136,7 +133,7 @@ impl Config {
         }
         let mount = self.formats.get(&extension(path));
         let requested = mount.and_then(|m| m.1.as_deref()).unwrap_or(AUTO);
-        let schema = self.pick(requested, t)?;
+        let schema = self.trajectories.select(requested, t)?;
         if !mount.is_some_and(|m| m.2) {
             template.open_as_data = true;
         }
@@ -415,7 +412,10 @@ impl Violet {
         if self.panes.is_empty() || !self.current().supports_traces() {
             return;
         }
-        let schema = self.config.pick(id, self.current().buffer.text());
+        let schema = self
+            .config
+            .trajectories
+            .select(id, self.current().buffer.text());
         let path = self.pane().path.clone();
         let file = self.docs.get_mut(&path).unwrap();
         file.schema = schema;

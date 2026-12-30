@@ -1,0 +1,103 @@
+//! Foreground I/O and background parsing each have a bounded queue and
+//! at most two workers. A single directory listing only needs one of them.
+use super::{Event, Job, Receiver, Sender, bounded};
+use std::sync::{
+    Arc, OnceLock,
+    atomic::{AtomicUsize, Ordering},
+};
+
+pub(super) struct Queue {
+    send: Sender<Job>,
+    receive: Receiver<Job>,
+    outstanding: Arc<AtomicUsize>,
+    first_id: usize,
+    workers: [OnceLock<()>; 2],
+}
+
+impl Queue {
+    pub fn new(high: bool) -> Self {
+        let (send, receive) = bounded(64);
+        Self {
+            send,
+            receive,
+            first_id: if high { 0 } else { 2 },
+            workers: Default::default(),
+            outstanding: Default::default(),
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.send.is_empty()
+    }
+
+    pub fn submit(&self, job: Job, events: &Sender<Event>) -> bool {
+        // Channel length alone misses work already taken by a thread. Count
+        // both queued and running jobs before publishing to the channel.
+        let prior = self.outstanding.fetch_add(1, Ordering::Relaxed);
+        let index = usize::from(prior > 0);
+        self.workers[index].get_or_init(|| {
+            let events = events.clone();
+            let jobs = self.receive.clone();
+            let outstanding = self.outstanding.clone();
+            std::thread::Builder::new()
+                .name(format!("violet-worker-{}", self.first_id + index))
+                .stack_size(8 << 20)
+                .spawn(move || {
+                    while let Ok(job) = jobs.recv_blocking() {
+                        let failed =
+                            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| job(&events)))
+                                .is_err();
+                        outstanding.fetch_sub(1, Ordering::Relaxed);
+                        if failed {
+                            let _ = events
+                                .send_blocking(Event::Message("Background job failed".into()));
+                        }
+                    }
+                })
+                .expect("file worker");
+        });
+        if self.send.try_send(job).is_err() {
+            self.outstanding.fetch_sub(1, Ordering::Relaxed);
+            return false;
+        }
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{sync::mpsc, time::Duration};
+
+    #[test]
+    fn a_busy_worker_does_not_serialize_another_open_or_grow_past_two() {
+        let queue = Queue::new(true);
+        let (events, rx) = bounded(4);
+        let (started, ready) = mpsc::channel();
+        let (release, barrier) = bounded::<()>(2);
+        for i in 0..2 {
+            let (started, barrier) = (started.clone(), barrier.clone());
+            let task: Job = Box::new(move |_| {
+                started.send(i).unwrap();
+                barrier.recv_blocking().unwrap();
+            });
+            assert!(queue.submit(task, &events));
+            assert_eq!(ready.recv_timeout(Duration::from_secs(5)).unwrap(), i);
+            assert!(queue.is_empty());
+            assert_eq!(queue.workers[1].get().is_some(), i == 1);
+        }
+        for _ in 0..64 {
+            assert!(queue.submit(Box::new(|_| {}), &events));
+        }
+        assert!(!queue.submit(Box::new(|_| {}), &events));
+        assert_eq!(queue.outstanding.load(Ordering::Relaxed), 66);
+        release.send_blocking(()).unwrap();
+        release.send_blocking(()).unwrap();
+        let count = queue.outstanding.clone();
+        drop(queue);
+        drop(events);
+        // Closing the sender drains pending work and releases both receivers.
+        assert!(rx.recv_blocking().is_err());
+        assert_eq!(count.load(Ordering::Relaxed), 0);
+    }
+}

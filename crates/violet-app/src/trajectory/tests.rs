@@ -3,7 +3,7 @@ mod clients;
 
 fn model(input: &str, id: &str, format: Format) -> Timeline {
     let text = Rope::from_str(input);
-    let schema = Config::default().detect(&text).expect("recognised");
+    let schema = Registry::default().detect(&text).expect("recognised");
     assert_eq!(schema.title, BUILTINS.0[id].title);
     let timeline = Timeline::parse(&text, format, &schema, &|| false).unwrap();
     for (i, event) in timeline.events.iter().enumerate() {
@@ -279,12 +279,12 @@ fn long_named_array_streams_and_cancel_does_not_produce_partial_results() {
         Err(Issue::Invalid(_))
     ));
     assert!(
-        Config::default()
+        Registry::default()
             .detect(&Rope::from_str(r#"{"role":"owner","content":"user"}"#))
             .is_none()
     );
     assert!(
-        Config::default()
+        Registry::default()
             .detect(&Rope::from_str(r#"{"actor":"human","content":"test"}"#))
             .is_none()
     );

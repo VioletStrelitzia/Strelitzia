@@ -1,4 +1,129 @@
-# Violet 0.1.0 验证记录
+# Violet · 性能与验证
+
+## 12 月 29 日　Violet 0.1.1
+
+本轮 Linux 对照的两个发行程序为 0.1.0（`e7369196`）和 0.1.1（`a43e3fa1`）。文件大小从 61,222,408 降到 61,205,544 字节。两版都在同一台 Ubuntu x86-64 主机、Intel RPL-S Vulkan、独立 Xvfb 和嵌套 Weston GL 桌面上运行，桌面尺寸为 1440 × 960。按轮次交换运行顺序。完整散列值、各轮数据和测试方法见[工作站测量](measurements/2026-12-29-workstation.json)。Windows 使用不同的渲染后端，另见 [Windows 包验证](windows.md#windows-包验证)。
+
+### 启动与占用
+
+每种条件两批，每批预热一次后测 11 轮，保留全部 22 次正式样本。计时从父进程请求启动开始。空窗使用空目录，计到根目录条目首次绘制回调。文档在首绘后检查焦点、可输入状态和弹窗，再报告可编辑。目标依次为 60、70、70 ms。冷副本只移除本轮临时程序副本的缓存页，每次都用 `fincore` 确认驻留页数为零。未清理系统库、图形驱动和文档缓存。
+
+| 条件 | 场景 | 中位数 ms，旧 → 新 | P95 ms，旧 → 新 | 达标次数，旧 → 新 |
+| --- | --- | ---: | ---: | ---: |
+| 常规 | 空窗 | 41 → 40 | 55 → 50 | 22 → 21 |
+| 常规 | Markdown | 52.5 → 48.5 | 70 → 65 | 21 → 21 |
+| 常规 | 10 MiB 文本 | 50.5 → 53 | 69 → 80 | 21 → 20 |
+| 冷副本 | 空窗 | 47.5 → 48 | 62 → 61 | 20 → 20 |
+| 冷副本 | Markdown | 60 → 52 | 74 → 69 | 18 → 21 |
+| 冷副本 | 10 MiB 文本 | 61.5 → 59 | 74 → 68 | 19 → 21 |
+
+空窗 PSS 在首次回调约 600 ms 后读取，包括按比例分摊的共享页，不含独立显存。常规启动的中位数从 23.55 降到 21.13 MiB，冷副本从 20.92 变为 20.98 MiB。新版两组最高 21.53 MiB，44 次均低于 25 MiB。常规启动的匿名 PSS 从约 9.33 降至 9.25 MiB，其余变化主要来自可执行文件映射。不同批次的映射页数和驱动共享情况会变动，不宜把常规启动的约 2.4 MiB 差额当成固定堆节省。两种条件下，空窗线程数中位数均从 21 降到 16。
+
+两版常规启动分别达标 64/66 和 62/66，冷副本分别达标 57/66 和 62/66。新版最慢的常规启动为 10 MiB 文本 99 ms。该次文件读取和解码从提交到完成用了 50.3 ms，晚于窗口初始化。进程内记录显示，窗口在 61 ms 绘制，正文在 72 ms 绘制，到 89 ms 才通过可编辑检查。这个样本还包含进程创建与父进程接收耗时。大文档仍有机会晚于首个窗口帧到达。
+
+### 轨迹读取与编辑
+
+[本地文件队列](../crates/violet-app/src/jobs/loading.rs)在创建窗口前就可以接收单个本地文档。文件读取完成先通知主线程，再由同一工作线程启动[首份索引](../crates/violet-app/src/jobs/initial.rs)。索引带有文件代次、版本和取消标记，切换规则或关闭文件会使过期结果失效。恢复稿优先，源文件和恢复稿内容不同的时候，以恢复稿为准重新选择解析规则。
+
+[逐行解析器](../crates/violet-document/src/data/trajectory/lines.rs)可以并行处理 1 MiB 以上且至少有 4,096 行的密集轨迹，原有 8 MiB 以上的分段路径仍然保留。合并时复用第一段事件数组。相邻记录可借用同一段 Rope 文本，转义字符仍由 JSON 解码器处理。重复的未完成调用 ID 不会被强行配对，结果到达后归还对应容量。测试覆盖超过 2 MiB 配对预算的累计重复 ID 和之后的正常配对。
+
+[独立探针](../crates/violet-app/examples/trace_paths.rs)使用相同的 40,000 事件 JSONL，每种任务交替执行七对，单列预热。完整刷新索引的中位数从 45.08 降至 15.71 ms，索引本身仍占 2,240,000 字节，进程峰值 RSS 从 15,660 增到 16,660 KiB。单字段局部更新从 0.777 变为 0.797 ms。串行解析从 49.11 降至 34.42 ms，取 1,000 条预览从 273 降至 154 µs。以上时间均未包含窗口和磁盘写回。
+
+[窗口实测](../benchmarks/trace-view.mjs)使用合成文件，按打开请求到第一次绘制完整事件列表计时。每版预热一次再测三轮，每轮向下移动 60 条，核对到达第 61 条，再跳到末尾。下表为各轮中位数。
+
+| 文件 | 事件数 | 首屏 ms，旧 → 新 | 就绪时 PSS MiB，旧 → 新 | 翻阅整帧 P99 ms，旧 → 新 |
+| --- | ---: | ---: | ---: | ---: |
+| Codex 结构 JSONL | 40,000 | 120.60 → 59.48 | 40.41 → 36.00 | 5.724 → 5.629 |
+| 消息数组 JSON | 60,000 | 104.36 → 85.90 | 39.00 → 35.02 | 4.459 → 4.332 |
+| 带长工具结果的 JSONL | 24,000 | 103.96 → 86.12 | 65.20 → 60.47 | 10.092 → 8.712 |
+| 109 MiB JSONL | 100,000 | 209.81 → 198.01 | 166.51 → 161.36 | 11.346 → 8.300 |
+
+最大的文件为 114,347,234 字节，超过普通文本的编辑上限。每轮在轨迹视图中修改最后一条助手消息。确认保存前磁盘未变，保存只改变选中字符串，撤销再保存后整个文件的 SHA-256 恢复原值。首屏数据不包含后续编辑与写盘。另测六轮[独立数据视图](../benchmarks/data-view.mjs)，20 万行 CSV 的首屏中位数从 79.78 降至 75.12 ms，100,001 个节点的 JSON 树从 46.54 增至 48.24 ms。
+
+### 启动路径和取舍
+
+- [代码排序](../tools/startup-order.mjs)把 ELF 入口和命令行、图形启动共用的 Rust 函数放在一起，再依次加入空窗、Markdown 和大文档的启动函数。本次核对 6,958 个符号，包含 38 个入口相关符号。程序文件预读在图形探测之前启动。首次计划为 12,800 KiB，根据重新链接后实际触及的程序页补充 1,536 KiB，合计 14 MiB。两次链接的 `.text` 逐字节一致。补充页不改变判断是否冷启动的连续代码区。
+- [文件工作线程](../crates/violet-app/src/jobs/queue.rs)按需要创建。每个优先级先用一个线程，遇到未完成的重叠任务才建立第二个。队列容量仍为 64。Linux 平台的系统休眠和电源模式使用一条连接、两个独立订阅，沿用现有后台执行器。私有总线测试核对了两个订阅、三次配置变化和发送唤醒信号后的编辑保存。
+- [短片段缓存](../tools/word_cache.rs)只复用一个完整且属性一致的排版单元，核对文字、方向和完整样式。保存的是相对字符区间与未缩放字形，最多 256 项。缩进的源码续行直接引用原始字形坐标，选择、点击和光标仍使用同一套折行边界。复杂的双向文字保留原生回退路径。
+- [中间版本试验](measurements/2026-12-29-optimization-trials.json)显示，提前枚举显卡使冷副本 Markdown 可编辑中位数从 60 增到 71.5 ms，已撤回。表格滚动时移动旧帧字形，视口中位数仅由 561 变为 560.5 µs，已移除。保留原位、相同裁剪区域内的左对齐单行文字复用。中间版本的数据未混入发行对照。
+
+### 实际可见时间与输入
+
+另用[外部像素探针](../benchmarks/visible.py)各测四轮，预热一轮。首个能辨认出内容的窗口像素包含虚拟桌面合成与采样开销，未测物理屏幕。
+
+| 取样条件 | 空窗，ms | Markdown，ms | 10 MiB 文本，ms |
+| --- | ---: | ---: | ---: |
+| 常规，旧 → 新 | 83.3 → 86.6 | 96.9 → 100.5 | 92.7 → 82.7 |
+| 程序冷副本，旧 → 新 | 97.6 → 89.6 | 122.1 → 108.6 | 113.0 → 108.7 |
+
+这一口径下空窗仍未达到 60 ms。另测程序副本和字体目录同时冷启动，五轮新版的应用内中位数为 53、67、56 ms，分别达标 4、4、5 次。空窗 PSS 最高 21.58 MiB。一次 30 秒空闲对照临近下一轮构建，旧版发生 9,428 KiB 的 SwapPss，记录留在 `idle` 中，这次不比较静置 PSS。
+
+[连续输入](../benchmarks/continuous.mjs)每版共 9,216 次插入与删除。各阶段保存后核对全文，均一致。常规按键间隔 40 ms，每种输入、每版 256 个定时按键，全部在下一次按键前收到排版回调。1 ms 和 4 ms 的密集输入允许合帧，仅检查最终内容。
+
+| 发送按键至视口排版回调 | 中位数 ms，旧 → 新 | P99 ms，旧 → 新 |
+| --- | ---: | ---: |
+| 公式正文 | 1.674 → 1.532 | 2.460 → 2.263 |
+| 折行 Markdown 源码 | 2.661 → 2.027 | 4.213 → 3.298 |
+| 含链接的正文 | 1.700 → 1.675 | 2.372 → 2.218 |
+| Rust 源码 | 1.650 → 1.580 | 2.329 → 2.169 |
+
+[标签回访](../benchmarks/markdown-tabs.mjs)每轮打开十篇各 600 段、可见文字不同的 Markdown，先访问一圈，再从发送 Tab 到视口回调计时。四轮共 40 次切换。两版中位数均为 2.815 ms，P95 从 3.43 增至 3.62 ms，计时阶段都没有重新排版或逐出。回访后 PSS 中位数从 31.81 降至 28.41 MiB。
+
+[滚动测试](../benchmarks/viewport.mjs)交换程序顺序各跑一轮。每版万行 Markdown 表格 1,304 帧，长公式段落 352 帧。GPUI 的绘制与提交包含视口绘制，两个指标不能相加。公式段落在两轮中的快慢顺序有变化。
+
+| 操作 | 视口中位数 µs，旧 → 新 | 整帧中位数 ms，旧 → 新 | 整帧 P99 ms，旧 → 新 |
+| --- | ---: | ---: | ---: |
+| 万行表格滚动 | 590.5 → 548.0 | 1.923 → 1.905 | 2.762 → 2.677 |
+| 800 个行内公式滚动 | 820.0 → 765.5 | 2.273 → 2.161 | 2.953 → 2.930 |
+| 表格上方连续输入 | 385.5 → 322.0 | 1.913 → 1.830 | 3.313 → 3.789 |
+
+在表格上方输入时，视口列只统计重新排版的 256 个输入帧。整帧列另外计入解析完成后的重绘，各 260 帧。视口耗时下降，整帧 P99 仍有回退。
+
+### 回归检查与复测
+
+普通和 Linux 优化构建各通过 118 项常规测试。七项按需测试也通过，覆盖 Vulkan 离屏读回、TeX 与 SyncTeX、行号反查、本地 SFTP、101 MiB 轨迹和压缩保护。另测了 SFTP 短读和两个 ZCode 离线导出用例。SFTP 全部使用本机测试进程。Linux 工作区和 Windows 目标均通过 Clippy 严格检查。
+
+14 组隔离桌面测试包含拖入轨迹、表格、代码、图表、会话恢复、搜索、字体和大文件分页。新建 10 个窗口，第一次聚焦时就用 Fcitx5 拼音输入 CSV 字段，保存、撤销、再次保存均通过。公式专项检查中，`σ` 与后文间隔为 8 像素，`P(x,y)` 内的 `y` 仍在右括号下缘之上。全部轨迹测试都使用合成数据。
+
+以下命令在项目根目录运行。先准备好 Linux 构建依赖、Valgrind、Xvfb、Weston、D-Bus、xdotool、XTest 和 ImageMagick。`PREVIOUS` 指向保留的上一版程序。`PROFILE` 和 `REFINED` 分别取自前一步输出的 `Training directory` 和 `Refined profile`。先前已安装的程序在训练阶段保持不动。训练、重新链接与验证期间，请避免其他构建同时写入 `target/release/violet`。
+
+```sh
+export VIOLET_GL=1 VIOLET_PUBLISH=0
+export VIOLET_BINARY="$PWD/target/release/violet"
+sh tools/verify packed
+VIOLET_TRAIN=1 sh tools/wayland
+node tools/startup-order.mjs "$VIOLET_BINARY" "$PROFILE"
+sh tools/verify profiled "$PROFILE"
+VIOLET_REFINE="$PROFILE" sh tools/wayland
+sh tools/verify profiled "$REFINED"
+sh tools/smoke reuse
+sh tools/smoke wrap
+VIOLET_IME_ROUNDS=10 sh tools/smoke ime
+sh tools/smoke power
+VIOLET_DROP_TEST=1 VIOLET_MOUSE_FIRST=1 sh tools/smoke trajectory
+```
+
+`power` 需要系统 Python 的 dbus 和 GI 模块。`reuse` 默认对比同一个程序开关两项文字缓存的结果，指定 `VIOLET_COMPARE` 时也可做跨版本像素对比。无法读取进程页信息时可以跳过补充预读阶段，保留第一次排序的程序。验收通过后，用 `VIOLET_PUBLISH=1 sh tools/verify profiled "$REFINED"` 发布单文件。
+
+```sh
+export VIOLET_BINARY="$PWD/dist/violet" VIOLET_COMPARE="$PREVIOUS" VIOLET_GL=1
+VIOLET_ROUNDS=11 sh tools/wayland
+VIOLET_ROUNDS=11 VIOLET_COLD_COPY=1 sh tools/wayland
+VIOLET_ROUNDS=4 VIOLET_VISIBLE=1 sh tools/wayland
+VIOLET_ROUNDS=4 VIOLET_VISIBLE=1 VIOLET_COLD_COPY=1 sh tools/wayland
+VIOLET_ROUNDS=5 VIOLET_COLD_COPY=1 VIOLET_FRESH_FONTS=1 sh tools/wayland
+VIOLET_TRACE_VIEW=1 VIOLET_TRACE_LONG=1 VIOLET_ROUNDS=3 sh tools/wayland
+VIOLET_DATA_VIEW=1 VIOLET_DATA_STARTUP=1 VIOLET_ROUNDS=6 sh tools/wayland
+VIOLET_MD_TABS=600 VIOLET_TAB_INPUT=1 VIOLET_REVISIT=1 VIOLET_VARIED=1 VIOLET_ROUNDS=4 sh tools/wayland
+VIOLET_CONTINUOUS=notes VIOLET_BURST_MS=1 sh tools/wayland
+VIOLET_CONTINUOUS=1 VIOLET_BURST_MS=1 sh tools/wayland
+VIOLET_VIEWPORT=1 sh tools/wayland
+VIOLET_VIEWPORT=math sh tools/wayland
+VIOLET_VIEWPORT=1 VIOLET_TYPING=table sh tools/wayland
+VIOLET_IDLE_ONLY=1 VIOLET_IDLE_MS=30000 sh tools/wayland
+```
+
+常规与冷副本启动各跑两批。连续输入和视口测试加 `VIOLET_REVERSE=1` 再跑一轮，第二轮的密集输入改用 `VIOLET_BURST_MS=4`。`VIOLET_STARTUP_TASK=large` 可以单测 10 MiB 文本。独立轨迹探针通过 `node benchmarks/trajectories.mjs 旧版探针 新版探针` 运行，测试刷新与字段修改时另加 `VIOLET_TRACE_EDIT=1`。
 
 ## 12 月 28 日　按 TeX 的基线排版行内公式
 

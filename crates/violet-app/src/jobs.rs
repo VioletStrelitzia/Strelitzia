@@ -7,6 +7,10 @@ use std::{
 };
 use violet_editor::Bitmap;
 use ws::SaveOutcome;
+mod initial;
+mod loading;
+mod queue;
+pub(super) use loading::Launch;
 
 pub(super) struct History {
     pub root: PathBuf,
@@ -24,7 +28,7 @@ pub(super) struct OpenRequest {
     split: bool,
     preview: bool,
     resume_view: Option<u64>,
-    prepared: Option<(violet_document::data::Template, Arc<Document>)>,
+    prepared: Option<initial::Ticket>,
 }
 
 impl OpenRequest {
@@ -113,39 +117,20 @@ fn child_environment(command: &mut std::process::Command) {
 
 pub struct Jobs {
     pub out: Sender<Event>,
-    high: Sender<Job>,
-    low: Sender<Job>,
+    high: OnceLock<queue::Queue>,
+    low: OnceLock<queue::Queue>,
     writer: OnceLock<Sender<Write>>,
     remote: [RemoteQueue; 2],
 }
 impl Jobs {
     pub fn new() -> (Self, Receiver<Event>) {
         let (out, rx) = bounded(128);
-        let (high, h) = bounded::<Job>(64);
-        let (low, l) = bounded::<Job>(64);
-        for (i, q) in [h.clone(), h, l.clone(), l].into_iter().enumerate() {
-            let send = out.clone();
-            thread::Builder::new()
-                .name(format!("violet-worker-{i}"))
-                .stack_size(8 << 20)
-                .spawn(move || {
-                    while let Ok(job) = q.recv_blocking() {
-                        if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| job(&send)))
-                            .is_err()
-                        {
-                            let _ =
-                                send.send_blocking(Event::Message("Background job failed".into()));
-                        }
-                    }
-                })
-                .unwrap();
-        }
         (
             Self {
                 out,
-                high,
-                low,
-                writer: Default::default(),
+                high: OnceLock::new(),
+                low: OnceLock::new(),
+                writer: OnceLock::new(),
                 remote: Default::default(),
             },
             rx,
@@ -255,7 +240,8 @@ impl Jobs {
     }
     pub fn submit(&self, high: bool, job: impl FnOnce(&Sender<Event>) + Send + 'static) -> bool {
         let q = if high { &self.high } else { &self.low };
-        q.try_send(Box::new(job)).is_ok()
+        q.get_or_init(|| queue::Queue::new(high))
+            .submit(Box::new(job), &self.out)
     }
 }
 
@@ -354,10 +340,9 @@ impl Violet {
                     ));
                 }
                 all.extend(items);
-            }) {
-                if !worker.stopped() {
-                    let _ = s.send_blocking(Event::Message(format!("{}: {e}", filename(&path))));
-                }
+            }) && !worker.stopped()
+            {
+                let _ = s.send_blocking(Event::Message(format!("{}: {e}", filename(&path))));
             }
             if worker.stopped() {
                 return;
@@ -681,7 +666,7 @@ impl Violet {
             self.switch(path, line, split, true);
             return;
         }
-        self.load_file(path, line, split, preview, None, self.open_id);
+        self.load_file(path, line, split, preview, self.open_id);
     }
     pub(super) fn drop_paths(
         &mut self,
@@ -729,120 +714,6 @@ impl Violet {
         }
         cx.notify();
     }
-    pub fn load_file(
-        &mut self,
-        p: PathBuf,
-        line: Option<usize>,
-        split: bool,
-        preview: bool,
-        initial: Option<violet_document::data::Template>,
-        id: u64,
-    ) {
-        let background = id == 0;
-        let path = p.clone();
-        if !background {
-            self.message = if self.chinese() {
-                format!("正在打开 {}…", filename(&p))
-            } else {
-                format!("Opening {}…", filename(&p))
-            };
-        }
-        let base_generation = self
-            .docs
-            .get(&p)
-            .map(|d| (d.generation, d.buffer.revision()));
-        let resume_view =
-            (base_generation.is_none() && self.tabs.contains(&p)).then_some(self.view_serial);
-        let preview = preview && resume_view.is_none();
-        let probe = self.config.trace_probe();
-        let token = Cancel::default();
-        if preview {
-            self.preview_load.stop();
-            self.preview_load = token.clone();
-        }
-        if !self.jobs.files(ws::remote(&path), true, move |fs, s| {
-            let result = (|| -> anyhow::Result<_> {
-                let f = if tex::is_pdf(&path) {
-                    anyhow::ensure!(path.is_absolute() && path.is_file(), "Select a local PDF");
-                    ws::Loaded {
-                        paged: false,
-                        path: path.clone(),
-                        rope: Rope::new(),
-                        hash: [0; 32],
-                        readonly: true,
-                        len: 0,
-                        bom: false,
-                        offset: 0,
-                    }
-                } else if image(&path) {
-                    let label = "![](<violet-current-image>)";
-                    let mut f = ws::Loaded {
-                        paged: false,
-                        path: path.clone(),
-                        rope: Rope::from_str(label),
-                        hash: [0; 32],
-                        readonly: true,
-                        len: 0,
-                        bom: false,
-                        offset: 0,
-                    };
-                    f.hash = fs.fingerprint(&path)?;
-                    f
-                } else {
-                    fs.load_document(&path, &token, &probe)?
-                };
-                let draft = if background || f.readonly {
-                    None
-                } else {
-                    ws::restore(&ws::state_dir(), &f.path)?
-                };
-                Ok((f, draft))
-            })()
-            .map_err(|e| e.to_string());
-            if let Some((generation, revision)) = base_generation
-                && id == 0
-            {
-                let _ = s.send_blocking(Event::Refresh(
-                    path,
-                    generation,
-                    revision,
-                    result.map(|pair| pair.0),
-                ));
-            } else {
-                let prepared = initial.and_then(|template| {
-                    let (f, draft) = result.as_ref().ok()?;
-                    if draft.is_some()
-                        || f.len == 0
-                        || f.len > ANALYSIS_LIMIT as u64
-                        || f.rope.len_bytes() > ANALYSIS_LIMIT
-                        || token.stopped()
-                    {
-                        return None;
-                    }
-                    let now = Instant::now();
-                    let doc =
-                        Document::for_template(template, &f.rope, None, true, || token.stopped());
-                    tracing::info!(
-                        elapsed_us = now.elapsed().as_micros(),
-                        "initial data indexed"
-                    );
-                    Some((template, Arc::new(doc)))
-                });
-                let request = OpenRequest {
-                    id,
-                    key: path,
-                    line,
-                    split,
-                    preview,
-                    resume_view,
-                    prepared,
-                };
-                let _ = s.send_blocking(Event::Loaded(request, result));
-            }
-        }) {
-            self.message = "File queue busy".into()
-        }
-    }
     /// Only after explicit sequential navigation. Never open a dormant tab,
     /// touch the filesystem, or displace a cached document for a prediction.
     pub(super) fn prepare_neighbor(&mut self, index: usize, cx: &mut Context<Self>) {
@@ -867,7 +738,7 @@ impl Violet {
             timer.await;
             let _ = this.update(cx, |v, _| {
                 if v.view_serial == serial
-                    && v.jobs.low.is_empty()
+                    && v.jobs.low.get().is_none_or(queue::Queue::is_empty)
                     && let Some(next) = v.docs.get(&path)
                     && next.generation == generation
                     && next.parsed == 0
@@ -1382,16 +1253,16 @@ impl Violet {
                     self.switch(p, line, split, true);
                     return;
                 }
-                self.serial += 1;
-                let mut d = FileDoc::new(f, self.serial, &self.config);
-                if let Some((template, doc)) = prepared
-                    && d.template() == Some(template)
-                    && d.schema.is_none()
-                    && doc.data.is_some()
-                {
-                    d.doc = doc;
-                    d.parsed = 1;
-                    d.parse = ParseState::Ready;
+                let generation = prepared.as_ref().map_or_else(
+                    || {
+                        self.serial += 1;
+                        self.serial
+                    },
+                    |ticket| ticket.generation,
+                );
+                let mut d = FileDoc::new(f, generation, &self.config);
+                if let Some(ticket) = prepared {
+                    ticket.attach(&mut d);
                 }
                 let mut recovered = false;
                 if let Some((text, hash)) = draft
@@ -1576,7 +1447,7 @@ impl Violet {
                             format!("{} changed on disk", filename(&p))
                         };
                     } else {
-                        self.load_file(p, None, false, false, None, 0)
+                        self.load_file(p, None, false, false, 0)
                     }
                 }
             }

@@ -179,6 +179,26 @@ fn large_files_only_opt_in_when_the_template_selects_a_trace() {
 }
 
 #[test]
+fn short_previews_share_the_same_scalar_limit_across_escapes_and_chunks() {
+    let schema = &BUILTINS.0["turns"];
+    for pad in [0, 970, 984, 2021] {
+        let input = format!(
+            "{{\"pad\":\"{}\",\"role\":\"user\",\"content\":\"甲\\u0085乙\"}}\r\n\
+             {{\"role\":\"assistant\",\"content\":\"甲乙𠀀\\n丙\"}}\r\n\
+             {{\"role\":\"assistant\",\"content\":\"甲乙𠀀\"}}\n",
+            "x".repeat(pad)
+        );
+        let t = Rope::from_str(&input);
+        let trace = Timeline::parse(&t, Format::JsonLines, schema, &|| false).unwrap();
+        assert_eq!(trace.events[0].preview(&t, 3), "甲 乙");
+        assert_eq!(trace.events[1].preview(&t, 3), "甲乙𠀀…");
+        assert_eq!(trace.events[1].detail_preview(&t), "甲乙𠀀\n丙");
+        assert_eq!(trace.events[2].preview(&t, 3), "甲乙𠀀");
+        assert_eq!(trace.events[2].preview(&t, 0), "…");
+    }
+}
+
+#[test]
 fn long_result_preview_is_bounded_but_source_and_copy_are_complete() {
     let raw = format!(
         r#"{{"role":"tool","content":"first\nsecond\ndata:image/png;base64,{}"}}"#,

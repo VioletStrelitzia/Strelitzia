@@ -15,6 +15,7 @@ def prepare():
     extra = {
         'gpui_renderer_wgpu/build.rs': Path('tools/vulkan_shaders.rs').read_bytes(),
         'fontdb/src/font_catalog.rs': Path('tools/font_catalog.rs').read_bytes(),
+        'cosmic-text/src/word_cache.rs': Path('tools/word_cache.rs').read_bytes(),
     }
     cache = Path('target/gpui').resolve()
     cache.mkdir(parents=True, exist_ok=True)

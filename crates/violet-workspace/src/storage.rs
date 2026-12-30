@@ -487,7 +487,7 @@ mod tests {
             .path()
             .join(std::ffi::OsString::from_wide(&[0x41, 0xd822, 0x42]));
         journal(d.path(), &raw, Some((&text, f.hash)))?;
-        assert_eq!(drafts(d.path()), [raw.clone()]);
+        assert_eq!(drafts(d.path()), std::slice::from_ref(&raw));
         assert_eq!(restore(d.path(), &raw)?.unwrap().0, text);
         Ok(())
     }

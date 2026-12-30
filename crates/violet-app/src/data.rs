@@ -101,31 +101,6 @@ impl Edit {
 }
 
 impl Violet {
-    /// At launch a single explicit local data file is certain to be visible.
-    /// Build its index alongside window creation, in the file worker. Lazy
-    /// sessions, batches, line targets and previews use ordinary scheduling.
-    pub(super) fn open_initial_data(&mut self, path: &Path) -> bool {
-        if !path.is_absolute() || ws::remote(path) || line_target(path).is_some() {
-            return false;
-        }
-        let Some(template) = self
-            .config
-            .template(&extension(path))
-            .filter(|t| t.open_as_data)
-        else {
-            return false;
-        };
-        let Ok(resolved) = ws::canonicalize(path) else {
-            return false;
-        };
-        if !matches!(Analysis::for_path(&resolved,&self.config),Analysis::Data(t) if t==template) {
-            return false;
-        }
-        self.open_id += 1;
-        self.load_file(resolved, None, false, false, Some(template), self.open_id);
-        true
-    }
-
     /// The active source cursor guides the passive data pane. Leave the
     /// source pane's own editable selection intact in the reverse direction.
     pub(super) fn follow_data_cursor(&mut self) {
