@@ -272,7 +272,7 @@ impl Violet {
             self.debounce_tex(cx);
         }
         if typing && let Some(chrome) = &self.chrome {
-            chrome.editor_changed(self.side == Side::Outline, cx);
+            chrome.editor_changed(self.docks.outline, cx);
         } else {
             cx.notify();
         }

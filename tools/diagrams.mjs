@@ -26,7 +26,7 @@ const x=(...a)=>execFileSync('xdotool',a,{encoding:'utf8'}).trim();
 const renders=()=>log.split('\n').filter(s=>s.includes('diagram rendered'));
 try {
     await wait(1100);
-    const id=x('search','--onlyvisible','--name','Violet').split('\n')[0];
+    const id=x('search','--onlyvisible','--name','^(Violet|Strelitzia)$').split('\n')[0];
     x('windowfocus',id,'windowmove',id,'0','0','windowsize',id,'1280','976');
     const shot=async name=>{await wait(440);assert.equal(app.exitCode,null);execFileSync('import',['-window',id,path.join(root,name+'.png')]);};
     const key=async k=>{x('key','--clearmodifiers',k);await wait(180);};

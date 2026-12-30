@@ -1,7 +1,7 @@
 //! Fixed-height virtual table and tree. Only the rows in the window are shaped.
 //! Expansion and horizontal position belong to a pane, source offsets to the model.
 use super::*;
-use gpui::{SharedString, TextRun};
+mod labels;
 use std::collections::BTreeSet;
 use violet_document::data::{Cell, Entry, Kind, Model, Table, Tree};
 
@@ -67,6 +67,7 @@ impl Layout {
     fn columns(&mut self, grid: &Table, text: &Rope, size: f32) {
         self.pinned = usize::from(grid.header);
         let mut widths = vec![size * 8.; grid.columns()];
+        let mut floors = vec![size * 4.4; grid.columns()];
         // Bound sizing work for both very wide and very tall data. A late
         // outlier is clipped, never allowed to move everything as we scroll.
         for row in 0..grid.rows().min(12) {
@@ -78,19 +79,44 @@ impl Layout {
                     .take(40)
                     .map(|c| if c.is_ascii() { 0.62 } else { 1.05 })
                     .sum::<f32>();
-                *width = width.max((units * size + 32.).min(size * 23.));
+                let natural = (units * size + 28.).min(size * 23.);
+                *width = width.max(natural);
+                // Preserve short headers and numeric fields when a side
+                // panel opens; long prose can use its in-cell excerpt.
+                let limit = if grid.header && row == 0 { 10. } else { 6. };
+                floors[col] = floors[col].max(natural.min(size * limit));
             }
         }
-        let spare =
-            (self.width - GUTTER - 10. - widths.iter().sum::<f32>()).max(0.) / widths.len() as f32;
+        let room = self.width - GUTTER - 10.;
+        let total = widths.iter().sum::<f32>();
+        let minimum = floors.iter().sum::<f32>();
+        let fit = room >= minimum;
+        let compress = if total > minimum && fit {
+            ((total - room) / (total - minimum)).clamp(0., 1.)
+        } else {
+            0.
+        };
+        let spare = (room - total).max(0.) / widths.len().max(1) as f32;
         self.edges.clear();
         let mut x = 0.;
         self.edges.push(x);
-        for width in widths {
-            x += width + spare;
+        for (width, floor) in widths.into_iter().zip(floors) {
+            x += width - (width - floor) * compress + spare;
             self.edges.push(x);
         }
+        if fit && self.edges.len() > 1 {
+            *self.edges.last_mut().unwrap() = room
+        }
     }
+}
+
+/// The host chooses the active search scope. Resolve only other matches
+/// that overlap a cell actually visible in this frame.
+type Related<'a> = &'a dyn Fn(&Range<usize>) -> Option<Range<usize>>;
+pub struct DataView<'a> {
+    pub model: &'a Model,
+    pub chinese: bool,
+    pub related: Related<'a>,
 }
 
 impl Viewport {
@@ -230,11 +256,15 @@ impl Viewport {
         &mut self,
         bounds: Bounds<Pixels>,
         page: &Page<'_>,
-        model: &Model,
-        chinese: bool,
+        view: DataView<'_>,
         w: &mut Window,
         cx: &mut App,
     ) {
+        let DataView {
+            model,
+            chinese,
+            related,
+        } = view;
         let t = page.theme;
         let width = f32::from(bounds.size.width);
         let height = f32::from(bounds.size.height);
@@ -255,6 +285,12 @@ impl Viewport {
             layout.epoch = epoch;
             layout.folds.clear();
             layout.closed.clear();
+        }
+        if layout.width != width
+            || layout.step != step
+            || height - step != f32::from(self.bounds.size.height)
+        {
+            self.follow = true;
         }
         if changed || layout.width != width || layout.step != step {
             layout.width = width;
@@ -321,6 +357,7 @@ impl Viewport {
         let end = (self.top + (height / step).ceil() as usize + 1).min(count);
         let mut painter = Painter {
             page,
+            related,
             x,
             width,
             size,
@@ -361,6 +398,7 @@ fn indent(entry: &Entry, width: f32) -> f32 {
 }
 
 struct Painter<'a> {
+    related: Related<'a>,
     page: &'a Page<'a>,
     x: f32,
     width: f32,
@@ -373,69 +411,6 @@ struct Painter<'a> {
 }
 
 impl Painter<'_> {
-    fn short(&self, range: Range<usize>, csv: bool) -> String {
-        let mut raw = self
-            .page
-            .text
-            .byte_slice(range.clone())
-            .chars()
-            .take(196)
-            .collect::<String>();
-        let clipped = raw.len() < range.len();
-        if csv && raw.starts_with('"') {
-            raw.remove(0);
-            if !clipped {
-                raw.pop();
-            }
-            raw = raw.replace("\"\"", "\"");
-        }
-        if raw.contains(['\r', '\n', '\t']) {
-            raw = raw
-                .replace("\r\n", "↵")
-                .replace(['\n', '\r'], "↵")
-                .replace('\t', "⇥");
-        }
-        if clipped {
-            raw.push('…');
-        }
-        raw
-    }
-
-    fn label(
-        &mut self,
-        area: Bounds<Pixels>,
-        value: String,
-        color: u32,
-        small: bool,
-        w: &mut Window,
-        cx: &mut App,
-    ) {
-        if value.is_empty() || area.size.width <= px(2.) {
-            return;
-        }
-        let font = if small {
-            &self.page.fonts.sans
-        } else {
-            &self.page.fonts.mono
-        };
-        let run = TextRun {
-            len: value.len(),
-            font: font.clone(),
-            color: rgb(color).into(),
-            background_color: None,
-            underline: None,
-            strikethrough: None,
-        };
-        let size = px(if small { self.size * 0.88 } else { self.size });
-        let layout = w
-            .text_system()
-            .shape_line(SharedString::from(value), size, &[run], None);
-        self.shaped += 1;
-        w.with_content_mask(Some(ContentMask { bounds: area }), |w| {
-            let _ = layout.paint(area.origin, area.size.height, TextAlign::Left, None, w, cx);
-        });
-    }
-
     fn grid_row(
         &mut self,
         table: &Table,
@@ -463,7 +438,21 @@ impl Painter<'_> {
             let active = row == Some(selected.row) && selected.col == col;
             if active {
                 w.paint_quad(fill(rect(x, top, width, self.step), rgb(t.active)));
-                w.paint_quad(fill(rect(x, top, 2., self.step), rgb(t.accent)));
+                w.paint_quad(fill(rect(x, top, 2., self.step), rgb(t.link)));
+                if self.page.highlight.is_some() {
+                    w.paint_quad(fill(rect(x, top, width, 1.), rgb(t.link)));
+                    w.paint_quad(fill(rect(x, top + self.step - 2., width, 1.), rgb(t.link)));
+                    w.paint_quad(fill(rect(x + width - 2., top, 1., self.step), rgb(t.link)));
+                }
+            }
+            let area = rect(x + 11., top, width - 19., self.step);
+            if self.page.highlight.is_some()
+                && let Some(row) = row
+                && let Some(field) = table.range(Cell { row, col })
+                && self.match_label(area, field, true, line.is_none(), w, cx)
+            {
+                w.paint_quad(fill(rect(x + width - 1., top, 1., self.step), rgb(t.line)));
+                continue;
             }
             let value = if let Some(row) = row {
                 if let Some(r) = table.range(Cell { row, col }) {
@@ -588,19 +577,25 @@ impl Painter<'_> {
         } else {
             format!("[{}]", n.ordinal())
         };
-        self.label(
-            rect(
-                self.x + inset + 20.,
-                top,
-                key_width - inset - 27.,
-                self.step,
-            ),
-            key,
-            if n.kind.group() { t.link } else { t.text },
-            false,
-            w,
-            cx,
+        let area = rect(
+            self.x + inset + 20.,
+            top,
+            key_width - inset - 27.,
+            self.step,
         );
+        if !n
+            .key()
+            .is_some_and(|r| self.match_label(area, r, false, false, w, cx))
+        {
+            self.label(
+                area,
+                key,
+                if n.kind.group() { t.link } else { t.text },
+                false,
+                w,
+                cx,
+            );
+        }
         let (name, color) = match n.kind {
             Kind::Map => (["对象", "Object"], t.muted),
             Kind::List => (["数组", "Array"], t.muted),
@@ -616,7 +611,9 @@ impl Painter<'_> {
             Kind::List => format!("[ {} ]", n.children),
             _ => self.short(n.range(), false),
         };
-        self.label(value_box, value, color, false, w, cx);
+        if n.kind.group() || !self.match_label(value_box, n.range(), false, false, w, cx) {
+            self.label(value_box, value, color, false, w, cx);
+        }
         self.label(
             tag_box,
             name[usize::from(!self.chinese)].into(),

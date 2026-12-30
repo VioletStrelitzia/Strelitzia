@@ -18,6 +18,13 @@ pub(super) struct DocumentSearch {
 }
 
 impl DocumentSearch {
+    pub(super) fn ranges(&self, version: Version) -> &[Range<usize>] {
+        if self.version == Some(version) {
+            &self.hits
+        } else {
+            &[]
+        }
+    }
     pub fn invalidate(&mut self) {
         self.version = None;
         self.hits.clear();
@@ -108,6 +115,18 @@ impl Violet {
         }
     }
 
+    pub(super) fn match_number(&self, i: usize) -> Option<(usize, usize)> {
+        if i != self.active {
+            return None;
+        }
+        if let Some(position) = self.review_position() {
+            return Some(position);
+        }
+        let range = self.panes.get(i)?.highlight.as_ref()?;
+        let hits = self.current_hits();
+        let n = hits.binary_search_by_key(&range.start, |r| r.start).ok()?;
+        (hits[n] == *range).then_some((n, hits.len()))
+    }
     pub(super) fn result_count(&self) -> usize {
         match &self.palette {
             Some(p) if p.kind.is_find() => self.current_hits().len().min(matcher::LIMIT),
@@ -246,7 +265,7 @@ impl Violet {
         let Some(location) = self.active_location(self.find.version, range.clone()) else {
             return;
         };
-        let line = self.current().buffer.text().byte_to_line(range.start);
+        self.review.followed = None;
         let pane = self.pane_mut();
         if pane.sel.last().unwrap().range() != range {
             pane.back.push(pane.place());
@@ -255,8 +274,9 @@ impl Violet {
             }
             pane.forward.clear();
         }
-        pane.view.jump(line);
-        self.select_location(location);
+        if !self.select_location(location) {
+            return;
+        }
         self.message = if self.find.hits.len() > matcher::LIMIT {
             format!("{} / 10,000+", index + 1)
         } else {

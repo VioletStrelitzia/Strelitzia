@@ -1,5 +1,7 @@
 //! File operations and cancellable workspace queries.
 pub mod definition;
+mod endpoint;
+pub use endpoint::{Auth, Endpoint};
 mod files;
 mod git;
 mod platform;

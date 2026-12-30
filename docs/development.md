@@ -1,4 +1,4 @@
-# 维护 Violet 0.2
+# 维护 Strelitzia 0.2
 
 ## 从问题定位到代码
 
@@ -11,6 +11,14 @@
 | 长会话漏掉事件、字段修改后顺序变化 | [映射](../crates/violet-records/src/mapping.rs)、[格式](../crates/violet-records/src/schema.rs)、[窗口](../crates/violet-app/src/trajectory.rs) | [轨迹](../tools/trajectory.mjs)、[支持范围](trajectories.md) |
 | 模块安装或升级失败 | [接口与加载](../crates/violet-modules/src/lib.rs)、[轨迹模块](../modules/trajectory/src/lib.rs)、[SSH 模块](../modules/ssh/src/lib.rs) | [安装状态](../tools/offline.mjs)、[升级与草稿](../tools/test-module-upgrade.py) |
 | 空窗内存或长时间使用后驻留增加 | [保留和回收](../crates/violet-app/src/residency.rs)、[后台队列](../crates/violet-app/src/jobs/queue.rs) | [长期编辑](../benchmarks/soak.mjs)、[外部采样](../benchmarks/residency.mjs) |
+
+## 窗口、导航与认证
+
+- [布局](../crates/violet-app/src/workbench.rs)按窗口宽度、活动面板和分屏计算可用区域。标题、标签、侧栏、状态和大纲保持独立的 GPUI 视图。命令定义、快捷键和可用条件在[命令目录](../crates/violet-app/src/commands/catalog.rs)中统一维护。
+- [导航意图](../crates/violet-app/src/tabs.rs)区分普通打开、打开到源码行、搜索命中和恢复历史。搜索保留带版本的字节区间，异步读取完成时同时核对请求、查询和目标窗格。数据视图从[源文本片段](../crates/violet-document/src/data/excerpt.rs)得到显示值和命中位置，再按[字形边界](../crates/violet-editor/src/viewport/data/labels.rs)裁剪。
+- [远程面板](../crates/violet-app/src/ui/remote.rs)显示连接参数、最近记录与认证提示。密码输入和普通表单分开，只有[当前认证请求](../crates/violet-app/src/remote/askpass.rs)可以接收回答。客户端在 GUI 初始化前识别一次性助手调用，后台请求不能自行创建该通道。
+- 工作区前后台文件队列各自运行，复用按 SSH 身份分组的会话锁。每次连接先验证目录列表，完成后才登记工作区和最近连接。Lite 的传输对象由模块持有。跨线程移动的必要条件是原生会话满足 `Send` 且主程序在每一端点上独占调用。
+- [品牌资源](brand.md)和[SSH 使用说明](ssh.md)涵盖发布资源、交互入口与安全边界。0.2.1 的外部名称为 Strelitzia，兼容命令、应用 ID、安装位置、配置与草稿路径保留旧名称。
 
 ## 一次替换的边界
 

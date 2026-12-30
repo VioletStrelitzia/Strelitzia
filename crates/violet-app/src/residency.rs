@@ -197,9 +197,7 @@ impl Violet {
             tiles = n.tiles,
             "memory ledger"
         );
-        self.sidebar = true;
-        self.side = Side::Memory;
-        self.side_width = self.side_width.max(315.);
+        self.docks.show(Side::Memory);
     }
 }
 

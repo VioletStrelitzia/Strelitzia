@@ -43,7 +43,7 @@ async function save(file) {
 try {
     const source=path.join(dir,'train.py');
     for(let i=0;i<100 && app.exitCode==null;i++){
-        try{id=x('search','--onlyvisible','--name','Violet').split('\n')[0];if(id)break;}catch{}
+        try{id=x('search','--onlyvisible','--name','^(Violet|Strelitzia)$').split('\n')[0];if(id)break;}catch{}
         await sleep(100);
     }
     if(!id)throw Error('No Violet window');
@@ -96,7 +96,7 @@ try {
     assert.equal(fs.readFileSync(source,'utf8'),saved);
     app.kill('SIGKILL');await sleep(450);
     app=startup([source]);await sleep(1600);
-    id=x('search','--onlyvisible','--name','Violet').split('\n')[0];x('windowfocus',id);
+    id=x('search','--onlyvisible','--name','^(Violet|Strelitzia)$').split('\n')[0];x('windowfocus',id);
     await save(source);
     assert.match(fs.readFileSync(source,'utf8'),/# violet smoke recovery/);
     await key('ctrl+End');x('type','--delay','20',' local');

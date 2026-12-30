@@ -58,7 +58,7 @@ impl Violet {
                         if r.is_empty() {
                             w.paint_quad(fill(rect, rgb(t.accent)))
                         } else {
-                            w.paint_quad(fill(rect, rgba(0x8ea4ff66)))
+                            w.paint_quad(fill(rect, rgb(t.selected)))
                         }
                     }
                     let _ = layout.paint(origin, px(30.), TextAlign::Left, None, w, cx);
@@ -104,7 +104,7 @@ impl Violet {
             .px_2()
             .bg(rgb(t.paper))
             .border_1()
-            .border_color(rgb(if active { t.link } else { t.line }))
+            .border_color(rgb(if active { t.focus } else { t.line }))
             .rounded(px(5.))
             .cursor_text()
             .child(
@@ -142,8 +142,14 @@ impl Violet {
             ("r", Icon::Regex, "Regular expression", r.query.regex),
         ] {
             tools = tools.child(
-                action(id, i, self.tr(label), t, enabled)
-                    .on_click(cx.listener(move |v, _, _, cx| v.toggle_review(id, cx))),
+                action(
+                    id,
+                    i,
+                    &format!("{}  ·  Alt+{}", self.tr(label), id.to_uppercase()),
+                    t,
+                    enabled,
+                )
+                .on_click(cx.listener(move |v, _, _, cx| v.toggle_review(id, cx))),
             );
         }
         tools = tools
@@ -347,14 +353,14 @@ impl Violet {
         let selected = !header && r.selected == ix;
         let mut item = row()
             .id(("result", row_id))
-            .w(px((self.side_width - 13.).max(128.)))
+            .w(px((self.docks.frame.left - 13.).max(128.)))
             .gap_1()
             .px_1()
             .h(px(if replacing { 46. } else { 29. }))
             .rounded(px(4.))
             .overflow_hidden()
             .when(header, |d| d.bg(rgb(t.raised)))
-            .when(selected, |d| d.bg(rgb(t.active)))
+            .when(selected, |d| d.bg(rgb(t.selected)))
             .cursor_pointer()
             .hover(move |d| d.bg(rgb(t.hover)));
         if replacing {
@@ -428,12 +434,12 @@ impl Violet {
                 .text_size(px(12.))
                 .line_height(px(19.))
                 .child(if hit.changed.is_some() {
-                    excerpt(&hit.preview, "− ", t.accent)
+                    excerpt(&hit.preview, "− ", t.error)
                 } else {
                     excerpt(&hit.preview, "", t.link)
                 });
             if let Some(next) = &hit.changed {
-                preview = preview.child(excerpt(next, "+ ", t.literal));
+                preview = preview.child(excerpt(next, "+ ", t.success));
             }
             item = item
                 .child(

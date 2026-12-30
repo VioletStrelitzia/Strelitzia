@@ -33,7 +33,7 @@ pub struct Review {
     pub busy: bool,
     pub applying: bool,
     pub note: String,
-    pub pending: Option<(u64, Location)>,
+    pub followed: Option<Version>,
     pub show_filters: bool,
     pub case_override: Option<bool>,
     pub ready: bool,
@@ -50,6 +50,7 @@ impl Review {
         self.ready = false;
         self.navigation = None;
         self.selected = 0;
+        self.followed = None;
         self.checked = 0;
         self.groups = 0;
         self.note.clear();
@@ -106,6 +107,17 @@ impl Review {
     }
     fn recount(&mut self) {
         self.checked = self.hits.iter().filter(|h| h.checked).count();
+    }
+    pub(super) fn group_hits(&self) -> &[SearchHit] {
+        let i = self.selected;
+        let Some(hit) = self.hits.get(i) else {
+            return &[];
+        };
+        let path = &hit.location.source.path;
+        // File groups are contiguous, and ordered by original byte offset.
+        let start = self.hits[..i].partition_point(|h| &h.location.source.path != path);
+        let end = i + self.hits[i..].partition_point(|h| &h.location.source.path == path);
+        &self.hits[start..end]
     }
     pub fn can_apply(&self) -> bool {
         self.ready && !self.busy && !self.applying && self.checked > 0
@@ -191,12 +203,11 @@ impl Violet {
         // Moving from search to replace should never silently broaden a
         // folder search or replace a regular expression with the selected hit.
         let from_results = kind == Kind::Batch
-            && self.sidebar
-            && self.side == Side::Review
+            && self.docks.open
+            && self.docks.side == Side::Review
             && self.review.navigation.is_none();
-        self.sidebar = true;
-        self.side = Side::Review;
-        self.side_width = self.side_width.max(350.);
+        self.docks.show(Side::Review);
+
         self.history = None;
         if kind == Kind::ProjectSymbols {
             self.review.query = Query::default()
@@ -358,8 +369,7 @@ impl Violet {
                     } else if self.review.hits.is_empty() {
                         self.message = self.review.note.clone();
                     } else {
-                        self.sidebar = true;
-                        self.side = Side::Review;
+                        self.docks.show(Side::Review);
                     }
                 }
                 tracing::info!(
@@ -413,12 +423,62 @@ impl Violet {
             self.message = "Document closed · search again".into();
             return;
         }
-        self.open_resolved(path.clone(), Some(loc.line), split, false);
-        if self.docs.contains_key(path) {
-            self.select_location(loc);
-        } else {
-            self.review.pending = Some((self.open_id, loc))
+        self.docks.close_drawers();
+        self.review.followed = None;
+        self.open_at(
+            path.clone(),
+            OpenAt::Search {
+                hit: Box::new(loc),
+                query: self.review.id,
+                view: self.view_serial,
+            },
+            split,
+            false,
+        );
+    }
+    pub(super) fn follow_review_hit(&mut self, loc: Location, record: bool) {
+        let previous = record.then(|| self.pane().place());
+        if !self.select_location(loc) {
+            return;
         }
+        if let Some(prev) = previous.filter(|p| p.sel != self.pane().sel) {
+            let pane = self.pane_mut();
+            pane.back.push(prev);
+            if pane.back.len() > 200 {
+                pane.back.remove(0);
+            }
+            pane.forward.clear();
+        }
+        self.review.followed = Some(self.current().version());
+        self.message = format!("{} / {}", self.review.selected + 1, self.review.hits.len());
+    }
+    pub(super) fn review_position(&self) -> Option<(usize, usize)> {
+        let v = self.review.followed?;
+        let pane = self.panes.get(self.active)?;
+        let i = self.review.selected;
+        let loc = &self.review.hits.get(i)?.location;
+        (v == self.current().version()
+            && loc.source.path == pane.path
+            && pane.highlight.as_ref() == Some(&loc.range))
+        .then_some((i, self.review.hits.len()))
+    }
+    pub(super) fn repeat_review(&mut self, forward: bool) -> bool {
+        let Some((i, n)) = self.review_position() else {
+            return false;
+        };
+        let next = (i + if forward { 1 } else { n - 1 }) % n;
+        self.jump_review(next, false);
+        if let Some(row) = self
+            .review
+            .rows
+            .iter()
+            .position(|row| matches!(row,Row::Hit(ix) if *ix==next))
+        {
+            self.review
+                .scroll
+                .scroll_to_item(row, ScrollStrategy::Nearest);
+        }
+        true
     }
     // Local find and event results keep just ranges/indices in memory. Resolve
     // the shared versioned location only when the user follows a result.
@@ -447,14 +507,14 @@ impl Violet {
             range,
         })
     }
-    pub(super) fn select_location(&mut self, loc: Location) {
+    pub(super) fn select_location(&mut self, loc: Location) -> bool {
         let src = &loc.source;
         let Some(pane) = self
             .panes
             .get_mut(self.active)
             .filter(|p| p.path == src.path)
         else {
-            return;
+            return false;
         };
         let doc = &self.docs[&src.path];
         if src
@@ -469,7 +529,11 @@ impl Violet {
                 .is_none()
         {
             self.message = "Document changed · search again".into();
-            return;
+            return false;
+        }
+        if pane.mode == Mode::Source || doc.template().is_none() {
+            pane.view
+                .jump(doc.buffer.text().byte_to_line(loc.range.start));
         }
         pane.sel = vec![Selection {
             anchor: loc.range.start,
@@ -477,6 +541,7 @@ impl Violet {
         }];
         pane.highlight = Some(loc.range);
         pane.view.follow = true;
+        true
     }
     pub(super) fn apply_review(&mut self, cx: &mut Context<Self>) {
         if !self.review.can_apply() {

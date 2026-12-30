@@ -1,5 +1,22 @@
 //! Tab and split-pane lifecycle. Navigation only moves between resolved paths.
 use super::*;
+/// An explicit source line is the only navigation intent that requests
+/// source mode. A search result keeps its byte range through async loading.
+pub(super) enum OpenAt {
+    Default,
+    Line(usize),
+    Search {
+        hit: Box<ws::review::Location>,
+        query: u64,
+        view: u64,
+    },
+    Restore(Box<Place>),
+}
+impl From<Option<usize>> for OpenAt {
+    fn from(line: Option<usize>) -> Self {
+        line.map_or(Self::Default, Self::Line)
+    }
+}
 impl Violet {
     pub(super) fn switch(&mut self, p: PathBuf, line: Option<usize>, split: bool, record: bool) {
         if !self.docs.contains_key(&p) {
@@ -8,16 +25,35 @@ impl Violet {
             }
             return;
         }
-        self.show_loaded(p, line, split, record, None);
+        self.show_loaded(p, line.into(), split, record);
     }
-    pub(super) fn show_loaded(
-        &mut self,
-        p: PathBuf,
-        line: Option<usize>,
-        split: bool,
-        record: bool,
-        destination: Option<Place>,
-    ) {
+    pub(super) fn show_loaded(&mut self, p: PathBuf, at: OpenAt, split: bool, record: bool) {
+        let (line, destination, hit) = match at {
+            OpenAt::Default => (None, None, None),
+            OpenAt::Line(n) => (Some(n), None, None),
+            OpenAt::Restore(place) => (None, Some(*place), None),
+            OpenAt::Search { hit, .. } => {
+                // In a split prefer the requested pane. If only the peer
+                // already has this document open, reuse it on a normal jump.
+                let target = if split { 1 - self.active } else { self.active };
+                let visible = self
+                    .panes
+                    .get(target)
+                    .filter(|pane| pane.path == p)
+                    .map(|_| target)
+                    .or_else(|| {
+                        (!split)
+                            .then(|| self.panes.iter().position(|pane| pane.path == p))
+                            .flatten()
+                    });
+                if let Some(i) = visible {
+                    self.active = i;
+                    self.follow_review_hit(*hit, true);
+                    return;
+                }
+                (None, None, Some(hit))
+            }
+        };
         self.enlarged = None;
         self.ime = None;
         self.message.clear();
@@ -56,7 +92,7 @@ impl Violet {
                 || t.len_bytes() == 0
             {
                 place.mode = Mode::Source;
-            } else if split && before.as_ref().is_some_and(|b| b.path == p) {
+            } else if split && hit.is_none() && before.as_ref().is_some_and(|b| b.path == p) {
                 place.mode = if place.mode == Mode::Source {
                     Mode::Reading
                 } else {
@@ -72,7 +108,7 @@ impl Violet {
         } else if f.template().is_some() {
             if line.is_some() {
                 place.mode = Mode::Source;
-            } else if split && before.as_ref().is_some_and(|b| b.path == p) {
+            } else if split && hit.is_none() && before.as_ref().is_some_and(|b| b.path == p) {
                 place.mode = if place.mode == Mode::Source {
                     Mode::Live
                 } else {
@@ -122,6 +158,9 @@ impl Violet {
         if self.docs.get(&p).is_some_and(|d| d.pending_external_check) {
             self.check_external(&p);
         }
+        if let Some(hit) = hit {
+            self.follow_review_hit(*hit, false)
+        }
         self.view_serial += 1;
         self.docs.get_mut(&p).unwrap().last_shown = self.view_serial;
         self.trim_inactive();
@@ -147,14 +186,97 @@ impl Violet {
         }
         let path = to.path.clone();
         if self.docs.contains_key(&path) {
-            self.show_loaded(path, None, false, false, Some(to));
+            self.show_loaded(path, OpenAt::Restore(Box::new(to)), false, false);
         } else if !untitled(&path) && !compare::virtual_file(&path) && !log_view::is_log(&path) {
-            self.places.insert(path.clone(), to);
             self.open_id += 1;
-            self.load_file(path, None, false, false, self.open_id | (1 << 63));
+            self.load_file(
+                path,
+                OpenAt::Restore(Box::new(to)),
+                false,
+                false,
+                self.open_id,
+            );
+        }
+    }
+    pub(super) fn reveal_tab(&mut self, path: PathBuf) {
+        let Some(parent) = path.parent() else { return };
+        self.docks.show(Side::Files);
+        self.tree_focus = Some(parent.to_owned());
+        let mut expand = vec![];
+        for d in parent.ancestors() {
+            if !self.dirs.contains_key(d) {
+                expand.push(d.to_owned())
+            }
+            if self.roots.iter().any(|p| p == d) {
+                break;
+            }
+        }
+        if !self.roots.iter().any(|p| path.starts_with(p)) {
+            expand.clear();
+            self.add_root(parent.to_owned())
+        }
+        for dir in expand.into_iter().rev() {
+            self.read_dir(dir)
+        }
+        self.docks.reveal = Some(path);
+        self.scroll_to_revealed();
+    }
+    pub(super) fn scroll_to_revealed(&mut self) {
+        if let Some(p) = &self.docks.reveal
+            && let Some(index) = self.tree.locate(p, &self.dirs)
+        {
+            self.docks
+                .tree_scroll
+                .scroll_to_item(index, gpui::ScrollStrategy::Center);
+        }
+    }
+    pub(super) fn close_group(&mut self, target: &Path, action: &str) {
+        let Some(at) = self.tabs.iter().position(|p| p == target) else {
+            return;
+        };
+        if self.close_after_save.is_some() {
+            self.message = "Saving…".into();
+            return;
+        }
+        self.navigation.closing = self
+            .tabs
+            .iter()
+            .enumerate()
+            .rev()
+            .filter_map(|(ix, p)| {
+                let d = self.docs.get(p);
+                if self.navigation.pins.contains(p) || d.is_some_and(|d| d.save.is_some()) {
+                    return None;
+                }
+                let enabled = match action {
+                    "others" => ix != at,
+                    "right" => ix > at,
+                    "clean" => !d.is_some_and(FileDoc::unsaved),
+                    _ => false,
+                };
+                enabled.then(|| (p.clone(), d.map(|d| d.generation)))
+            })
+            .collect();
+        self.next_close();
+    }
+    pub(super) fn next_close(&mut self) {
+        while let Some((p, g)) = self.navigation.closing.pop_front() {
+            if !self.tabs.contains(&p)
+                || self.navigation.pins.contains(&p)
+                || g.is_some_and(|g| self.docs.get(&p).is_none_or(|d| d.generation != g))
+            {
+                continue;
+            }
+            self.close(&p, false);
+            if self.dialog.is_some() {
+                return;
+            }
         }
     }
     pub(super) fn close(&mut self, path: &Path, discard: bool) {
+        if !self.tabs.iter().any(|p| p == path) {
+            return;
+        }
         self.enlarged = None;
         if let Some(d) = self.docs.get(path) {
             if d.save.is_some() {
@@ -162,12 +284,18 @@ impl Violet {
                 return;
             }
             if d.unsaved() && !discard {
+                if self.close_after_save.is_some() {
+                    self.message = "Saving…".into();
+                    return;
+                }
                 self.dialog = Some(Dialog::Close(path.into()));
                 return;
             }
         }
         self.ime = None;
-        self.close_after_save = None;
+        if self.close_after_save.as_deref() == Some(path) {
+            self.close_after_save = None
+        }
         if self
             .navigation
             .gutter
@@ -194,7 +322,10 @@ impl Violet {
                 .docs
                 .get(path)
                 .is_some_and(|d| d.buffer.text().len_bytes() >= 4 << 20);
-        self.docs.remove(path);
+        if let Some(doc) = self.docs.remove(path) {
+            let source = doc.log.as_ref().map_or(path, |log| log.source.as_path());
+            self.release_remote_if_unused(source);
+        }
         if self.preview.as_deref() == Some(path) {
             self.preview = None;
         }
@@ -237,6 +368,11 @@ impl Violet {
         self.switch(p, None, false, true);
     }
     pub(super) fn may_quit(&mut self, cx: &mut Context<Self>) -> bool {
+        if self.remote.attempt.is_some() {
+            self.remote.cancel();
+            cx.notify();
+            return false;
+        }
         if self.modules.busy
             || self.settings.pending > 0
             || self.tree_busy.is_some()

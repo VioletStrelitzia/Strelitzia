@@ -1,0 +1,198 @@
+//! One source for menu groups, shortcuts, palette aliases, icons and availability.
+use super::*;
+use lucide_icons::Icon;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Group {
+    File,
+    Edit,
+    View,
+    Workspace,
+    Help,
+}
+
+#[derive(Clone, Copy)]
+enum Needs {
+    Always,
+    Roots,
+    Document,
+    Writable,
+    Closed,
+    Split,
+    Data,
+    TraceFile,
+    Trace,
+    Log,
+    Pages,
+    Markdown,
+    Source,
+    Code,
+    Rich,
+    TeX,
+    Pdf,
+}
+
+pub struct Spec {
+    pub id: &'static str,
+    pub label: &'static str,
+    pub chord: &'static str,
+    pub group: Group,
+    pub icon: Icon,
+    needs: Needs,
+    aliases: &'static str,
+}
+impl Spec {
+    pub fn available(&self, v: &Violet) -> bool {
+        use Needs::*;
+        let path = v.panes.get(v.active).map(|p| p.path.as_path());
+        let doc = path.and_then(|p| v.docs.get(p));
+        match self.needs {
+            Always => true,
+            Roots => !v.roots.is_empty(),
+            Document => doc.is_some(),
+            Writable => doc.is_some() && v.writable(),
+            Closed => !v.navigation.closed.is_empty(),
+            Split => v.panes.len() > 1,
+            Data => doc.is_some_and(|d| d.template().is_some()),
+            TraceFile => doc.is_some_and(FileDoc::supports_traces),
+            Trace => v.data_mode() && doc.is_some_and(|d| d.timeline().is_some()),
+            Log => doc.is_some_and(|d| d.log.is_some()),
+            Pages => doc.is_some_and(|d| d.pages.is_some()),
+            Markdown => path.is_some_and(markdown),
+            Source => doc.is_some() && v.pane().mode == Mode::Source,
+            Code => doc.is_some_and(|d| d.language().is_some()) && v.pane().mode == Mode::Source,
+            Rich => path.is_some_and(|p| v.current().rich(p)),
+            TeX => path.is_some_and(tex::is_tex),
+            Pdf => path.is_some_and(|p| v.showing_pdf(p)),
+        }
+    }
+    pub fn matches(&self, q: &str) -> bool {
+        self.id.contains(q)
+            || self.aliases.contains(q)
+            || self.label.to_lowercase().contains(q)
+            || crate::language::chinese(self.label)
+                .to_lowercase()
+                .contains(q)
+    }
+}
+pub fn spec(id: &str) -> Option<&'static Spec> {
+    COMMANDS.iter().find(|c| c.id == id)
+}
+
+macro_rules! entry {
+    ($id:literal, $label:literal, $key:literal, $group:ident, $icon:ident, $needs:ident, $aliases:literal) => {
+        Spec {
+            id: $id,
+            label: $label,
+            chord: $key,
+            group: Group::$group,
+            icon: Icon::$icon,
+            needs: Needs::$needs,
+            aliases: $aliases,
+        }
+    };
+}
+#[rustfmt::skip]
+pub const COMMANDS: &[Spec] = &[
+    entry!("quick", "Open file by name", "ctrl-p", File, Search, Always, "跳转 文件 快速打开 go to file"),
+    entry!("search", "Search in workspace", "ctrl-shift-f", Workspace, Search, Always, "检索 全局 查找 全文 find grep"),
+    entry!("workspace-replace", "Replace in workspace", "ctrl-shift-h", Workspace, ReplaceAll, Always, ""),
+    entry!("search-open", "Search in open files", "ctrl-alt-f", Workspace, Files, Always, ""),
+    entry!("open", "Open file…", "ctrl-o", File, File, Always, ""),
+    entry!("folder", "Open folder…", "ctrl-shift-o", File, FolderOpen, Always, "打开目录 添加工作区 open folder"),
+    entry!("modules", "Offline modules", "ctrl-shift-m", Workspace, Package, Always, "插件 模块 扩展 extensions plugins"),
+    #[cfg(not(feature = "full"))]
+    entry!("install-ssh", "Install SSH from path", "ctrl-alt-2", Workspace, Package, Always, ""),
+    #[cfg(not(feature = "full"))]
+    entry!("install-trajectory", "Install trajectory from path", "ctrl-alt-1", Workspace, Package, Always, ""),
+    entry!("ssh", "Connect via SSH…", "ctrl-alt-o", Workspace, Server, Always, "ssh sftp remote host server password 远程 主机 服务器 连接 密码 登录"),
+    entry!("new", "New file in focused folder", "ctrl-n", File, FilePlus, Always, ""),
+    entry!("new-folder", "New folder in focused folder", "", File, FolderPlus, Roots, ""),
+    entry!("scratch", "New blank document", "ctrl-alt-n", File, SquarePen, Always, "新建文档 空白 未命名 untitled blank"),
+    entry!("save", "Save", "ctrl-s", File, Save, Writable, ""),
+    entry!("save-as", "Save as…", "ctrl-shift-s", File, Save, Writable, ""),
+    entry!("close", "Close tab", "ctrl-w", File, X, Document, ""),
+    entry!("reopen", "Reopen closed tab", "ctrl-shift-y", File, History, Closed, ""),
+    entry!("pin", "Pin or unpin tab", "ctrl-shift-i", File, Pin, Document, "置顶 固定"),
+    entry!("workspaces", "Recent workspaces", "ctrl-alt-p", File, History, Always, "历史 最近项目 workspace"),
+    entry!("find", "Find in document", "ctrl-f", Edit, Search, Document, ""),
+    entry!("find-next", "Find next match", "f3", Edit, ChevronDown, Document, ""),
+    entry!("find-previous", "Find previous match", "shift-f3", Edit, ChevronUp, Document, ""),
+    entry!("replace", "Replace in document", "ctrl-h", Edit, Replace, Writable, ""),
+    entry!("line", "Go to line", "ctrl-g", Edit, Locate, Document, ""),
+    entry!("edit", "Toggle live preview / source", "ctrl-e", View, PencilLine, Rich, ""),
+    entry!("read", "Toggle reading mode", "ctrl-shift-e", View, BookOpen, Rich, ""),
+    entry!("data", "Table / structure view", "", View, Table2, Data, "csv json 表格 结构"),
+    entry!("trajectory", "Trajectory schema", "ctrl-shift-t", View, Route, TraceFile, "agent 轨迹 阅读器 reader"),
+    entry!("trace-summary", "Trajectory statistics", "ctrl-alt-k", Edit, ChartNoAxesColumn, Trace, ""),
+    entry!("trace-redact", "Redacted trajectory copy", "", Edit, Copy, Trace, ""),
+    entry!("trace-compare", "Compare with previous trajectory", "ctrl-shift-k", Edit, Columns2, Trace, ""),
+    entry!("events", "Search messages or #event", "ctrl-k", Edit, MessagesSquare, Trace, ""),
+    entry!("split", "Split right", "ctrl-\\", View, Columns2, Document, ""),
+    entry!("unsplit", "Close split", "ctrl-shift-\\", View, PanelLeft, Split, ""),
+    entry!("back", "Go back", "alt-left", View, ArrowLeft, Document, ""),
+    entry!("forward", "Go forward", "alt-right", View, ArrowRight, Document, ""),
+    entry!("sidebar", "Toggle sidebar", "ctrl-b", View, PanelLeft, Always, ""),
+    entry!("outline", "Document outline", "ctrl-shift-b", View, ListTree, Always, "目录 章节 toc outline"),
+    entry!("workspace-symbols", "Workspace symbols", "ctrl-t", Workspace, Braces, Always, ""),
+    entry!("language-definition", "Ask configured server for definition", "", Edit, CodeXml, Code, ""),
+    entry!("declarations", "Declaration candidates", "ctrl-f12", Edit, Braces, Code, ""),
+    entry!("references", "Find symbol references", "shift-f12", Edit, Search, Code, ""),
+    entry!("backlinks", "Backlinks", "ctrl-shift-l", Edit, PencilLine, Markdown, ""),
+    entry!("broken-links", "Broken links", "", Workspace, PencilLine, Always, ""),
+    entry!("symbols", "Go to symbol in file", "ctrl-r", Edit, Braces, Code, ""),
+    entry!("definition", "Find declaration in file", "f12", Edit, Locate, Code, ""),
+    entry!("complete", "Complete local word", "alt-/", Edit, PencilLine, Code, ""),
+    entry!("format", "Format selection or file", "ctrl-alt-i", Edit, PencilLine, Code, ""),
+    entry!("comment", "Toggle line comment", "ctrl-/", Edit, MessageSquare, Code, ""),
+    entry!("bracket", "Jump to matching bracket", "ctrl-m", Edit, PencilLine, Code, ""),
+    entry!("syntax", "First syntax issue", "f8", Edit, TriangleAlert, Code, ""),
+    entry!("width", "Cycle reading width", "alt-w", View, AlignLeft, Rich, "宽度 排版"),
+    entry!("wrap", "Toggle word wrap", "alt-z", View, WrapText, Source, ""),
+    entry!("theme", "Switch light / dark", "ctrl-alt-t", View, Palette, Always, "颜色 暗色 深色 浅色 外观 appearance dark light"),
+    entry!("settings", "Settings: language, theme, reading width", "ctrl-,", Help, Settings, Always, "中文 english 配置 偏好设置 settings.toml"),
+    entry!("focus", "Toggle focus mode", "f11", View, Maximize, Always, ""),
+    entry!("fold", "Fold / unfold block", "ctrl-shift-[", View, PencilLine, Document, ""),
+    entry!("task", "Toggle Markdown task", "ctrl-enter", Edit, PencilLine, Markdown, ""),
+    entry!("table-insert-row", "Table: insert row below", "ctrl-alt-down", Edit, Table2, Markdown, ""),
+    entry!("table-delete-row", "Table: remove current row", "", Edit, Table2, Markdown, ""),
+    entry!("table-insert-column", "Table: insert column right", "ctrl-alt-right", Edit, Table2, Markdown, ""),
+    entry!("table-delete-column", "Table: remove current column", "", Edit, Table2, Markdown, ""),
+    entry!("undo", "Undo", "ctrl-z", Edit, Undo2, Writable, ""),
+    entry!("redo", "Redo", "ctrl-shift-z", Edit, Redo2, Writable, ""),
+    entry!("next", "Next tab", "ctrl-tab", View, ChevronRight, Document, ""),
+    entry!("previous", "Previous tab", "ctrl-shift-tab", View, ChevronLeft, Document, ""),
+    entry!("files", "Files", "ctrl-1", Workspace, Files, Always, ""),
+    entry!("memory", "Document memory", "ctrl-alt-m", Help, MemoryStick, Always, ""),
+    entry!("git", "Git status", "ctrl-2", Workspace, GitBranch, Always, "版本控制 修改 变更 vcs"),
+    entry!("git-diff", "Working changes", "ctrl-alt-d", Workspace, FileDiff, Document, ""),
+    entry!("git-staged", "Staged changes", "ctrl-alt-shift-d", Workspace, Layers, Document, ""),
+    entry!("disk-copy", "Compare with disk", "", Workspace, FileDiff, Document, ""),
+    entry!("refresh", "Refresh workspace", "f5", Workspace, RefreshCw, Always, ""),
+    entry!("follow", "Follow log in a read-only tab", "ctrl-alt-l", File, FileTerminal, Document, ""),
+    entry!("pause-log", "Pause / resume log", "ctrl-alt-space", File, Pause, Log, ""),
+    #[cfg(not(windows))]
+    entry!("typeset", "Compile TeX / reload PDF", "ctrl-alt-b", Edit, Play, TeX, ""),
+    #[cfg(windows)]
+    entry!("typeset", "Open companion PDF / reload PDF", "ctrl-alt-b", Edit, Play, TeX, ""),
+    #[cfg(not(windows))]
+    entry!("sync-pdf", "Locate source in PDF", "ctrl-alt-j", Edit, Locate, Pdf, ""),
+    entry!("pdf-find", "Find PDF text", "", Edit, BookOpen, Pdf, ""),
+    entry!("pdf-contents", "PDF contents", "", Edit, BookOpen, Pdf, ""),
+    entry!("pdf-select", "Select PDF text", "ctrl-alt-q", Edit, BookOpen, Pdf, ""),
+    entry!("pdf-prev", "Previous PDF page", "ctrl-alt-pageup", View, BookOpen, Pdf, ""),
+    entry!("pdf-next", "Next PDF page", "ctrl-alt-pagedown", View, BookOpen, Pdf, ""),
+    entry!("pdf-out", "Zoom out PDF", "ctrl-alt--", View, BookOpen, Pdf, ""),
+    entry!("pdf-in", "Zoom in PDF", "ctrl-alt-=", View, BookOpen, Pdf, ""),
+    entry!("pdf-fit", "Fit PDF page", "ctrl-alt-0", View, BookOpen, Pdf, ""),
+    entry!("pdf-close", "Close PDF preview", "ctrl-alt-w", View, BookOpen, Pdf, ""),
+    entry!("commands", "Command palette", "ctrl-shift-p", Help, Command, Always, "命令 快捷键 帮助 shortcuts"),
+    entry!("next-page", "Next large-file chunk", "alt-pagedown", View, PencilLine, Pages, ""),
+    entry!("prev-page", "Previous large-file chunk", "alt-pageup", View, PencilLine, Pages, ""),
+    entry!("reload-pages", "Reload large file", "ctrl-alt-r", View, PencilLine, Pages, ""),
+    entry!("quit", "Quit Strelitzia", "ctrl-q", File, LogOut, Always, ""),
+    entry!("remote", "Remote workspaces", "", Workspace, Server, Always, "ssh sftp 远程 最近连接 历史 server"),
+    entry!("source", "Source", "", View, CodeXml, Rich, ""),
+    entry!("live", "Live preview", "", View, PencilLine, Rich, ""),
+    entry!("about", "About Strelitzia", "", Help, Info, Always, "版本 鹤望兰 violet version"),
+];

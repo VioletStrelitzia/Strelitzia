@@ -77,7 +77,7 @@ pub fn configure(args: &[std::ffi::OsString]) -> bool {
     };
     if cmd == "--modules" {
         println!(
-            "Violet {} {} · trajectory={} · ssh={}",
+            "Strelitzia {} {} · trajectory={} · ssh={}",
             env!("CARGO_PKG_VERSION"),
             edition(),
             diagnostic(Kind::Trajectory),
@@ -119,9 +119,7 @@ pub fn configure(args: &[std::ffi::OsString]) -> bool {
 impl Violet {
     pub fn open_modules(&mut self) {
         self.dismiss();
-        self.sidebar = true;
-        self.side = Side::Modules;
-        self.side_width = self.side_width.max(324.);
+        self.docks.show(Side::Modules);
     }
     pub fn pick_module(&mut self, kind: Kind, cx: &mut Context<Self>) {
         if self.modules.busy {
@@ -141,8 +139,15 @@ impl Violet {
                         v.change_module(kind, Action::Install(path), cx)
                     }
                 }
+                Ok(Ok(None)) if kind == Kind::Ssh && v.docks.side == Side::Remote => {
+                    v.remote.note = "No file selected. You can install from a path.".into();
+                    cx.notify()
+                }
                 Ok(Ok(None)) => {}
                 _ => {
+                    if kind == Kind::Ssh && v.docks.side == Side::Remote {
+                        v.remote.note = "File picker unavailable. Install from a path.".into();
+                    }
                     v.modules.note = "Could not open file picker".into();
                     cx.notify()
                 }
@@ -154,9 +159,11 @@ impl Violet {
         if self.modules.busy {
             return;
         }
+        let install = matches!(action, Action::Install(_) | Action::Enable(true));
+        self.remote.resume_install =
+            kind == Kind::Ssh && install && self.docks.side == Side::Remote && self.docks.open;
         self.open_modules();
         self.modules.note.clear();
-        let install = matches!(action, Action::Install(_) | Action::Enable(true));
         self.modules.busy = self.jobs.submit(true, move |out| {
             let result = change(kind, action).map_err(|e| e.to_string());
             let _ = out.send_blocking(Event::Module(kind, install, result));
@@ -180,11 +187,22 @@ impl Violet {
             ok = result.is_ok(),
             "module change"
         );
+        let resume_ssh = std::mem::take(&mut self.remote.resume_install);
         if let Err(e) = result {
             self.modules.note = e;
             return;
         }
         self.modules.note = label(kind).into();
+        if kind == Kind::Ssh
+            && install
+            && resume_ssh
+            && self.docks.side == Side::Modules
+            && self.palette.is_none()
+            && self.dialog.is_none()
+            && self.settings.row.is_none()
+        {
+            self.remote_form(None, ws::Auth::Auto, cx);
+        }
         if !install || kind != Kind::Trajectory {
             return;
         }

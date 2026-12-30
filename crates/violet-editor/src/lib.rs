@@ -30,6 +30,13 @@ pub struct Theme {
     pub line: u32,
     pub accent: u32,
     pub link: u32,
+    pub focus: u32,
+    pub selected: u32,
+    pub match_bg: u32,
+    pub match_current: u32,
+    pub success: u32,
+    pub warning: u32,
+    pub error: u32,
     pub prose: u32,
     pub prose_link: u32,
     pub code: u32,
@@ -44,10 +51,10 @@ pub struct Theme {
 impl Theme {
     pub fn load(dark: bool) -> Self {
         static DARK: LazyLock<Theme> = LazyLock::new(|| {
-            toml::from_str(include_str!("../../../assets/themes/claude-dark.toml")).unwrap()
+            toml::from_str(include_str!("../../../assets/themes/graphite-dark.toml")).unwrap()
         });
         static LIGHT: LazyLock<Theme> = LazyLock::new(|| {
-            toml::from_str(include_str!("../../../assets/themes/claude-light.toml")).unwrap()
+            toml::from_str(include_str!("../../../assets/themes/graphite-light.toml")).unwrap()
         });
         if dark { *DARK } else { *LIGHT }
     }

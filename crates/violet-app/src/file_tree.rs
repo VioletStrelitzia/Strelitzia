@@ -100,6 +100,21 @@ impl FileTree {
         self.push(parent, depth, first, folder.children.len() - first);
     }
 
+    pub fn locate(&self, path: &Path, folders: &HashMap<PathBuf, Folder>) -> Option<usize> {
+        let parent = path.parent()?;
+        let name = path.file_name()?;
+        let entries = &folders.get(parent)?.children;
+        let first = entries.partition_point(|entry| entry.dir);
+        let index = first
+            + entries[first..]
+                .binary_search_by(|entry| entry.name.as_os_str().cmp(name))
+                .ok()?;
+        self.runs
+            .iter()
+            .rev()
+            .find(|r| r.depth != 0 && r.parent == parent && r.first_child <= index)
+            .map(|r| r.row + index - r.first_child)
+    }
     pub fn row(&self, index: usize, folders: &HashMap<PathBuf, Folder>) -> (PathBuf, bool, usize) {
         let run = &self.runs[self.runs.partition_point(|run| run.row <= index) - 1];
         if run.depth == 0 {

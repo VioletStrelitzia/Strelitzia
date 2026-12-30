@@ -1,4 +1,4 @@
-"""Create a restorable Violet source tree without relying on historical build output."""
+"""Create a restorable Strelitzia source tree without relying on historical build output."""
 
 import argparse
 import json
@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text("utf-8"))["workspace"][
     "package"
 ]["version"]
-STEM = f"Violet-{VERSION}"
+STEM = f"Strelitzia-{VERSION}"
 SOURCES = [
     "Cargo.toml",
     "Cargo.lock",

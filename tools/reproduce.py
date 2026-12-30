@@ -1,7 +1,8 @@
-"""Rebuild a trusted Violet release in a new private Linux checkout.
+"""Rebuild a trusted Strelitzia release in a new private Linux checkout.
 
 Use the same compiler, cached crates and native tools as the release. The
-reference directory supplies digests and, on Linux, the two startup profiles.
+reference directory supplies release digests, Windows ZIPs for cross builds,
+and only for trained editions, both Linux startup profiles.
 No reference binary or Cargo target tree is copied into the build area.
 """
 
@@ -14,6 +15,8 @@ import sys
 import tarfile
 import tempfile
 import tomllib
+import hashlib
+import zipfile
 from pathlib import Path
 
 from build_layout import checksum, local
@@ -22,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text("utf-8"))["workspace"][
     "package"
 ]["version"]
-STEM = f"Violet-{VERSION}"
+STEM = f"Strelitzia-{VERSION}"
 GENERATORS = {"crates", "modules", "assets", "tools", "Cargo.toml", "Cargo.lock"}
 INPUTS = {
     "training.json",
@@ -119,36 +122,26 @@ def build(directory, platform, reference, manifest, layout, selected):
     target = Path(env["CARGO_TARGET_DIR"])
     if target.exists():
         raise FileExistsError("Target must start empty")
-    if platform == "linux":
+    if platform == "linux" and manifest.get("profiles"):
         profiles(directory, reference, manifest)
     run(directory, env, sys.executable, "-B", "tools/build_layout.py", platform)
     expected = manifest["files"]
-    if platform == "windows":
-        (proof,) = [
-            p
-            for p in manifest["source"]
-            if p.startswith("docs/measurements/")
-            and p.endswith("-windows-x64-" + VERSION + ".json")
-        ]
-        verify(ROOT / proof, manifest["source"][proof])
-        programs = json.loads((ROOT / proof).read_bytes())["editions"]
     out = directory / "checked"
     out.mkdir()
     for edition in selected:
         suffix = "-lite" if edition == "lite" else ""
         base = f"{STEM}-{platform}-x64{suffix}"
         if platform == "linux":
-            profile = directory / "profiles" / edition
-            order = json.loads((profile / "training.json").read_bytes())
-            if order["edition"] != edition:
-                raise ValueError("Unexpected edition in startup metadata")
-            env.update(
-                VIOLET_EXPECT_TEXT=order["sha256"]["text"],
-                VIOLET_PUBLISH="0",
-                VIOLET_LINK_ONLY="1",
-                VIOLET_EDITION=edition,
-            )
-            run(directory, env, "sh", "tools/verify", "profiled", profile)
+            env.update(VIOLET_PUBLISH="0", VIOLET_LINK_ONLY="1", VIOLET_EDITION=edition)
+            if manifest.get("profiles"):
+                profile = directory / "profiles" / edition
+                order = json.loads((profile / "training.json").read_bytes())
+                if order["edition"] != edition:
+                    raise ValueError("Unexpected edition in startup metadata")
+                env["VIOLET_EXPECT_TEXT"] = order["sha256"]["text"]
+                run(directory, env, "sh", "tools/verify", "profiled", profile)
+            else:
+                run(directory, env, "sh", "tools/verify", "packed")
             binary = target / "release" / "violet"
             result = out / base
             run(
@@ -176,7 +169,11 @@ def build(directory, platform, reference, manifest, layout, selected):
             binary = target / GNU / "release/violet.exe"
             result = out / (base + ".exe")
             shutil.copyfile(binary, result)
-            record = programs[edition.title()]["exe"]
+            archive = reference / (base + ".zip")
+            verify(archive, expected[archive.name])
+            with zipfile.ZipFile(archive) as bundle:
+                data = bundle.read("Strelitzia/Violet.exe")
+                record = {"sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data)}
         print(result.name, checksum(result), flush=True)
         verify(result, record)
         if edition == "lite":

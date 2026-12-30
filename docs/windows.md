@@ -1,31 +1,42 @@
-# Violet · Windows x64
+# Strelitzia · Windows x64
 
-目标系统为 Windows 10 或 11 的 x64 版本，需要支持 Direct3D 11 的图形驱动。此版本尚未进行代码签名，Windows 可能提示发布者未知。当前验证环境是 Linux 上的 Wine 10。
+目标系统为 Windows 10 或 11 的 x64 版本，需要支持 Direct3D 11 的图形驱动。此版本尚未进行代码签名，Windows 可能提示发布者未知。保留 `Violet.exe` 和旧版安装位置，显示名称和快捷方式使用 Strelitzia。Windows 真机兼容性仍需另行确认。
 
 ## 选择发行包
 
 在 `dist` 目录选择一个版本、一个安装方式。同一版本的 ZIP 和安装程序提供同一份可执行文件。Lite 需要轨迹或 SSH 时，另外复制对应的 `.vmod`，无需重新安装主程序。
 
-| 用途 | 0.2.0 文件 |
+| 用途 | 0.2.1 文件 |
 | --- | --- |
-| Full 解压版与安装版 | `Violet-0.2.0-windows-x64.zip`、`Violet-0.2.0-windows-x64-setup.exe` |
-| Lite 解压版与安装版 | `Violet-0.2.0-windows-x64-lite.zip`、`Violet-0.2.0-windows-x64-lite-setup.exe` |
-| Lite 轨迹模块 | `Violet-0.2.0-windows-x64-lite-trajectory.vmod` |
-| Lite SSH 模块 | `Violet-0.2.0-windows-x64-lite-ssh.vmod` |
-| SHA-256 清单 | `Violet-0.2.0-windows-x64-SHA256SUMS.txt`、`Violet-0.2.0-windows-x64-lite-SHA256SUMS.txt` |
+| Full 解压版与安装版 | `Strelitzia-0.2.1-windows-x64.zip`、`Strelitzia-0.2.1-windows-x64-setup.exe` |
+| Lite 解压版与安装版 | `Strelitzia-0.2.1-windows-x64-lite.zip`、`Strelitzia-0.2.1-windows-x64-lite-setup.exe` |
+| Lite 轨迹模块 | `Strelitzia-0.2.1-windows-x64-lite-trajectory.vmod` |
+| Lite SSH 模块 | `Strelitzia-0.2.1-windows-x64-lite-ssh.vmod` |
+| SHA-256 清单 | `Strelitzia-0.2.1-windows-x64-SHA256SUMS.txt`、`Strelitzia-0.2.1-windows-x64-lite-SHA256SUMS.txt` |
 
-完整解压 ZIP 后运行 `Violet\Violet.exe`，随附八个合成示例。安装版写入 `%LOCALAPPDATA%\Programs\Violet`。Full 和 Lite 的安装版使用同一个目录，切换时先保存并关闭所有窗口。希望两版并存时可将 ZIP 分别解压到不同文件夹。
+完整解压 ZIP 后运行 `Strelitzia\Violet.exe`，随附八个合成示例。安装版写入 `%LOCALAPPDATA%\Programs\Violet`。Full 和 Lite 的安装版使用同一个目录，切换时先保存并关闭所有窗口。希望两版并存时可将 ZIP 分别解压到不同文件夹。
 
-安装只面向当前用户，不要求管理员权限，不修改默认文件关联。更新前先保存并退出 Violet，再运行新安装包。可从 Windows 的“已安装的应用”中卸载。ZIP 版退出后可自行移除解压目录，请先移出存放在里面的个人文件。
+安装只面向当前用户，不要求管理员权限，不修改默认文件关联。更新前先保存并退出 Strelitzia 或旧版 Violet，再运行新安装包。可从 Windows 的“已安装的应用”中卸载。ZIP 版退出后可自行移除解压目录，请先移出存放在里面的个人文件。
 
 两版共用 `%APPDATA%\Violet\settings.toml` 和 `%LOCALAPPDATA%\Violet\State`。后者包含明文恢复草稿。卸载保留这两个位置。编辑含有隐私信息的轨迹时，请使用副本并妥善保管恢复稿。
 
 在下载目录的 PowerShell 里计算所选包的散列值，与清单里对应的一行核对。
 
 ```powershell
-Get-FileHash .\Violet-0.2.0-windows-x64.zip -Algorithm SHA256
-Get-FileHash .\Violet-0.2.0-windows-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Strelitzia-0.2.1-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\Strelitzia-0.2.1-windows-x64-setup.exe -Algorithm SHA256
 ```
+
+## 0.2.1 验证范围
+
+| Windows x64 | 主程序 | ZIP | 当前用户安装程序 | 程序 SHA-256 前十位 |
+|---|---:|---:|---:|---|
+| Full | 38.01 MiB | 18.56 MiB | 13.70 MiB | `d653ace884` |
+| Lite | 37.49 MiB | 18.39 MiB | 13.59 MiB | `f205709e2d` |
+
+本版采用飞鹤应用图标，开始菜单、安装与卸载界面显示 Strelitzia，沿用 `Violet.Workstation` 注册标识。升级时保留旧版的目录、主程序路径和个人设置，原版本的模块文件也保留。Lite 需要与当前主程序匹配的模块。
+
+在 Linux 上交叉构建并检查 ZIP、安装包和离线模块。Wine 中的检查使用独立用户目录，从 0.2.0 升级，检查快捷方式、安装文件与 ZIP 内程序的一致性、合成设置和恢复稿。认证使用本地演示程序，检查命名管道和模拟 SFTP 主目录及文件树。Linux 使用真实 OpenSSH 客户端连接本机隔离的测试服务。Windows 10/11 真机上的系统 OpenSSH、输入法和显卡行为尚未验证。本版未签名，亦未重新测量下方的历史性能数据。
 
 ## 0.2.0 包验证
 
@@ -70,20 +81,20 @@ sh RESTORED/env.sh python3 -B tools/reproduce.py windows --reference dist
 
 - 用 `Examples\typography.md` 查看中文段落中的行内公式、矩阵和上下标。中文字体、数学排版和 Mermaid 图表都内置在程序里。
 - 用 `Examples\conversation.jsonl` 试读合成对话。可用 `Ctrl+Shift+T` 选择轨迹结构。内置 Zstandard 支持 `.jsonl.zst` 等压缩轨迹，编辑后请另存为未压缩文本。
-- Git 面板需要可在命令行调用的 Git。远程目录使用 OpenSSH 客户端，需预先配置非交互认证和主机校验。
+- Git 面板需要可在命令行调用的 Git。远程目录使用支持 `SSH_ASKPASS_REQUIRE` 的 OpenSSH 客户端，在「远程」面板连接。详见 [SSH 使用说明](ssh.md)。
 - 本地 PDF 预览调用 Windows 系统组件。Wine 缺少该组件，已验证不可用时的提示，实际渲染仍待 Windows 真机确认。如需文字搜索、拖选和目录跳转，需安装提供 `pdftotext.exe`、`pdfinfo.exe` 和 `mutool.exe` 的本地工具。独立的 `.tex` 文档需先在外部编译，再按 `Ctrl+Alt+B` 打开旁边的同名 PDF。Windows 版暂不支持内置 TeX 编译和 SyncTeX。
 
 打开单个本地文件时，读取与窗口初始化同时进行。文件损坏或含有零字节时，Violet 仍以只读方式打开。
 
 本地文件写入期间可以继续编辑和保存。多次按 `Ctrl+S` 时，Violet 会在前一次保存成功后写入最后一次按键时的内容。后续输入仍需手动保存。外部修改会触发重新核对，未保存的内容留在窗口里。
 
-### 工作区替换与关闭检查
+### 0.2.0 工作区替换与关闭检查
 
 对已打包的 Full 和未装模块的 Lite，用中文目录名和两份含有 Emoji 的合成文档运行 `Ctrl+Shift+H`，在三处命中里取消一处。应用时核对原件不变，分别保存、撤销并检查两份文件的完整字节，覆盖 UTF-8 BOM、CRLF 和 LF。两个版本均完成整套验证。
 
 [较早的候选版](measurements/2026-12-29-windows-reference-0.2.0.json)第一次补测 Lite 时，在两份文档已经还原后，未通过“正常退出且日志没有 panic”的合并断言，当时的脚本没有记录退出码和日志尾部。补上诊断后，用相同程序重跑整套测试并另做两版各 10 次连续启动、替换、撤销和退出检查，均通过。初次失败原因尚未确认。当前两版分别重做了整套检查和 10 次独立的替换与退出检查，均通过。可以设置 `VIOLET_REVIEW_ROUNDS=10` 并运行 `sh tools/smoke windows-review dist` 复测，Lite 另设 `VIOLET_EDITION=lite`。每组启动前都会校验 ZIP 和清单，在私有 Wine 前缀中操作。
 
-### 轨迹兼容性复测
+### 0.2.0 轨迹兼容性复测
 
 在新的 Wine 前缀中，轮换 0.1.2、0.2.0 Full 和装有轨迹模块的 Lite，对四个合成文件各执行一轮预热和六轮测量。84 次都等到完整事件数和最后一条事件进入视口，核对阅读后原件摘要。109.05 MiB 文件包含 100,000 个事件。另在两份独立副本上修改最后一条，手动保存并逐字节核对，再撤销保存并核对全文，均通过。
 
@@ -114,7 +125,7 @@ sh RESTORED/env.sh python3 -B tools/reproduce.py windows --reference dist
 
 在 Wine 10 中追加的 109 MiB 合成轨迹测试，曾在轮询保存进度时遇到目标路径短暂不存在。对单独的两文件夹具监测目录事件，可以观察到旧名先被移走，再由暂存件接替。该观察仅对应本次兼容层环境。微软的 [ReplaceFileW 错误与备份语义](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-replacefilew)还说明，未指定备份路径时，有些失败可能使目标名消失。
 
-Violet 写入同目录临时文件，先同步并核对原件摘要。Windows 在调用系统替换接口时显式传入同卷备份路径，保留系统的 ACL 和属性合并检查。成功时核对文件身份并清理旧件。失败时，若原件已被移动，程序以禁止覆盖的方式尝试移回。若目标位置已有新文件，两个版本都会留下，错误提示给出 `.violet-save-*/原文件名` 的位置。进程异常退出后如果发现这类目录，请先对照内容。Windows 专项用例模拟了旧件已移走时的失败、恢复前目标名已被另一份文件占用，以及成功替换后清理备份。最终两版的保存轮询未再采到目标名缺失或不完整内容。轮询无法排除极短的路径空档，仍应避免多个程序同时覆盖同一文件。
+Strelitzia 写入同目录临时文件，先同步并核对原件摘要。Windows 在调用系统替换接口时显式传入同卷备份路径，保留系统的 ACL 和属性合并检查。成功时核对文件身份并清理旧件。失败时，若原件已被移动，程序以禁止覆盖的方式尝试移回。若目标位置已有新文件，两个版本都会留下，错误提示给出 `.violet-save-*/原文件名` 的位置。进程异常退出后如果发现这类目录，请先对照内容。Windows 专项用例模拟了旧件已移走时的失败、恢复前目标名已被另一份文件占用，以及成功替换后清理备份。最终两版的保存轮询未再采到目标名缺失或不完整内容。轮询无法排除极短的路径空档，仍应避免多个程序同时覆盖同一文件。
 
 下图是 0.1.2 的历史记录，展示 Windows 版在 Wine 中打开[合成轨迹](traces/trajectory.json)的实际窗口。另见[中文与公式排版](windows-0.1.2-formulas.png)。
 

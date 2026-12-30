@@ -1,6 +1,9 @@
-Violet · Linux x86-64
+Strelitzia 0.2.1 · Linux x86-64
+鹤望兰，AI 时代的轻量级个人编辑工作站
 
 解压后运行 ./violet，或在终端执行 ./violet /path/to/notes。程序可独立移动。
+可在解压目录中执行 ./install-desktop.sh，向当前用户的应用菜单注册飞鹤图标。
+移动解压目录后请在新位置重新运行一次。命令和用户目录保留 violet 兼容名称。
 需要支持 RELR 的系统加载器、Wayland 或 X11 会话以及 Vulkan 或 OpenGL 驱动。
 Examples 下提供八份合成样本。
 
@@ -15,7 +18,9 @@ trajectory 和 ssh 模块。也可使用 ./violet --install-module trajectory /p
 或 ./violet --install-module ssh /path/to/file.vmod。安装后可直接在原窗口使用。
 使用 ./violet --modules 检查状态。
 
-Git 操作依赖系统 Git。SSH 需预配置系统 OpenSSH。Zstandard 压缩轨迹需 /usr/bin/zstd。
+Git 操作依赖系统 Git。SSH 依赖系统 OpenSSH。
+从左侧「远程」或 Ctrl+Alt+O 连接，输入别名或 ssh://user@host:port/path。
+首次连接请向管理员核对指纹。密码仅在本次登录时使用。Zstandard 压缩轨迹需 /usr/bin/zstd。
 PDF 预览和文字层需要 Poppler 工具，书签需要 mutool。TeX 编译依赖本机的 TeX Live、
 latexmk、Bubblewrap、timeout 与 prlimit。Markdown 公式与 Mermaid 可离线渲染。
 

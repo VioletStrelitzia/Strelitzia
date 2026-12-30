@@ -321,9 +321,7 @@ impl Violet {
         }
         let r = &mut self.review;
         if !matches!(req, Request::Link(..)) {
-            self.side = Side::Review;
-            self.sidebar = true;
-            self.side_width = self.side_width.max(336.);
+            self.docks.show(Side::Review);
         }
         let token = r.token.clone();
         let id = r.id;
@@ -395,8 +393,7 @@ impl Violet {
         let position = self.pane().cursor();
         let open = self.search_snapshots();
         self.dismiss();
-        self.side = Side::Review;
-        self.sidebar = true;
+        self.docks.show(Side::Review);
         self.review.clear();
         self.review.folder = None;
         self.review.navigation = Some(Request::Language);

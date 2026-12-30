@@ -3,6 +3,53 @@ use super::*;
 use violet_editor::Page;
 
 impl Violet {
+    pub(super) fn pane_width(&self, i: usize) -> f32 {
+        let w = self.docks.frame.center;
+        if self.panes.len() > 1 {
+            (w - workbench::DIVIDER) * if i == 0 { self.split } else { 1. - self.split }
+        } else {
+            w
+        }
+    }
+    pub(super) fn mode_button(
+        &self,
+        id: &'static str,
+        sym: Icon,
+        label: &'static str,
+        on: bool,
+        cx: &Context<Self>,
+    ) -> Stateful<Div> {
+        let t = self.theme;
+        let width = self.pane_width(self.active);
+        let key = match id {
+            "source" | "data" | "live" => "edit",
+            "trace-view" => "trajectory",
+            other => other,
+        };
+        let tip = self.hint(key, label);
+        row()
+            .id(id)
+            .h(px(25.))
+            .px(px(if width > 450. { 8. } else { 5. }))
+            .rounded(px(4.))
+            .gap_1()
+            .flex_shrink_0()
+            .text_size(px(12.))
+            .cursor_pointer()
+            .text_color(rgb(if on { t.link } else { t.muted }))
+            .when(on, |d| d.bg(rgb(t.active)))
+            .when(!on, |d| {
+                d.hover(move |d| d.bg(rgb(t.hover)).text_color(rgb(t.text)))
+            })
+            .when(width > 580. || width < 390., |d| d.child(icon(sym, 14.)))
+            .when(width >= 390., |d| d.child(self.tr(label)))
+            .tooltip(move |_, cx| cx.new(|_| Tip(tip.clone(), t)).into())
+            .on_click(cx.listener(move |v, _, w, cx| {
+                if !on {
+                    v.command(id, w, cx)
+                }
+            }))
+    }
     fn pane_header(&self, i: usize, cx: &Context<Self>) -> Div {
         let t = self.theme;
         let pane = &self.panes[i];
@@ -57,11 +104,29 @@ impl Violet {
         } else if active && d.rich(path) {
             head = head
                 .child(self.tool("width", Icon::AlignLeft, false, cx))
-                .child(self.tool("source", Icon::CodeXml, pane.mode == Mode::Source, cx));
+                .child(self.mode_button(
+                    "source",
+                    Icon::CodeXml,
+                    "Source",
+                    pane.mode == Mode::Source,
+                    cx,
+                ));
             if !matches!(d.analysis, Analysis::Mermaid) {
-                head = head.child(self.tool("live", Icon::PencilLine, pane.mode == Mode::Live, cx));
+                head = head.child(self.mode_button(
+                    "live",
+                    Icon::PencilLine,
+                    "Edit",
+                    pane.mode == Mode::Live,
+                    cx,
+                ));
             }
-            head = head.child(self.tool("read", Icon::BookOpen, pane.mode == Mode::Reading, cx));
+            head = head.child(self.mode_button(
+                "read",
+                Icon::BookOpen,
+                "Reading",
+                pane.mode == Mode::Reading,
+                cx,
+            ));
         }
         if active && path.is_absolute() && tex::is_tex(path) {
             head = head.child(self.tool("typeset", Icon::Play, self.showing_pdf(path), cx));
@@ -117,6 +182,8 @@ impl Violet {
         let receive = active
             && self.palette.is_none()
             && self.dialog.is_none()
+            && self.popup.is_none()
+            && self.remote.attempt.is_none()
             && self.settings.row.is_none()
             && self.enlarged.is_none();
         let area = canvas(
@@ -130,6 +197,7 @@ impl Violet {
                         return;
                     }
                     let peer = v.peer_highlight(i);
+                    let review_hit = structured && i == v.active && v.review_position().is_some();
                     let pane = &mut v.panes[i];
                     let doc = &v.docs[&pane.path];
                     let ime = if receive { v.ime.as_ref() } else { None };
@@ -194,9 +262,31 @@ impl Violet {
                         let model = &snapshot.model;
                         let page = Page {
                             text: &snapshot.source,
+                            highlight: doc.model().and(page.highlight),
                             ..page
                         };
-                        pane.view.paint_data(bounds, &page, model, chinese, w, cx);
+                        let group = if review_hit {
+                            v.review.group_hits()
+                        } else {
+                            &[]
+                        };
+                        let local = v.find.ranges(doc.version());
+                        let related = |field: &Range<usize>| {
+                            if !group.is_empty() {
+                                let ix =
+                                    group.partition_point(|h| h.location.range.end <= field.start);
+                                group.get(ix).map(|h| h.location.range.clone())
+                            } else {
+                                let ix = local.partition_point(|r| r.end <= field.start);
+                                local.get(ix).cloned()
+                            }
+                        };
+                        let view = violet_editor::DataView {
+                            model,
+                            chinese,
+                            related: &related,
+                        };
+                        pane.view.paint_data(bounds, &page, view, w, cx);
                         if let Some(started) = started {
                             tracing::info!(
                                 rows = model.rows(),

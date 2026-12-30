@@ -114,7 +114,13 @@ impl Violet {
             let active = !self.panes.is_empty() && self.pane().path == *path;
             let preview = self.preview.as_ref() == Some(path);
             let pinned = self.navigation.pins.contains(path);
-            let pin = path.clone();
+            let menu_path = path.clone();
+            let middle = path.clone();
+            let tooltip = if untitled(path) {
+                self.tab_title(path)
+            } else {
+                ws::display_path(path)
+            };
             let dirty = self.docs.get(path).is_some_and(FileDoc::unsaved);
             let p = path.clone();
             let close = p.clone();
@@ -135,10 +141,22 @@ impl Violet {
                     .when(!active, |d| d.hover(move |d| d.bg(rgb(t.hover))))
                     .on_mouse_down(
                         MouseButton::Right,
+                        cx.listener(move |v, e: &gpui::MouseDownEvent, _, cx| {
+                            v.tab_menu(menu_path.clone(), e.position, cx)
+                        }),
+                    )
+                    .on_mouse_down(
+                        MouseButton::Middle,
                         cx.listener(move |v, _, _, cx| {
-                            v.pin_tab(pin.clone());
+                            cx.stop_propagation();
+                            v.close(&middle, false);
                             cx.notify()
                         }),
+                    )
+                    .when(
+                        self.popup.is_none()
+                            && (bar.width.is_some() || self.tab_title(path).chars().count() >= 22),
+                        |d| d.tooltip(move |_, cx| cx.new(|_| Tip(tooltip.clone(), t)).into()),
                     )
                     .child(
                         icon(if pinned { Icon::Pin } else { file_icon(path) }, 14.)
@@ -190,7 +208,7 @@ impl Violet {
                         }),
                     )
                     .on_click(cx.listener(move |v, e: &gpui::ClickEvent, _, cx| {
-                        if !v.tabs.contains(&p) {
+                        if v.popup.is_some() || !v.tabs.contains(&p) {
                             return;
                         }
                         if e.click_count() > 1 && v.preview.as_ref() == Some(&p) {
@@ -210,7 +228,7 @@ impl Violet {
             .when(paged, |d| d.child(self.tab_arrow(false, cx)))
             .child(tabs)
             .when(paged, |d| d.child(self.tab_arrow(true, cx)))
-            .child(self.tool("new", Icon::Plus, false, cx))
+            .child(self.tool("scratch", Icon::Plus, false, cx))
             .child(self.tool(
                 if self.panes.len() > 1 {
                     "unsplit"

@@ -33,7 +33,7 @@ for (const lang of ['zh-CN', 'en']) {
     try {
         for (let i=0; i<70 && !/diagram rendered.*ok=true/.test(log); i++) await wait(100);
         assert.match(log, /diagram rendered.*ok=true/);
-        const id = x('search', '--onlyvisible', '--name', 'Violet').split('\n')[0];
+        const id = x('search', '--onlyvisible', '--name', '^(Violet|Strelitzia)$').split('\n')[0];
         x('windowfocus', id);
         const shot = async name => { await wait(220); execFileSync('import', ['-window',id,path.join(root, `${lang}-${name}.png`)]); };
         const click = async (a,b,button=1) => { x('mousemove','--window',id,String(a),String(b),'click',String(button)); await wait(260); };
@@ -138,7 +138,7 @@ if (process.env.VIOLET_COMPARE) {
         try {
             for (let i=0;i<100 && !log.includes('editor ready');i++)await wait(80);
             assert(log.includes('editor ready'),log.slice(-600));
-            const id=x('search','--onlyvisible','--name','Violet').split('\n')[0];
+            const id=x('search','--onlyvisible','--name','^(Violet|Strelitzia)$').split('\n')[0];
             x('windowfocus',id);
             const capture=async (tag,crop='1000x690+270+116')=>{
                 await wait(500);

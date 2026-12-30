@@ -289,7 +289,7 @@ async function check(name, value, long, benchmark) {
     try {
         for(let i=0; i<100 && !logs.includes('editor ready') && app.exitCode===null; i++) await wait(65);
         assert(logs.includes('editor ready'),logs.slice(-500));
-        const id = x('search','--onlyvisible','--name','Violet').split('\n')[0];
+        const id = x('search','--onlyvisible','--name','^(Violet|Strelitzia)$').split('\n')[0];
         x('windowfocus', id, 'windowsize', id, '1020', '896');
         await key('ctrl+b');
         const move = (a,b) => ['mousemove','--window',id,String(a),String(b)];

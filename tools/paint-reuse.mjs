@@ -53,7 +53,7 @@ async function capture(name,text,enabled) {
     try {
         for(let i=0;i<120 && !logs.includes('editor ready') && app.exitCode===null;i++)await wait(50);
         assert(logs.includes('editor ready'),logs.slice(-800));
-        const id=x('search','--onlyvisible','--name','^Violet$').split('\n')[0];
+        const id=x('search','--onlyvisible','--name','^(Violet|Strelitzia)$').split('\n')[0];
         const key=async k=>{x('key','--clearmodifiers',k);await wait(180)};
         const shots=[];
         const top=Math.ceil(113*scale);

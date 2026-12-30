@@ -128,7 +128,24 @@ mod view;
 pub use history::*;
 pub use view::{GitView, PatchLine, patch_lines, read_view};
 
-fn git_output(root: &Path, mut command: Command, options: &str) -> Result<Vec<u8>> {
+pub fn git_status_interactive(root: &Path, command: Command, token: &Cancel) -> Result<Repo> {
+    let bytes = git_request(
+        root,
+        command,
+        "status --porcelain=v2 --branch -z",
+        Some(token),
+    )?;
+    parse_status(root, &bytes)
+}
+fn git_output(root: &Path, command: Command, options: &str) -> Result<Vec<u8>> {
+    git_request(root, command, options, None)
+}
+fn git_request(
+    root: &Path,
+    mut command: Command,
+    options: &str,
+    token: Option<&Cancel>,
+) -> Result<Vec<u8>> {
     #[cfg(windows)]
     platform::background(&mut command);
     if remote(root) {
@@ -141,23 +158,23 @@ fn git_output(root: &Path, mut command: Command, options: &str) -> Result<Vec<u8
         let script = format!(
             "cd '{quoted}' && test -e .git && exec git --no-optional-locks -c core.fsmonitor=false {options}"
         );
-        command.args([
-            "-T",
-            "-oBatchMode=yes",
-            "-oConnectTimeout=10",
-            "--",
-            host,
-            &script,
-        ]);
+        let interactive = command
+            .get_envs()
+            .any(|(k, v)| k == "SSH_ASKPASS" && v.is_some());
+        endpoint::ssh_destination(&mut command, host, interactive.then_some(Auth::Auto), false)?;
+        command.arg(script);
     } else {
         command
             .current_dir(root)
             .args(["--no-optional-locks", "-c", "core.fsmonitor=false"])
             .args(options.split_ascii_whitespace());
     }
-    read_git_bytes(command)
+    git_bytes(command, token)
 }
-fn read_git_bytes(mut command: Command) -> Result<Vec<u8>> {
+fn read_git_bytes(command: Command) -> Result<Vec<u8>> {
+    git_bytes(command, None)
+}
+fn git_bytes(mut command: Command, token: Option<&Cancel>) -> Result<Vec<u8>> {
     command
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GIT_NO_LAZY_FETCH", "1")
@@ -171,7 +188,7 @@ fn read_git_bytes(mut command: Command) -> Result<Vec<u8>> {
             .stdout(Stdio::piped())
             .kill_on_drop(true)
             .spawn()?;
-        tokio::time::timeout(Duration::from_secs(20), async {
+        let job=tokio::time::timeout(Duration::from_secs(if token.is_some(){180}else{20}), async {
             let mut bytes = Vec::new();
             child
                 .stdout
@@ -183,7 +200,12 @@ fn read_git_bytes(mut command: Command) -> Result<Vec<u8>> {
             ensure!(bytes.len() <= 4 << 20, "Git output exceeds 4 MiB");
             ensure!(child.wait().await?.success(), "Git query failed");
             Ok(bytes)
-        })
-        .await?
+        });
+        if let Some(token)=token{
+            tokio::select! {
+                result=job=>result?,
+                _=async {while !token.stopped(){tokio::time::sleep(Duration::from_millis(60)).await}}=>anyhow::bail!("Cancelled"),
+            }
+        }else{job.await?}
     })
 }

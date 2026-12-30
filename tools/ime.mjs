@@ -47,7 +47,7 @@ try{
     let log='';
     app.stdout.on('data',s=>log+=s);
     await wait(1600);
-    const id=x('search','--onlyvisible','--name','Violet').split('\n')[0];x('windowfocus',id);x('key','ctrl+End');await wait(350);
+    const id=x('search','--onlyvisible','--name','^(Violet|Strelitzia)$').split('\n')[0];x('windowfocus',id);x('key','ctrl+End');await wait(350);
     const capture=name=>{
         const png=path.join(root,name+'.png');
         run('import','-window',id,png);
@@ -132,7 +132,7 @@ try{
         };
         await check(()=>(report.match(/buffer ready/g)||[]).length===2,'mixed open');
         await wait(400);
-        const mid=x('search','--onlyvisible','--name','Violet').split('\n')[0];
+        const mid=x('search','--onlyvisible','--name','^(Violet|Strelitzia)$').split('\n')[0];
         x('windowfocus','--sync',mid);run('fcitx5-remote','-c');await wait(180);
         x('key','ctrl+p');await wait(135);x('type','anchor.md');await wait(350);
         x('key','Return');await wait(230);
@@ -182,7 +182,7 @@ try{
         // be running. A fixed startup delay hides the early-focus regression.
         for(let n=0;n<500 && !trace.includes('data viewport');n++) await wait(10);
         assert(trace.includes('data viewport'),trace.slice(-300));
-        const grid=x('search','--onlyvisible','--name','Violet').split('\n')[0];
+        const grid=x('search','--onlyvisible','--name','^(Violet|Strelitzia)$').split('\n')[0];
         x('windowfocus','--sync',grid,'key','Down');await wait(250);
         x('key','Return');await wait(300);
         assert(!trace.includes('XIMClientError'),trace.slice(-1000));

@@ -61,6 +61,7 @@ impl Violet {
             Remove => {
                 self.recent.retain(|p| !p.starts_with(&path));
                 self.roots.retain(|root| root != &path);
+                self.detach_remote(&path);
                 if self
                     .tree_focus
                     .as_ref()
@@ -122,8 +123,7 @@ impl Violet {
             return;
         };
 
-        self.sidebar = true;
-        self.side = Side::Files;
+        self.docks.show(Side::Files);
         self.tree_focus = Some(target.clone());
         self.palette(Kind::Entry(action), cx);
         self.palette.as_mut().unwrap().target = Some(target);
@@ -338,6 +338,7 @@ impl Violet {
         if self.preview.as_deref() == Some(old) {
             self.preview = None
         }
+        self.release_remote_if_unused(old);
         self.start_parse(new);
     }
 }

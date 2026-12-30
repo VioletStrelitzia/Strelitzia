@@ -1,6 +1,8 @@
 use super::*;
+use crate::endpoint::{server_key, ssh_destination, valid_host};
 use anyhow::Context;
 use std::path::Component;
+use std::{collections::HashMap, sync::Mutex};
 use violet_core::Rope;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -16,24 +18,12 @@ pub fn remote_root(uri: &str) -> Result<PathBuf> {
     let (host, dir) = uri
         .strip_prefix("ssh://")
         .and_then(|s| s.split_once('/'))
-        .context("Expected ssh://[user@]host/path")?;
+        .context("Expected ssh://[user@]host[:port]/path")?;
     ensure!(
         valid_host(host) && !dir.contains('\0'),
         "Invalid SSH destination"
     );
-    resolve(&Path::new(SSH).join(host), Path::new(dir))
-}
-
-fn valid_host(host: &str) -> bool {
-    host.split('@').count() <= 2
-        && host.split('@').all(|part| {
-            !part.is_empty()
-                && !part.starts_with('-')
-                && !matches!(part, "." | "..")
-                && part
-                    .bytes()
-                    .all(|c| c.is_ascii_alphanumeric() || b"_-+.".contains(&c))
-        })
+    resolve(&server_key(host), Path::new(dir))
 }
 
 pub fn remote(path: &Path) -> bool {
@@ -41,17 +31,22 @@ pub fn remote(path: &Path) -> bool {
 }
 
 pub fn host(path: &Path) -> Option<&str> {
-    path.strip_prefix(SSH)
-        .ok()?
-        .iter()
-        .next()?
-        .to_str()
-        .filter(|s| valid_host(s))
+    // Do not let a one-letter alias with a port become a drive prefix on
+    // Windows after removing the virtual root.
+    let bytes = path
+        .as_os_str()
+        .as_encoded_bytes()
+        .strip_prefix(SSH.as_bytes())?
+        .strip_prefix(std::path::MAIN_SEPARATOR_STR.as_bytes())?;
+    let name = bytes
+        .split(|c| *c == b'/' || cfg!(windows) && *c == b'\\')
+        .next()?;
+    std::str::from_utf8(name).ok().filter(|s| valid_host(s))
 }
 
 pub(crate) fn address(path: &Path) -> Result<(&str, PathBuf)> {
     let host = host(path).context("Invalid remote path")?;
-    let relative = path.strip_prefix(Path::new(SSH).join(host))?;
+    let relative = path.strip_prefix(server_key(host))?;
     ensure!(
         relative
             .components()
@@ -84,11 +79,17 @@ pub fn resolve(base: &Path, file: &Path) -> Result<PathBuf> {
     if !remote(base) {
         return Ok(base.join(file));
     }
-    let root = Path::new(SSH).join(host(base).context("Invalid remote path")?);
+    let root = server_key(host(base).context("Invalid remote path")?);
     let mut path = base.to_owned();
     for part in file.components() {
         match part {
-            Component::Normal(name) => path.push(name),
+            Component::Normal(name) => {
+                ensure!(
+                    Path::new(name).file_name() == Some(name),
+                    "Invalid remote path"
+                );
+                path.push(name)
+            }
             Component::RootDir => path.clone_from(&root),
             Component::ParentDir if path != root => {
                 path.pop();
@@ -100,10 +101,50 @@ pub fn resolve(base: &Path, file: &Path) -> Result<PathBuf> {
     Ok(path)
 }
 
+// A descriptor is shared between the foreground and background queues. A
+// particular endpoint is serialized, but work on other hosts need not wait
+// for its login dialog. No processes or worker threads exist at startup.
 #[derive(Default)]
+struct Connection {
+    session: Option<sftp::Session>,
+    blocked: bool,
+    #[cfg(unix)]
+    control: Option<tempfile::TempDir>,
+}
+type Slot = Arc<Mutex<Connection>>;
+
+fn ssh_executable() -> PathBuf {
+    #[cfg(windows)]
+    if let Some(system) = std::env::var_os("SystemRoot")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+    {
+        let client = system.join("System32/OpenSSH/ssh.exe");
+        if client.is_file() {
+            return client;
+        }
+    }
+    let name = if cfg!(windows) { "ssh.exe" } else { "ssh" };
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let cwd = std::env::current_dir().ok();
+    std::env::split_paths(&path)
+        .filter(|p| p.is_absolute() && Some(p) != cwd.as_ref())
+        .map(|p| p.join(name))
+        .find(|p| p.is_file())
+        .unwrap_or_else(|| {
+            PathBuf::from(if cfg!(windows) {
+                r"C:\Windows\System32\OpenSSH\ssh.exe"
+            } else {
+                "/usr/bin/ssh"
+            })
+        })
+}
+
+#[derive(Default, Clone)]
 pub struct Workspace {
-    connection: Option<sftp::Session>,
+    hosts: Arc<Mutex<HashMap<String, Slot>>>,
     prepare: Option<fn(&mut Command)>,
+    disconnected: Option<Arc<dyn Fn(String) + Send + Sync>>,
 }
 
 impl Workspace {
@@ -113,39 +154,164 @@ impl Workspace {
             ..Default::default()
         }
     }
+    pub fn on_disconnect(&mut self, notify: impl Fn(String) + Send + Sync + 'static) {
+        self.disconnected = Some(Arc::new(notify));
+    }
+    fn slot(&self, host: &str) -> Slot {
+        self.hosts
+            .lock()
+            .unwrap()
+            .entry(host.into())
+            .or_default()
+            .clone()
+    }
+    fn transport(&self) -> Command {
+        // Do not search the workspace for an authentication helper or an
+        // executable. Use the system client or an absolute PATH directory.
+        let mut ssh = Command::new(ssh_executable());
+        #[cfg(windows)]
+        platform::background(&mut ssh);
+        if let Some(prepare) = self.prepare {
+            prepare(&mut ssh)
+        }
+        ssh
+    }
 
+    // Some SFTP servers defer all directory validation until READDIR.
+    // Do not publish a workspace or a history record until the first listing
+    // succeeds. Attach exactly that listing, avoiding a second network walk.
+    fn initial_listing(
+        session: &sftp::Session,
+        endpoint: &Endpoint,
+        token: &Cancel,
+    ) -> Result<(PathBuf, Vec<Entry>)> {
+        let dir = session.directory(endpoint.directory.as_deref(), token)?;
+        // Paths returned by SFTP are absolute in the remote POSIX namespace,
+        // even if this client requires a drive prefix for local absolute paths.
+        ensure!(
+            dir.as_os_str().as_encoded_bytes().starts_with(b"/"),
+            "Invalid remote path"
+        );
+        let key = resolve(&server_key(&endpoint.authority()), &dir)?;
+        let (_, normalized) = address(&key)?;
+        let mut files = Vec::new();
+        session.children(&normalized, token, |batch| files.extend(batch))?;
+        files.sort_unstable_by(|a, b| b.dir.cmp(&a.dir).then_with(|| a.name.cmp(&b.name)));
+        ensure!(!token.stopped(), "Cancelled");
+        Ok((key, files))
+    }
+
+    /// Explicit connections alone may prompt the user. A failed login never
+    /// replaces a working connection or records the requested directory.
+    pub fn connect(
+        &self,
+        endpoint: &Endpoint,
+        auth: Auth,
+        token: &Cancel,
+        prepare: impl FnOnce(&mut Command),
+    ) -> Result<(PathBuf, Vec<Entry>)> {
+        let server = endpoint.authority();
+        let slot = self.slot(&server);
+        let mut link = slot.lock().unwrap();
+        ensure!(!token.stopped(), "Cancelled");
+        if !link.session.as_mut().is_some_and(|s| s.available(&server)) {
+            link.session = None;
+            link.blocked = true;
+            let mut command = self.transport();
+            prepare(&mut command);
+            #[cfg(unix)]
+            let control = tempfile::Builder::new()
+                .prefix("st-ssh-")
+                .tempdir_in("/tmp")?;
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                fs::set_permissions(control.path(), fs::Permissions::from_mode(0o700))?;
+                command
+                    .arg("-oControlMaster=auto")
+                    .arg("-oControlPersist=no")
+                    .arg("-S")
+                    .arg(control.path().join("ctl"));
+            }
+            ssh_destination(&mut command, &server, Some(auth), true)?;
+            command.arg("sftp");
+            let session = sftp::Session::connect(&server, command, token)?;
+            let listing = Self::initial_listing(&session, endpoint, token)?;
+            #[cfg(unix)]
+            {
+                link.control = Some(control);
+            }
+            link.session = Some(session);
+            link.blocked = false;
+            return Ok(listing);
+        }
+        Self::initial_listing(link.session.as_ref().unwrap(), endpoint, token)
+    }
+    pub fn disconnect(&self, server: &str) {
+        let slot = self.slot(server);
+        let mut link = slot.lock().unwrap();
+        *link = Connection {
+            blocked: true,
+            ..Default::default()
+        };
+    }
+    pub fn git_transport(&self, root: &Path) -> Result<Command> {
+        let Some(server) = host(root) else {
+            let mut git = Command::new("git");
+            if let Some(prepare) = self.prepare {
+                prepare(&mut git)
+            }
+            return Ok(git);
+        };
+        let slot = self.slot(server);
+        let link = slot.lock().unwrap();
+        ensure!(!link.blocked, "SSH disconnected");
+        let cmd = self.transport();
+        #[cfg(unix)]
+        if let Some(dir) = &link.control {
+            let mut shared = cmd;
+            shared.arg("-S").arg(dir.path().join("ctl"));
+            return Ok(shared);
+        }
+        Ok(cmd)
+    }
     fn with_remote<T>(
         &mut self,
         key: &Path,
         token: &Cancel,
         op: impl FnOnce(&sftp::Session, &Path) -> Result<T>,
     ) -> Result<T> {
-        ensure!(!token.stopped(), "Cancelled");
         let (host, path) = address(key)?;
-        if !self.connection.as_mut().is_some_and(|s| s.available(host)) {
-            self.connection = None;
-            let mut ssh = Command::new("ssh");
-            #[cfg(windows)]
-            platform::background(&mut ssh);
-            if let Some(prepare) = self.prepare {
-                prepare(&mut ssh)
-            }
-            ssh.args([
-                "-T",
-                "-oBatchMode=yes",
-                "-oConnectTimeout=10",
-                "-s",
-                "--",
-                host,
-                "sftp",
-            ]);
-            self.connection = Some(sftp::Session::connect(host, ssh, token)?);
+        let slot = self.slot(host);
+        let mut link = slot.lock().unwrap();
+        ensure!(!token.stopped(), "Cancelled");
+        ensure!(!link.blocked, "SSH disconnected");
+        if link.session.as_mut().is_some_and(|s| !s.available(host)) {
+            self.mark_lost(host, &mut link);
+            anyhow::bail!("SSH disconnected")
         }
-        let result = op(self.connection.as_ref().unwrap(), &path);
-        if result.is_err() {
-            self.connection = None;
+        if link.session.is_none() {
+            let mut cmd = self.transport();
+            ssh_destination(&mut cmd, host, None, true)?;
+            cmd.arg("sftp");
+            link.session = Some(sftp::Session::connect(host, cmd, token)?);
+        }
+        let result = op(link.session.as_ref().unwrap(), &path);
+        // Permission errors, a missing file and a cancelled search do not
+        // invalidate an authenticated transport.
+        if result.is_err() && !link.session.as_mut().unwrap().available(host) {
+            self.mark_lost(host, &mut link);
         }
         result
+    }
+    fn mark_lost(&self, server: &str, link: &mut Connection) {
+        *link = Connection {
+            blocked: true,
+            ..Default::default()
+        };
+        if let Some(notify) = &self.disconnected {
+            notify(server.into())
+        }
     }
 
     pub fn children(
@@ -250,8 +416,10 @@ impl Workspace {
         let result = self.with_remote(key, &Cancel::default(), |s, p| {
             s.save(p, rope, bom, previous)
         })?;
-        if matches!(result, SaveOutcome::Unknown(_)) {
-            self.connection = None;
+        if matches!(result, SaveOutcome::Unknown(_))
+            && let Some(server) = host(key)
+        {
+            self.mark_lost(server, &mut self.slot(server).lock().unwrap());
         }
         Ok(result)
     }
@@ -310,10 +478,8 @@ mod tests {
         let token = Cancel::default();
         let server = std::env::var_os("VIOLET_TEST_SFTP").context("Missing test server")?;
         let session = sftp::Session::connect("fixture", Command::new(server), &token)?;
-        let mut ws = Workspace {
-            connection: Some(session),
-            ..Workspace::default()
-        };
+        let mut ws = Workspace::default();
+        ws.slot("fixture").lock().unwrap().session = Some(session);
         let root = remote_root(&format!("ssh://fixture{}", dir.path().display()))?;
         let key = root.join("a b.md");
         let path = dir.path().join("a b.md");

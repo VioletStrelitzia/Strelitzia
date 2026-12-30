@@ -28,6 +28,126 @@ impl Violet {
 // hygiene: allow-long(reason="This is the flat English to Chinese message catalog.")
 pub(super) fn chinese(label: &str) -> &str {
     match label {
+        "Search files or type > for commands" => "搜索文件或输入 > 查找命令",
+        "Source match" => "原文匹配",
+        "Search" => "搜索",
+        "Modules" => "模块",
+        "The SSH module is disabled." => "SSH 模块已停用，启用后即可连接。",
+        "To connect, install the matching SSH module for Strelitzia Lite." => {
+            "Strelitzia Lite 需要对应版本的 SSH 离线模块。选择本地 .vmod 文件，安装后即可在此窗口连接。"
+        }
+        "New SSH connection" => "新建 SSH 连接",
+        "Connect Git" => "连接远程 Git",
+        "Recent connections" => "最近连接",
+        "Clear history" => "清空记录",
+        "Successful connections appear here. Passwords are never saved." => {
+            "连接成功后会记住主机和目录，不保存密码。"
+        }
+        "Forget connection" => "忘记此连接",
+        "Home directory" => "登录用户的主目录",
+        "Host or alias" => "主机或别名",
+        "SSH alias or ssh://user@host:port/path" => "输入别名或粘贴 ssh://user@host:port/path",
+        "Username" => "用户名",
+        "From SSH config" => "使用 SSH 配置",
+        "Port" => "端口",
+        "From SSH config, default 22" => "使用 SSH 配置，默认 22",
+        "Directory" => "远程目录",
+        "Authentication" => "认证方式",
+        "Automatic · keys then password" => "自动尝试密钥和密码",
+        "Key / SSH Agent" => "密钥或 SSH Agent",
+        "Password" => "密码",
+        "You will be prompted if needed. Passwords are never saved." => {
+            "仅在需要时询问密码，密码不会被保存。"
+        }
+        "Connect" => "连接",
+        "Connected" => "已连接",
+        "Disconnect" => "断开连接",
+        "Reconnect" => "重新连接",
+        "Connect to SSH workspace" => "连接 SSH 工作区",
+        "Verify the host key" => "核对主机指纹",
+        "Confirm SSH request" => "确认 SSH 请求",
+        "SSH password" => "输入 SSH 密码",
+        "Unlock private key" => "解锁私钥",
+        "SSH authentication" => "SSH 身份验证",
+        "Check the fingerprint with the server administrator before trusting this host." => {
+            "请向服务器管理员核对指纹。确认无误后，OpenSSH 将记录这台主机的密钥。"
+        }
+        "Only for this login. Nothing is saved." => "仅用于本次登录，不保存密码。",
+        "Trust and connect" => "信任并连接",
+        "Sign in" => "登录",
+        "Confirm" => "确认",
+        "Waiting for OpenSSH…" => "正在等待 OpenSSH 响应…",
+        "Connecting…" => "正在连接…",
+        "Could not write connection history" => "无法更新连接记录，请检查状态目录权限。",
+        "SSH disconnected" => "连接已断开，编辑内容已保留。可在远程面板重新连接。",
+        "Connection cancelled" => "连接已取消",
+        "Password must be one line, at most 1023 bytes" => "请输入单行密码，最多 1023 字节。",
+        "Paste an SSH address without a password" => "请粘贴有效的 SSH 地址，地址中不能包含密码。",
+        "Invalid SSH address" => "SSH 地址格式有误",
+        "Invalid SSH username" => "用户名无效，请检查 SSH 配置。",
+        "Invalid SSH port" => "端口必须是 1 至 65535 之间的整数。",
+        "Invalid SSH host" => "请输入有效的主机名、IP 地址或 SSH 别名。",
+        "Invalid remote path" => "远程目录无效，请使用以 / 开头的路径。",
+        "Use an absolute remote directory" => "请用以 / 开头的绝对路径，留空可进入主目录。",
+        "SSH address too long" => "SSH 地址过长",
+        "Remote Git unavailable" => "无法读取远程 Git。请确认目录为仓库且账户有命令执行权限。",
+        "SSH host key changed" => {
+            "主机密钥已变更，已阻止连接。请先向管理员核对指纹，再检查 known_hosts。"
+        }
+        "SSH host not trusted" => "主机验证失败。请核对主机名和 known_hosts 记录。",
+        "SSH authentication failed" => "认证失败，请核对用户名、密钥或密码后重试。",
+        "SSH host unreachable" => "主机不可达，请检查网络、主机名和端口。",
+        "SFTP unavailable" => "该服务器未提供 SFTP 服务，请联系管理员。",
+        "OpenSSH client missing" => "找不到 OpenSSH 客户端，请先安装并加入 PATH。",
+        "Cannot start OpenSSH" => "无法启动 OpenSSH，请检查安装和执行权限。",
+        "SSH timeout" => "连接超时，请检查网络或重新连接。",
+        "Remote directory access denied" => "没有读取目录的权限，请更换路径或账号。",
+        "Remote directory not found" => "远程目录不存在，请检查路径或留空进入主目录。",
+        "Remote home unavailable" => "无法获取远程主目录，请填写绝对路径。",
+        "Cannot open remote directory" => "无法打开远程目录，请检查路径和权限。",
+        "SSH connection failed" => "SSH 连接失败，请检查 OpenSSH 配置与 SFTP 服务。",
+        "Restore folder" => "重新添加文件夹",
+        "No file selected. You can install from a path." => {
+            "未选择文件。也可以点“从路径安装”，粘贴模块的完整路径。"
+        }
+        "File picker unavailable. Install from a path." => "无法打开文件选择器，请点“从路径安装”。",
+        "Install from path…" => "从路径安装…",
+        "Automatic" => "自动",
+        "SSH key" => "密钥",
+        "Remote Git may need a separate login." => {
+            "远程 Git 可能需要单独认证。请在远程面板选择“连接远程 Git”。"
+        }
+        "Remote" => "远程",
+        "Forget folder" => "从最近使用中移除",
+        "Could not write recent folders" => "无法更新最近使用的目录",
+        "Columns" => "列目录",
+        "Column" => "列",
+        "Outline" => "大纲",
+        "No outline for this document" => "当前文档没有大纲",
+        "A lightweight personal editing workstation for the AI era." => {
+            "AI 时代的轻量级个人编辑工作站"
+        }
+        "Open folder" => "打开文件夹",
+        "Check your password and try again" => "服务器再次要求认证，请检查用户名和密码。",
+        "Connect via SSH" => "连接 SSH",
+        "Browse commands" => "浏览全部命令",
+        "No folder open" => "尚未打开文件夹",
+        "Unsaved" => "未保存",
+        "Conflict" => "保存冲突",
+        "File" => "文件",
+        "Edit" => "编辑",
+        "Workspace" => "工作区",
+        "View" => "视图",
+        "Help" => "帮助",
+        "Live preview" => "实时预览",
+        "Pin tab" => "固定标签",
+        "Unpin tab" => "取消固定",
+        "Keep open" => "保留此预览",
+        "Copy file name" => "复制文件名",
+        "Reveal in file tree" => "在文件树中定位",
+        "Close other tabs" => "关闭其他标签",
+        "Close tabs to the right" => "关闭右侧标签",
+        "Close saved tabs" => "关闭所有已保存标签",
         "Toggle Markdown task" => "切换 Markdown 任务状态",
         "Table: insert row below" => "表格：在下方插入行",
         "Table: remove current row" => "表格：删除当前行",
@@ -214,6 +334,10 @@ pub(super) fn chinese(label: &str) -> &str {
         "Find in document" => "在文档中查找",
         "Find next match" => "查找下一个",
         "Find previous match" => "查找上一个",
+        "Replacing edits the source text and switches this pane to source." => {
+            "替换将切换到源码，直接修改原文中的匹配内容。"
+        }
+        "Replace in source" => "切到源码替换",
         "Replace in document" => "在文档中替换",
         "Go to line" => "跳转到行",
         "Toggle live preview / source" => "切换实时预览与源码",
@@ -277,7 +401,12 @@ pub(super) fn chinese(label: &str) -> &str {
         "Next large-file chunk" => "大文件下一块",
         "Previous large-file chunk" => "大文件上一块",
         "Reload large file" => "重新加载大文件",
-        "Quit Violet" => "退出 Violet",
+        "Quit Strelitzia" => "退出 Strelitzia",
+        "About Strelitzia" => "关于 Strelitzia",
+        "New blank document" => "新建空白文档",
+        "Open folder…" => "打开文件夹…",
+        "Remote workspaces" => "远程工作区",
+        "Connect via SSH…" => "连接 SSH…",
         "Minimize" => "最小化",
         "Maximize" => "最大化",
         "Close" => "关闭",
@@ -387,8 +516,8 @@ pub(super) fn chinese(label: &str) -> &str {
 mod tests {
     #[test]
     fn palette_has_chinese_names() {
-        for (_, label, _) in crate::commands::COMMANDS {
-            assert_ne!(super::chinese(label), *label);
+        for spec in crate::commands::COMMANDS {
+            assert_ne!(super::chinese(spec.label), spec.label);
         }
         use violet_document::Mode;
         for mode in [Mode::Source, Mode::Live, Mode::Reading] {

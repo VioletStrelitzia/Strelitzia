@@ -1,17 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-  <defs>
-    <linearGradient id="tile" x2=".78" y2="1">
-      <stop stop-color="#8861dc"/><stop offset="1" stop-color="#39207c"/>
-    </linearGradient>
-    <linearGradient id="left" x2=".4" y2="1">
-      <stop stop-color="#fff"/><stop offset="1" stop-color="#dbccff"/>
-    </linearGradient>
-    <linearGradient id="right" x2=".25" y2="1">
-      <stop stop-color="#fdf8ff"/><stop offset="1" stop-color="#bfa7ff"/>
-    </linearGradient>
-  </defs>
-  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#tile)"/>
-  <path d="M41 66 Q91 66 115 120 L141 182 Q145 196 129 207 Q107 199 92 172Z" fill="url(#left)"/>
-  <path d="M129 207 L105 155 Q126 162 134 148 L163 91 Q175 66 215 66 L159 177 Q149 198 129 207Z" fill="url(#right)"/>
-  <path d="M129 43 Q132 63 151 67 Q132 71 129 91 Q125 71 107 67 Q125 63 129 43Z" fill="#ffd195"/>
-</svg>
+  <title>Strelitzia</title>
+  <rect x="4" y="4" width="248" height="248" rx="56" fill="#262624" stroke="#484842" stroke-width="3"/>
+  <g transform="translate(20 20) scale(2.25)">
+  <path fill="#8C5945" d="M4 77 43 45 62 54 40 67Z"/>
+  <path fill="#7886AD" d="M25 89 40 67 68 29 80 28 91 39 76 36 60 62Z"/>
+  <path fill="#A3B1D4" d="M40 67 68 29 80 28Z"/>
+  <path fill="#D97757" d="M40 67 7 10 39 23 57 52Z"/>
+  <path fill="#F2A36D" d="M7 10 39 23 57 52Z"/>
+  <path fill="#C75F41" d="M40 67 57 52 39 23Z"/>
+  <path fill="#D97757" d="M55 43 44 21 63 6Z"/>
+  </g></svg>

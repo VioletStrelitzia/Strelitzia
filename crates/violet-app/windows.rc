@@ -16,11 +16,11 @@ BEGIN
     BEGIN
         BLOCK "040904B0"
         BEGIN
-            VALUE "FileDescription", "Violet\0"
+            VALUE "FileDescription", "Strelitzia\0"
             VALUE "FileVersion", VERSION_TEXT "\0"
             VALUE "InternalName", "Violet\0"
             VALUE "OriginalFilename", "Violet.exe\0"
-            VALUE "ProductName", "Violet\0"
+            VALUE "ProductName", "Strelitzia\0"
             VALUE "ProductVersion", VERSION_TEXT "\0"
         END
     END

@@ -56,7 +56,7 @@ impl Violet {
             )));
         }
         let graph_width = 18. + 13. * state.data.width.saturating_sub(1) as f32;
-        let item_width = (self.side_width - 12.).max(graph_width + 120.);
+        let item_width = (self.docks.frame.left - 12.).max(graph_width + 120.);
         panel.child(
             uniform_list(
                 ("history", state.request as usize),

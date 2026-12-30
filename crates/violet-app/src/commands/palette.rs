@@ -116,6 +116,9 @@ impl Palette {
             body.view.follow = true;
             return;
         }
+        if remote::address_edit(self, s) {
+            return;
+        }
         if matches!(self.kind, Kind::Value(_))
             && (s.contains(['\r', '\n', '\0'])
                 || s.len() + self.fields[0].text().len_bytes() - self.sel[0].range().len()
@@ -134,6 +137,7 @@ impl Violet {
     pub fn dismiss(&mut self) {
         self.settings.row = None;
         self.tree_menu = None;
+        self.popup = None;
         self.search.stop();
         self.search_id += 1;
         self.palette = None;
@@ -151,9 +155,6 @@ impl Violet {
             return;
         }
         let mut s = String::new();
-        if kind == Kind::Connect {
-            s = "ssh://".into()
-        }
         if let Kind::Complete(target) = kind {
             s = target.prefix(self.current());
         }
@@ -242,6 +243,17 @@ impl Violet {
         p.busy = false;
         self.query_scroll = Default::default();
         let q = p.query();
+        if p.kind == Kind::Commands || (p.kind == Kind::Quick && q.starts_with('>')) {
+            let term = q.trim_start_matches('>').trim().to_lowercase();
+            let items = COMMANDS
+                .iter()
+                .filter(|spec| spec.matches(&term) && spec.available(self))
+                .map(|spec| Choice::Command(spec.id, spec.label))
+                .collect();
+            self.palette.as_mut().unwrap().items = items;
+            cx.notify();
+            return;
+        }
         match p.kind {
             Kind::Workspaces => {
                 p.items = ws::quick_hits(&[], self.navigation.recent_roots.iter(), &q)
@@ -267,20 +279,7 @@ impl Violet {
                     p.items = code::choices(&self.docs[&pane.path], &pane.path, p.kind, &q);
                 }
             }
-            Kind::Commands => {
-                let q = q.to_lowercase();
-                p.items = COMMANDS
-                    .iter()
-                    .filter(|(id, label, _)| {
-                        id.contains(&q)
-                            || (*id == "settings"
-                                && "中文 english 配置 偏好设置 settings.toml".contains(&q))
-                            || label.to_lowercase().contains(&q)
-                            || crate::language::chinese(label).contains(&q)
-                    })
-                    .map(|(id, name, _)| Choice::Command(id, name))
-                    .collect()
-            }
+            Kind::Commands => unreachable!(),
             Kind::Line | Kind::Entry(_) | Kind::Connect | Kind::Install(_) | Kind::Value(_) => {}
             Kind::Find | Kind::Replace => {
                 if self.find.query != q {
@@ -413,6 +412,20 @@ impl Violet {
             }
         }
     }
+    pub(crate) fn open_recent_workspace(&mut self, path: PathBuf) {
+        if path.is_dir() {
+            self.navigation.track(&path);
+            self.docks.show(Side::Files);
+            self.tree_focus = Some(path.clone());
+            if self.roots.contains(&path) {
+                self.read_dir(path)
+            } else {
+                self.add_resolved_root(path)
+            }
+        } else {
+            self.message = "Directory unavailable".into()
+        }
+    }
     pub fn choose(&mut self, split: bool, w: &mut Window, cx: &mut Context<Self>) {
         let Some(p) = self.palette.as_ref() else {
             return;
@@ -444,15 +457,7 @@ impl Violet {
                     self.change_module(kind, modules::Action::Install(path), cx);
                 }
             }
-            None if p.kind == Kind::Connect => match ws::remote_root(&q) {
-                Ok(root) => {
-                    self.dismiss();
-                    self.sidebar = true;
-                    self.side = Side::Files;
-                    self.add_root(root);
-                }
-                Err(e) => self.palette.as_mut().unwrap().note = e.to_string(),
-            },
+            None if p.kind == Kind::Connect => self.submit_remote(cx),
             None if let Kind::Entry(action) = p.kind => {
                 if let Some(path) = p.target.clone() {
                     self.apply_tree_action(action, path, &q);
@@ -474,19 +479,7 @@ impl Violet {
                 }
                 if p.kind == Kind::Workspaces {
                     self.dismiss();
-                    if h.path.is_dir() {
-                        self.navigation.track(&h.path);
-                        self.sidebar = true;
-                        self.side = Side::Files;
-                        self.tree_focus = Some(h.path.clone());
-                        if self.roots.contains(&h.path) {
-                            self.read_dir(h.path)
-                        } else {
-                            self.add_resolved_root(h.path)
-                        }
-                    } else {
-                        self.message = "Directory unavailable".into()
-                    }
+                    self.open_recent_workspace(h.path);
                     cx.notify();
                     return;
                 }
@@ -500,7 +493,7 @@ impl Violet {
                 }
             }
             Some(Choice::Command(id, _)) => self.command(id, w, cx),
-            None if p.kind == Kind::Quick && !q.is_empty() => {
+            None if p.kind == Kind::Quick && !q.is_empty() && !q.starts_with('>') => {
                 let (file, n) = ws::split_line(&q);
                 let base = self.roots.first().cloned().unwrap_or_default();
                 let Ok(path) = ws::resolve(&base, Path::new(file)) else {

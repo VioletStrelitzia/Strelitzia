@@ -94,7 +94,7 @@ await check('language.py','🪶 run(1)\n',async({until,log,file,shot})=>{
     await key('ctrl+shift+p');await paste('language-definition');await key('Return');
     await until(()=>log().includes('workspace results hits=1 files=1 ready=true'));
     await shot('server');
-    x('mousemove','--window',x('search','--onlyvisible','--name','Violet').split('\n')[0],'120','209','click','1');
+    x('mousemove','--window',x('search','--onlyvisible','--name','^(Violet|Strelitzia)$').split('\n')[0],'120','209','click','1');
     await wait(450);
     assert.equal(await copy(),'run');
     assert.equal(fs.readFileSync(file,'utf8'),'🪶 run(1)\n');

@@ -144,7 +144,7 @@ def test(binary, expected_connections):
                         "profile change did not trigger read",
                     )
                 win = subprocess.check_output(
-                    ["xdotool", "search", "--onlyvisible", "--name", "^Violet$"],
+                    ["xdotool", "search", "--onlyvisible", "--name", "^(Violet|Strelitzia)$"],
                     text=True,
                 ).splitlines()[0]
                 subprocess.run(

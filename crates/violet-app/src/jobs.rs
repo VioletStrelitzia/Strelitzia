@@ -29,7 +29,7 @@ pub(super) struct History {
 pub(super) struct OpenRequest {
     id: u64,
     key: PathBuf,
-    line: Option<usize>,
+    at: OpenAt,
     split: bool,
     preview: bool,
     resume_view: Option<u64>,
@@ -41,7 +41,7 @@ impl OpenRequest {
         Self {
             key,
             id,
-            line: None,
+            at: OpenAt::Default,
             split: false,
             preview: false,
             resume_view: None,
@@ -52,6 +52,9 @@ impl OpenRequest {
 
 type LoadResult = Result<(ws::Loaded, Option<(Rope, Digest)>), String>;
 pub enum Event {
+    Disconnected(String),
+    Prompt(remote::askpass::Prompt),
+    Connected(u64, Result<remote::ResultItem, String>),
     TraceAnalysis(trajectory::AnalysisResult),
     TraceMatches(u64, Result<Vec<u32>, &'static str>),
     FirstTrace(u64, PathBuf, Vec<String>),
@@ -132,6 +135,7 @@ pub struct Jobs {
     low: OnceLock<queue::Queue>,
     writer: OnceLock<Sender<Write>>,
     remote: [RemoteQueue; 2],
+    connections: OnceLock<ws::Workspace>,
 }
 impl Jobs {
     pub fn new() -> (Self, Receiver<Event>) {
@@ -144,6 +148,7 @@ impl Jobs {
                 low: OnceLock::new(),
                 writer: OnceLock::new(),
                 remote: Default::default(),
+                connections: OnceLock::new(),
             },
             rx,
         )
@@ -229,20 +234,29 @@ impl Jobs {
         job: impl FnOnce(&mut ws::Workspace, &Sender<Event>) + Send + 'static,
     ) -> bool {
         if !remote {
-            return self.submit(high, move |out| job(&mut ws::Workspace::default(), out));
+            return self.submit(high, move |out| {
+                job(&mut ws::Workspace::new(child_environment), out)
+            });
         }
         let queue = self.remote[high as usize].get_or_init(|| {
             let (tx, rx) = mpsc::sync_channel::<FileJob>(24);
             let out = self.out.clone();
+            let mut files = self
+                .connections
+                .get_or_init(|| {
+                    let mut pool = ws::Workspace::new(child_environment);
+                    let events = out.clone();
+                    pool.on_disconnect(move |host| {
+                        let _ = events.try_send(Event::Disconnected(host));
+                    });
+                    pool
+                })
+                .clone();
             thread::Builder::new()
                 .name("violet-remote".into())
                 .spawn(move || {
-                    while let Ok(first) = rx.recv() {
-                        let mut files = ws::Workspace::new(child_environment);
-                        first(&mut files, &out);
-                        while let Ok(job) = rx.recv_timeout(Duration::from_secs(60)) {
-                            job(&mut files, &out)
-                        }
+                    while let Ok(job) = rx.recv() {
+                        job(&mut files, &out)
                     }
                 })
                 .expect("remote worker");
@@ -343,6 +357,9 @@ impl Violet {
         split: bool,
         preview: bool,
     ) {
+        self.open_at(path, line.into(), split, preview)
+    }
+    pub(super) fn open_at(&mut self, path: PathBuf, at: OpenAt, split: bool, preview: bool) {
         if self.pending_save_as.contains(&path) {
             self.message = "File operation in progress".into();
             return;
@@ -353,10 +370,10 @@ impl Violet {
             if !preview && self.preview.as_ref() == Some(&path) {
                 self.preview = None;
             }
-            self.switch(path, line, split, true);
+            self.show_loaded(path, at, split, true);
             return;
         }
-        self.load_file(path, line, split, preview, self.open_id);
+        self.load_file(path, at, split, preview, self.open_id);
     }
     pub(super) fn drop_paths(
         &mut self,
@@ -365,6 +382,7 @@ impl Violet {
         cx: &mut Context<Self>,
     ) {
         if self.dialog.is_some()
+            || self.remote.attempt.is_some()
             || self.settings.row.is_some()
             || self.palette.as_ref().is_some_and(|p| p.message.is_some())
             || self.ime.is_some()
@@ -472,6 +490,19 @@ impl Violet {
             cx.notify();
         }
         match event {
+            Event::Disconnected(host) => {
+                self.remote.lost(host);
+                self.message = "SSH disconnected".into()
+            }
+            Event::Prompt(question) => {
+                self.ime = None;
+                self.remote.question(question);
+                w.notify_text_input_changed(&self.focus)
+            }
+            Event::Connected(id, result) => {
+                self.remote_result(id, result, cx);
+                w.notify_text_input_changed(&self.focus)
+            }
             Event::Settings(open, result) => self.settings_written(open, result, w),
             Event::Module(kind, install, result) => self.module_ready(kind, install, result, cx),
             Event::FirstTrace(id, path, items) => {
@@ -494,8 +525,7 @@ impl Violet {
                 }
                 for (path, dir) in entries {
                     if dir {
-                        self.sidebar = true;
-                        self.side = Side::Files;
+                        self.docks.show(Side::Files);
                         self.history = None;
                         self.add_resolved_root(path);
                     } else {
@@ -604,6 +634,7 @@ impl Violet {
                     && dir.replace(entries, done)
                 {
                     self.tree.rebuild(&self.roots, &self.dirs);
+                    self.scroll_to_revealed();
                     if let Some(cache) = &self.chrome {
                         cache.folder_changed(cx);
                     } else {
@@ -724,7 +755,7 @@ impl Violet {
                         };
                     } else {
                         cx.notify();
-                        self.load_file(p, None, false, false, 0)
+                        self.load_file(p, OpenAt::Default, false, false, 0)
                     }
                 }
             }

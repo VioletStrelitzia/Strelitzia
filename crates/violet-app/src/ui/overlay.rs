@@ -46,7 +46,7 @@ impl Violet {
                     .text_size(px(13.))
                     .rounded(px(4.))
                     .text_color(rgb(if item == Item::Delete {
-                        t.accent
+                        t.error
                     } else {
                         t.text
                     }))
@@ -103,8 +103,24 @@ impl Violet {
             .bg(rgb(t.paper))
             .shadow_lg()
             .overflow_hidden();
+        if let Some(request) = &self.remote.attempt {
+            return Some(self.login_overlay(request, w, cx));
+        }
         if let Some(dialog) = &self.dialog {
             let (title, options) = match dialog {
+                Dialog::About => (
+                    format!(
+                        "Strelitzia  ·  {}  ·  {}",
+                        env!("CARGO_PKG_VERSION"),
+                        modules::edition()
+                    ),
+                    vec!["Close"],
+                ),
+                Dialog::SourceReplace => (
+                    self.tr("Replacing edits the source text and switches this pane to source.")
+                        .to_owned(),
+                    vec!["Cancel", "Replace in source"],
+                ),
                 Dialog::Delete(path, dir) => (
                     if self.chinese() {
                         format!(
@@ -161,8 +177,15 @@ impl Violet {
                     .h(px(30.))
                     .rounded(px(5.))
                     .bg(rgb(t.raised))
+                    .when(
+                        matches!(name, "Delete" | "Discard" | "Discard all" | "Overwrite"),
+                        |d| d.text_color(rgb(t.error)),
+                    )
+                    .when(matches!(name, "Save" | "Replace in source"), |d| {
+                        d.bg(rgb(t.active)).text_color(rgb(t.link))
+                    })
                     .cursor_pointer()
-                    .hover(move |d| d.bg(rgb(t.active)))
+                    .hover(move |d| d.bg(rgb(t.hover)))
                     .child(self.tr(name))
                     .on_click(cx.listener(move |v, _, w, cx| v.answer(name, w, cx)))
             });
@@ -171,10 +194,19 @@ impl Violet {
                     panel
                         .gap_4()
                         .p_4()
-                        .child(div().truncate().child(title))
+                        .when(matches!(dialog, Dialog::About), |d| {
+                            d.child(frame::mark(68.))
+                                .child(div().text_color(rgb(t.muted)).child(self.tr(
+                                    "A lightweight personal editing workstation for the AI era.",
+                                )))
+                        })
+                        .child(div().child(title))
                         .child(row().flex_wrap().gap_2().justify_end().children(buttons)),
                 ),
             );
+        }
+        if let Some(menu) = &self.popup {
+            return Some(self.menu_overlay(menu, w, cx));
         }
         if let Some(menu) = &self.tree_menu {
             return Some(self.file_menu(menu, w, cx));
@@ -183,6 +215,9 @@ impl Violet {
             return Some(self.preferences(selected, height, cx));
         }
         let p = self.palette.as_ref()?;
+        if p.kind == Kind::Connect {
+            return Some(self.ssh_form(p, w, cx));
+        }
         if p.kind.review() {
             return None;
         }
@@ -225,7 +260,15 @@ impl Violet {
                     div()
                         .text_size(px(12.))
                         .text_color(rgb(t.faint))
-                        .child(self.tr(if ix == 1 { "With" } else { p.kind.title() })),
+                        .child(self.tr(if ix == 1 {
+                            "With"
+                        } else if p.kind == Kind::Quick
+                            && p.fields[0].text().chars().next() == Some('>')
+                        {
+                            "Command"
+                        } else {
+                            p.kind.title()
+                        })),
                 )
                 .child(space().h(px(30.)).child(input));
             if ix == 0 {
@@ -332,9 +375,11 @@ impl Violet {
                                     Choice::Schema(id, label) => {
                                         (Icon::Route, label.clone(), id.clone())
                                     }
-                                    Choice::Command(id, label) => {
-                                        (Icon::ChevronRight, v.tr(label).to_owned(), v.shortcut(id))
-                                    }
+                                    Choice::Command(id, label) => (
+                                        commands::spec(id).unwrap().icon,
+                                        v.tr(label).to_owned(),
+                                        v.keys_label(id),
+                                    ),
                                     Choice::Open(hit) if matches!(p.kind, Kind::TraceDiff(..)) => (
                                         Icon::Columns2,
                                         hit.label.clone(),

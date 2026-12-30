@@ -52,7 +52,7 @@ async function check(name, original, test, settings = '', example = false, sibli
     };
     try {
         await until(()=>log.includes('window drawn'));
-        const id=x('search','--onlyvisible','--name','Violet').split('\n')[0];
+        const id=x('search','--onlyvisible','--name','^(Violet|Strelitzia)$').split('\n')[0];
         x('windowfocus', id);
         await key('ctrl+b');
         const shot=async tag=>{
@@ -83,7 +83,7 @@ async function check(name, original, test, settings = '', example = false, sibli
         passed=true;
         console.log('PASS', name);
     } catch(e) {
-        const id = x('search','--onlyvisible','--name','Violet').split('\n')[0];
+        const id = x('search','--onlyvisible','--name','^(Violet|Strelitzia)$').split('\n')[0];
         if(id) execFileSync('import',['-window',id,path.join(base,name+'-failed.png')]);
         fs.writeFileSync(path.join(base,name+'-failed.log'),log);
         console.log('Current bytes:',fs.readFileSync(file,'utf8').slice(0,200),'\n',log.slice(-800));

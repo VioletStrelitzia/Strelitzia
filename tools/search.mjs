@@ -32,7 +32,7 @@ const key=async k=>{x('key','--clearmodifiers',k);await wait(190)};
 const type=async s=>{x('type','--delay','20',s);await wait(250)};
 try {
     await wait(1600);
-    const id=x('search','--onlyvisible','--name','Violet').split('\n')[0];
+    const id=x('search','--onlyvisible','--name','^(Violet|Strelitzia)$').split('\n')[0];
     x('windowfocus',id);
     const shot=name=>execFileSync('import',['-window',id,path.join(root,name+'.png')]);
     console.log('Search images',root);
@@ -146,7 +146,7 @@ for(const recovery of [false,true]){
     const exited=new Promise(resolve=>p.once('exit',resolve));
     try{
         await ready(()=>events.includes('window drawn'),'missing window');await wait(550);
-        const id=x('search','--onlyvisible','--name','Violet').split('\n')[0];
+        const id=x('search','--onlyvisible','--name','^(Violet|Strelitzia)$').split('\n')[0];
         x('windowfocus',id);
         if(!recovery){
             await key('ctrl+shift+h');await type('oldword');await key('Tab');await type('newword');

@@ -20,6 +20,8 @@ violet-modules.workspace = true
 resvg = { workspace = true, features = ["text", "system-fonts", "memmap-fonts"] }
 mermaid-rs-renderer = { version = "=0.3.1", default-features = false }
 libc = "0.2"
+zeroize = "1"
+getrandom = "0.4"
 violet-core.workspace = true
 violet-editor.workspace = true
 violet-workspace.workspace = true
@@ -42,6 +44,11 @@ async-process = "2"
 open = "5"
 
 [target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Pipes",
+    "Win32_Security", "Win32_Security_Authorization", "Win32_System_Memory",
+    "Win32_System_Threading", "Win32_System_IO", "Win32_System_Console",
+] }
 windows = { version = "0.62", features = [
     "Data_Pdf", "Graphics_Imaging", "Storage_Streams", "Win32_System_WinRT",
     "Win32_System_JobObjects", "Win32_System_Threading", "Win32_Security",

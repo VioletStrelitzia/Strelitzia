@@ -84,7 +84,26 @@ impl Violet {
                 parts.join("  ›  ")
             }
         };
-        let value = if group {
+        let position = self.match_number(i);
+        let value = if let Some(hit) = pane.highlight.as_ref().filter(|_| d.model().is_some()) {
+            let csv = matches!(s.model, Model::Grid(_));
+            let field = s.model.range(cell);
+            if let Some(text) = field
+                .as_ref()
+                .filter(|r| r.start <= hit.start && hit.end <= r.end)
+                .and_then(|r| violet_document::data::matched_text(source, r.clone(), hit, csv))
+            {
+                text.text
+            } else {
+                let preview =
+                    violet_document::data::matched_text(source, 0..source.len_bytes(), hit, false);
+                format!(
+                    "{} · {}",
+                    self.tr("Source match"),
+                    preview.map_or_else(String::new, |s| s.text)
+                )
+            }
+        } else if group {
             String::new()
         } else {
             s.model
@@ -105,6 +124,14 @@ impl Violet {
                     .truncate()
                     .child(value),
             );
+        if let Some((k, n)) = position {
+            bar = bar.child(
+                div()
+                    .flex_shrink_0()
+                    .text_color(rgb(t.link))
+                    .child(format!("{} / {n}", k + 1)),
+            );
+        }
         if d.model().is_none() {
             return bar.child(self.tr("Updating…"));
         }
@@ -130,7 +157,17 @@ impl Violet {
                 continue;
             }
             let title = self.tr(label).to_owned();
-            let hint = title.clone();
+            let hint = format!(
+                "{}  ·  {}",
+                title,
+                if key == "c" {
+                    "Ctrl+C"
+                } else if ctrl {
+                    "Ctrl+Enter"
+                } else {
+                    "Enter"
+                }
+            );
             bar = bar.child(
                 row()
                     .id((label, i))
@@ -142,7 +179,12 @@ impl Violet {
                     .cursor_pointer()
                     .hover(move |d| d.bg(rgb(t.hover)))
                     .child(icon(icon_name, 14.))
-                    .when(!ctrl && self.panes.len() == 1, |d| d.child(title))
+                    .when(
+                        (!ctrl || key == "enter" && position.is_some())
+                            && self.panes.len() == 1
+                            && self.docks.frame.center > 650.,
+                        |d| d.child(title),
+                    )
                     .tooltip(move |_, cx| cx.new(|_| Tip(hint.clone(), t)).into())
                     .on_click(cx.listener(move |v, _, w, cx| {
                         if i >= v.panes.len() {
@@ -171,7 +213,8 @@ impl Violet {
         let p = &self.panes[i];
         let t = self.theme;
         let d = &self.docs[&p.path];
-        if p.mode != Mode::Source
+        if self.pane_width(i) > 620.
+            && p.mode != Mode::Source
             && let Some(model) = d.doc.snapshot().map(|s| &s.model)
         {
             let count = match model {
@@ -190,34 +233,29 @@ impl Violet {
         if self.active != i {
             return head;
         }
-        if trajectory::json(template.format) {
-            head = head.child(self.tool("trajectory", Icon::Route, d.schema.is_some(), cx));
-        }
-        for (id, symbol, label, mode) in [
-            ("source", Icon::CodeXml, "Source", Mode::Source),
-            if template.is_table() {
-                ("data", Icon::Table2, "Table", Mode::Live)
-            } else if d.schema.is_some() {
-                ("data", Icon::MessagesSquare, "Trajectory", Mode::Live)
-            } else {
-                ("data", Icon::ListTree, "Structure", Mode::Live)
-            },
-        ] {
-            let on = mode == p.mode;
-            head = head.child(
-                row()
-                    .id(id)
-                    .h(px(24.))
-                    .px_2()
-                    .rounded(px(4.))
-                    .gap_1()
-                    .when(on, |d| d.bg(rgb(t.active)).text_color(rgb(t.link)))
-                    .hover(move |d| d.bg(rgb(t.hover)).text_color(rgb(t.text)))
-                    .cursor_pointer()
-                    .child(icon(symbol, 14.))
-                    .child(self.tr(label))
-                    .on_click(cx.listener(move |v, _, w, cx| v.command(id, w, cx))),
-            );
+        let data = p.mode != Mode::Source;
+        head = head.child(self.mode_button("source", Icon::CodeXml, "Source", !data, cx));
+        if template.is_table() {
+            head = head.child(self.mode_button("data", Icon::Table2, "Table", data, cx));
+        } else {
+            head = head.child(self.mode_button(
+                "structure",
+                Icon::ListTree,
+                "Structure",
+                data && d.schema.is_none(),
+                cx,
+            ));
+            if trajectory::json(template.format) && d.supports_traces() {
+                head = head
+                    .child(self.mode_button(
+                        "trace-view",
+                        Icon::MessagesSquare,
+                        "Trajectory",
+                        data && d.schema.is_some(),
+                        cx,
+                    ))
+                    .child(self.tool("trajectory", Icon::ChevronDown, false, cx));
+            }
         }
         head.child(self.tool("read", Icon::BookOpen, p.mode == Mode::Reading, cx))
     }

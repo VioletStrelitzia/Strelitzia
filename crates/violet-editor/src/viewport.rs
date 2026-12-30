@@ -8,6 +8,7 @@ mod scroll;
 mod table;
 mod text;
 use super::{Asset, Bitmap, Fonts, MediaCache, Theme};
+pub use data::DataView;
 use gpui::{
     App, Bounds, ContentMask, Pixels, Point, TextAlign, Window, WrappedLine, fill, point, px, rgb,
     rgba, size,

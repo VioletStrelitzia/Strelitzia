@@ -67,30 +67,118 @@ impl Drop for Session {
 }
 
 fn run<T>(runtime: &Runtime, token: &dyn Stop, work: impl Future<Output = Result<T>>) -> Result<T> {
+    run_with_limit(runtime, token, 20, work)
+}
+fn run_with_limit<T>(
+    runtime: &Runtime,
+    token: &dyn Stop,
+    secs: u64,
+    work: impl Future<Output = Result<T>>,
+) -> Result<T> {
     ensure!(!token.stopped(), "Cancelled");
     runtime.block_on(async {
         tokio::select! {
-            result = tokio::time::timeout(Duration::from_secs(20),work) => result.context("SSH timeout")?,
+            result = tokio::time::timeout(Duration::from_secs(secs),work) => result.context("SSH timeout")?,
             _ = async {while !token.stopped(){tokio::time::sleep(Duration::from_millis(80)).await}} => bail!("Cancelled"),
         }
     })
 }
 
+// Do not forward server banners or arbitrary stderr to the UI. Only
+// classify known diagnostics and bound the bytes read during a failed login.
+fn login_error(stderr: &[u8]) -> &'static str {
+    let msg = String::from_utf8_lossy(stderr).to_ascii_lowercase();
+    if msg.contains("identification has changed")
+        || msg.contains("host key for") && msg.contains("has changed")
+    {
+        "SSH host key changed"
+    } else if msg.contains("host key verification failed") {
+        "SSH host not trusted"
+    } else if msg.contains("permission denied")
+        || msg.contains("authentication failed")
+        || msg.contains("too many authentication failures")
+    {
+        "SSH authentication failed"
+    } else if msg.contains("could not resolve")
+        || msg.contains("connect to host")
+        || msg.contains("connection refused")
+        || msg.contains("unreachable")
+    {
+        "SSH host unreachable"
+    } else if msg.contains("subsystem request failed") {
+        "SFTP unavailable"
+    } else {
+        "SSH connection failed"
+    }
+}
+fn directory_error(error: Error) -> anyhow::Error {
+    match error {
+        Error::Status(s) if s.status_code == StatusCode::PermissionDenied => {
+            anyhow::anyhow!("Remote directory access denied")
+        }
+        Error::Status(s) if s.status_code == StatusCode::NoSuchFile => {
+            anyhow::anyhow!("Remote directory not found")
+        }
+        _ => anyhow::anyhow!("Cannot open remote directory"),
+    }
+}
 impl Session {
     pub fn connect(host: &str, command: Command, token: &dyn Stop) -> Result<Self> {
         let runtime = Builder::new_current_thread().enable_all().build()?;
-        let (child, client, version) = run(&runtime, token, async {
+        let secs = if command
+            .get_envs()
+            .any(|(k, v)| k == "SSH_ASKPASS" && v.is_some())
+        {
+            180
+        } else {
+            20
+        };
+        let (child, client, version) = run_with_limit(&runtime, token, secs, async {
+            use tokio::io::AsyncReadExt;
             let mut child = tokio::process::Command::from(command)
                 .kill_on_drop(true)
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
-                .spawn()?;
+                .stderr(Stdio::piped())
+                .spawn()
+                .map_err(|err| {
+                    if err.kind() == io::ErrorKind::NotFound {
+                        anyhow::anyhow!("OpenSSH client missing")
+                    } else {
+                        anyhow::anyhow!("Cannot start OpenSSH")
+                    }
+                })?;
+            let mut stderr = child.stderr.take().unwrap();
+            let errors = tokio::spawn(async move {
+                let mut log = Vec::new();
+                let mut buf = [0u8; 1024];
+                while let Ok(n) = stderr.read(&mut buf).await {
+                    if n == 0 {
+                        break;
+                    }
+                    if log.len() < 16 * 1024 {
+                        log.extend_from_slice(&buf[..n]);
+                    }
+                }
+                log
+            });
             let io = tokio::io::join(child.stdout.take().unwrap(), child.stdin.take().unwrap());
             let client = RawSftpSession::new(io);
-            let version = client
-                .init()
-                .await
-                .context("SSH connection failed; check host and authentication")?;
+            client.set_timeout(secs);
+            let version = tokio::select! {
+                response=client.init()=>response.ok(),
+                _=child.wait()=>None,
+            };
+            let Some(version) = version else {
+                let _ = child.start_kill();
+                let log = tokio::time::timeout(Duration::from_millis(500), errors)
+                    .await
+                    .ok()
+                    .and_then(|result| result.ok())
+                    .unwrap_or_default();
+                bail!(login_error(&log))
+            };
+            client.set_timeout(20);
             ensure!(version.version == 3, "Unsupported SFTP version");
             Ok((child, client, version))
         })?;
@@ -109,6 +197,24 @@ impl Session {
         self.host == host && matches!(self.child.try_wait(), Ok(None))
     }
 
+    pub fn directory(&self, requested: Option<&str>, token: &dyn Stop) -> Result<PathBuf> {
+        run(&self.runtime, token, async {
+            let path = if let Some(s) = requested {
+                PathBuf::from(s)
+            } else {
+                let home = self
+                    .client
+                    .realpath(".")
+                    .await?
+                    .files
+                    .into_iter()
+                    .next()
+                    .context("Remote home unavailable")?;
+                PathBuf::from(platform::os_name(home.filename.into_bytes())?)
+            };
+            Ok(path)
+        })
+    }
     pub fn children(
         &self,
         path: &Path,
@@ -117,52 +223,63 @@ impl Session {
     ) -> Result<()> {
         let c = &self.client;
         let handle = run(&self.runtime, token, async {
-            Ok(c.opendir(wire(path)).await?.handle)
+            Ok(c.opendir(wire(path)).await.map_err(directory_error)?.handle)
         })?;
-        let mut count = 0;
-        loop {
-            let batch = run(&self.runtime, token, async {
-                match c.readdir(handle.clone()).await {
-                    Ok(names) => Ok(Some(names.files)),
-                    Err(Error::Status(s)) if s.status_code == StatusCode::Eof => Ok(None),
-                    Err(e) => Err(e.into()),
+        let result = (|| {
+            let mut count = 0;
+            loop {
+                let batch = run(&self.runtime, token, async {
+                    match c.readdir(handle.clone()).await {
+                        Ok(names) => Ok(Some(names.files)),
+                        Err(Error::Status(s)) if s.status_code == StatusCode::Eof => Ok(None),
+                        Err(e) => Err(directory_error(e)),
+                    }
+                })?;
+                let Some(files) = batch else { break };
+                ensure!(!files.is_empty(), "Empty directory response");
+                count += files.len();
+                ensure!(count <= 100_000, "Remote directory exceeds 100,000 entries");
+                let mut entries = Vec::with_capacity(files.len());
+                for file in files {
+                    let name = platform::os_name(file.filename.into_bytes())?;
+                    if name == "." || name == ".." || name == ".git" {
+                        continue;
+                    }
+                    if !file.attrs.file_type().is_file() && !file.attrs.file_type().is_dir() {
+                        continue;
+                    }
+                    ensure!(
+                        !name.is_empty()
+                            && !name.as_encoded_bytes().contains(&b'/')
+                            && !name.as_encoded_bytes().contains(&0)
+                            && (!cfg!(windows)
+                                || (!name.as_encoded_bytes().contains(&b'\\')
+                                    && Path::new(&name).file_name() == Some(name.as_os_str()))),
+                        "Invalid SFTP entry"
+                    );
+                    entries.push(Entry {
+                        name,
+                        dir: file.attrs.file_type().is_dir(),
+                    });
                 }
-            })?;
-            let Some(files) = batch else { break };
-            ensure!(!files.is_empty(), "Empty directory response");
-            count += files.len();
-            ensure!(count <= 100_000, "Remote directory exceeds 100,000 entries");
-            let mut entries = Vec::with_capacity(files.len());
-            for file in files {
-                let name = platform::os_name(file.filename.into_bytes())?;
-                if name == "." || name == ".." || name == ".git" {
-                    continue;
+                if !entries.is_empty() {
+                    send(entries)
                 }
-                if !file.attrs.file_type().is_file() && !file.attrs.file_type().is_dir() {
-                    continue;
-                }
-                ensure!(
-                    !name.is_empty()
-                        && !name.as_encoded_bytes().contains(&b'/')
-                        && !name.as_encoded_bytes().contains(&0)
-                        && (!cfg!(windows)
-                            || (!name.as_encoded_bytes().contains(&b'\\')
-                                && Path::new(&name).file_name() == Some(name.as_os_str()))),
-                    "Invalid SFTP entry"
-                );
-                entries.push(Entry {
-                    name,
-                    dir: file.attrs.file_type().is_dir(),
-                });
             }
-            if !entries.is_empty() {
-                send(entries)
-            }
-        }
-        run(&self.runtime, token, async {
-            c.close(handle).await?;
-            Ok(())
-        })
+            Ok::<_, anyhow::Error>(())
+        })();
+        // A failed READDIR does not close its remote handle. Keep the shared
+        // session usable even when a search was cancelled or access denied.
+        let close = run_with_limit(
+            &self.runtime,
+            &Cancel::default(),
+            if token.stopped() { 2 } else { 20 },
+            async {
+                c.close(handle).await?;
+                Ok(())
+            },
+        );
+        result.and(close)
     }
 
     fn metadata(&self, path: &Path, token: &dyn Stop) -> Result<FileAttributes> {

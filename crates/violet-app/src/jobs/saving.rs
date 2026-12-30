@@ -170,7 +170,10 @@ impl Violet {
                 d.save = None;
                 d.unknown = None;
                 d.conflict = hash != d.hash;
-                self.close_after_save = None;
+                if self.close_after_save.as_ref() == Some(&path) {
+                    self.close_after_save = None;
+                    self.navigation.closing.clear();
+                }
                 if d.conflict {
                     self.dialog = Some(Dialog::Conflict(path, Some(hash)))
                 } else {
@@ -179,7 +182,10 @@ impl Violet {
             }
             Err(e) => {
                 d.save = None;
-                self.close_after_save = None;
+                if self.close_after_save.as_ref() == Some(&path) {
+                    self.close_after_save = None;
+                    self.navigation.closing.clear();
+                }
                 self.message = if self.chinese() {
                     format!("尚未核实保存结果：{e}")
                 } else {
@@ -218,7 +224,10 @@ impl Violet {
                     src.clone(),
                     Some((d.buffer.text().clone(), d.hash)),
                 ));
-                self.close_after_save = None;
+                if self.close_after_save.as_ref() == Some(&src) {
+                    self.close_after_save = None;
+                    self.navigation.closing.clear();
+                }
                 self.message = "Save unconfirmed · save again to verify".into();
             }
             Ok(SaveOutcome::Saved(hash)) => {
@@ -229,7 +238,10 @@ impl Violet {
                         self.message = "Saving…".into();
                         return;
                     }
-                    self.close_after_save = None;
+                    if self.close_after_save.as_ref() == Some(&src) {
+                        self.close_after_save = None;
+                        self.navigation.closing.clear();
+                    }
                     self.message = "Save queue full; retry".into();
                 } else {
                     self.message = if d.buffer.dirty() {
@@ -264,6 +276,9 @@ impl Violet {
                     self.close_after_save = None;
                     if !dirty {
                         self.close(&dest, false);
+                        self.next_close();
+                    } else {
+                        self.navigation.closing.clear()
                     }
                 }
                 if check_disk {
@@ -271,7 +286,10 @@ impl Violet {
                 }
             }
             Err(e) => {
-                self.close_after_save = None;
+                if self.close_after_save.as_ref() == Some(&src) {
+                    self.close_after_save = None;
+                    self.navigation.closing.clear();
+                }
                 if e == "File changed on disk" {
                     self.message = "Conflict · local changes preserved".into();
                     d.conflict = true;

@@ -20,6 +20,9 @@ impl Violet {
         if self.tree_focus.is_none() {
             self.tree_focus = Some(p.clone());
         }
+        if let Some(host) = ws::host(&p) {
+            self.remote.detached.remove(host);
+        }
         self.navigation.track(&p);
         self.roots.push(p.clone());
         self.read_dir(p);
@@ -119,13 +122,14 @@ impl Violet {
         self.serial += 1;
         let request = self.serial;
         let path = root.clone();
-        if self.jobs.files(remote, false, move |_, out| {
-            let mut cmd = std::process::Command::new(if remote { "ssh" } else { "git" });
-            child_environment(&mut cmd);
-            let result = ws::history(&path, cmd, start).map_err(|e| e.to_string());
+        if self.jobs.files(remote, false, move |fs, out| {
+            let result = fs
+                .git_transport(&path)
+                .and_then(|cmd| ws::history(&path, cmd, start))
+                .map_err(|e| e.to_string());
             let _ = out.send_blocking(Event::History(request, result));
         }) {
-            self.side = Side::History;
+            self.docks.side = Side::History;
             let mut cursors = self
                 .history
                 .take()
@@ -151,7 +155,7 @@ impl Violet {
     }
     pub fn refresh_git(&mut self, path: PathBuf) {
         let remote = ws::remote(&path);
-        if remote && self.side != Side::Git {
+        if remote && self.docks.side != Side::Git {
             return;
         }
         if !self.git_refresh.discovering.insert(path.clone()) {
@@ -208,7 +212,7 @@ impl Violet {
         }
         for root in std::mem::take(&mut self.git_refresh.queued) {
             let remote = ws::remote(&root);
-            if remote && self.side != Side::Git {
+            if remote && self.docks.side != Side::Git {
                 continue;
             }
             // A change during a status command needs exactly one follow-up query.
@@ -217,10 +221,11 @@ impl Violet {
                 continue;
             }
             let path = root.clone();
-            if !self.jobs.files(remote, false, move |_, s| {
-                let mut command = std::process::Command::new(if remote { "ssh" } else { "git" });
-                child_environment(&mut command);
-                let result = ws::git_status(&path, command).ok();
+            if !self.jobs.files(remote, false, move |fs, s| {
+                let result = fs
+                    .git_transport(&path)
+                    .and_then(|cmd| ws::git_status(&path, cmd))
+                    .ok();
                 let _ = s.send_blocking(Event::Git(path, result));
             }) {
                 self.git_refresh.running.remove(&root);

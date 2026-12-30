@@ -27,8 +27,10 @@ impl Violet {
     pub(super) fn binding(&self, chord: &str) -> Option<&'static str> {
         COMMANDS
             .iter()
-            .find(|(id, _, default)| {
-                if *id == "task"
+            .find(|spec| {
+                let id = spec.id;
+                let default = spec.chord;
+                if id == "task"
                     && (self.palette.is_some()
                         || self.data_mode()
                         || self.panes.is_empty()
@@ -37,14 +39,14 @@ impl Violet {
                     return false;
                 }
                 // XKB returns shifted punctuation without a separate Shift modifier.
-                let binding = self.config.keys.get(*id).map_or(*default, String::as_str);
+                let binding = self.config.keys.get(id).map_or(default, String::as_str);
                 binding == chord
                     || matches!(
                         (binding, chord),
                         ("ctrl-shift-\\", "ctrl-|") | ("ctrl-shift-[", "ctrl-{")
                     )
             })
-            .map(|item| item.0)
+            .map(|item| item.id)
     }
     pub(super) fn modal_key(&mut self, key: &str, cx: &mut Context<Self>) -> bool {
         if let Some(view) = &mut self.enlarged
@@ -86,6 +88,7 @@ impl Violet {
         if self.dialog.is_some() {
             if key == "escape" {
                 self.dialog = None;
+                self.navigation.closing.clear();
                 cx.notify();
             }
             return true;

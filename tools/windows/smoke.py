@@ -27,7 +27,7 @@ def check_zip(folder, dest):
     assert checksums == (folder / (STEM + "-SHA256SUMS.txt")).read_text("ascii")
     files = ["Violet.exe", "README.txt", "Fonts-OFL.txt", "ThirdPartyNotices.txt", "LICENSE.txt"]
     examples = [Path(p).name for p in SAMPLES] + ["conversation.jsonl"]
-    members = ["Violet/" + p for p in files] + ["Violet/Examples/" + p for p in examples]
+    members = ["Strelitzia/" + p for p in files] + ["Strelitzia/Examples/" + p for p in examples]
     with ZipFile(archive) as bundle:
         assert sorted(bundle.namelist()) == sorted(members) and bundle.testzip() is None
         bundle.extractall(dest)
@@ -90,7 +90,7 @@ def exercise(wine, binary, drive, name, data, keys, edited, expect=None, ready=N
                        f"Window did not draw for {name}")
             assert app.poll() is None, trace()[-800:]
             sleep(.8)
-            window = x("search", "--onlyvisible", "--name", "^Violet$").splitlines()[0]
+            window = x("search", "--onlyvisible", "--name", "^(Violet|Strelitzia)$").splitlines()[0]
             x("windowfocus", "--sync", window)
             if ready:
                 wait_until(lambda: ready in trace(), f"Missing {ready} in {name}")
@@ -141,7 +141,7 @@ def exercise_long_trace(wine, binary, drive):
 
 def test_packages(folder, root, wine, server):
     setup, files = check_zip(folder, root)
-    portable = root / "Violet"
+    portable = root / "Strelitzia"
     drive = root / "wine/drive_c"
     quiet = {"cwd": root, "stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "timeout": 90}
     # Start the private server first. Running wineboot first can leave the
@@ -278,7 +278,7 @@ def main():
                 subprocess.run([server, "-p240"], check=True, **quiet)
                 subprocess.run([wine, "wineboot.exe", "-i"], check=True, **quiet)
                 for number in range(1, rounds + 1):
-                    exercise_review(wine, root / "Violet/Violet.exe", root / "wine/drive_c", wait_until, number)
+                    exercise_review(wine, root / "Strelitzia/Violet.exe", root / "wine/drive_c", wait_until, number)
             elif sys.argv[1]=="--measure":
                 from measure import measure
                 measure(Path(sys.argv[2]).resolve(), root, wine, server, exercise)

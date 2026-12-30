@@ -186,7 +186,7 @@ impl Violet {
     pub(crate) fn load_file(
         &mut self,
         path: PathBuf,
-        line: Option<usize>,
+        at: OpenAt,
         split: bool,
         preview: bool,
         id: u64,
@@ -209,7 +209,7 @@ impl Violet {
         let request = OpenRequest {
             id,
             key: path,
-            line,
+            at,
             split,
             preview,
             resume_view,
@@ -232,15 +232,25 @@ impl Violet {
         let OpenRequest {
             id,
             key,
-            line,
+            at,
             split,
             preview,
             resume_view,
             prepared,
         } = request;
+        if let OpenAt::Search { query, view, .. } = &at
+            && (self.open_id != id
+                || self.review.id != *query
+                || *view != self.view_serial
+                || self.dialog.is_some()
+                || self.ime.is_some())
+        {
+            return;
+        }
+        let record = !matches!(at, OpenAt::Restore(..));
         if let Some(view) = resume_view
             && (view != self.view_serial
-                || id & !(1 << 63) != self.open_id
+                || id != self.open_id
                 || !self.tabs.contains(&key)
                 || self.ime.is_some()
                 || self.dialog.is_some())
@@ -271,7 +281,7 @@ impl Violet {
             return;
         }
         if id != 0 && self.docs.contains_key(&p) {
-            self.switch(p, line, split, true);
+            self.show_loaded(p, at, split, record);
             return;
         }
         let generation = prepared.as_ref().map_or_else(
@@ -317,16 +327,7 @@ impl Violet {
         self.docs.insert(p.clone(), d);
         if id != 0 {
             let old = self.preview.clone();
-            self.switch(p.clone(), line, split, id & (1 << 63) == 0);
-            if self
-                .review
-                .pending
-                .as_ref()
-                .is_some_and(|(expected, _)| *expected == id)
-            {
-                let (_, loc) = self.review.pending.take().unwrap();
-                self.select_location(loc);
-            }
+            self.show_loaded(p.clone(), at, split, record);
             self.restore_split(id);
             if preview && !recovered {
                 self.preview = Some(p.clone());

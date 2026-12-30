@@ -67,7 +67,7 @@ async function until(fn,title){
 }
 try{
     await until(()=>log.includes('editor ready'),'Lite was not ready');
-    const id=x('search','--onlyvisible','--name','Violet').split('\n')[0];
+    const id=x('search','--onlyvisible','--name','^(Violet|Strelitzia)$').split('\n')[0];
     x('windowfocus',id);
     const shot=tag=>execFileSync('import',['-window',id,path.join(base,tag+'.png')]);
     assert(!log.includes('trajectory viewport'));

@@ -8,15 +8,20 @@ use lucide_icons::Icon;
 use tree_actions::{Item, Menu};
 use violet_document::Ink;
 mod chrome;
+mod frame;
+mod menu;
+pub(super) use menu::Popup;
 mod enlarged;
 pub(super) use chrome::Chrome;
 use chrome::Slot;
 mod history;
 mod memory;
 mod modules_panel;
+mod outline;
 mod overlay;
 mod pane;
 mod preferences;
+mod remote;
 mod review_panel;
 mod sidebar;
 mod structured;
@@ -101,101 +106,9 @@ impl Violet {
         on: bool,
         cx: &Context<Self>,
     ) -> Stateful<Div> {
-        let label = COMMANDS.iter().find(|c| c.0 == id).map_or(id, |c| c.1);
-        action(id, i, self.tr(label), self.theme, on)
+        let label = commands::spec(id).map_or(id, |c| c.label);
+        action(id, i, &self.hint(id, label), self.theme, on)
             .on_click(cx.listener(move |v, _, w, cx| v.command(id, w, cx)))
-    }
-    fn titlebar(&self, cx: &Context<Self>) -> Div {
-        let t = self.theme;
-        let name = self
-            .roots
-            .first()
-            .map_or_else(|| "Violet".into(), |p| filename(p));
-        row()
-            .h(px(38.))
-            .px_2()
-            .gap_1()
-            .flex_shrink_0()
-            .bg(rgb(t.panel))
-            .border_b_1()
-            .border_color(rgb(t.line))
-            .child(
-                div()
-                    .px_2()
-                    .text_size(px(19.))
-                    .font_family(self.fonts.serif.family.clone())
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(rgb(t.text))
-                    .child("Violet"),
-            )
-            .child(self.tool("sidebar", Icon::PanelLeft, false, cx))
-            .child(self.tool("back", Icon::ArrowLeft, false, cx))
-            .child(self.tool("forward", Icon::ArrowRight, false, cx))
-            .child(
-                space()
-                    .h_full()
-                    .when(cfg!(windows), |d| {
-                        d.window_control_area(gpui::WindowControlArea::Drag)
-                    })
-                    .on_mouse_down(MouseButton::Left, |e, w, _| {
-                        if e.click_count == 2 {
-                            w.zoom_window()
-                        } else {
-                            w.start_window_move()
-                        }
-                    }),
-            )
-            .child(
-                row()
-                    .id("open-quick")
-                    .rounded(px(6.))
-                    .h(px(26.))
-                    .w(relative(0.33))
-                    .min_w_0()
-                    .bg(rgb(t.raised))
-                    .text_color(rgb(t.muted))
-                    .text_size(px(13.))
-                    .gap_2()
-                    .justify_center()
-                    .px_2()
-                    .cursor_pointer()
-                    .hover(move |d| d.bg(rgb(t.hover)))
-                    .on_click(cx.listener(|v, _, w, cx| v.command("quick", w, cx)))
-                    .child(icon(Icon::Search, 13.))
-                    .child(div().truncate().child(name)),
-            )
-            .child(
-                space()
-                    .h_full()
-                    .when(cfg!(windows), |d| {
-                        d.window_control_area(gpui::WindowControlArea::Drag)
-                    })
-                    .on_mouse_down(MouseButton::Left, |e, w, _| {
-                        if e.click_count == 2 {
-                            w.zoom_window()
-                        } else {
-                            w.start_window_move()
-                        }
-                    }),
-            )
-            .child(self.tool(
-                "theme",
-                if t.dark { Icon::Sun } else { Icon::Moon },
-                false,
-                cx,
-            ))
-            .child(self.tool("commands", Icon::Command, false, cx))
-            .child(self.settings_button(cx))
-            .child(div().w(px(1.)).h(px(15.)).mx_1().bg(rgb(t.line)))
-            .child(
-                action("min", Icon::Minus, self.tr("Minimize"), t, false)
-                    .on_click(|_, w, _| w.minimize_window()),
-            )
-            .child(
-                action("zoom", Icon::Square, self.tr("Maximize"), t, false)
-                    .on_click(|_, w, _| w.zoom_window()),
-            )
-            .child(self.tool("quit", Icon::X, false, cx))
     }
     fn status(&self, cx: &Context<Self>) -> Div {
         let t = self.theme;
@@ -212,7 +125,7 @@ impl Violet {
             .border_color(rgb(t.line))
             .bg(rgb(t.panel))
             .px_3()
-            .gap_3()
+            .gap_2()
             .text_color(rgb(t.faint))
             .text_size(px(12.))
             .font(status_font)
@@ -223,6 +136,33 @@ impl Violet {
             .get(self.active)
             .map(|p| &p.path)
             .or(self.roots.first());
+        let host = path.and_then(|p| ws::host(p));
+        let id = if host.is_some() {
+            "remote"
+        } else {
+            "workspaces"
+        };
+        let label = host.map_or_else(|| self.tr("Local").to_owned(), |h| format!("SSH · {h}"));
+        let tip = self.hint(id, commands::spec(id).unwrap().label);
+        status = status.child(
+            row()
+                .id("status-place")
+                .gap_1()
+                .max_w(px(200.))
+                .cursor_pointer()
+                .hover(move |d| d.text_color(rgb(t.link)))
+                .child(icon(
+                    if host.is_some() {
+                        Icon::Server
+                    } else {
+                        Icon::Folder
+                    },
+                    13.,
+                ))
+                .child(div().truncate().child(label))
+                .tooltip(move |_, cx| cx.new(|_| Tip(tip.clone(), t)).into())
+                .on_click(cx.listener(move |v, _, w, cx| v.command(id, w, cx))),
+        );
         if let Some(repo) = path.and_then(|p| self.repo(p)) {
             status = status.child(
                 row()
@@ -251,12 +191,60 @@ impl Violet {
                     }),
             );
         }
-        status = status.child(
-            space()
-                .truncate()
-                .text_color(rgb(t.link))
-                .child(self.tr(&self.message).to_owned()),
-        );
+        if let Some(d) = self.panes.get(self.active).map(|p| &self.docs[&p.path]) {
+            let (status_text, color) = if d.conflict {
+                ("Conflict", t.error)
+            } else if d.save.is_some() {
+                ("Saving…", t.focus)
+            } else if d.unsaved() {
+                ("Unsaved", t.warning)
+            } else if d.readonly {
+                ("Read only", t.faint)
+            } else {
+                ("Saved", t.faint)
+            };
+            let hint = self.hint("save", "Save");
+            status = status.child(
+                row()
+                    .id("save-state")
+                    .gap_1()
+                    .text_color(rgb(color))
+                    .child(icon(
+                        if d.conflict {
+                            Icon::TriangleAlert
+                        } else if d.unsaved() {
+                            Icon::Circle
+                        } else if d.readonly {
+                            Icon::Lock
+                        } else {
+                            Icon::Check
+                        },
+                        12.,
+                    ))
+                    .child(self.tr(status_text))
+                    .when(!d.readonly, |s| {
+                        s.cursor_pointer()
+                            .hover(move |d| d.text_color(rgb(t.link)))
+                            .tooltip(move |_, cx| cx.new(|_| Tip(hint.clone(), t)).into())
+                            .on_click(cx.listener(|v, _, w, cx| {
+                                if !v.panes.is_empty()
+                                    && (v.current().unsaved() || v.current().conflict)
+                                {
+                                    v.command("save", w, cx)
+                                }
+                            }))
+                    }),
+            );
+        }
+        status = status.child(space().truncate().text_color(rgb(t.link)).child(
+            if self.match_number(self.active).is_some() && self.data_mode()
+                || !self.panes.is_empty() && matches!(self.message.as_str(), "Saved" | "Saving…")
+            {
+                String::new()
+            } else {
+                self.tr(&self.message).to_owned()
+            },
+        ));
         if !self.panes.is_empty() {
             let p = self.pane();
             let d = self.current();
@@ -274,7 +262,6 @@ impl Violet {
                 extension(&p.path)
             };
             status = status
-                .when(d.readonly, |s| s.child(self.tr("Read only")))
                 .child(lang)
                 .when(d.rich(&p.path), |s| {
                     s.child(self.tr(match (p.mode, d.template()) {
@@ -284,13 +271,22 @@ impl Violet {
                         _ => p.mode.name(),
                     }))
                 })
-                .child(if d.buffer.crlf { "CRLF" } else { "LF" })
-                .child(if d.readonly && !image(&p.path) {
-                    self.tr("Preview")
-                } else {
-                    "UTF-8"
+                .when(self.docks.frame.width >= 640., |s| {
+                    s.child(if d.buffer.crlf { "CRLF" } else { "LF" }).child(
+                        if d.readonly && !image(&p.path) {
+                            self.tr("Preview")
+                        } else {
+                            "UTF-8"
+                        },
+                    )
                 })
-                .child(format!("{}:{}", d.first_line() + n + 1, col + 1));
+                .child(
+                    row()
+                        .id("status-line")
+                        .cursor_pointer()
+                        .child(format!("{}:{}", d.first_line() + n + 1, col + 1))
+                        .on_click(cx.listener(|v, _, w, cx| v.command("line", w, cx))),
+                );
         }
         status
     }
@@ -343,14 +339,15 @@ impl Render for Violet {
         }
         let t = self.theme;
         let sw = f32::from(w.viewport_size().width);
-        self.side_width = self.side_width.min((sw * 0.46).max(160.));
-        let narrow = (self.panes.len() > 1 || pdf) && sw < 840. && !self.review_mode();
-        let center_width = sw
-            - if self.sidebar && (!self.zen || self.review_mode()) && !narrow {
-                self.side_width + 3.
-            } else {
-                0.
-            };
+        let split = self.panes.len() > 1 || pdf && !tex::is_pdf(&self.pane().path);
+        let frame = self.docks.layout(
+            sw,
+            f32::from(w.viewport_size().height),
+            split,
+            self.zen,
+            self.review_mode(),
+        );
+        let center_width = frame.center;
         self.prepare_readers(center_width);
         let selected = self
             .panes
@@ -359,8 +356,13 @@ impl Render for Violet {
         self.navigation
             .strip
             .update(center_width, self.tabs.len(), selected);
-        let mut main = row().flex_1().min_h_0().w_full().overflow_hidden();
-        if self.sidebar && (!self.zen || self.review_mode()) && !narrow {
+        let mut main = row()
+            .relative()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .overflow_hidden();
+        if frame.left_docked {
             main = main.child(self.panel(Slot::Side, cx)).child(
                 div()
                     .h_full()
@@ -390,39 +392,7 @@ impl Render for Violet {
         if self.panes.is_empty() && self.first_trace.is_some() {
             content = content.child(self.trace_preview())
         } else if self.panes.is_empty() {
-            let mut empty = div()
-                .id("empty-actions")
-                .flex()
-                .flex_col()
-                .gap_3()
-                .mx_auto()
-                .w(px(248.))
-                .text_color(rgb(t.muted))
-                .child(
-                    div()
-                        .font_family(self.fonts.serif.family.clone())
-                        .text_size(px(30.))
-                        .mb_2()
-                        .child("Violet"),
-                );
-            for (id, sym, label) in [
-                ("open", Icon::FolderOpen, "Open file"),
-                ("new", Icon::SquarePen, "New document"),
-                ("folder", Icon::FolderPlus, "Add folder"),
-            ] {
-                empty = empty.child(
-                    row()
-                        .id(id)
-                        .h(px(34.))
-                        .gap_3()
-                        .cursor_pointer()
-                        .hover(move |d| d.text_color(rgb(t.link)))
-                        .child(icon(sym, 17.))
-                        .child(self.tr(label))
-                        .on_click(cx.listener(move |v, _, w, cx| v.command(id, w, cx))),
-                )
-            }
-            content = content.child(empty);
+            content = content.child(self.home(cx));
         } else {
             if pdf {
                 let standalone = tex::is_pdf(&self.pane().path);
@@ -451,6 +421,19 @@ impl Render for Violet {
             }
         }
         main = main.child(center.child(content));
+        if frame.right_docked {
+            main = main.child(self.panel(Slot::Outline, cx))
+        }
+        if frame.left_floating || frame.right_floating {
+            main = main.child(self.drawer(frame.left_floating, cx));
+        }
+        let main = row()
+            .flex_1()
+            .min_h_0()
+            .w_full()
+            .overflow_hidden()
+            .when(!self.zen, |d| d.child(self.rail(cx)))
+            .child(main);
         let overlay = self.overlay(w, cx);
         div()
             .relative()

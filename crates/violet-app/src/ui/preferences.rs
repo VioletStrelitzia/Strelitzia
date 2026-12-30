@@ -4,6 +4,7 @@ use crate::settings::OPTIONS;
 impl Violet {
     pub(super) fn settings_button(&self, cx: &Context<Self>) -> Stateful<Div> {
         let t = self.theme;
+        let title = self.hint("settings", "Settings");
         row()
             .id("settings")
             .h(px(28.))
@@ -15,10 +16,7 @@ impl Violet {
             .text_size(px(12.))
             .text_color(rgb(t.muted))
             .hover(move |d| d.bg(rgb(t.hover)).text_color(rgb(t.text)))
-            .tooltip(move |_, cx| {
-                cx.new(|_| Tip("设置 / Settings · 中文 / English".into(), t))
-                    .into()
-            })
+            .tooltip(move |_, cx| cx.new(|_| Tip(title.clone(), t)).into())
             .on_click(cx.listener(|v, _, w, cx| v.command("settings", w, cx)))
             .child(icon(Icon::Settings, 15.))
             .child(self.tr("Settings"))

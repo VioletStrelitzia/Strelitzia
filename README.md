@@ -1,37 +1,47 @@
-> [**Violet 0.2.0**](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.0) · [Source record](SOURCE.md) · [MITNC-1.0](LICENSE) · [Latest release](https://github.com/VioletStrelitzia/Strelitzia/releases/latest)
+> [**Strelitzia 0.2.1**](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.1) · [Source record](SOURCE.md) · [MITNC-1.0](LICENSE) · [Latest release](https://github.com/VioletStrelitzia/Strelitzia/releases/latest)
 >
 > This is an archived tag. Use the public SHA-256 list on the release page for downloads.
 
-# Violet 0.2.0
+# Strelitzia 0.2.1 · 鹤望兰
 
-Violet 是面向 Ubuntu 和 Windows x64 的原生个人文件工作台，使用 Rust 和 GPUI。可在同一个窗口浏览本地与 SSH 目录，编辑 Markdown、表格、配置文件、代码、Agent 轨迹、TeX 和普通文本，查看图片与本地 PDF。所有视图共用同一份可撤销的文本。编辑只在手动保存时写回原文件。
+**AI 时代的轻量级个人编辑工作站**
 
-[日常编辑与跨文件替换](docs/workspace.md) · [离线模块](docs/modules.md) · [构建空间和恢复](docs/storage.md) · [Windows](docs/windows.md) · [性能与验证](docs/performance.md) · [交互报告](docs/performance-0.2.0.html) · [维护指南](docs/development.md) · [更新记录](CHANGELOG.md)
+*A lightweight personal editing workstation for the AI era.*
+
+Strelitzia 原名 Violet。它使用 Rust 和 GPUI，面向 Ubuntu 和 Windows x64。可在同一个窗口浏览本地与 SSH 目录，编辑 Markdown、表格、配置文件、代码、Agent 轨迹、TeX 和普通文本，查看图片与本地 PDF。所有视图共用同一份可撤销的文本。编辑只在手动保存时写回原文件。
+
+[飞鹤标识与界面设计](docs/brand.md) · [日常编辑与跨文件替换](docs/workspace.md) · [离线模块](docs/modules.md) · [构建空间和恢复](docs/storage.md) · [Windows](docs/windows.md) · [性能与验证](docs/performance.md) · [0.2.0 性能基线](docs/performance-0.2.0.html) · [维护指南](docs/development.md) · [更新记录](CHANGELOG.md)
+
+0.2.1 使用飞鹤标识与新显示名称，原有命令、程序文件名、配置、会话及恢复稿位置不变。两个平台都可用 Full 或 Lite。本版本没有重新运行性能基准或整套回归，历史测量用于说明此前版本。
 
 ## 运行
 
 **Full** 内置轨迹与 SSH。**Lite** 保留完整本地工作区、Markdown、TeX/PDF、代码和数据编辑，可分别安装同一次构建的轨迹与 SSH 离线包。`Ctrl+Shift+M` 管理模块，安装后当前窗口即可使用。Linux 目录内可直接运行 `dist/violet` 和 `dist/violet-lite`，或解压对应的 `.tar.xz`。
 
-**Windows x64** 可完整解压 `Violet-0.2.0-windows-x64.zip` 或 `Violet-0.2.0-windows-x64-lite.zip` 后运行 `Violet.exe`，或运行相应的 `-setup.exe` 安装到当前用户。ZIP 的 `Examples` 目录包含排版、数据和轨迹示例。详见 [Windows 使用与构建说明](docs/windows.md)。
+**Windows x64** 可完整解压 `Strelitzia-0.2.1-windows-x64.zip` 或 `Strelitzia-0.2.1-windows-x64-lite.zip` 后运行 `Violet.exe`，或运行相应的 `-setup.exe` 安装到当前用户。ZIP 的 `Examples` 目录包含排版、数据和轨迹示例。详见 [Windows 使用与构建说明](docs/windows.md)。
 
-**Ubuntu** 可在本项目目录执行以下命令打开随附示例，也可以直接运行 `dist/violet`。
+**Ubuntu** 解压 `Strelitzia-0.2.1-linux-x64.tar.xz` 或带 `-lite` 后缀的压缩包，在解压目录运行 `./violet`。需要在应用菜单中启动时，在同一目录运行 `./install-desktop.sh`。项目目录下可直接使用以下命令。
 
 ```sh
 ./dist/violet docs/example 'docs/example/Gradient descent.md'
 ./dist/violet /path/to/notes /path/to/code /path/to/code/main.rs:42
 ```
 
-不带参数时使用当前目录，并查找本地恢复稿。若当前目录就是程序所在目录，默认不展开该目录，可显式传入 `.` 打开。启动参数和会话恢复会跳过正在运行的 Violet 二进制文件。点击左上角的文件夹按钮可以添加工作目录。`Ctrl+O` 单独打开文件。也可把本地文件和文件夹一起拖入窗口，每次最多 32 项。文件打开为标签，目录加入工作区，重复路径去重，原文件留在原处。无图形会话时可以运行 `./dist/violet --version` 或 `--help`。
+不带参数时使用当前目录，并查找本地恢复稿。若当前目录就是程序所在目录，默认不展开该目录，可显式传入 `.` 打开。启动参数和会话恢复会跳过正在运行的应用程序。点击「文件」面板标题旁的打开文件夹按钮，可以添加工作目录。`Ctrl+O` 单独打开文件。也可把本地文件和文件夹一起拖入窗口，每次最多 32 项。文件打开为标签，目录加入工作区，重复路径去重，原文件留在原处。无图形会话时可以运行 `./dist/violet --version` 或 `--help`。
 
 ## 阅读和编辑
 
-![Violet 在笔记库中按匹配项预览跨文件替换的窗口](docs/daily/review.png)
+![Strelitzia 深色界面中的中文笔记、公式、代码和大纲](docs/brand/desktop.png)
+
+左上角的飞鹤和名称可打开文件、编辑、视图、工作区及帮助菜单。左侧活动栏切换文件、搜索、Git 和远程，下面是模块与设置。点击当前工具可收起面板。`Ctrl+Shift+B` 在右侧打开大纲，`Ctrl+B` 控制左侧面板。
+
+[空白页](docs/brand/home.png) · [表格搜索](docs/brand/search.png) · [标签菜单](docs/brand/tabs.png) · [SSH 连接](docs/brand/connect.png)
 
 1. 打开示例文档，按 `Ctrl+E` 切换原位编辑和源码，按 `Ctrl+Shift+E` 切换只读阅读。`Alt+W` 切换自由宽度、860 px 专注栏和全宽。
 2. 在文档中按住 `Ctrl` 单击“训练循环”，打开 `train.py` 第 6 行。`Alt+Left` 回原文，`Alt+Right` 前进。`Ctrl+Alt` 单击在另一栏打开。普通文件路径也支持 `:行号` 与 `#L行号`。
-3. `Ctrl+P` 按文件名定位，先显示本次会话最近文件，再合并全局排序结果，可加 `:行号`。`Ctrl+Shift+F` 在工作区检索，`Ctrl+Alt+F` 只搜已打开的文本，包括未保存内容和已加载的远程文本。右键目录选择 `Find in folder` 可以限定搜索范围。`Ctrl+G` 跳到当前文档的行号，`Ctrl+Shift+P` 打开命令面板。
+3. `Ctrl+P` 按文件名定位。输入 `>` 改搜命令。文件搜索先显示本次会话最近文件，再合并全局排序结果，可加 `:行号`。`Ctrl+Shift+F` 在工作区检索，`Ctrl+Alt+F` 只搜已打开的文本，包括未保存内容和已加载的远程文本。右键目录选择 `Find in folder` 可以限定搜索范围。`Ctrl+G` 跳到当前文档的行号，`Ctrl+Shift+P` 打开命令面板。
 4. `Ctrl+F` 查找，`Ctrl+H` 替换。用上下键浏览匹配行，按 `Enter` 跳转。关闭面板后按 `F3` 或 `Shift+F3` 循环跳到下一处或上一处。
-5. `Alt` 单击增加光标，`Ctrl+D` 选择词或下一处同样文本。`Ctrl+S` 保存，`Ctrl+Shift+S` 另存为新文件，`Ctrl+W` 关闭标签。单击树中的文件临时预览，双击或修改后保留标签。
+5. `Alt` 单击增加光标，`Ctrl+D` 选择词或下一处同样文本。`Ctrl+S` 保存，`Ctrl+Shift+S` 另存为新文件，`Ctrl+W` 关闭标签。单击树中的文件临时预览，双击或修改后保留标签。右键标签打开菜单，中键关闭。
 
 | 操作 | 默认快捷键 |
 | --- | --- |
@@ -69,7 +79,7 @@ Violet 是面向 Ubuntu 和 Windows x64 的原生个人文件工作台，使用 
 
 - 按上下键切换事件。点击“工具”筛选调用与结果，左右键在配对项间跳转。`Ctrl+K` 搜索解码后的消息和工具名，输入 `#7` 跳到第七项。
 - 双击列表项或按 `Enter` 编辑消息。支持多行输入，`Ctrl+Enter` 应用，`Esc` 取消，`Ctrl+S` 保存。只替换所选字段的原文，保留其余 JSON 格式。工具内容只供阅读和编辑。
-- 建议用副本修改真实记录。拖入本地 `*.jsonl.zst`、`*.jsonl.zstd` 或对应的 NDJSON 压缩文件时，Violet 解压到内存，保存会提示另存为未压缩文件。Windows 版内置 Zstandard，Linux 版调用 `/usr/bin/zstd`。ZCode 会话库先用[离线导出工具](tools/export-zcode.py)从已关闭的数据库副本导出，详见[各客户端的打开方式](docs/trajectories.md#各客户端的打开方式)。
+- 建议用副本修改真实记录。拖入本地 `*.jsonl.zst`、`*.jsonl.zstd` 或对应的 NDJSON 压缩文件时，Strelitzia 解压到内存，保存会提示另存为未压缩文件。Windows 版内置 Zstandard，Linux 版调用 `/usr/bin/zstd`。ZCode 会话库先用[离线导出工具](tools/export-zcode.py)从已关闭的数据库副本导出，详见[各客户端的打开方式](docs/trajectories.md#各客户端的打开方式)。
 - `Ctrl+\` 同时打开原文和轨迹，`Ctrl+Shift+T` 选择解析规则或普通 JSON 树。可在用户设置中定义一套字段映射，再挂载到任意 JSON 或 JSONL 后缀。见[轨迹操作与自定义 schema](docs/trajectories.md)和[内置映射](assets/trajectories.toml)。
 
 ## 轻量代码编辑
@@ -92,6 +102,8 @@ Violet 是面向 Ubuntu 和 Windows x64 的原生个人文件工作台，使用 
 源码模式按附近文本推断制表符或空格缩进。Enter 按光标分别插入缩进，在成对括号内会给右括号另起一行。在设置顶层写入 `auto_pairs = false` 可关闭直接输入的括号配对。粘贴、输入法组合内容和 Markdown 正文沿用原来的输入行为。
 
 ## 表格和配置文件
+
+从工作区搜索进入 CSV、TSV 时，在表格里高亮所在单元格和文字。已打开的文档保留当前视图。`F3` 和 `Shift+F3` 浏览命中，`Ctrl+Enter` 查看对应原文。结构化视图按 `Ctrl+H` 会先确认是否切到源码替换。
 
 | 文件 | 打开时 | 可以做什么 |
 | --- | --- | --- |
@@ -152,7 +164,11 @@ Violet 是面向 Ubuntu 和 Windows x64 的原生个人文件工作台，使用 
 
 ## SSH 文件
 
-`Ctrl+Alt+O` 输入 `ssh://[user@]host/path`，或作为目录参数传入。使用系统 OpenSSH 的配置、认证和主机校验，端口可配置在主机别名中。连接采用 `BatchMode`，需要事先完成主机确认并准备非交互认证。未打开远程目录时不启动 SSH。文件经 SFTP 读写，Git 查询需要远端有 Git 和命令执行权限。无参数启动不会自动连接远端，重新打开对应文件可读取本地明文恢复稿。
+从左侧「远程」、空白页「连接 SSH」、工作区菜单或 `Ctrl+Alt+O` 新建连接。填写 SSH 别名、用户名、端口和绝对目录，或粘贴 `ssh://user@host:port/path`。用户名、端口留空时由系统 OpenSSH 解析，目录留空时进入登录主目录。
+
+可使用密钥、SSH Agent、私钥口令或密码。首次连接请先核对主机指纹。密码只用于当前交互，地址中不能包含密码。桌面登录需要能调用 `SSH_ASKPASS` 的 OpenSSH 客户端。命令行直接传入远程目录以及后台 Git 查询仍采用非交互方式。无参数启动不连接远端。详见[认证、最近连接与断线处理](docs/ssh.md)。
+
+文件经 SFTP 读写，Git 查询需要远端有 Git 和命令执行权限。重新打开远程文件时可读取本地明文恢复稿。
 
 保存前检查内容摘要，使用同目录临时文件和服务器的 POSIX 原子替换扩展。缺少扩展时拒绝覆盖。若替换回执丢失，下一次保存只重连核实，确认未应用后才允许再次提交。摘要核对与替换之间仍有并发写入的时间窗口。`F5` 可主动刷新。远端搜索跳过隐藏项及符号链接，逐层读取 `.gitignore`，每个根目录最多遍历 20,000 项，规则文件合计最多 1 MiB，远程正文单文件上限 4 MiB，单次查询合计 64 MiB。
 
@@ -186,7 +202,7 @@ Linux 版的 PDF 预览依赖 Poppler 的 `pdfinfo` 和 `pdftocairo`。先显示
 - 单行超过 16 KiB 时使用局部显示，保留横向滚动以限制排版开销。拖动底部滑块、单击轨道或按住 `Shift` 滚轮横向浏览，`Home` / `End` 定位行首和行尾。
 - 普通文件超过 20 MiB 默认源码。普通文本和远程文件的编辑上限为 100 MiB，首块识别为轨迹的本地 JSON 或 JSONL 上限为 256 MiB。超限的未压缩文件使用 1 MiB 分块只读。滚动时按方向预取，最多保留相邻三块，连续浏览时行号跨页延续。可用 `Alt+PageUp/PageDown` 翻页，发现外部变化时用 `Ctrl+Alt+R` 重载。尚不支持直接定位到任意未读取的全局行号。超长单行按局部窗口加载。二进制或无效 UTF-8 保护性只读。支持本地 PNG、JPEG、WebP、GIF 首帧及基础 SVG 预览。
 - 普通文件写回前检查内容摘要，在同目录写临时文件、同步并替换，保留权限、UTF-8 BOM 和既有换行符。符号链接解析到目标。硬链接、不可写文件不自动替换。外部冲突可取消、对照、重载、另存或确认覆盖。Windows 的同卷备份与错误恢复见[大文件保存说明](docs/windows.md#大文件保存与恢复)。请避免多个实例同时编辑同一文件。
-- 本地文件保存期间仍可编辑。再次按 `Ctrl+S` 时，Violet 记住最后一次按键时的内容，等上一次写入成功后核对磁盘摘要再保存。之后继续输入的内容仍会标为未保存。若其他程序在此期间修改了文件，Violet 会重新检查磁盘内容，有本地改动时提示冲突。另存为和远程保存请等当前操作完成。
+- 本地文件保存期间仍可编辑。再次按 `Ctrl+S` 时，Strelitzia 记住最后一次按键时的内容，等上一次写入成功后核对磁盘摘要再保存。之后继续输入的内容仍会标为未保存。若其他程序在此期间修改了文件，Strelitzia 会重新检查磁盘内容，有本地改动时提示冲突。另存为和远程保存请等当前操作完成。
 - Windows 恢复稿在 `%LOCALAPPDATA%\Violet\State`。Linux 恢复稿在 `$XDG_STATE_HOME/violet/`，未设置时位于 `~/.local/state/violet/`。快照为本地明文，只在编辑后异步写入。停止输入后通常约 1 至 2 秒，连续输入时约 5 秒一次。强制退出可能丢失最后一小段输入。重新打开对应文件或无参数启动可恢复，原文件仍需手动保存。
 
 ## 会话与缓存
@@ -196,6 +212,8 @@ Linux 调优版编辑折行源码时会在后台准备当前行光标后的部�
 直接打开单个本地文档时，读取与窗口初始化并行进行。表格和轨迹的索引在后台完成。修改文本、换用另一套轨迹规则或关闭标签时，过期的索引结果不能覆盖新内容。批量打开仍走常规文件队列，恢复会话时优先加载活动标签和草稿。
 
 Markdown 默认正文 19 px，行高 1.68。正文中的行内代码使用正文的 82% 字号，表格内使用单元格字号的 90%。普通参数和版本号使用中性色，常见文件名及路径用灰绿色，以 `--` 加英文字母开头的选项用陶土色，文档链接用蓝色下划线。颜色仅根据显示文本判断，不查询文件系统。双向文字出现非顺序字形时沿用原生整行布局。
+
+普通退出后，在状态目录的 `recent-workspaces-v1.json` 里保留最近 16 个本地工作目录，空白页显示前四项。点每项的关闭图标可从记录移除。最近连接独立保存。会话恢复、现有配置和恢复稿仍沿用 Violet 的目录及文件名。
 
 Markdown 会跨文档记住最近选择的阅读模式或实时预览（`Ctrl+Shift+E`）。切换标签、打开其他文档和前进后退都沿用该偏好。正常退出时，偏好单独保存在状态目录的 `markdown-mode`，无需开启 `restore_session`。源码模式只属于当前文档，新建的未命名文档仍可直接输入。
 
@@ -211,7 +229,7 @@ Markdown 会跨文档记住最近选择的阅读模式或实时预览（`Ctrl+Sh
 
 Linux 在检测到可访问的 Intel 核显主显示设备及对应 Vulkan 驱动时，优先用核显，跳过多余的 EGL 驱动初始化。glibc 确认单线程且未检测到预加载或审计库时，启动阶段直接在当前进程设置加载选项。其他情况保留原来的重执行路径，可设置 `VIOLET_GPU_REEXEC=1` 复测。窗口创建失败后自动按系统方式重试一次。已有独显、其他 Vulkan 驱动或软件渲染设置时保留对应选择。可用 `VIOLET_GPU=system ./dist/violet` 关闭优化，`VIOLET_TRACE=1` 查看实际选卡和启动各阶段。不会修改系统图形配置。
 
-点击标题栏右上角的 **设置 / Settings** 齿轮，或按 `Ctrl+,`，第一行就能在 **中文 / English** 之间切换。也可用 `Ctrl+Shift+P` 搜索“语言”“中文”“设置”或 `English`。面板内用上下键选择设置、左右键切换选项、`Esc` 关闭。语言、主题和阅读宽度即时生效并自动保存；启动时恢复上次会话只影响无参数启动。标题栏主题按钮和 `Alt+W` 也会记住选择。
+点击左侧活动栏底部或标题栏右上角的 **设置 / Settings** 齿轮，或按 `Ctrl+,`，第一行就能在 **中文 / English** 之间切换。也可用 `Ctrl+Shift+P` 搜索“语言”“中文”“设置”或 `English`。面板内用上下键选择设置、左右键切换选项、`Esc` 关闭。语言、主题和阅读宽度即时生效并自动保存；启动时恢复上次会话只影响无参数启动。标题栏主题按钮和 `Alt+W` 也会记住选择。
 
 面板底部的 **打开 settings.toml** 可编辑字体、快捷键等[高级设置](docs/settings.example.toml)，手动修改后重启生效。Windows 配置位于 `%APPDATA%\Violet\settings.toml`。Linux 配置位于 `$XDG_CONFIG_HOME/violet/settings.toml`，默认 `~/.config/violet/settings.toml`。切换偏好只更新对应顶层键。若配置有误、受保护或有未保存编辑，面板会提示原因，修正后重新点选即可。系统对话框及外部工具诊断沿用其自身语言。主题参数位于 `assets/themes/`，更改内置颜色后需要重新构建。
 
@@ -219,7 +237,7 @@ Linux 在检测到可访问的 Intel 核显主显示设备及对应 Vulkan 驱�
 
 [中文文档实测](docs/chinese.png) · [命令面板](docs/chinese-commands.png) · [字体授权](assets/fonts/OFL.txt)。`./dist/violet --font-license` 可查看随程序分发的授权。正常构建直接使用仓库中的字体文件。仅重新制作字库时需要 Debian `fonts-noto-cjk` 和 FontTools 4.60.1，运行 `python3 tools/subset-font.py`。`sh tools/smoke fonts` 在隔离桌面和仅有 DejaVu 的字体环境下测试双语命令及临时文件操作，需要 `xclip`、Fontconfig 和 ImageMagick。
 
-Windows 发行包使用[独立的构建脚本](docs/windows.md#从源码构建)。以下为 Linux 构建流程。本机已在项目的 `target` 下准备 Rust 1.100.1、Cargo 依赖缓存和本地链接路径。以下命令不会切换系统默认工具链。
+Windows 发行包使用[独立的构建脚本](docs/windows.md#从源码构建)。0.2.1 的文件清单可用 `python3 -B tools/verify-release.py dist` 离线核对。旧版校验使用 `--baseline`。以下为 Linux 构建流程。本机已在项目的 `target` 下准备 Rust 1.100.1、Cargo 依赖缓存和本地链接路径。以下命令不会切换系统默认工具链。
 
 ```sh
 sh tools/cargo-local test --workspace --release --locked --offline
@@ -231,13 +249,13 @@ sh tools/cargo-local build --release --locked --offline
 
 `sh tools/verify` 离线测试并普通链接。发布构建区分[交互热路径](tools/interactive.toml)和低频依赖的优化级别。加入 [Tree-sitter 稠密表分块](tools/grammar_tables.py)、[Rope 叶节点复用](tools/rope_profile.py)、[表面配置复用](tools/surface.patch)和[可选首帧呈现观测](tools/first-frame.patch)。Full 为默认版本，Lite 和两份配套离线包使用 `VIOLET_EDITION=lite sh tools/verify packed`。两版都完成后用 `python3 -B tools/package-linux.py` 生成版本化归档和校验清单。
 
-`sh tools/verify packed` 启用 ELF 相对重定位压缩，链接器和目标系统加载器需支持该格式。当前本机发行版额外按启动轨迹排列函数，`sh tools/verify profiled PROFILE` 会核对实际链接顺序。两种发行构建会在链接及顺序校验后，将静态符号保存到 `target/release/violet.debug`，剥离 `target/release/violet`，并把不含 sidecar 的单文件复制到 `dist/violet`。需要 GDB 函数符号时，使用 `target/release/violet` 并让 sidecar 留在同目录。当前 release profile 不含源码行调试信息。该步骤需要 GNU binutils 和 GNU coreutils。采集与对照步骤见下方测量记录。
+`sh tools/verify packed` 启用 ELF 相对重定位压缩，链接器和目标系统加载器需支持该格式。0.2.1 使用普通打包链接。0.2.0 的历史发行版还按启动轨迹排列函数，`sh tools/verify profiled PROFILE` 会核对实际链接顺序。两种发行构建会在链接及顺序校验后，将静态符号保存到 `target/release/violet.debug`，剥离 `target/release/violet`，并把不含 sidecar 的单文件复制到 `dist/violet`。需要 GDB 函数符号时，使用 `target/release/violet` 并让 sidecar 留在同目录。当前 release profile 不含源码行调试信息。该步骤需要 GNU binutils 和 GNU coreutils。采集与对照步骤见下方测量记录。
 
 Linux 发布脚本会把最终程序按 4 KiB 分块写进临时目录，核对内容后再原子替换 `dist/violet`。本机实测这能减少刚发布时映入进程的程序页。它不改变可执行文件的字节，复制到其他位置或重新读盘后，驻留量会随内核和文件系统变化。
 
 为降低启动开销，Linux 发行版将系统字体元数据缓存到 `$XDG_CACHE_HOME/violet/font-catalog-v1`，默认位于 `~/.cache/violet/`。字体目录、文件身份或修改时间变化会触发刷新。禁用可设 `VIOLET_FONT_CACHE=0`。界面子集由 [ui-font.py](tools/ui-font.py) 从内嵌字库生成。构建使用现有文件，无需安装 FontTools。
 
-切换标签时，当前窗格可以复用字形和样式完全相同的行排版。连续使用键盘切换时，Violet 会利用空闲缓存预备紧邻的一个 Markdown 标签。只处理已经加载、未修改且不超过 768 KiB 的文本，不会提前打开未加载的会话标签或发起网络访问。
+切换标签时，当前窗格可以复用字形和样式完全相同的行排版。连续使用键盘切换时，Strelitzia 会利用空闲缓存预备紧邻的一个 Markdown 标签。只处理已经加载、未修改且不超过 768 KiB 的文本，不会提前打开未加载的会话标签或发起网络访问。
 
 Linux 发行构建（`packed`、`profiled`）默认使用[图形与文字补丁](tools/gpui.patch)，将框架工作线程限制在 2 至 4 个，让字体发现与开窗并行，按需加载字重，使用锁定版本的 Naga 在构建时校验并编译内置 Vulkan 着色器，按实际需求扩展 Vulkan 命令缓冲池，并省去界面未使用的图片解码器。需 Python 3.12+、支持 `node:zlib.crc32` 的 Node.js、patch 和已缓存的 Cargo 依赖包。`tools/gpui.py` 按 Cargo.lock 校验 GPUI、Linux 平台、WGPU 渲染器、cosmic-text、fontdb、wgpu-core 和 wgpu-hal 源包，在 target/gpui 下解包并生成独立锁文件。需要比较运行时编译路径时可以设置 `VIOLET_RUNTIME_WGSL=1`。非 Vulkan 后端和不支持直通着色器的设备继续用 WGSL。普通 Cargo 构建沿用原版 GPUI，`VIOLET_TUNED_GPUI=0 sh tools/verify packed` 可单独关闭补丁。
 

@@ -174,7 +174,7 @@ fn word(t: &Rope, pos: usize) -> Selection {
 }
 impl Violet {
     fn input_base(&self) -> Option<(&Rope, Selection)> {
-        if self.settings.row.is_some() {
+        if self.settings.row.is_some() || self.remote.attempt.is_some() {
             return None;
         }
         if let Some(p) = &self.palette {
@@ -214,7 +214,9 @@ impl Violet {
                 p.select(select(r))
             }
             p.edit(s);
-            if p.kind.review() || (p.field == 0 && !matches!(p.kind, Kind::Value(_))) {
+            if p.kind.review()
+                || (p.field == 0 && !matches!(p.kind, Kind::Value(_) | Kind::Connect))
+            {
                 self.update_query(cx);
             } else {
                 cx.notify();
@@ -399,7 +401,7 @@ impl Violet {
             cx.notify();
         }
     }
-    pub fn mouse_move(&mut self, e: &MouseMoveEvent, w: &mut Window, cx: &mut Context<Self>) {
+    pub fn mouse_move(&mut self, e: &MouseMoveEvent, _w: &mut Window, cx: &mut Context<Self>) {
         if !e.dragging() {
             self.end_drag(cx);
             return;
@@ -446,14 +448,10 @@ impl Violet {
                 }
                 selection.head = head;
             }
-            Drag::Sidebar => {
-                self.side_width =
-                    x.clamp(160., (f32::from(w.viewport_size().width) * 0.46).max(160.))
-            }
+            Drag::Sidebar => self.docks.resize(x),
             Drag::Divider => {
                 let left = f32::from(self.panes[0].view.bounds.left());
-                self.split =
-                    ((x - left) / (f32::from(w.viewport_size().width) - left)).clamp(0.25, 0.75);
+                self.split = ((x - left) / self.docks.frame.center.max(1.)).clamp(0.25, 0.75);
             }
             Drag::Scrollbar(i, drag) if i < self.panes.len() => {
                 self.panes[i].view.drag_scrollbar(drag, e.position);
@@ -472,7 +470,14 @@ impl Violet {
         if m.alt && !m.control && key == "f4" {
             return;
         }
-        if self.modal_key(key, cx) {
+        if self.remote.attempt.is_some() {
+            if self.login_key(e, cx) {
+                w.prevent_default();
+                cx.stop_propagation()
+            }
+            return;
+        }
+        if self.popup_key(key, w, cx) || self.modal_key(key, cx) {
             w.prevent_default();
             cx.stop_propagation();
             return;
@@ -498,12 +503,34 @@ impl Violet {
             self.filter_results(cx);
         } else if self.palette.is_none() && chord == "ctrl-c" && self.pdf_copy(cx) {
             // Clipboard belongs to the visible PDF selection.
+        } else if self
+            .palette
+            .as_ref()
+            .is_some_and(|p| p.kind == Kind::Connect)
+            && matches!(key, "tab" | "up" | "down" | "enter")
+        {
+            if key == "enter" {
+                self.submit_remote(cx)
+            } else if m.alt {
+                self.remote.cycle_method()
+            } else {
+                let p = self.palette.as_mut().unwrap();
+                p.field = (p.field + if key == "up" || m.shift { 3 } else { 1 }) % 4;
+            }
+        } else if key == "escape"
+            && self
+                .palette
+                .as_ref()
+                .is_some_and(|p| p.kind == Kind::Connect)
+        {
+            self.dismiss();
         } else if self.review_key(key, m.control, m.shift, m.alt, cx) {
             // Sidebar navigation leaves the result set alive.
         } else if let Some(id) = self.binding(&chord) {
             self.command(id, w, cx)
         } else if key == "escape" {
             self.dismiss();
+            self.docks.close_drawers();
             if !self.panes.is_empty() {
                 let p = self.pane_mut();
                 p.sel.truncate(1);
@@ -534,7 +561,7 @@ impl Violet {
         } else if self.palette.is_none() && self.data_mode() {
             if self.trace_move(key, m.shift) {
                 if let Some(chrome) = &self.chrome {
-                    chrome.editor_changed(self.side == Side::Outline, cx);
+                    chrome.editor_changed(self.docks.outline, cx);
                     needs_notify = false;
                 }
             } else {
@@ -662,7 +689,11 @@ impl Violet {
 
 impl EntityInputHandler for Violet {
     fn accepts_text_input(&self, _: &mut Window, _: &mut Context<Self>) -> bool {
+        if self.remote.attempt.is_some() {
+            return self.remote.needs_secret();
+        }
         self.tree_menu.is_none()
+            && self.popup.is_none()
             && self.settings.row.is_none()
             && self.dialog.is_none()
             && (self.palette.is_some() || (!self.data_mode() && self.writable()))
@@ -726,6 +757,11 @@ impl EntityInputHandler for Violet {
         w: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.remote.attempt.is_some() {
+            self.remote.secret_input(s);
+            cx.notify();
+            return;
+        }
         // Wayland cancels composition by deleting the temporary marked span.
         // It never entered the buffer, so don't delete the original selection.
         if s.is_empty()
@@ -756,6 +792,9 @@ impl EntityInputHandler for Violet {
         w: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.remote.attempt.is_some() {
+            return;
+        }
         self.jobs.input_started();
         let old = self.ime.take();
         if s.is_empty() {

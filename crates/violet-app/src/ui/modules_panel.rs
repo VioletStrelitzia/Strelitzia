@@ -4,23 +4,7 @@ impl Violet {
     pub(super) fn module_panel(&self, cx: &Context<Self>) -> Div {
         let t = self.theme;
         let full = cfg!(feature = "full");
-        let mut panel = div().flex().flex_col().gap_2().p_2().child(
-            row()
-                .gap_2()
-                .child(icon(Icon::Package, 17.))
-                .child(
-                    div()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(self.tr("Offline modules")),
-                )
-                .child(space())
-                .child(
-                    div()
-                        .text_color(rgb(t.faint))
-                        .text_size(px(12.))
-                        .child(modules::edition()),
-                ),
-        );
+        let mut panel = div().flex().flex_col().gap_2().p_2();
         for (kind, title, symbol, command) in [
             (
                 Module::Trajectory,

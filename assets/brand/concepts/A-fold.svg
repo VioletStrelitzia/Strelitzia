@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="256" height="256">
+  <title>Strelitzia · 折羽</title>
+  <path fill="#8C5945" d="M9 90 33 51 56 47 42 69Z"/>
+  <path fill="#D97757" d="M9 90 33 51 42 60Z"/>
+  <path fill="#DC7550" d="M37 56 9 15 38 26 54 55Z"/>
+  <path fill="#F0A36F" d="M9 15 38 26 44 40Z"/>
+  <path fill="#BC583D" d="M52 54 33 5 55 20 63 52Z"/>
+  <path fill="#EE9864" d="M33 5 55 20 53 45Z"/>
+  <path fill="#D97757" d="M48 57 62 25 84 12 68 51Z"/>
+  <path fill="#F5B57F" d="M62 25 84 12 54 45Z"/>
+  <path fill="#566895" d="M16 50 64 43 93 47 42 69Z"/>
+  <path fill="#8997BF" d="M16 50 64 43 93 47 48 56Z"/>
+</svg>

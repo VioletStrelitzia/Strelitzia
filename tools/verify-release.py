@@ -1,4 +1,4 @@
-"""Verify a complete local Violet release without installing or launching a program."""
+"""Verify local Strelitzia packages or the Violet 0.2.0 baseline without installing or launching a program."""
 
 import argparse
 import hashlib
@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["workspace"][
     "package"
 ]["version"]
-STEM = f"Violet-{VERSION}"
+STEM = f"Strelitzia-{VERSION}"
 
 
 def digest(stream):
@@ -207,6 +207,98 @@ def verify_windows_observations(proof, source):
             raise ValueError("Windows probe statistics mismatch")
 
 
+def verify_artwork(path, source):
+    prefix = path.stem + "/"
+    with zipfile.ZipFile(path) as bundle:
+        names = bundle.namelist()
+        if len(set(names)) != len(names) or not all(n.startswith(prefix) for n in names):
+            raise ValueError("Invalid artwork member list")
+        data = {n.removeprefix(prefix): bundle.read(n) for n in names}
+    checks = data.pop("SHA256SUMS.txt").decode("ascii")
+    if checks != "".join(
+        f"{hashlib.sha256(data[n]).hexdigest()}  {n}\n" for n in sorted(data)
+    ):
+        raise ValueError("Artwork checksum list mismatch")
+    mapping = {
+        "logo/Strelitzia.ico": "assets/violet.ico",
+        "logo/Strelitzia-desktop.svg": "assets/violet.svg",
+        "logo/Strelitzia-desktop.png": "assets/brand/strelitzia.png",
+        "concepts/comparison.svg": "docs/brand/concepts.svg",
+        "concepts/comparison.png": "docs/brand/concepts.png",
+    }
+    folders = {
+        "logo": "assets/brand", "concepts": "assets/brand/concepts",
+        "design": "docs/brand", "screenshots": "docs/brand", "themes": "assets/themes",
+    }
+    required = set(mapping) | {"logo/strelitzia.svg", "logo/strelitzia-small.svg",
+        "logo/strelitzia-symbolic.svg", "logo/strelitzia-wordmark.svg", "README.txt"}
+    if not required.issubset(data):
+        raise ValueError("Missing desktop artwork")
+    for name, payload in data.items():
+        if name == "LICENSE":
+            if hashlib.sha256(payload).hexdigest() != source["LICENSE"]["sha256"]:
+                raise ValueError("Project license mismatch")
+            continue
+        if name == "README.txt":
+            continue
+        folder, filename = name.split("/", 1)
+        ref = mapping.get(name, f"{folders[folder]}/{filename}")
+        if hashlib.sha256(payload).hexdigest() != source[ref]["sha256"]:
+            raise ValueError(f"Artwork differs from source: {name}")
+
+
+def verify_desktop(directory, manifest, linux, windows):
+    """A design release ships an ordinary link and no startup experiments."""
+    files = manifest["files"]
+    source, _ = tar_members(directory / (STEM + "-source.tar.gz"), STEM)
+    if source != manifest["source"] or not {
+        "Cargo.lock", "Cargo.toml", "assets/violet.svg", "assets/violet.ico",
+        "assets/brand/strelitzia.svg", "tools/install-desktop.sh",
+    }.issubset(source):
+        raise ValueError("Source snapshot mismatch")
+    brand = STEM + "-brand.zip"
+    if brand in files:
+        verify_artwork(directory / brand, source)
+    for suffix in ("", "-lite"):
+        name = linux + suffix
+        entries, _ = tar_members(directory / (name + ".tar.xz"), "Strelitzia")
+        if entries.get("violet") != files[name]:
+            raise ValueError(f"Wrong executable in {name}")
+        for member, origin in [("violet.svg", "assets/violet.svg"),
+                               ("install-desktop.sh", "tools/install-desktop.sh"),
+                               ("README.txt", "tools/linux.txt"),
+                               ("Fonts-OFL.txt", "assets/fonts/OFL.txt")]:
+            if entries.get(member) != source[origin]:
+                raise ValueError(f"Wrong {member} in {name}")
+        if entries.get("ThirdPartyNotices.txt") != files[linux + "-ThirdPartyNotices.txt"]:
+            raise ValueError("Linux license text mismatch")
+        win = windows + suffix
+        bundle = windows_members(directory / (win + ".zip"))
+        if not {"Strelitzia/Violet.exe", "Strelitzia/README.txt",
+                "Strelitzia/Fonts-OFL.txt", "Strelitzia/ThirdPartyNotices.txt"}.issubset(bundle):
+            raise ValueError(f"Missing Windows application or documentation in {win}")
+        if bundle["Strelitzia/Fonts-OFL.txt"] != source["assets/fonts/OFL.txt"]:
+            raise ValueError("Incorrect Windows font license")
+        for platform, executable in [(linux, name), (windows, win)]:
+            if platform == linux:
+                data = (directory / name).read_bytes()
+                if not data.startswith(b"\x7fELF"):
+                    raise ValueError("Wrong Linux image")
+            else:
+                with zipfile.ZipFile(directory / (win + ".zip")) as z:
+                    data = z.read("Strelitzia/Violet.exe")
+                if not data.startswith(b"MZ") or "Strelitzia".encode("utf-16le") not in data:
+                    raise ValueError(f"Wrong Windows image in {executable}")
+                if not (directory / (win + "-setup.exe")).read_bytes().startswith(b"MZ"):
+                    raise ValueError("Invalid Windows installer")
+            if suffix:
+                for kind in ["trajectory","ssh"]:
+                    module = directory / (platform + "-lite-" + kind + ".vmod")
+                    if not module.stat().st_size or module.stat().st_size > 32 << 20:
+                        raise ValueError(f"Invalid module {module.name}")
+    print(f"Strelitzia {VERSION} verified {len(files)} assets and {len(source)} source files")
+
+
 def verify(directory):
     manifest_name = STEM + "-manifest.json"
     manifest_path = directory / manifest_name
@@ -230,6 +322,8 @@ def verify(directory):
         for kind in ["ssh", "trajectory"]:
             if f"{platform}-lite-{kind}.vmod" not in files:
                 raise ValueError(f"Missing {kind} module for {platform}")
+    if VERSION != "0.2.0":
+        return verify_desktop(directory, manifest, linux, windows)
     (win_data,) = [
         n
         for n in manifest["source"]
@@ -324,4 +418,9 @@ def verify(directory):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path, nargs="?", default=ROOT / "dist")
-    verify(parser.parse_args().directory)
+    parser.add_argument("--baseline", action="store_true", help="Verify the sealed Violet 0.2.0 baseline")
+    args = parser.parse_args()
+    if args.baseline:
+        VERSION = "0.2.0"
+        STEM = "Violet-0.2.0"
+    verify(args.directory)

@@ -142,7 +142,7 @@ impl Violet {
         {
             return tree.entries[cell.row].key();
         }
-        model.range(cell)
+        self.pane().highlight.clone().or_else(|| model.range(cell))
     }
 
     pub(super) fn data_mode(&self) -> bool {
@@ -335,7 +335,7 @@ impl Violet {
                 }
             }
             "enter" if ctrl => {
-                if let Some(range) = model.range(cell) {
+                if let Some(range) = pane.highlight.clone().or_else(|| model.range(cell)) {
                     self.source_at(range);
                 }
             }

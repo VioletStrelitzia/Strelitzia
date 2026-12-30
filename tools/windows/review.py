@@ -64,7 +64,7 @@ def exercise_review(wine, binary, drive, wait_until, number=1):
 
             marker("window drawn")
             sleep(0.7)
-            window = x("search", "--onlyvisible", "--name", "^Violet$").splitlines()[0]
+            window = x("search", "--onlyvisible", "--name", "^(Violet|Strelitzia)$").splitlines()[0]
             x("windowfocus", "--sync", window)
             key("ctrl+shift+h")
             x("type", "--delay", "24", "oldtag")

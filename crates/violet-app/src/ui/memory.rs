@@ -16,18 +16,7 @@ impl Violet {
         let t = self.theme;
         let total = self.memory_totals();
         let cn = self.chinese();
-        let mut panel = div().flex().flex_col().flex_1().min_h_0().gap_1().child(
-            row()
-                .px_2()
-                .h(px(30.))
-                .gap_2()
-                .child(
-                    space()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(self.tr("Document memory")),
-                )
-                .child(self.tool("memory", Icon::RefreshCw, false, cx)),
-        );
+        let mut panel = div().flex().flex_col().flex_1().min_h_0().gap_1().pt_2();
         for (label, value) in [
             ("Text", total.text),
             ("Undo and redo", total.history),
@@ -85,7 +74,7 @@ impl Violet {
                             Some(
                                 div()
                                     .id(("memory-tab", i))
-                                    .w(px((v.side_width - 14.).max(122.)))
+                                    .w(px((v.docks.frame.left - 14.).max(122.)))
                                     .h(px(54.))
                                     .px_2()
                                     .py_1()

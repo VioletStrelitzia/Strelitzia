@@ -27,7 +27,7 @@ async function launch(args,expected){
     assert(logs.includes('window drawn'),logs.slice(-700));
     await wait(450);
     assert.equal(count(),expected,logs.slice(-700));
-    x('windowfocus',x('search','--onlyvisible','--name','Violet').split('\n')[0]);
+    x('windowfocus',x('search','--onlyvisible','--name','^(Violet|Strelitzia)$').split('\n')[0]);
 }
 async function stop(crash=false){
     if(crash)app.kill('SIGKILL');else await key('ctrl+q');

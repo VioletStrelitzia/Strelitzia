@@ -8,6 +8,14 @@ use std::{
 };
 use violet_modules::{Bytes, Header, Kind};
 
+// The bridge transports these launch parameters only. SSH prompts and
+// credentials never traverse the module ABI.
+const PROMPT_ENV: [&str; 4] = [
+    "SSH_ASKPASS",
+    "SSH_ASKPASS_REQUIRE",
+    "STRELITZIA_ASKPASS_CHANNEL",
+    "STRELITZIA_ASKPASS_TICKET",
+];
 #[repr(C)]
 struct Api {
     header: Header,
@@ -27,6 +35,7 @@ enum Op {
     Children,
     Mutate,
     Copy,
+    Directory,
 }
 
 #[repr(C)]
@@ -126,9 +135,16 @@ mod provider {
             let mut cmd = Command::new(platform::os_name(
                 args.next().context("No transport")?.to_vec(),
             )?);
-            for arg in args {
+            for arg in args.by_ref().take(usize::try_from(req.first)?) {
                 cmd.arg(platform::os_name(arg.to_vec())?);
             }
+            if req.flags & 2 != 0 {
+                for name in PROMPT_ENV {
+                    let value = args.next().context("Missing SSH prompt channel")?;
+                    cmd.env(name, platform::os_name(value.to_vec())?);
+                }
+            }
+            ensure!(args.next().is_none(), "Unexpected SSH arguments");
             #[cfg(windows)]
             platform::background(&mut cmd);
             #[cfg(target_os = "linux")]
@@ -150,6 +166,23 @@ mod provider {
         let path = PathBuf::from(platform::os_name(bytes.to_vec())?);
         match req.op {
             Op::Open => unreachable!(),
+            Op::Directory => {
+                let dir = s.directory(
+                    if bytes.is_empty() {
+                        None
+                    } else {
+                        Some(std::str::from_utf8(bytes)?)
+                    },
+                    &stop,
+                )?;
+                unsafe {
+                    (req.entry)(
+                        req.context,
+                        Bytes::borrow(dir.as_os_str().as_encoded_bytes()),
+                        1,
+                    )
+                };
+            }
             Op::Alive => req.flags = u32::from(s.available(std::str::from_utf8(bytes)?)),
             Op::Metadata => {
                 let info = s.stat(&path, &stop)?;
@@ -202,6 +235,8 @@ mod provider {
         close,
     };
     pub fn module_api() -> *const c_void {
+        fn movable<T: Send>() {}
+        movable::<Session>();
         (&API as *const Api).cast()
     }
 }
@@ -215,6 +250,10 @@ mod client {
         api: &'static Api,
         handle: *mut c_void,
     }
+    // SAFETY: the only supported provider owns a movable Session (asserted
+    // below on export). The host holds the per-endpoint lock for each call.
+    // Callback pointers are borrowed only during the synchronous invocation.
+    unsafe impl Send for Session {}
     impl Drop for Session {
         fn drop(&mut self) {
             if !self.handle.is_null() {
@@ -309,10 +348,37 @@ mod client {
                     .get_envs()
                     .any(|(k, v)| k == "VIOLET_GPU" && v.is_none()),
             );
+            call.first = command.get_args().len() as u64;
+            if command
+                .get_envs()
+                .any(|(k, v)| k == "SSH_ASKPASS" && v.is_some())
+            {
+                call.flags |= 2;
+                for key in PROMPT_ENV {
+                    let value = command
+                        .get_envs()
+                        .find(|(k, _)| *k == key)
+                        .and_then(|(_, v)| v)
+                        .context("Incomplete SSH prompt environment")?;
+                    args.push(0);
+                    args.extend_from_slice(value.as_encoded_bytes());
+                }
+            }
             call.extra = Bytes::borrow(&args);
             s.invoke(&mut call, token)?;
             s.handle = call.handle;
             Ok(s)
+        }
+        pub fn directory(&self, dir: Option<&str>, token: &dyn Stop) -> Result<PathBuf> {
+            let mut call = self.call(Op::Directory, Path::new(dir.unwrap_or_default()));
+            let mut paths = Vec::<Entry>::new();
+            call.context = std::ptr::from_mut(&mut paths).cast();
+            self.invoke(&mut call, token)?;
+            Ok(paths
+                .pop()
+                .context("Remote directory unavailable")?
+                .name
+                .into())
         }
         pub fn available(&mut self, host: &str) -> bool {
             let mut call = self.call(Op::Alive, Path::new(host));

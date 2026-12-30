@@ -7,143 +7,49 @@ pub enum Dialog {
     Delete(PathBuf, bool),
     Close(PathBuf),
     Quit,
+    About,
+    SourceReplace,
     Conflict(PathBuf, Option<Digest>),
 }
 mod palette;
 pub use palette::{Choice, Kind, Palette};
 
-pub const COMMANDS: &[(&str, &str, &str)] = &[
-    ("quick", "Open file by name", "ctrl-p"),
-    ("search", "Search in workspace", "ctrl-shift-f"),
-    ("workspace-replace", "Replace in workspace", "ctrl-shift-h"),
-    ("search-open", "Search in open files", "ctrl-alt-f"),
-    ("open", "Open file…", "ctrl-o"),
-    ("folder", "Add folder…", "ctrl-shift-o"),
-    ("modules", "Offline modules", "ctrl-shift-m"),
-    #[cfg(not(feature = "full"))]
-    ("install-ssh", "Install SSH from path", "ctrl-alt-2"),
-    #[cfg(not(feature = "full"))]
-    (
-        "install-trajectory",
-        "Install trajectory from path",
-        "ctrl-alt-1",
-    ),
-    ("ssh", "Add SSH workspace…", "ctrl-alt-o"),
-    ("new", "New file in focused folder", "ctrl-n"),
-    ("new-folder", "New folder in focused folder", ""),
-    ("scratch", "New scratch document", "ctrl-alt-n"),
-    ("save", "Save", "ctrl-s"),
-    ("save-as", "Save as…", "ctrl-shift-s"),
-    ("close", "Close tab", "ctrl-w"),
-    ("reopen", "Reopen closed tab", "ctrl-shift-y"),
-    ("pin", "Pin or unpin tab", "ctrl-shift-i"),
-    ("workspaces", "Recent workspaces", "ctrl-alt-p"),
-    ("find", "Find in document", "ctrl-f"),
-    ("find-next", "Find next match", "f3"),
-    ("find-previous", "Find previous match", "shift-f3"),
-    ("replace", "Replace in document", "ctrl-h"),
-    ("line", "Go to line", "ctrl-g"),
-    ("edit", "Toggle live preview / source", "ctrl-e"),
-    ("read", "Toggle reading mode", "ctrl-shift-e"),
-    ("data", "Table / structure view", ""),
-    ("trajectory", "Trajectory schema", "ctrl-shift-t"),
-    ("trace-summary", "Trajectory statistics", "ctrl-alt-k"),
-    ("trace-redact", "Redacted trajectory copy", ""),
-    (
-        "trace-compare",
-        "Compare with previous trajectory",
-        "ctrl-shift-k",
-    ),
-    ("events", "Search messages or #event", "ctrl-k"),
-    ("split", "Split right", "ctrl-\\"),
-    ("unsplit", "Close split", "ctrl-shift-\\"),
-    ("back", "Go back", "alt-left"),
-    ("forward", "Go forward", "alt-right"),
-    ("sidebar", "Toggle sidebar", "ctrl-b"),
-    ("outline", "Document outline", "ctrl-shift-b"),
-    ("workspace-symbols", "Workspace symbols", "ctrl-t"),
-    (
-        "language-definition",
-        "Ask configured server for definition",
-        "",
-    ),
-    ("declarations", "Declaration candidates", "ctrl-f12"),
-    ("references", "Find symbol references", "shift-f12"),
-    ("backlinks", "Backlinks", "ctrl-shift-l"),
-    ("broken-links", "Broken links", ""),
-    ("symbols", "Go to symbol in file", "ctrl-r"),
-    ("definition", "Find declaration in file", "f12"),
-    ("complete", "Complete local word", "alt-/"),
-    ("format", "Format selection or file", "ctrl-alt-i"),
-    ("comment", "Toggle line comment", "ctrl-/"),
-    ("bracket", "Jump to matching bracket", "ctrl-m"),
-    ("syntax", "First syntax issue", "f8"),
-    ("width", "Cycle reading width", "alt-w"),
-    ("wrap", "Toggle word wrap", "alt-z"),
-    ("theme", "Switch light / dark", "ctrl-alt-t"),
-    (
-        "settings",
-        "Settings: language, theme, reading width",
-        "ctrl-,",
-    ),
-    ("focus", "Toggle focus mode", "f11"),
-    ("fold", "Fold / unfold block", "ctrl-shift-["),
-    ("task", "Toggle Markdown task", "ctrl-enter"),
-    (
-        "table-insert-row",
-        "Table: insert row below",
-        "ctrl-alt-down",
-    ),
-    ("table-delete-row", "Table: remove current row", ""),
-    (
-        "table-insert-column",
-        "Table: insert column right",
-        "ctrl-alt-right",
-    ),
-    ("table-delete-column", "Table: remove current column", ""),
-    ("undo", "Undo", "ctrl-z"),
-    ("redo", "Redo", "ctrl-shift-z"),
-    ("next", "Next tab", "ctrl-tab"),
-    ("previous", "Previous tab", "ctrl-shift-tab"),
-    ("files", "Files", "ctrl-1"),
-    ("memory", "Document memory", "ctrl-alt-m"),
-    ("git", "Git status", "ctrl-2"),
-    ("git-diff", "Working changes", "ctrl-alt-d"),
-    ("git-staged", "Staged changes", "ctrl-alt-shift-d"),
-    ("disk-copy", "Compare with disk", ""),
-    ("refresh", "Refresh workspace", "f5"),
-    ("follow", "Follow log in a read-only tab", "ctrl-alt-l"),
-    ("pause-log", "Pause / resume log", "ctrl-alt-space"),
-    #[cfg(not(windows))]
-    ("typeset", "Compile TeX / reload PDF", "ctrl-alt-b"),
-    #[cfg(windows)]
-    ("typeset", "Open companion PDF / reload PDF", "ctrl-alt-b"),
-    #[cfg(not(windows))]
-    ("sync-pdf", "Locate source in PDF", "ctrl-alt-j"),
-    ("pdf-find", "Find PDF text", ""),
-    ("pdf-contents", "PDF contents", ""),
-    ("pdf-select", "Select PDF text", "ctrl-alt-q"),
-    ("pdf-prev", "Previous PDF page", "ctrl-alt-pageup"),
-    ("pdf-next", "Next PDF page", "ctrl-alt-pagedown"),
-    ("pdf-out", "Zoom out PDF", "ctrl-alt--"),
-    ("pdf-in", "Zoom in PDF", "ctrl-alt-="),
-    ("pdf-fit", "Fit PDF page", "ctrl-alt-0"),
-    ("pdf-close", "Close PDF preview", "ctrl-alt-w"),
-    ("commands", "Command palette", "ctrl-shift-p"),
-    ("next-page", "Next large-file chunk", "alt-pagedown"),
-    ("prev-page", "Previous large-file chunk", "alt-pageup"),
-    ("reload-pages", "Reload large file", "ctrl-alt-r"),
-    ("quit", "Quit Violet", "ctrl-q"),
-];
+mod catalog;
+pub use catalog::{COMMANDS, Group, spec};
 impl Violet {
     pub fn shortcut(&self, id: &str) -> String {
         self.config
             .keys
             .get(id)
             .map(String::as_str)
-            .or_else(|| COMMANDS.iter().find(|c| c.0 == id).map(|c| c.2))
+            .or_else(|| spec(id).map(|c| c.chord))
             .unwrap_or_default()
             .to_owned()
+    }
+    pub(super) fn keys_label(&self, id: &str) -> String {
+        let binding = self.shortcut(id);
+        let mut tail = binding.as_str();
+        let mut formatted = String::new();
+        while let Some((part, rest)) = tail.split_once('-') {
+            formatted.push_str(match part {
+                "ctrl" => "Ctrl+",
+                "alt" => "Alt+",
+                "shift" => "Shift+",
+                _ => break,
+            });
+            tail = rest;
+        }
+        formatted.push_str(&tail.to_uppercase());
+        formatted
+    }
+    pub(super) fn hint(&self, id: &str, label: &str) -> String {
+        let keys = self.keys_label(id);
+        let text = self.tr(label);
+        if keys.is_empty() {
+            text.to_owned()
+        } else {
+            format!("{text}  ·  {keys}")
+        }
     }
     fn picker(&self, dirs: bool, cx: &mut Context<Self>) {
         let paths = cx.prompt_for_paths(PathPromptOptions {
@@ -174,6 +80,10 @@ impl Violet {
         .detach();
     }
     pub fn save_as(&self, path: PathBuf, cx: &mut Context<Self>) {
+        self.prompt_save(path, false, cx)
+    }
+    fn prompt_save(&self, path: PathBuf, close: bool, cx: &mut Context<Self>) {
+        let generation = self.docs.get(&path).map(|d| d.generation);
         let dir = path
             .parent()
             .filter(|p| p.is_absolute())
@@ -194,9 +104,25 @@ impl Violet {
             let choice = rx.await;
             let _ = this.update(cx, |v, cx| {
                 match choice {
-                    Ok(Ok(Some(p))) => v.save_file(path, p, None),
-                    Ok(Ok(None)) => {}
-                    _ => v.message = "Could not open save dialog".into(),
+                    Ok(Ok(Some(p)))
+                        if generation.is_some()
+                            && v.docs.get(&path).map(|d| d.generation) == generation =>
+                    {
+                        v.save_file(path.clone(), p, None);
+                        if close && v.docs[&path].save.is_some() {
+                            v.close_after_save = Some(path)
+                        } else if close {
+                            v.navigation.closing.clear()
+                        }
+                    }
+                    result => {
+                        if close {
+                            v.navigation.closing.clear()
+                        }
+                        if !matches!(result, Ok(Ok(None))) {
+                            v.message = "Could not open save dialog".into()
+                        }
+                    }
                 }
                 cx.notify()
             });
@@ -217,6 +143,10 @@ impl Violet {
             return;
         };
         match (dialog, choice) {
+            (Dialog::SourceReplace, "Replace in source") if self.data_mode() && self.writable() => {
+                self.set_data_mode("source");
+                self.palette(Kind::Replace, cx)
+            }
             (Dialog::Delete(path, dir), "Delete") => {
                 let action = if dir {
                     ws::Action::DeleteFolder
@@ -225,14 +155,20 @@ impl Violet {
                 };
                 self.apply_tree_action(action, path, "");
             }
-            (Dialog::Close(p), "Discard") => self.close(&p, true),
+            (Dialog::Close(p), "Discard") => {
+                self.close(&p, true);
+                self.next_close()
+            }
+            (Dialog::Close(_), "Cancel") => self.navigation.closing.clear(),
             (Dialog::Close(p), "Save") => {
                 if untitled(&p) || ws::archive_name(&p).is_some() {
-                    self.save_as(p, cx)
+                    self.prompt_save(p, true, cx)
                 } else {
                     self.save_file(p.clone(), p.clone(), None);
                     if self.docs[&p].save.is_some() {
                         self.close_after_save = Some(p);
+                    } else {
+                        self.navigation.closing.clear()
                     }
                 }
             }
@@ -268,13 +204,34 @@ impl Violet {
     }
     // hygiene: allow-long(reason="The command dispatcher maps a single command to one handler, with common focus and menu cleanup.")
     pub fn command(&mut self, id: &str, w: &mut Window, cx: &mut Context<Self>) {
-        if self.dialog.is_some() {
+        if self.dialog.is_some() || self.remote.attempt.is_some() {
+            return;
+        }
+        if let Some(form) = self.palette.as_mut().filter(|p| p.kind == Kind::Connect) {
+            // The credentials request has a separate input path. While the
+            // connection editor is open, never undo or save a document behind it.
+            if matches!(id, "undo" | "redo") {
+                let ix = form.field;
+                let mut selection = vec![form.sel[ix]];
+                form.fields[ix].history(&mut selection, id == "redo");
+                form.select(selection[0]);
+                form.note.clear();
+                w.notify_text_input_changed(&self.focus);
+                cx.notify()
+            }
             return;
         }
         if matches!(id, "find-next" | "find-previous")
             && self.palette.as_ref().is_some_and(|p| p.kind.is_find())
         {
             self.cycle_result(id == "find-next");
+            cx.notify();
+            return;
+        }
+        if matches!(id, "find-next" | "find-previous")
+            && self.palette.is_none()
+            && self.repeat_review(id == "find-next")
+        {
             cx.notify();
             return;
         }
@@ -304,10 +261,15 @@ impl Violet {
         self.ime = None;
         self.dismiss();
         self.message.clear();
-        if id == "replace" && self.data_mode() && self.pane().mode != Mode::Reading {
-            self.set_data_mode("source");
-        }
         match id {
+            "about" => self.dialog = Some(Dialog::About),
+            "replace" if self.data_mode() => {
+                if self.writable() {
+                    self.dialog = Some(Dialog::SourceReplace)
+                } else {
+                    self.message = "Read only".into()
+                }
+            }
             "new" if self.roots.is_empty() => self.blank(),
             "new" => self.start_tree_entry(ws::Action::NewFile, cx),
             "new-folder" => self.start_tree_entry(ws::Action::NewFolder, cx),
@@ -319,11 +281,12 @@ impl Violet {
             "install-trajectory" => {
                 self.palette(Kind::Install(violet_modules::Kind::Trajectory), cx)
             }
-            "ssh" if !modules::available(violet_modules::Kind::Ssh) => self.open_modules(),
-            "trajectory" if !modules::available(violet_modules::Kind::Trajectory) => {
+            "trajectory" | "trace-view"
+                if !modules::available(violet_modules::Kind::Trajectory) =>
+            {
                 self.open_modules()
             }
-            "ssh" => self.palette(Kind::Connect, cx),
+            "ssh" => self.remote_form(None, ws::Auth::Auto, cx),
             "quit" => {
                 if self.may_quit(cx) {
                     w.remove_window()
@@ -336,7 +299,7 @@ impl Violet {
             }
             "theme" => self.set_theme(if self.theme.dark { "light" } else { "dark" }, w),
             "back" | "forward" => self.return_to(id == "forward"),
-            "sidebar" => self.sidebar = !self.sidebar,
+            "sidebar" => self.docks.toggle_left(),
             "find" | "outline"
                 if self
                     .panes
@@ -367,15 +330,18 @@ impl Violet {
                     cx,
                 );
             }
-            "files" | "git" | "outline" => {
-                self.sidebar = true;
+            "outline" => self.docks.toggle_outline(),
+            "files" | "git" | "remote" => {
                 self.history = None;
-                self.side = match id {
+                if id == "remote" {
+                    self.remote.ready();
+                }
+                self.docks.show(match id {
                     "git" => Side::Git,
-                    "outline" => Side::Outline,
+                    "remote" => Side::Remote,
                     _ => Side::Files,
-                };
-                if self.side == Side::Git {
+                });
+                if self.docks.side == Side::Git {
                     for p in self.roots.clone() {
                         self.refresh_git(p)
                     }
@@ -434,6 +400,10 @@ impl Violet {
             "events" if self.data_mode() && self.current().timeline().is_some() => {
                 self.palette(Kind::Events(self.current().version()), cx);
             }
+            "structure" if self.current().schema.is_some() => self.set_schema("json", cx),
+            "structure" if self.current().template().is_some() => self.set_data_mode("data"),
+            "trace-view" if self.current().schema.is_some() => self.set_data_mode("data"),
+            "trace-view" if self.current().supports_traces() => self.auto_schema(cx),
             "trajectory" if self.current().supports_traces() => self.palette(Kind::Schemas, cx),
             "symbols" | "definition" | "complete" | "comment" | "bracket" | "syntax" => {
                 self.code_action(id, cx)

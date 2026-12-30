@@ -31,11 +31,11 @@ pub(super) fn set_formula_rendering() {
 }
 
 pub(super) fn startup_error(error: &str) {
-    let text = HSTRING::from(format!("Violet could not open a window.\n\n{error}"));
+    let text = HSTRING::from(format!("Strelitzia could not open a window.\n\n{error}"));
     // SAFETY: no parent is needed when window creation failed. Both strings
     // remain valid while the synchronous dialog is on screen.
     unsafe {
-        MessageBoxW(None, &text, w!("Violet"), MB_OK | MB_ICONERROR);
+        MessageBoxW(None, &text, w!("Strelitzia"), MB_OK | MB_ICONERROR);
     }
 }
 

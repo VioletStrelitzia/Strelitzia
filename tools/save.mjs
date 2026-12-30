@@ -48,7 +48,7 @@ async function overlap(expected, ...keysToSend) {
 }
 try {
     await until(()=>log.includes('editor ready'), 'Editor unavailable');
-    const id = x('search','--onlyvisible','--name','Violet').split('\n')[0];
+    const id = x('search','--onlyvisible','--name','^(Violet|Strelitzia)$').split('\n')[0];
     x('windowfocus',id);
     keys('ctrl+End','a','ctrl+s');
     // Coalesce b and c. An unrequested d must never silently reach the file.

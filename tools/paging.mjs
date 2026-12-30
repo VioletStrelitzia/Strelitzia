@@ -19,7 +19,7 @@ for(const s of [app.stdout,app.stderr])s.on('data',b=>log+=b.toString().replace(
 const x=(...a)=>execFileSync('xdotool',a,{encoding:'utf8'}).trim();
 try {
     await wait(1100);
-    const id=x('search','--onlyvisible','--name','Violet').split('\n')[0];
+    const id=x('search','--onlyvisible','--name','^(Violet|Strelitzia)$').split('\n')[0];
     x('windowfocus',id);
     const shot=async name=>{await wait(300);assert.equal(app.exitCode,null);execFileSync('import',['-window',id,path.join(root,name+'.png')]);};
     const key=async k=>{x('key','--clearmodifiers',k);await wait(280);};

@@ -23,6 +23,7 @@ mod paging;
     all(test, target_os = "linux", target_arch = "x86_64")
 ))]
 mod prime;
+mod remote;
 mod residency;
 mod review;
 mod session;
@@ -35,6 +36,7 @@ mod tree_actions;
 mod ui;
 #[cfg(windows)]
 mod windows_host;
+mod workbench;
 use commands::{Dialog, Palette};
 use file_tree::{FileTree, Folder};
 use gpui::{
@@ -53,6 +55,7 @@ use std::{
     sync::{Arc, LazyLock},
     time::{Duration, Instant},
 };
+use tabs::OpenAt;
 use violet_core::{Buffer, Change, Rope, Selection, boundary, line_range, translate};
 use violet_document::{Document, Mode};
 use violet_editor::{Asset, Fonts, MediaCache, Theme, Typography, Viewport, Width};
@@ -370,7 +373,7 @@ enum Side {
     Modules,
     Git,
     History,
-    Outline,
+    Remote,
 }
 #[derive(Clone, Copy)]
 enum Drag {
@@ -402,6 +405,7 @@ struct Violet {
     config: Config,
     settings: settings::Panel,
     modules: modules::Panel,
+    remote: Box<remote::Remote>,
     theme: Theme,
     fonts: AppFonts,
     width: Width,
@@ -419,13 +423,12 @@ struct Violet {
     panes: Vec<Pane>,
     active: usize,
     split: f32,
-    sidebar: bool,
-    side: Side,
-    side_width: f32,
+    docks: workbench::Docks,
     zen: bool,
     roots: Vec<PathBuf>,
     tree: FileTree,
     tree_focus: Option<PathBuf>,
+    popup: Option<ui::Popup>,
     tree_menu: Option<tree_actions::Menu>,
     tree_busy: Option<PathBuf>,
     dirs: HashMap<PathBuf, Folder>,
@@ -532,6 +535,7 @@ impl Violet {
             focus,
             config,
             settings: Default::default(),
+            remote: Default::default(),
             modules: Default::default(),
             theme,
             fonts,
@@ -550,13 +554,12 @@ impl Violet {
             panes: vec![],
             active: 0,
             split: 0.5,
-            sidebar: true,
-            side: Side::Files,
-            side_width: 260.,
+            docks: workbench::Docks::default(),
             zen: false,
             roots: vec![],
             tree: FileTree::default(),
             tree_focus: None,
+            popup: None,
             tree_menu: None,
             tree_busy: None,
             dirs: Default::default(),
@@ -589,6 +592,7 @@ impl Violet {
             find: Default::default(),
             review: Default::default(),
         };
+        app.navigation.load_recent();
         if roots.is_empty() && open.is_empty() {
             app.recover_drafts();
             if app.config.restore_session {
@@ -631,7 +635,7 @@ impl Violet {
         // Register icon and CJK faces before any first-frame element can cache a fallback.
         LazyLock::force(&self.fonts);
         self.focus.focus(w, cx);
-        w.set_window_title("Violet");
+        w.set_window_title("Strelitzia");
         self.theme = self.config.theme(w.appearance());
         cx.observe_window_appearance(w, |v, w, cx| {
             let theme = v.config.theme(w.appearance());
@@ -697,6 +701,9 @@ impl Violet {
     }
 }
 fn main() {
+    if let Some(ok) = remote::askpass::helper() {
+        std::process::exit(if ok { 0 } else { 1 })
+    }
     let start = Instant::now();
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     if args.first().is_some_and(|s| s == "--render-mermaid") {
@@ -711,7 +718,7 @@ fn main() {
     }
     if args.iter().any(|s| s == "--help" || s == "-h") {
         println!(
-            "Violet {} {}\nUsage: violet [DIRECTORY | FILE[:LINE] | ssh://[user@]host/path]…\n  --font-license  Show the embedded Chinese font license\n  --modules       Check installed offline modules",
+            "Strelitzia {} {}\nUsage: violet [DIRECTORY | FILE[:LINE] | ssh://[user@]host[:port]/path]…\n  --font-license  Show the embedded Chinese font license\n  --modules       Check installed offline modules",
             env!("CARGO_PKG_VERSION"),
             modules::edition()
         );
@@ -723,7 +730,7 @@ fn main() {
     }
     if args.iter().any(|s| s == "--version") {
         println!(
-            "Violet {} {}",
+            "Strelitzia {} {}",
             env!("CARGO_PKG_VERSION"),
             modules::edition()
         );
@@ -829,7 +836,7 @@ fn main() {
                 app_id: Some("violet".into()),
                 #[cfg(windows)]
                 titlebar: Some(gpui::TitlebarOptions {
-                    title: Some("Violet".into()),
+                    title: Some("Strelitzia".into()),
                     appears_transparent: true,
                     ..Default::default()
                 }),
@@ -850,7 +857,7 @@ fn main() {
         );
         cx.spawn(async move |cx| {
             if let Err(err) = opening.await {
-                tracing::error!("Could not open Violet: {err:#}");
+                tracing::error!("Could not open Strelitzia: {err:#}");
                 #[cfg(target_os = "linux")]
                 graphics::retry();
                 #[cfg(windows)]

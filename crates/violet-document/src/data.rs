@@ -1,6 +1,8 @@
 //! A template chooses a parser and a presentation. All locations refer to byte
 //! offsets in the original Rope. The read view never becomes the saved file.
 mod csv;
+mod excerpt;
+pub use excerpt::{Excerpt, matched_text};
 mod highlight;
 pub(crate) use highlight::JsonSource;
 pub mod trajectory;

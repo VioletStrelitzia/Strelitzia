@@ -13,6 +13,7 @@ pub(super) enum Slot {
     Tabs,
     Side,
     Status,
+    Outline,
 }
 
 impl Render for Panel {
@@ -23,6 +24,7 @@ impl Render for Panel {
                 Slot::Tabs => v.tabs(cx),
                 Slot::Side => v.sidebar(cx),
                 Slot::Status => v.status(cx),
+                Slot::Outline => v.outline(cx),
             })
             .unwrap_or_else(|_| div())
             .size_full()
@@ -30,33 +32,32 @@ impl Render for Panel {
 }
 
 pub(crate) struct Chrome {
-    panels: [Entity<Panel>; 4],
+    panels: [Entity<Panel>; 5],
     scroll: Entity<()>,
 }
 
 impl Chrome {
     pub(super) fn new(cx: &mut Context<Violet>) -> Box<Self> {
         let owner = cx.weak_entity();
-        let panels = [Slot::Title, Slot::Tabs, Slot::Side, Slot::Status].map(|slot| {
+        let panels = [
+            Slot::Title,
+            Slot::Tabs,
+            Slot::Side,
+            Slot::Status,
+            Slot::Outline,
+        ]
+        .map(|slot| {
             cx.new(|_| Panel {
                 owner: owner.clone(),
                 slot,
             })
         });
-        let mut title: Option<(Option<PathBuf>, Theme, bool)> = None;
+        let mut title = None;
         cx.observe_self(move |v, cx| {
             if let Some(cache) = v.chrome.as_ref() {
-                // The title bar displays the first root, language and theme.
-                // Switching documents does not invalidate its controls.
-                let changed = match &title {
-                    Some((root, theme, cn)) => {
-                        v.roots.first() != root.as_ref() || v.theme != *theme || v.chinese() != *cn
-                    }
-                    None => true,
-                };
-                if changed {
-                    title = Some((v.roots.first().cloned(), v.theme, v.chinese()));
-                }
+                let next = (v.theme, v.chinese(), v.docks.outline, v.docks.frame.width);
+                let changed = title != Some(next);
+                title = Some(next);
                 for part in &cache.panels[usize::from(!changed)..] {
                     gpui::App::notify(cx, part.entity_id());
                 }
@@ -86,7 +87,7 @@ impl Chrome {
         self.scrolled(cx);
         gpui::App::notify(cx, self.panels[Slot::Status as usize].entity_id());
         if outline {
-            gpui::App::notify(cx, self.panels[Slot::Side as usize].entity_id());
+            gpui::App::notify(cx, self.panels[Slot::Outline as usize].entity_id());
         }
     }
 }
@@ -96,7 +97,8 @@ impl Violet {
         if let Some(cache) = self.chrome.as_ref() {
             let base = StyleRefinement::default().flex_shrink_0();
             let spec = match slot {
-                Slot::Side => base.w(px(self.side_width)).h_full(),
+                Slot::Side => base.w(px(self.docks.frame.left)).h_full(),
+                Slot::Outline => base.w(px(workbench::OUTLINE)).h_full(),
                 Slot::Title => base.h(px(38.)).w_full(),
                 Slot::Tabs => base.h(px(36.)).w_full(),
                 Slot::Status => base.h(px(24.)).w_full(),
@@ -111,6 +113,7 @@ impl Violet {
                 Slot::Tabs => self.tabs(cx),
                 Slot::Side => self.sidebar(cx),
                 Slot::Status => self.status(cx),
+                Slot::Outline => self.outline(cx),
             }
             .into_any_element()
         }

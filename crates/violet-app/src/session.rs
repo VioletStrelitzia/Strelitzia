@@ -5,6 +5,7 @@ use std::io::{Read, Write};
 
 const NAME: &str = "session-v1.toml";
 const MARKDOWN_MODE: &str = "markdown-mode";
+const RECENT: &str = "recent-workspaces-v1.json";
 const MAX_BYTES: usize = 512 << 10;
 const MAX_TABS: usize = 256;
 const MAX_ROOTS: usize = 16;
@@ -61,10 +62,28 @@ pub(super) struct Navigation {
     pub gutter: Option<compare::Gutter>,
     pub pins: HashSet<PathBuf>,
     pub closed: Vec<PathBuf>,
+    pub closing: std::collections::VecDeque<(PathBuf, Option<u64>)>,
     pub recent_roots: Vec<PathBuf>,
     pending: Option<(u64, Split)>,
 }
 impl Navigation {
+    pub fn load_recent(&mut self) {
+        let Ok(f) = fs::File::open(ws::state_dir().join(RECENT)) else {
+            return;
+        };
+        if let Ok(roots) = serde_json::from_reader::<_, Vec<PathBuf>>(f.take(MAX_BYTES as u64)) {
+            self.recent_roots = roots
+                .into_iter()
+                .filter(|path| local(path))
+                .take(MAX_ROOTS)
+                .collect();
+        }
+    }
+    pub fn save_recent(&self) -> anyhow::Result<()> {
+        let json = serde_json::to_string(&self.recent_roots)?;
+        anyhow::ensure!(json.len() <= MAX_BYTES, "Recent folders list too long");
+        save_state(&ws::state_dir(), RECENT, &json)
+    }
     pub fn track(&mut self, p: &Path) {
         if !local(p) {
             return;
@@ -134,7 +153,7 @@ impl Session {
     }
 }
 
-fn save_state(dir: &Path, name: &str, raw: &str) -> anyhow::Result<()> {
+pub(super) fn save_state(dir: &Path, name: &str, raw: &str) -> anyhow::Result<()> {
     ws::private_dir(dir)?;
     let mut file = tempfile::NamedTempFile::new_in(dir)?;
     file.write_all(raw.as_bytes())?;
@@ -145,6 +164,9 @@ fn save_state(dir: &Path, name: &str, raw: &str) -> anyhow::Result<()> {
 
 impl Violet {
     pub(super) fn remember_session(&self) {
+        if let Err(err) = self.navigation.save_recent() {
+            tracing::warn!(%err,"Cannot save recent folders")
+        }
         if let Some(mode) = self.markdown_mode.selected
             && let Err(err) = save_state(&ws::state_dir(), MARKDOWN_MODE, mode.name())
         {
@@ -253,7 +275,9 @@ impl Violet {
         }
         let mut active = None;
         if let Some(session) = session {
-            self.navigation.recent_roots = session.recent;
+            if !ws::state_dir().join(RECENT).exists() {
+                self.navigation.recent_roots = session.recent;
+            }
             self.navigation.pending = session.split.map(|s| (self.open_id + 1, s));
             for root in session.roots {
                 self.add_resolved_root(root);

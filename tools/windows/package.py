@@ -14,7 +14,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["workspace"]["package"]["version"]
-STEM = f"Violet-{VERSION}-windows-x64"
+STEM = f"Strelitzia-{VERSION}-windows-x64"
 SAMPLES = ["typography.md", "data/observations.csv", "data/stations.json", "data/report.toml",
            "data/pipeline.yaml", "code/measure.py", "example/Workspace.mmd"]
 
@@ -69,8 +69,8 @@ def dependencies(target):
 
 
 def notices(target):
-    text = ["Violet · Third-party notices", "",
-            "Violet uses local changes to GPUI, Ropey and Tree-sitter. The release can include",
+    text = ["Strelitzia · Third-party notices", "",
+            "Strelitzia uses local changes to GPUI, Ropey and Tree-sitter. The release can include",
             "offline trajectory and SSH extensions built from the same workspace.", ""]
     if "windows" in target:
         text += ["The Windows and Direct3D backends include local changes to font selection,",
@@ -162,7 +162,7 @@ def publish(binary, target, out, module_dir=None, certificate=None, timestamp_ur
     out.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=out) as tmp:
         tmp = Path(tmp)
-        folder = tmp / "Violet"
+        folder = tmp / "Strelitzia"
         stage(binary, target, folder)
         sign(folder/"Violet.exe", certificate, timestamp_url)
         archive, setup = tmp / (stem + ".zip"), tmp / (stem + "-setup.exe")
@@ -177,7 +177,7 @@ def publish(binary, target, out, module_dir=None, certificate=None, timestamp_ur
                 if path.is_file():
                     z.write(path, path.relative_to(tmp))
         with zipfile.ZipFile(archive) as z:
-            if z.testzip() or z.read("Violet/Violet.exe") != (folder/"Violet.exe").read_bytes():
+            if z.testzip() or z.read("Strelitzia/Violet.exe") != (folder/"Violet.exe").read_bytes():
                 raise ValueError("ZIP verification failed")
         size = sum(f.stat().st_size for f in folder.iterdir() if f.is_file())
         prefix = "/" if os.name == "nt" else "-"

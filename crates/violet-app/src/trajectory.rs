@@ -352,6 +352,18 @@ impl Reader {
 }
 
 impl Violet {
+    pub(super) fn auto_schema(&mut self, cx: &mut Context<Self>) {
+        if self
+            .config
+            .trajectories
+            .select(AUTO, self.current().buffer.text())
+            .is_some()
+        {
+            self.set_schema(AUTO, cx)
+        } else {
+            self.palette(commands::Kind::Schemas, cx)
+        }
+    }
     pub(super) fn set_schema(&mut self, id: &str, cx: &mut Context<Self>) {
         self.dismiss();
         if self.panes.is_empty() || !self.current().supports_traces() {

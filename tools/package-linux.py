@@ -12,12 +12,12 @@ from pathlib import Path
 
 from windows.package import ROOT, SAMPLES, VERSION, notices
 
-STEM = f"Violet-{VERSION}-linux-x64"
+STEM = f"Strelitzia-{VERSION}-linux-x64"
 
 
 def check_binary(file, edition):
     label = subprocess.check_output([file, "--version"], text=True).strip()
-    if label != f"Violet {VERSION} {edition}":
+    if label != f"Strelitzia {VERSION} {edition}":
         raise ValueError(f"Expected a {VERSION} {edition} binary")
     payload = file.read_bytes()
     if payload[:6] != b"\x7fELF\x02\x01" or int.from_bytes(payload[18:20], "little") != 62:
@@ -33,7 +33,7 @@ def dates(info):
     info.uname = info.gname = ""
     # Local source permissions vary: the unpacked license and examples
     # should also be readable in a shared, read-only application directory.
-    info.mode = 0o755 if info.name == "Violet/violet" else 0o644
+    info.mode = 0o755 if info.name in ("Strelitzia/violet", "Strelitzia/install-desktop.sh") else 0o644
     return info
 
 
@@ -62,25 +62,27 @@ def package(dest):
             with tarfile.open(archive, "x:xz", preset=6) as bundle:
                 for source, name in [
                     (file, "violet"),
+                    (ROOT / "assets/violet.svg", "violet.svg"),
+                    (ROOT / "tools/install-desktop.sh", "install-desktop.sh"),
                     (note, "ThirdPartyNotices.txt"),
                     (ROOT / "assets/fonts/OFL.txt", "Fonts-OFL.txt"),
                     (ROOT / "LICENSE", "LICENSE.txt"),
                     (ROOT / "tools/linux.txt", "README.txt"),
                 ]:
-                    bundle.add(source, arcname="Violet/" + name, filter=dates)
+                    bundle.add(source, arcname="Strelitzia/" + name, filter=dates)
                 for sample in [*SAMPLES, "traces/rollout.jsonl"]:
                     bundle.add(
                         ROOT / "docs" / sample,
-                        arcname="Violet/Examples/" + Path(sample).name,
+                        arcname="Strelitzia/Examples/" + Path(sample).name,
                         filter=dates,
                     )
             with tarfile.open(archive, "r:xz") as bundle:
-                if bundle.extractfile("Violet/violet").read() != file.read_bytes():
+                if bundle.extractfile("Strelitzia/violet").read() != file.read_bytes():
                     raise ValueError("Mismatched executable in archive")
                 members = bundle.getmembers()
-                if len(members) != len(SAMPLES) + 6 or any(
+                if len(members) != len(SAMPLES) + 8 or any(
                     not entry.isfile()
-                    or entry.mode != (0o755 if entry.name == "Violet/violet" else 0o644)
+                    or entry.mode != (0o755 if entry.name in ("Strelitzia/violet", "Strelitzia/install-desktop.sh") else 0o644)
                     for entry in members
                 ):
                     raise ValueError("Unexpected Linux archive contents or permissions")

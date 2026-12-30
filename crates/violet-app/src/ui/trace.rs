@@ -39,6 +39,7 @@ impl Violet {
             .min_h_0()
             .overflow_hidden()
             .child(bar)
+            .when_some(self.trace_hit(i, cx), |d, hit| d.child(hit))
             .child(
                 div()
                     .flex()
@@ -50,6 +51,49 @@ impl Violet {
             )
     }
 
+    fn trace_hit(&self, i: usize, cx: &Context<Self>) -> Option<Div> {
+        let pane = self.panes.get(i)?;
+        let doc = &self.docs[&pane.path];
+        let hit = pane.highlight.as_ref()?;
+        let (at, n) = self.match_number(i)?;
+        let text = doc.buffer.text();
+        let excerpt = violet_document::data::matched_text(text, 0..text.len_bytes(), hit, false)?;
+        let t = self.theme;
+        let sample = gpui::StyledText::new(excerpt.text).with_highlights([(
+            excerpt.highlight,
+            gpui::HighlightStyle {
+                color: Some(rgb(t.text).into()),
+                background_color: Some(rgb(t.match_current).into()),
+                ..Default::default()
+            },
+        )]);
+        Some(
+            row()
+                .h(px(32.))
+                .px_2()
+                .gap_2()
+                .text_size(px(12.))
+                .text_color(rgb(t.muted))
+                .child(format!("{} / {n}", at + 1))
+                .child(space().truncate().child(sample))
+                .child(
+                    action(
+                        "trace-source-hit",
+                        Icon::CodeXml,
+                        self.tr("Show source"),
+                        t,
+                        false,
+                    )
+                    .on_click(cx.listener(move |v, _, _, cx| {
+                        if i < v.panes.len() {
+                            v.active = i;
+                            v.data_key("enter", true, false, cx);
+                            cx.notify()
+                        }
+                    })),
+                ),
+        )
+    }
     fn trace_controls(&self, i: usize, trace: &Timeline, r: &Reader, cx: &Context<Self>) -> Div {
         let t = self.theme;
         let narrow = r.narrow;
@@ -113,7 +157,7 @@ impl Violet {
             action(
                 "event-search",
                 Icon::Search,
-                self.tr("Search messages or #event"),
+                &self.hint("events", "Search messages or #event"),
                 t,
                 false,
             )
@@ -144,7 +188,7 @@ impl Violet {
                 ),
             ] {
                 bar = bar.child(
-                    action(id, symbol, self.tr(label), t, false).on_click(cx.listener(
+                    action(id, symbol, &self.hint(command, label), t, false).on_click(cx.listener(
                         move |v, _, w, cx| {
                             v.active = i;
                             v.command(command, w, cx);
