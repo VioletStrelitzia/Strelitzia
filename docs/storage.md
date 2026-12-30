@@ -1,5 +1,7 @@
 # 构建空间与历史资产
 
+> 选择 MITNC-1.1 发行物时，下载文件名中含 `-MITNC-1.1-` 的包及配套校验清单。原标签与未加标记的旧包保留原许可。详见[发行说明](../DISTRIBUTION.md)。
+
 > 公开下载校验请用 [GitHub Release](https://github.com/VioletStrelitzia/Strelitzia/releases/latest) 页面随附的 SHA-256 清单。下文保留开发阶段原始包的核对步骤与记录，公开安装包及压缩包已补入许可证。
 
 ## 日常使用

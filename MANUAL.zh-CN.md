@@ -1,5 +1,7 @@
 # Strelitzia 0.2.4 · 鹤望兰
 
+> 选择 MITNC-1.1 发行物时，下载文件名中含 `-MITNC-1.1-` 的包及配套校验清单。原标签与未加标记的旧包保留原许可。详见[发行说明](DISTRIBUTION.md)。
+
 **AI 时代的轻量级个人编辑工作站**
 
 *A lightweight personal editing workstation for the AI era.*
@@ -20,9 +22,9 @@ Strelitzia 原名 Violet。它使用 Rust 和 GPUI，面向 Ubuntu 和 Windows x
 
 **Full** 内置轨迹与 SSH。**Lite** 保留完整本地工作区、Markdown、TeX/PDF、代码和数据编辑，可分别安装同一次构建的轨迹与 SSH 离线包。`Ctrl+Shift+M` 管理模块，安装后当前窗口即可使用。Linux 目录内可直接运行 `dist/violet` 和 `dist/violet-lite`，或解压对应的 `.tar.xz`。
 
-**Windows x64** 可完整解压 `Strelitzia-0.2.4-windows-x64.zip` 或 `Strelitzia-0.2.4-windows-x64-lite.zip` 后运行 `Violet.exe`，或运行相应的 `-setup.exe` 安装到当前用户。ZIP 的 `Examples` 目录包含排版、数据和轨迹示例。详见 [Windows 使用与构建说明](docs/windows.md)。
+**Windows x64** 可完整解压 `Strelitzia-0.2.4-MITNC-1.1-windows-x64.zip` 或 `Strelitzia-0.2.4-MITNC-1.1-windows-x64-lite.zip` 后运行 `Violet.exe`，或运行相应的 `-setup.exe` 安装到当前用户。ZIP 的 `Examples` 目录包含排版、数据和轨迹示例。详见 [Windows 使用与构建说明](docs/windows.md)。
 
-**Ubuntu** 解压 `Strelitzia-0.2.4-linux-x64.tar.xz` 或带 `-lite` 后缀的压缩包，在解压目录运行 `./violet`。需要在应用菜单中启动时，在同一目录运行 `./install-desktop.sh`。项目目录下可直接使用以下命令。
+**Ubuntu** 解压 `Strelitzia-0.2.4-MITNC-1.1-linux-x64.tar.xz` 或带 `-lite` 后缀的压缩包，在解压目录运行 `./violet`。需要在应用菜单中启动时，在同一目录运行 `./install-desktop.sh`。项目目录下可直接使用以下命令。
 
 ```sh
 ./dist/violet docs/example 'docs/example/Gradient descent.md'

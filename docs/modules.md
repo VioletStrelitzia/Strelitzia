@@ -1,5 +1,7 @@
 # Full、Lite 与离线模块
 
+> 选择 MITNC-1.1 发行物时，下载文件名中含 `-MITNC-1.1-` 的包及配套校验清单。原标签与未加标记的旧包保留原许可。详见[发行说明](../DISTRIBUTION.md)。
+
 日常的本地编辑、Markdown、中文字体、公式、Mermaid、数据视图、代码高亮、Git、搜索、TeX 与 PDF 都随主程序提供。TeX、PDF 文字层和 Git 的外部工具要求在两个版本中相同。Full 静态集成轨迹和 SSH。Lite 可以只启用其中一个，也可以两个都装。
 
 ## 0.2.4 分发大小
@@ -23,8 +25,8 @@ Linux 的本地操作也可通过命令行完成。Windows 解压 ZIP 后在程�
 
 ~~~sh
 ./violet-lite --modules
-./violet-lite --install-module trajectory /media/usb/Strelitzia-0.2.4-linux-x64-lite-trajectory.vmod
-./violet-lite --install-module ssh /media/usb/Strelitzia-0.2.4-linux-x64-lite-ssh.vmod
+./violet-lite --install-module trajectory /media/usb/Strelitzia-0.2.4-MITNC-1.1-linux-x64-lite-trajectory.vmod
+./violet-lite --install-module ssh /media/usb/Strelitzia-0.2.4-MITNC-1.1-linux-x64-lite-ssh.vmod
 ./violet-lite --disable-module ssh
 ./violet-lite --enable-module ssh
 ./violet-lite --uninstall-module trajectory

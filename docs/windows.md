@@ -1,5 +1,7 @@
 # Strelitzia · Windows x64
 
+> 选择 MITNC-1.1 发行物时，下载文件名中含 `-MITNC-1.1-` 的包及配套校验清单。原标签与未加标记的旧包保留原许可。详见[发行说明](../DISTRIBUTION.md)。
+
 目标系统为 Windows 10 或 11 的 x64 版本，需要支持 Direct3D 11 的图形驱动。此版本尚未进行代码签名，Windows 可能提示发布者未知。保留 `Violet.exe` 和旧版安装位置，显示名称和快捷方式使用 Strelitzia。Windows 真机兼容性仍需另行确认。
 
 > 公开下载校验请用 [GitHub Release](https://github.com/VioletStrelitzia/Strelitzia/releases/latest) 页面随附的 SHA-256 清单。下文保留开发阶段原始包的核对步骤与记录，公开安装包及压缩包已补入许可证。
@@ -10,11 +12,11 @@
 
 | 用途 | 0.2.4 文件 |
 | --- | --- |
-| Full 解压版与安装版 | `Strelitzia-0.2.4-windows-x64.zip`、`Strelitzia-0.2.4-windows-x64-setup.exe` |
-| Lite 解压版与安装版 | `Strelitzia-0.2.4-windows-x64-lite.zip`、`Strelitzia-0.2.4-windows-x64-lite-setup.exe` |
-| Lite 轨迹模块 | `Strelitzia-0.2.4-windows-x64-lite-trajectory.vmod` |
-| Lite SSH 模块 | `Strelitzia-0.2.4-windows-x64-lite-ssh.vmod` |
-| SHA-256 清单 | `Strelitzia-0.2.4-windows-x64-SHA256SUMS.txt`、`Strelitzia-0.2.4-windows-x64-lite-SHA256SUMS.txt` |
+| Full 解压版与安装版 | `Strelitzia-0.2.4-MITNC-1.1-windows-x64.zip`、`Strelitzia-0.2.4-MITNC-1.1-windows-x64-setup.exe` |
+| Lite 解压版与安装版 | `Strelitzia-0.2.4-MITNC-1.1-windows-x64-lite.zip`、`Strelitzia-0.2.4-MITNC-1.1-windows-x64-lite-setup.exe` |
+| Lite 轨迹模块 | `Strelitzia-0.2.4-MITNC-1.1-windows-x64-lite-trajectory.vmod` |
+| Lite SSH 模块 | `Strelitzia-0.2.4-MITNC-1.1-windows-x64-lite-ssh.vmod` |
+| SHA-256 清单 | `Strelitzia-0.2.4-MITNC-1.1-windows-x64-SHA256SUMS.txt`、`Strelitzia-0.2.4-MITNC-1.1-windows-x64-lite-SHA256SUMS.txt` |
 
 完整解压 ZIP 后运行 `Strelitzia\Violet.exe`，随附八个合成示例。安装版写入 `%LOCALAPPDATA%\Programs\Violet`。Full 和 Lite 的安装版使用同一个目录，切换时先保存并关闭所有窗口。希望两版并存时可将 ZIP 分别解压到不同文件夹。
 
@@ -25,8 +27,8 @@
 在下载目录的 PowerShell 里计算所选包的散列值，与清单里对应的一行核对。
 
 ```powershell
-Get-FileHash .\Strelitzia-0.2.4-windows-x64.zip -Algorithm SHA256
-Get-FileHash .\Strelitzia-0.2.4-windows-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Strelitzia-0.2.4-MITNC-1.1-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\Strelitzia-0.2.4-MITNC-1.1-windows-x64-setup.exe -Algorithm SHA256
 ```
 
 ## 0.2.4 本地发行

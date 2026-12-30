@@ -1,6 +1,6 @@
 # License scope and third-party material
 
-VioletStrelitzia distributes its own contributions to this project under the [MIT + NO CLAUDE License, MITNC-1.0](LICENSE). The text follows the [frozen 1.0 version](https://github.com/the-shop/mitnc/blob/8dea197056e82416279401cd7223d6ff8ad0f198/versions/MITNC-1.0/LICENSE) with the project's copyright line. The identifier is `LicenseRef-MITNC-1.0`.
+VioletStrelitzia distributes its own contributions to this project under the [MIT + No Capture License, MITNC-1.1](LICENSE). The text follows the [MITNC-1.1 at the upstream release commit](https://github.com/the-shop/mitnc/blob/8dea197056e82416279401cd7223d6ff8ad0f198/LICENSE) with the project's copyright line. The identifier is `LicenseRef-MITNC-1.1`.
 
 Third-party material keeps its original terms, including any code shown as context in patches. The project license does not override or replace those terms.
 

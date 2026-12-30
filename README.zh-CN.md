@@ -1,12 +1,12 @@
 <p align="center"><img src="docs/brand/cover.png" width="100%" alt="Strelitzia · 向下扎根，向上生长，飞往群星。"></p>
 
-简体中文 · [English](README.md) · [下载 0.2.4](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.4) · [使用手册](MANUAL.zh-CN.md) · [版本记录](CHANGELOG.md) · [MITNC-1.0](LICENSE)
+简体中文 · [English](README.md) · [下载 0.2.4](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.4) · [使用手册](MANUAL.zh-CN.md) · [版本记录](CHANGELOG.md) · [MITNC-1.1](LICENSE)
 
 **Strelitzia（鹤望兰）** 是一款轻量的原生编辑工作站。读一段笔记，顺着链接打开代码，再对照数据和 Agent 轨迹。所有文件都留在同一个窗口里。
 
 ![在鹤望兰中并排阅读黄金角笔记与 Python 代码](docs/brand/spiral-zh.png)
 
-## 下载 · 0.2.4
+## 下载 · 0.2.4 · 原始发行包（MITNC-1.0）
 
 | 平台 · x64 | Full | Lite |
 |---|---|---|
@@ -61,4 +61,6 @@ cargo build --release --locked -p violet-app
 
 ## 许可
 
-本项目的自有代码和内容按 [MIT + NO CLAUDE（MITNC-1.0）](LICENSE)公开源码。请先阅读第 2 节的授权限制。第三方代码与字体保留[各自的许可](THIRD_PARTY_NOTICES.md)。
+本项目的自有代码和内容按 [MIT + No Capture（MITNC-1.1）](LICENSE)公开源码。请先阅读第 2 节的授权限制。第三方代码与字体保留[各自的许可](THIRD_PARTY_NOTICES.md)。
+
+主分支与文件名含 `MITNC-1.1` 的补发包采用 1.1。原标签、GitHub 根据旧标签生成的源码和未加标记的原始下载仍按发布时的 MITNC-1.0 提供。

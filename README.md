@@ -1,12 +1,12 @@
 <p align="center"><img src="docs/brand/cover.png" width="100%" alt="Strelitzia · Root deep. Grow skyward. Fly to the stars."></p>
 
-**English** · [简体中文](README.zh-CN.md) · [Download 0.2.4](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.4) · [Quick tour](#try-it) · [Releases](https://github.com/VioletStrelitzia/Strelitzia/releases) · [MITNC-1.0](LICENSE)
+**English** · [简体中文](README.zh-CN.md) · [Download 0.2.4](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.4) · [Quick tour](#try-it) · [Releases](https://github.com/VioletStrelitzia/Strelitzia/releases) · [MITNC-1.1](LICENSE)
 
 **Strelitzia** is a lightweight, native editor for notes, code, data and agent trajectories. Follow a link from a Markdown note into the function it describes, then open the results beside it.
 
 ![The golden angle, from a Markdown note to Python in a second pane](docs/brand/spiral-en.png)
 
-## Download · 0.2.4
+## Download · 0.2.4 · Original packages (MITNC-1.0)
 
 | Platform · x64 | Full | Lite |
 |---|---|---|
@@ -61,4 +61,6 @@ cargo build --release --locked -p violet-app
 
 ## License
 
-Strelitzia is source-available under [MIT + NO CLAUDE (MITNC-1.0)](LICENSE). Read Section 2 for the exclusions. [Third-party code and fonts](THIRD_PARTY_NOTICES.md) retain their own licenses.
+Strelitzia is source-available under [MIT + No Capture (MITNC-1.1)](LICENSE). Read Section 2 for the exclusions. [Third-party code and fonts](THIRD_PARTY_NOTICES.md) retain their own licenses.
+
+The main branch and packages marked `MITNC-1.1` use version 1.1. Original tags, GitHub’s automatic source downloads for those tags and the original unmarked packages retain their MITNC-1.0 terms.
