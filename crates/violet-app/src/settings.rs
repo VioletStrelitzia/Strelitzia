@@ -15,6 +15,7 @@ pub(super) enum Change {
     Theme(&'static str),
     Width(Width),
     Restore(bool),
+    PdfContinuous(bool),
 }
 
 const INVALID: &str = "Invalid settings.toml. Fix it before saving.";
@@ -42,6 +43,7 @@ fn patch(mut text: String, change: Change) -> Result<String, &'static str> {
                 Width::Full => "full",
             }),
         ),
+        Change::PdfContinuous(on) => ("pdf_continuous", toml::Value::from(on)),
         Change::Restore(on) => ("restore_session", toml::Value::from(on)),
     };
     let value = value.to_string();
@@ -144,7 +146,7 @@ impl Violet {
         }
     }
 
-    fn persist_setting(&mut self, change: Option<Change>) {
+    pub(super) fn persist_setting(&mut self, change: Option<Change>) {
         self.settings.error = None;
         if change.is_some()
             && self
@@ -227,6 +229,7 @@ fn edit_only_top_level_preferences() {
     for (change, expected) in [
         (Change::Theme("dark"), "theme = \"dark\"\r\n"),
         (Change::Width(Width::Focus), "width = \"focus\"\r\n"),
+        (Change::PdfContinuous(false), "pdf_continuous = false\r\n"),
         (Change::Restore(true), "restore_session = true\r\n"),
     ] {
         fs::write(&path, text).unwrap();

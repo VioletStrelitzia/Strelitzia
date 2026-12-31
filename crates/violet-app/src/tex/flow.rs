@@ -1,0 +1,290 @@
+//! A sliding window of base rasters. Only the focused page owns a text layer
+//! and high-resolution tiles. Coordinates are relative to the viewport center.
+use super::*;
+
+const GAP: f32 = 12.;
+
+#[derive(Default)]
+pub(super) struct Flow {
+    nearby: [Option<Rendered>; 2],
+    failed: [Option<String>; 2],
+    view: Bounds<Pixels>,
+    deferred: f32,
+}
+
+fn side(down: bool) -> usize {
+    usize::from(down)
+}
+fn sign(down: bool) -> f32 {
+    if down { 1. } else { -1. }
+}
+
+pub(super) fn dimensions(image: &Rendered, view: Bounds<Pixels>, zoom: f32) -> gpui::Size<Pixels> {
+    let b = &image.image;
+    let scale = ((f32::from(view.size.width) - 24.) / b.w)
+        .min((f32::from(view.size.height) - 24.) / b.h)
+        .max(0.01)
+        * zoom;
+    size(px(b.w * scale), px(b.h * scale))
+}
+
+impl Flow {
+    pub(super) fn bytes(&self) -> usize {
+        self.nearby
+            .iter()
+            .flatten()
+            .map(|r| r.image.raster_bytes())
+            .sum()
+    }
+    pub(super) fn clear(&mut self, w: &mut Window) {
+        for r in self.nearby.iter_mut().filter_map(Option::take) {
+            let _ = w.drop_image(r.image.image);
+        }
+        *self = Self::default();
+    }
+}
+
+impl Preview {
+    fn neighbor(&self, down: bool) -> Option<usize> {
+        let n = if down { self.page + 1 } else { self.page - 1 };
+        (1..=self.pdf.as_ref()?.pages).contains(&n).then_some(n)
+    }
+
+    fn adjacent_rect(&self, down: bool) -> Option<Bounds<Pixels>> {
+        let image = self.flow.nearby[side(down)].as_ref()?;
+        let dims = dimensions(image, self.flow.view, self.zoom);
+        let x = (self.flow.view.size.width - dims.width) * 0.5;
+        let left = self.flow.view.left() + x + self.scroll.x.clamp(x.min(px(0.)), (-x).max(px(0.)));
+        let top = if down {
+            self.bounds.bottom() + px(GAP)
+        } else {
+            self.bounds.top() - px(GAP) - dims.height
+        };
+        Some(Bounds::new(point(left, top), dims))
+    }
+
+    pub(super) fn paint_neighbors(&self, notes: Option<&reading::Notes>, w: &mut Window) {
+        for down in [false, true] {
+            let Some(rect) = self.adjacent_rect(down) else {
+                continue;
+            };
+            if rect.intersect(&self.flow.view).is_empty() {
+                continue;
+            }
+            let image = &self.flow.nearby[side(down)].as_ref().unwrap().image;
+            let _ = w.paint_image(
+                rect,
+                rect,
+                Default::default(),
+                image.image.clone(),
+                0,
+                false,
+            );
+            if let Some(notes) = notes {
+                annotations::paint(
+                    self.neighbor(down).unwrap() - 1,
+                    &Default::default(),
+                    notes,
+                    rect,
+                    self.flow.view,
+                    w,
+                );
+            }
+        }
+    }
+
+    // At the document ends keep a small margin. Never scroll into a missing
+    // raster while the worker is catching up.
+    fn limit(&self, down: bool, height: Pixels) -> Pixels {
+        if self.flow.nearby[side(down)].is_some() {
+            height * 0.5 + px(GAP * 0.5)
+        } else {
+            ((height - self.flow.view.size.height) * 0.5 + px(GAP)).max(px(0.))
+        }
+    }
+
+    pub(super) fn layout_flow(&mut self, view: Bounds<Pixels>, height: Pixels) {
+        self.flow.view = view;
+        // A click can focus a page away from the middle of the viewport.
+        // Keep both pages stationary during selection.
+        let extent = |down| {
+            if self.flow.nearby[side(down)].is_some() {
+                (view.size.height + height) * 0.5
+            } else {
+                self.limit(down, height)
+            }
+        };
+        self.scroll.y = self.scroll.y.clamp(-extent(true), extent(false));
+    }
+}
+
+impl Violet {
+    // At most one speculative job, even if navigation invalidates it.
+    pub(super) fn prefetch_pdf(&mut self) {
+        let Some(p) = &self.tex.preview else { return };
+        if !p.continuous || !p.ready() || self.tex.fetching {
+            return;
+        }
+        let prefer = p.flow.deferred <= 0.;
+        for down in [prefer, !prefer] {
+            let Some(page) = p.neighbor(down) else {
+                continue;
+            };
+            if p.flow.nearby[side(down)].is_some() || p.flow.failed[side(down)].is_some() {
+                continue;
+            }
+            let pdf = p.pdf.clone().unwrap();
+            let id = self.tex.request;
+            self.tex.fetching = self.jobs.submit(false, move |out| {
+                let result = pdf.render(page, 1200).map_err(|e| e.to_string());
+                let _ = out.send_blocking(Event::Typeset(Update::Neighbor(id, page, result)));
+            });
+            break;
+        }
+    }
+
+    pub(super) fn neighbor_ready(
+        &mut self,
+        id: u64,
+        page: usize,
+        result: Result<Rendered, String>,
+        w: &mut Window,
+    ) {
+        self.tex.fetching = false;
+        if let Some(p) = &mut self.tex.preview
+            && p.continuous
+            && p.ready()
+            && self.tex.request == id
+            && p.page.abs_diff(page) == 1
+        {
+            let down = page > p.page;
+            match result {
+                Ok(image) => p.flow.nearby[side(down)] = Some(image),
+                Err(e) => p.flow.failed[side(down)] = Some(e),
+            }
+            if p.flow.deferred * sign(down) < 0. {
+                let delta = std::mem::take(&mut p.flow.deferred);
+                self.scroll_pdf(delta, w);
+            }
+        }
+        self.prefetch_pdf();
+    }
+
+    // Rebase the origin without moving the paper on screen.
+    fn focus_neighbor(&mut self, down: bool, w: &mut Window) {
+        let Some(p) = &mut self.tex.preview else {
+            return;
+        };
+        let Some(rect) = p.adjacent_rect(down) else {
+            return;
+        };
+        let next = p.flow.nearby[side(down)].take().unwrap();
+        if let Some(old) = p.flow.nearby[side(!down)].take() {
+            let _ = w.drop_image(old.image.image);
+        }
+        p.flow.nearby[side(!down)] = p.bitmap.replace(next);
+        p.flow.failed = Default::default();
+        p.flow.deferred = 0.;
+        p.tiles.clear(w);
+        p.page = p.neighbor(down).unwrap();
+        p.bounds = rect;
+        p.scroll = rect.center() - p.flow.view.center();
+        p.marker = None;
+        p.region = Default::default();
+        p.text.reset();
+        self.tex.request += 1;
+        if let Some(r) = self
+            .docs
+            .get_mut(&p.source)
+            .and_then(|d| d.reading.as_mut())
+        {
+            r.unit = p.page - 1;
+        }
+        if p.text.enabled {
+            self.load_text();
+        }
+        self.prefetch_pdf();
+    }
+
+    pub(super) fn step_cached(&mut self, down: bool, w: &mut Window) -> bool {
+        let Some(p) = &self.tex.preview else {
+            return false;
+        };
+        if !p.ready() || p.flow.nearby[side(down)].is_none() {
+            return false;
+        }
+        self.focus_neighbor(down, w);
+        let p = self.tex.preview.as_mut().unwrap();
+        p.bounds.origin -= p.scroll;
+        p.scroll = Default::default();
+        true
+    }
+
+    pub(super) fn focus_at(&mut self, pos: Point<Pixels>, w: &mut Window) {
+        let Some(p) = &self.tex.preview else { return };
+        if !p.continuous || !p.ready() {
+            return;
+        }
+        for down in [false, true] {
+            if p.adjacent_rect(down)
+                .is_some_and(|rect| rect.contains(&pos))
+            {
+                self.focus_neighbor(down, w);
+                return;
+            }
+        }
+    }
+
+    pub(crate) fn scroll_pdf(&mut self, delta: f32, w: &mut Window) {
+        let Some(p) = &mut self.tex.preview else {
+            return;
+        };
+        if !p.ready() || delta == 0. || p.flow.view.is_empty() {
+            return;
+        }
+        let down = delta < 0.;
+        let height = p.bounds.size.height;
+        let queued = if p.flow.deferred * delta > 0. {
+            p.flow.deferred
+        } else {
+            0.
+        };
+        let target = p.scroll.y + px(delta);
+        let limit = p.limit(down, height);
+        p.flow.deferred = 0.;
+        if target * -sign(down) <= limit {
+            p.scroll.y = target;
+        } else if p.flow.nearby[side(down)].is_some() {
+            let other = p.flow.nearby[side(down)].as_ref().unwrap();
+            let stride = (height + dimensions(other, p.flow.view, p.zoom).height) * 0.5 + px(GAP);
+            // Bound large wheel events to one available page.
+            let amount = (target * -sign(down)).min(stride);
+            let previous = p.scroll.y;
+            p.scroll.y = amount * -sign(down);
+            p.bounds.origin.y += p.scroll.y - previous;
+            self.focus_neighbor(down, w);
+            return;
+        } else {
+            p.scroll.y = limit * -sign(down);
+            if let Some(reason) = &p.flow.failed[side(down)] {
+                self.message = reason.clone();
+            } else if p.neighbor(down).is_some() {
+                let max = f32::from(p.flow.view.size.height);
+                p.flow.deferred = (queued + f32::from(target - p.scroll.y)).clamp(-max, max);
+            }
+        }
+        p.bounds.origin.y = p.flow.view.center().y - height * 0.5 + p.scroll.y;
+        self.prefetch_pdf();
+    }
+
+    pub(crate) fn pdf_screen(&mut self, down: bool, w: &mut Window) -> bool {
+        let Some(p) = &self.tex.preview else {
+            return false;
+        };
+        if !p.continuous {
+            return false;
+        }
+        self.scroll_pdf(-sign(down) * f32::from(p.flow.view.size.height) * 0.88, w);
+        true
+    }
+}

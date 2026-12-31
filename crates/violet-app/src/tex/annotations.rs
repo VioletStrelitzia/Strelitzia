@@ -30,7 +30,7 @@ impl Violet {
             .tex
             .preview
             .as_ref()
-            .filter(|p| p.source == self.pane().path && p.bitmap.is_some())
+            .filter(|p| p.source == self.pane().path && p.ready())
         else {
             anyhow::bail!("Wait for the page to load");
         };

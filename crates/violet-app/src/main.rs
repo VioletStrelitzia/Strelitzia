@@ -143,6 +143,7 @@ struct Config {
     language: language::Language,
     cache_mib: Option<usize>,
     restore_session: bool,
+    pdf_continuous: Option<bool>,
     tex_engine: Option<String>,
     theme: Option<String>,
     fonts: Typography,

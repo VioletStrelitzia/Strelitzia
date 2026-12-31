@@ -222,6 +222,8 @@
 
 ## TeX 与 PDF
 
+从 0.2.7 起，独立 PDF 默认连续滚动。点击页码旁的「连续滚动」切回单页，选择会自动保存。连续模式下用 `PageUp`、`PageDown` 或空格按屏移动，用左右方向键逐页跳转。两页同时可见时可以在任一页添加批注，每个选区限于一页。
+
 打开独立 PDF 后用 `Ctrl+F` 搜索文字，`Ctrl+Shift+B` 查看目录，`Ctrl+Alt+Q` 启用文字选择，拖选后 `Ctrl+C` 复制。文字层需要 PATH 中的 `pdftotext`，目录依赖 `mutool`，命名目标还需要 `pdfinfo`。仅处理 PDF 自带文字，按页匹配，扫描上限 2,048 页、512 条结果。Linux 的 TeX 错误提示带可解析的行号时可点击跳转。
 
 Windows 版通过系统组件预览 PDF。独立 TeX 文件需先在外部编译，在源码中按 `Ctrl+Alt+B` 打开同目录的同名 PDF。Windows 版暂不提供内置编译和 SyncTeX。两种平台的 Markdown 公式均可离线排版。

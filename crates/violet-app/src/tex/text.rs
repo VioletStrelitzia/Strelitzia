@@ -16,6 +16,7 @@ pub(super) struct Layer {
     pub enabled: bool,
     token: Cancel,
     click: reading::geometry::Region,
+    pending_drag: Option<[(f32, f32); 2]>,
 }
 impl Drop for Layer {
     fn drop(&mut self) {
@@ -199,6 +200,7 @@ fn search(pdf: &Pdf, q: &str, stop: &Cancel) -> Result<Vec<Hit>> {
 impl Layer {
     pub(super) fn reset(&mut self) {
         self.token.stop();
+        self.pending_drag = None;
         self.token = Cancel::default();
         self.selected = None;
         self.words.clear();
@@ -440,6 +442,12 @@ impl Violet {
                         self.message = "No text layer on this page".into()
                     }
                     p.text.set_words(words);
+                    if let Some([start, end]) = p.text.pending_drag.take() {
+                        p.text.selected = p
+                            .text
+                            .nearest(start, true)
+                            .map(|a| (a, p.text.nearest(end, false).unwrap_or(a)));
+                    }
                 }
                 Err(e) => {
                     if is_pdf(&p.source) {
@@ -473,6 +481,15 @@ impl Violet {
                 self.drag = Some(Drag::Pdf);
             }
             return true;
+        }
+        // A drag on an adjacent page can start before extraction finishes.
+        if p.text.words.is_empty() {
+            let at = (x / w, y / h);
+            if start {
+                p.text.pending_drag = Some([at, at]);
+            } else if let Some(pair) = &mut p.text.pending_drag {
+                pair[1] = at;
+            }
         }
         let Some(index) = p.text.nearest((x / w, y / h), start) else {
             if start {
@@ -520,6 +537,7 @@ impl Violet {
     pub(crate) fn clear_pdf_selection(&mut self) {
         if let Some(p) = &mut self.tex.preview {
             p.region = Default::default();
+            p.text.pending_drag = None;
             p.text.selected = None
         }
     }

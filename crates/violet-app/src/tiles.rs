@@ -100,6 +100,25 @@ impl Tiles {
         }
     }
 
+    pub(super) fn paint_cached(&mut self, page: Bounds<Pixels>, w: &mut Window) -> bool {
+        let Some(key) = self.wanted else { return false };
+        if let Some(i) = self.cached.iter().position(|(crop, _)| *crop == key) {
+            let newest = self.cached.len() - 1;
+            self.cached.swap(i, newest);
+            let rect = key.bounds(page);
+            let _ = w.paint_image(
+                rect,
+                rect,
+                Default::default(),
+                self.cached[newest].1.image.clone(),
+                0,
+                false,
+            );
+            return true;
+        }
+        false
+    }
+
     pub fn paint(
         &mut self,
         page: Bounds<Pixels>,
@@ -115,18 +134,7 @@ impl Tiles {
             self.wanted = wanted;
         }
         let Some(key) = wanted else { return };
-        if let Some(i) = self.cached.iter().position(|(crop, _)| *crop == key) {
-            let newest = self.cached.len() - 1;
-            self.cached.swap(i, newest);
-            let rect = key.bounds(page);
-            let _ = w.paint_image(
-                rect,
-                rect,
-                Default::default(),
-                self.cached[newest].1.image.clone(),
-                0,
-                false,
-            );
+        if self.paint_cached(page, w) {
             return;
         }
         if self.running || self.delay.is_some() {

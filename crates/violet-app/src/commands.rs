@@ -635,7 +635,7 @@ impl Violet {
             "follow" => self.follow_log(cx),
             "pause-log" => self.pause_log(),
             "pdf-select" | "pdf-region" | "typeset" | "sync-pdf" | "pdf-prev" | "pdf-next"
-            | "pdf-out" | "pdf-in" | "pdf-fit" | "pdf-close" => self.pdf_command(id, w),
+            | "pdf-flow" | "pdf-out" | "pdf-in" | "pdf-fit" | "pdf-close" => self.pdf_command(id, w),
             "find-next" | "find-previous" if self.find.query.is_empty() => {
                 self.palette(Kind::Find, cx)
             }

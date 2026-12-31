@@ -537,6 +537,7 @@ pub(super) fn chinese(label: &str) -> &str {
         }
         "Locate source in PDF" => "在 PDF 中定位源码",
         "Previous PDF page" => "PDF 上一页",
+        "Continuous scrolling" => "连续滚动",
         "Next PDF page" => "PDF 下一页",
         "Zoom out PDF" => "缩小 PDF",
         "Zoom in PDF" => "放大 PDF",

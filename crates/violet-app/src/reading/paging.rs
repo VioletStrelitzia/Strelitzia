@@ -79,6 +79,9 @@ impl Violet {
         }
         let down = matches!(key, "right" | "pagedown" | "space");
         if tex::is_pdf(&self.pane().path) {
+            if !matches!(key, "left" | "right") && self.pdf_screen(down, w) {
+                return true;
+            }
             self.pdf_command(if down { "pdf-next" } else { "pdf-prev" }, w);
         } else if matches!(key, "left" | "right") {
             self.turn_chapter(down);

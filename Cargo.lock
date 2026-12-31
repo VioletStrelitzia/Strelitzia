@@ -6137,7 +6137,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "violet-app"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -6172,7 +6172,7 @@ dependencies = [
 
 [[package]]
 name = "violet-core"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "criterion",
  "memchr",
@@ -6183,7 +6183,7 @@ dependencies = [
 
 [[package]]
 name = "violet-document"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "anyhow",
  "base64",
@@ -6222,7 +6222,7 @@ dependencies = [
 
 [[package]]
 name = "violet-editor"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "anyhow",
  "gpui",
@@ -6239,7 +6239,7 @@ dependencies = [
 
 [[package]]
 name = "violet-modules"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "anyhow",
  "blake3",
@@ -6251,7 +6251,7 @@ dependencies = [
 
 [[package]]
 name = "violet-records"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "serde",
  "serde_json",
@@ -6261,21 +6261,21 @@ dependencies = [
 
 [[package]]
 name = "violet-ssh-module"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "violet-workspace",
 ]
 
 [[package]]
 name = "violet-trajectory-module"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "violet-records",
 ]
 
 [[package]]
 name = "violet-workspace"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "anyhow",
  "blake3",

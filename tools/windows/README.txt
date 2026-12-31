@@ -1,7 +1,8 @@
-Strelitzia 0.2.6  ·  Windows x64
+Strelitzia 0.2.7  ·  Windows x64
 鹤望兰，AI 时代的轻量级个人编辑工作站
 
 使用 Windows 10 或 Windows 11 的 64 位版本，显卡驱动需要支持 Direct3D 11。
+PDF 默认连续滚动。点击页码旁的「连续滚动」可切回单页，设置会自动保存。
 首页点「打开示例」试运行 Python、读 EPUB、标记 PDF，或切换 Excel 工作表。
 按 Ctrl+O 选择文件，按 Ctrl+Shift+O 打开文件夹。也可以把文件拖入窗口。
 
