@@ -179,6 +179,7 @@ impl Render for Violet {
         self.follow_data_cursor();
         self.visible_logs(cx);
         self.check_pdf(w);
+        self.resolve_passage(w, cx);
         let pdf = self
             .panes
             .get(self.active)
@@ -262,12 +263,10 @@ impl Render for Violet {
         } else if self.panes.is_empty() {
             content = content.child(self.home(cx));
         } else {
-            if pdf {
-                let standalone = tex::is_pdf(&self.pane().path);
-                if !standalone {
-                    content = content.child(self.pane_ui(self.active, cx).flex_1())
-                }
-                content = content.child(self.pdf_pane(standalone, cx));
+            if pdf && tex::is_tex(&self.pane().path) {
+                content = content
+                    .child(self.pane_ui(self.active, cx).flex_1())
+                    .child(self.pdf_pane(false, self.active, cx));
             } else {
                 content = content.child(self.pane_ui(0, cx));
                 if self.panes.len() == 2 {

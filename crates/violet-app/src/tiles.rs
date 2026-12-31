@@ -16,6 +16,8 @@ pub(super) struct Tiles {
     cached: Vec<(Tile, Bitmap)>,
     wanted: Option<Tile>,
     running: bool,
+    in_flight: Option<Cancel>,
+    pub(crate) settle: Duration,
     delay: Option<gpui::Task<()>>,
 }
 
@@ -57,6 +59,25 @@ impl Tile {
         })
     }
 
+    fn covers(self, wanted: Self) -> bool {
+        self.page_size == wanted.page_size
+            && (0..2).all(|axis| {
+                self.origin[axis] <= wanted.origin[axis]
+                    && self.origin[axis] + self.size[axis]
+                        >= wanted.origin[axis] + wanted.size[axis]
+            })
+    }
+    fn pad(mut self) -> Self {
+        for axis in 0..2 {
+            let pad = (self.size[axis] / 8)
+                .min(128)
+                .min(2048u32.saturating_sub(self.size[axis]) / 2);
+            let end = (self.origin[axis] + self.size[axis] + pad).min(self.page_size[axis]);
+            self.origin[axis] = self.origin[axis].saturating_sub(pad);
+            self.size[axis] = end - self.origin[axis];
+        }
+        self
+    }
     fn bounds(self, page: Bounds<Pixels>) -> Bounds<Pixels> {
         let sx = page.size.width / self.page_size[0] as f32;
         let sy = page.size.height / self.page_size[1] as f32;
@@ -79,13 +100,16 @@ impl Tiles {
         for (_, image) in self.cached.drain(..) {
             let _ = w.drop_image(image.image);
         }
+        if let Some(stop) = self.in_flight.take() {
+            stop.stop()
+        }
         *self = Self::default();
     }
 
     pub fn ready(&mut self, key: Tile, result: Result<Bitmap, String>, w: &mut Window, kind: &str) {
         self.running = false;
-        if self.wanted != Some(key) {
-            self.wanted = None;
+        let cancelled = self.in_flight.take().is_some_and(|c| c.stopped());
+        if self.wanted != Some(key) || cancelled {
             return;
         }
         match result {
@@ -128,9 +152,21 @@ impl Tiles {
         cx: &mut Context<Violet>,
         start: impl FnOnce(&mut Violet, Tile) + 'static,
     ) {
-        let wanted = Tile::visible(page, view, w.scale_factor(), base);
+        let wanted = Tile::visible(page, view, w.scale_factor(), base).map(|key| {
+            // Reuse an overscanned crop while the viewport moves inside it, even across snap buckets.
+            if let Some(cover) = self.wanted.filter(|prior| prior.covers(key)) {
+                return cover;
+            }
+            if let Some((cover, _)) = self.cached.iter().find(|(old, _)| old.covers(key)) {
+                return *cover;
+            }
+            key.pad()
+        });
         if self.wanted != wanted {
             self.delay = None;
+            if let Some(stop) = &self.in_flight {
+                stop.stop()
+            }
             self.wanted = wanted;
         }
         let Some(key) = wanted else { return };
@@ -156,7 +192,11 @@ impl Tiles {
         if self.running || self.delay.is_some() {
             return;
         }
-        let wait = cx.background_executor().timer(Duration::from_millis(90));
+        let wait = cx.background_executor().timer(if self.settle.is_zero() {
+            Duration::from_millis(90)
+        } else {
+            self.settle
+        });
         self.delay = Some(cx.spawn(async move |this, cx| {
             wait.await;
             let _ = this.update(cx, |v, _| start(v, key));
@@ -167,16 +207,43 @@ impl Tiles {
         &mut self,
         key: Tile,
         jobs: &Jobs,
-        render: impl FnOnce() -> Event + Send + 'static,
+        render: impl FnOnce(Cancel) -> Event + Send + 'static,
     ) {
         if self.wanted != Some(key) || self.running {
             return;
         }
+        let stop = Cancel::default();
+        self.in_flight = Some(stop.clone());
         self.running = jobs.submit(false, move |events| {
-            let _ = events.send_blocking(render());
+            let _ = events.send_blocking(render(stop));
         });
         if !self.running {
+            self.in_flight = None;
             self.wanted = None;
         }
     }
+}
+
+#[test]
+fn overscan_reuses_a_small_pan_without_changing_density_or_escaping_the_page() {
+    let center = Tile {
+        page_size: [4000, 5000],
+        origin: [512, 256],
+        size: [1280, 1536],
+    };
+    let padded = center.pad();
+    assert!(padded.covers(Tile {
+        origin: [640, 256],
+        ..center
+    }));
+    assert!(!padded.covers(Tile {
+        page_size: [4200, 5200],
+        ..center
+    }));
+    let edge = Tile {
+        page_size: [2100, 2048],
+        origin: [52, 0],
+        size: [2048, 2048],
+    };
+    assert_eq!(edge, edge.pad());
 }

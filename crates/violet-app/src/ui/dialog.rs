@@ -4,6 +4,9 @@ impl Violet {
     fn question_title(&self, question: &Dialog) -> String {
         let cn = self.chinese();
         match question {
+            Dialog::ChangedBook(..) => self
+                .tr("Book changed. Open the page without the old annotation?")
+                .into(),
             Dialog::DeleteNote(_, _) => self.tr("Delete this annotation?").into(),
             Dialog::SavingNote | Dialog::Finishing(_) => self.tr("Saving…").into(),
             Dialog::DiscardNote(_) => self.tr("Discard this comment?").into(),

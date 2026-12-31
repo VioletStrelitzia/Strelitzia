@@ -2,21 +2,7 @@
 use super::*;
 /// An explicit source line is the only navigation intent that requests
 /// source mode. A search result keeps its byte range through async loading.
-pub(super) enum OpenAt {
-    Default,
-    Line(usize),
-    Search {
-        hit: Box<ws::review::Location>,
-        query: u64,
-        view: u64,
-    },
-    Restore(Box<Place>),
-}
-impl From<Option<usize>> for OpenAt {
-    fn from(line: Option<usize>) -> Self {
-        line.map_or(Self::Default, Self::Line)
-    }
-}
+pub(super) type OpenAt = violet_workbench::NavigationTarget<ws::review::Location, Place>;
 impl Violet {
     /// Session placeholders belonging to paused roots remain visible. A tab
     /// which is already loaded (possibly with a draft) is always accessible.
@@ -24,15 +10,8 @@ impl Violet {
         self.navigation.paused.blocks(path) && !self.docs.contains_key(path)
     }
 
-    pub(super) fn adjacent_tab(&self, mut index: usize, forward: bool) -> Option<usize> {
-        let n = self.tabs.len();
-        for _ in 1..n {
-            index = (index + if forward { 1 } else { n - 1 }) % n;
-            if !self.locked_tab(&self.tabs[index]) {
-                return Some(index);
-            }
-        }
-        None
+    pub(super) fn adjacent_tab(&self, index: usize, forward: bool) -> Option<usize> {
+        violet_workbench::adjacent(&self.tabs, index, forward, |path| !self.locked_tab(path))
     }
 
     pub(super) fn switch(&mut self, p: PathBuf, line: Option<usize>, split: bool, record: bool) {
@@ -46,6 +25,25 @@ impl Violet {
     }
     pub(super) fn show_loaded(&mut self, p: PathBuf, at: OpenAt, split: bool, record: bool) {
         let (line, destination, hit) = match at {
+            OpenAt::Reading { passage, .. } => {
+                if !self.docs.get(&p).is_some_and(|d| d.reading.is_some()) {
+                    self.message = "Unsupported book".into();
+                    return;
+                }
+                self.docs
+                    .get_mut(&p)
+                    .unwrap()
+                    .reading
+                    .as_mut()
+                    .unwrap()
+                    .jump = Some(passage);
+                if let Some(i) = self.panes.iter().position(|pane| pane.path == p) {
+                    self.active = i;
+                    self.view_serial += 1;
+                    return;
+                }
+                (None, None, None)
+            }
             OpenAt::Default => (None, None, None),
             OpenAt::Line(n) => (Some(n), None, None),
             OpenAt::Restore(place) => (None, Some(*place), None),
@@ -99,7 +97,7 @@ impl Violet {
                     || f.rich(&p),
                     |template| template.open_as_data && t.len_bytes() > 0,
                 );
-                Place::new(p.clone(), rich, self.width, &self.config)
+                initial_place(p.clone(), rich, self.width, &self.config)
             });
         if f.workbook.is_some() {
             place.mode = Mode::Live;
@@ -188,7 +186,9 @@ impl Violet {
             self.follow_review_hit(*hit, false)
         }
         self.view_serial += 1;
-        self.docs.get_mut(&p).unwrap().last_shown = self.view_serial;
+        let shown = self.docs.get_mut(&p).unwrap();
+        shown.last_shown = self.view_serial;
+        shown.visits = shown.visits.saturating_add(1);
         if let Some((unit, byte, offset)) = restore
             && self.pane().chapter.is_some_and(|n| unit != n)
         {
@@ -475,7 +475,13 @@ impl Violet {
         }
         .into();
     }
+    pub(crate) fn note_beside(&mut self) {
+        self.create_buffer(Some("notes.md"), Rope::new(), true)
+    }
     fn new_buffer(&mut self, sample: Option<&'static str>, body: Rope) {
+        self.create_buffer(sample, body, false)
+    }
+    fn create_buffer(&mut self, sample: Option<&'static str>, body: Rope, split: bool) {
         self.docks.close_drawers();
         self.new_id += 1;
         let stamp = std::time::SystemTime::now()
@@ -500,7 +506,7 @@ impl Violet {
         let mut file = FileDoc::new(f, self.serial, &self.config);
         file.suggestion = sample;
         self.docs.insert(p.clone(), file);
-        self.switch(p, None, false, true);
+        self.switch(p, None, split, true);
     }
     pub(super) fn may_quit(&mut self, cx: &mut Context<Self>) -> bool {
         if self.remote.attempt.is_some() {

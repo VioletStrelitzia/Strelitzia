@@ -121,7 +121,7 @@ impl Violet {
             self.docks.close_left_drawer();
         }
     }
-    fn selected_passage(&self) -> Result<(Anchor, String)> {
+    pub(super) fn selected_passage(&self) -> Result<(Anchor, String)> {
         if tex::is_pdf(&self.pane().path) {
             return self.pdf_passage();
         }
@@ -360,6 +360,7 @@ impl Violet {
             return;
         };
         match command {
+            "cite" => self.cite(Some(&note), cx),
             "edit" => self.edit_comment(note, cx),
             "color" => {
                 note.color = (note.color + 1) % 4;
@@ -383,7 +384,11 @@ impl Violet {
                         },
                     );
                 } else {
-                    self.visit_pdf_note(note.unit + 1, w);
+                    let region = match &note.anchor {
+                        Anchor::Pdf(rows) => rows.first().copied(),
+                        _ => None,
+                    };
+                    self.visit_pdf_location(note.unit + 1, region, w);
                 }
                 self.docks.close_drawers();
             }

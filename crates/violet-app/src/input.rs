@@ -204,7 +204,7 @@ impl Violet {
             p.highlight = None;
         }
     }
-    fn insert(&mut self, range: Option<Range<usize>>, s: &str, cx: &mut Context<Self>) {
+    pub(crate) fn insert(&mut self, range: Option<Range<usize>>, s: &str, cx: &mut Context<Self>) {
         self.ime = None;
         if self.dialog.is_some() || self.settings.row.is_some() {
             return;
@@ -323,8 +323,15 @@ impl Violet {
             return;
         }
         if file.reading.is_none()
-            && e.modifiers.control
+            && (e.modifiers.control || p.mode == Mode::Reading)
             && let Some(target) = p.view.click_target(e.position)
+            && (e.modifiers.control
+                || target.split_once('#').is_some_and(|(name, h)| {
+                    !ws::remote(&p.path)
+                        && violet_reader::Passage::parse(h).is_some()
+                        && (tex::is_pdf(Path::new(name))
+                            || violet_document::book::supported(Path::new(name)))
+                }))
         {
             if target.starts_with("https://") || target.starts_with("http://") {
                 #[cfg(target_os = "linux")]
@@ -343,6 +350,19 @@ impl Violet {
                 cx.open_url(&target);
                 return;
             }
+            if !ws::remote(&p.path)
+                && target.split_once('#').is_some_and(|(name, h)| {
+                    (h.starts_with("page=") || h.starts_with("chapter="))
+                        && (tex::is_pdf(Path::new(name))
+                            || violet_document::book::supported(Path::new(name))
+                            || name.ends_with(".pdb"))
+                })
+            {
+                self.follow_citation(&target, cx);
+                cx.notify();
+                return;
+            }
+            let p = self.pane();
             let wiki = target.strip_prefix("\0wiki");
             if !ws::remote(&p.path)
                 && (wiki.is_some()

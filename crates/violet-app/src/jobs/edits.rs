@@ -78,6 +78,7 @@ impl Violet {
             if token.stopped() {
                 return;
             }
+            let started = Instant::now();
             let mut projection_unchanged = false;
             let parsed = match analysis {
                 Analysis::Plain => return,
@@ -127,6 +128,7 @@ impl Violet {
                     revision,
                     document: Arc::new(parsed),
                     projection_unchanged,
+                    rebuild_us: started.elapsed().as_micros() as u64,
                 });
             }
         }) {
@@ -163,6 +165,12 @@ impl Violet {
                     let remaining = file.parse_due?.saturating_duration_since(Instant::now());
                     if !remaining.is_zero() {
                         return Some(remaining);
+                    }
+                    // A composition only changes the displayed rope. The next
+                    // render after cancellation or commit will resume parsing.
+                    if app.composing_in(&path) {
+                        app.docs.get_mut(&path)?.parse_due = None;
+                        return None;
                     }
                     app.start_parse(&path);
                     None
@@ -241,7 +249,7 @@ impl Violet {
                 }
                 p.highlight = None;
                 p.view.folded.clear();
-                p.view.anchor = translate(p.view.anchor, &changes);
+                p.view.anchor = violet_workbench::viewport_anchor(p.view.anchor, &changes);
                 p.view.top = f.buffer.text().byte_to_line(p.view.anchor);
                 p.view.follow = i == self.active;
             }

@@ -326,7 +326,7 @@ impl Violet {
                 if self.tabs.contains(&tab.path) {
                     continue;
                 }
-                let mut place = Place::new(
+                let mut place = initial_place(
                     tab.path.clone(),
                     markdown(&tab.path),
                     self.width,

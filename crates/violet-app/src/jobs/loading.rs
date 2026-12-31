@@ -195,16 +195,19 @@ impl OpenRequest {
                 .as_mut()
                 .filter(|_| matches!(startup, Startup::Pdf))
                 .map(|r| {
-                    r.waiting_for_pdf = true;
-                    (self.key.clone(), r.unit + 1)
+                    let stop = Cancel::default();
+                    r.waiting_for_pdf = Some(stop.clone());
+                    (self.key.clone(), r.unit + 1, stop)
                 });
             if s.send_blocking(Event::Loaded(self, result)).is_err() {
                 return;
             }
             #[cfg(not(windows))]
-            if let Some((path, page)) = first {
-                let image = tex::first_page(&path, page);
-                let _ = s.send_blocking(Event::Typeset(tex::Update::First(path, image)));
+            if let Some((path, page, stop)) = first {
+                let image = tex::first_page(&path, page, &stop);
+                if !stop.stopped() {
+                    let _ = s.send_blocking(Event::Typeset(tex::Update::First(path, stop, image)));
+                }
             }
             if let Some(index) = indexing {
                 index.run(s);
@@ -362,6 +365,12 @@ impl Violet {
         {
             return;
         }
+        if let OpenAt::Reading { origin, .. } = &at
+            && (!self.origin_current(*origin) || id != self.open_id)
+        {
+            self.message = "Citation cancelled · note changed".into();
+            return;
+        }
         let record = !matches!(at, OpenAt::Restore(..));
         if let Some(view) = resume_view
             && (view != self.view_serial
@@ -415,7 +424,7 @@ impl Violet {
         }
         if let Some(reading) = reading {
             if reading.book.is_some() && !self.places.contains_key(&p) {
-                let mut start = Place::new(p.clone(), false, self.width, &self.config);
+                let mut start = initial_place(p.clone(), false, self.width, &self.config);
                 start.anchor = boundary(d.buffer.text(), reading.progress.byte);
                 start.offset = reading.progress.offset;
                 start.sel[0] = Selection::at(start.anchor);

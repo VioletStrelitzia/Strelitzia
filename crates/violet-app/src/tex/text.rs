@@ -1,16 +1,36 @@
-//! PDF content is requested explicitly. Only the active page's word boxes
-//! survive a query. Coordinates are normalized to the displayed page.
+//! Interactive text and search borrow the same bounded set of page boxes.
 use super::*;
-use anyhow::{Context as _, Result, ensure};
+use anyhow::{Result, ensure};
 use std::process::Command;
 use ws::utility::{executable, run_tool};
 
-const MAX_WORDS: usize = 65_535;
-const MAX_MATCHES: usize = 512;
-const MAX_PAGES: usize = 2048;
+pub(crate) use violet_reader::text::Word;
+use violet_reader::text::{MAX_MATCHES, MAX_PAGES, SearchText, TextCache, join, pages};
+
+#[derive(Default)]
+pub(super) struct Words(std::sync::Mutex<TextCache>);
+impl Words {
+    pub fn get(&self, page: usize) -> Option<Arc<[Word]>> {
+        self.0.lock().ok()?.get(page)
+    }
+    pub fn insert(&self, page: usize, words: Arc<[Word]>) {
+        if let Ok(mut c) = self.0.lock() {
+            c.insert(page, words)
+        }
+    }
+    pub fn bytes(&self) -> usize {
+        self.0.lock().map_or(0, |c| c.bytes())
+    }
+    pub fn clear(&self) {
+        if let Ok(mut cache) = self.0.lock() {
+            cache.clear()
+        }
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Layer {
-    words: Vec<Word>,
+    words: Arc<[Word]>,
     lines: Vec<Line>,
     selected: Option<(usize, usize)>,
     pub enabled: bool,
@@ -31,53 +51,6 @@ struct Line {
     through: f32,
 }
 
-pub(crate) struct Word {
-    label: String,
-    coords: [f32; 4],
-}
-
-fn number(tag: &str, key: &str) -> Result<f32> {
-    let (_, s) = tag.split_once(key).context("Missing coordinate")?;
-    let n: f32 = s.split_once('"').context("Missing end quote")?.0.parse()?;
-    ensure!(n.is_finite(), "Invalid coordinate");
-    Ok(n)
-}
-fn pages(data: &str) -> Result<Vec<Vec<Word>>> {
-    let mut pages = vec![];
-    for chunk in data.split("<page ").skip(1) {
-        let (content, _) = chunk.split_once("</page>").context("Incomplete page")?;
-        let (tag, body) = content.split_once('>').context("Missing page size")?;
-        let width = number(tag, "width=\"")?;
-        let height = number(tag, "height=\"")?;
-        ensure!(width > 0.0 && height > 0.0, "Invalid page bounds");
-        let mut words = vec![];
-        for row in body.split("<word ").skip(1) {
-            let (tag, rest) = row.split_once('>').context("Invalid text layer")?;
-            let (s, _) = rest.split_once("</word>").context("Missing word")?;
-            let label = s
-                .replace("&lt;", "<")
-                .replace("&gt;", ">")
-                .replace("&quot;", "\"")
-                .replace("&apos;", "'")
-                .replace("&amp;", "&");
-            let coords = [
-                number(tag, "xMin=\"")? / width,
-                number(tag, "yMin=\"")? / height,
-                number(tag, "xMax=\"")? / width,
-                number(tag, "yMax=\"")? / height,
-            ];
-            if coords.iter().all(|c| c.is_finite())
-                && coords[0] < coords[2]
-                && coords[1] < coords[3]
-            {
-                ensure!(words.len() < MAX_WORDS, "Too many words on this page");
-                words.push(Word { label, coords });
-            }
-        }
-        pages.push(words);
-    }
-    Ok(pages)
-}
 fn extract(pdf: &Pdf, from: usize, to: usize, stop: &Cancel) -> Result<Vec<Vec<Word>>> {
     ensure!(
         from >= 1 && to <= pdf.pages && from <= to,
@@ -94,6 +67,7 @@ fn extract(pdf: &Pdf, from: usize, to: usize, stop: &Cancel) -> Result<Vec<Vec<W
     ])
     .arg(&pdf.path)
     .arg("-");
+    tracing::info!(work_text_batches = 1, "PDF extract");
     let out = run_tool(cmd, None, 8 << 20, stop)?;
     let words = pages(std::str::from_utf8(&out)?)?;
     ensure!(words.len() == to - from + 1, "Unexpected PDF page count");
@@ -152,46 +126,58 @@ fn outline(pdf: &Pdf, stop: &Cancel) -> Result<Vec<Hit>> {
     Ok(entries)
 }
 
-fn search(pdf: &Pdf, q: &str, stop: &Cancel) -> Result<Vec<Hit>> {
-    ensure!(q.len() <= 4096, "Query too long");
+fn search(
+    pdf: &Pdf,
+    q: &str,
+    stop: &Cancel,
+    mut publish: impl FnMut(Vec<Hit>),
+) -> Result<Vec<Hit>> {
+    ensure!(q.len() <= 4096 && !q.is_empty(), "Invalid query length");
     let needle = q.to_lowercase();
-    let mut hits = vec![];
+    let mut hits = Vec::new();
+    let mut index = SearchText::default();
+    let mut total = 0;
     let count = pdf.pages.min(MAX_PAGES);
     for first in (1..=count).step_by(16) {
-        let batch = extract(pdf, first, (first + 15).min(count), stop)?;
-        for (i, words) in batch.iter().enumerate() {
+        if stop.stopped() {
+            break;
+        }
+        let last = (first + 15).min(count);
+        let batch = extract(pdf, first, last, stop)?;
+        for (i, words) in batch.into_iter().enumerate() {
             if stop.stopped() {
                 return Ok(vec![]);
             }
-            let mut text = String::new();
-            let mut offsets = vec![];
-            for word in words {
-                if !text.is_empty() {
-                    text.push(' ')
-                }
-                offsets.push(text.len());
-                text.push_str(&word.label.to_lowercase());
-            }
-            for (at, _) in text.match_indices(&needle) {
-                let a = offsets.partition_point(|&p| p <= at).saturating_sub(1);
-                let b = offsets
-                    .partition_point(|&p| p < at + needle.len())
-                    .saturating_sub(1);
-                let label = words[a.saturating_sub(4)..words.len().min(b + 8)]
-                    .iter()
-                    .map(|w| w.label.as_str())
-                    .collect::<Vec<_>>()
-                    .join(" ");
+            index.rebuild(&words);
+            let page = first + i;
+            let previous = total;
+            for range in index.matches(&needle) {
+                let (a, b) = (range.start, range.end - 1);
+                let label = join(&words[a.saturating_sub(4)..words.len().min(b + 8)], 200)
+                    .replace('\n', " ");
                 hits.push(Hit {
                     path: pdf.path.clone(),
-                    line: first + i,
+                    line: page,
                     score: ((a as u32 + 1) << 16) | (b as u32 + 1),
-                    label: label.chars().take(200).collect(),
+                    label,
                 });
-                if hits.len() == MAX_MATCHES {
-                    return Ok(hits);
+                total += 1;
+                if total == MAX_MATCHES {
+                    break;
                 }
             }
+            if previous != total {
+                pdf.words.insert(page, words.into());
+            }
+            if total == MAX_MATCHES {
+                return Ok(hits);
+            }
+            if previous == 0 && total > 0 && page < count {
+                publish(std::mem::take(&mut hits))
+            }
+        }
+        if !hits.is_empty() && last < count {
+            publish(std::mem::take(&mut hits))
         }
     }
     Ok(hits)
@@ -203,13 +189,13 @@ impl Layer {
         self.pending_drag = None;
         self.token = Cancel::default();
         self.selected = None;
-        self.words.clear();
+        self.words = Arc::default();
         self.lines.clear();
     }
     /// Build short runs in extraction order, then index their vertical
     /// extents. Preserve original word indices for copying and annotations.
-    fn set_words(&mut self, words: Vec<Word>) {
-        self.words = words;
+    fn set_words(&mut self, words: impl Into<Arc<[Word]>>) {
+        self.words = words.into();
         self.lines.clear();
         for (i, word) in self.words.iter().enumerate() {
             let [_, top, _, bottom] = word.coords;
@@ -290,17 +276,11 @@ impl Layer {
             return Ok((reading::Anchor::Page, String::new()));
         };
         let mut boxes: Vec<[f32; 4]> = vec![];
-        let mut quote = String::new();
+        let quote = join(&self.words[r.clone()], 320);
         for word in &self.words[r] {
             let [x, y, right, bottom] = word.coords.map(|c| c.clamp(0., 1.));
             if x >= right || y >= bottom {
                 continue;
-            }
-            if quote.len() < 1024 {
-                if !quote.is_empty() {
-                    quote.push(' ');
-                }
-                quote.extend(word.label.chars().take(160));
             }
             if let Some(last) = boxes.last_mut()
                 && (last[1] - y).abs() < 0.002
@@ -364,12 +344,18 @@ impl Violet {
                     items
                 })
             } else {
-                search(&pdf, query.trim(), &token)
+                search(&pdf, query.trim(), &token, |hits| {
+                    if !token.stopped() {
+                        let _ =
+                            tx.send_blocking(Event::Typeset(Update::Results(id, Ok(hits), false)));
+                    }
+                })
             };
             if !token.stopped() {
                 let _ = tx.send_blocking(Event::Typeset(Update::Results(
                     id,
                     result.map_err(|e| e.to_string()),
+                    true,
                 )));
             }
         }) && let Some(p) = self.palette.as_mut()
@@ -416,12 +402,17 @@ impl Violet {
         let id = self.tex.request;
         let token = p.text.token.clone();
         let page = p.page;
-        if !self.jobs.submit(false, move |tx| {
+        if let Some(words) = pdf.words.get(page) {
+            tracing::info!(work_text_reuse = 1, "PDF reusable text");
+            self.set_text(Ok(words));
+            return;
+        }
+        if !self.jobs.submit(true, move |tx| {
             if token.stopped() {
                 return;
             }
             let result = extract(&pdf, page, page, &token)
-                .map(|mut v| v.pop().unwrap_or_default())
+                .map(|mut v| Arc::from(v.pop().unwrap_or_default()))
                 .map_err(|e| e.to_string());
             if !token.stopped() {
                 let _ = tx.send_blocking(Event::Typeset(Update::Text(id, result)));
@@ -430,7 +421,7 @@ impl Violet {
             self.message = "File queue busy".into()
         }
     }
-    pub(super) fn set_text(&mut self, result: Result<Vec<Word>, String>) {
+    pub(super) fn set_text(&mut self, result: Result<Arc<[Word]>, String>) {
         if let Some(p) = &mut self.tex.preview
             && p.text.enabled
         {
@@ -442,6 +433,9 @@ impl Violet {
                             p.text.enabled = false;
                         }
                         self.message = "No text layer on this page".into()
+                    }
+                    if let Some(pdf) = &p.pdf {
+                        pdf.words.insert(p.page, words.clone());
                     }
                     p.text.set_words(words);
                     if let Some([start, end]) = p.text.pending_drag.take() {
@@ -524,15 +518,7 @@ impl Violet {
         let Some(r) = p.text.range() else {
             return false;
         };
-        let mut text = String::new();
-        let mut last: Option<f32> = None;
-        for w in &p.text.words[r] {
-            if let Some(y) = last {
-                text.push(if w.coords[1] > y { '\n' } else { ' ' })
-            }
-            text.push_str(&w.label);
-            last = Some(w.coords[3]);
-        }
+        let text = join(&p.text.words[r], usize::MAX);
         cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
         true
     }

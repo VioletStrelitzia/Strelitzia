@@ -14,6 +14,7 @@ pub(crate) enum AfterValue {
 pub(crate) enum Dialog {
     Finishing(Vec<ws::review::Version>),
     DeleteNote(ws::review::Version, u64),
+    ChangedBook(ws::review::Version, violet_reader::Passage),
     SavingNote,
     DiscardNote(AfterValue),
     Run(Box<run::Check>),
@@ -36,6 +37,7 @@ impl Dialog {
     pub(crate) fn choices(&self) -> &'static [&'static str] {
         match self {
             Self::SavingNote | Self::Finishing(_) => &["Saving…"],
+            Self::ChangedBook(..) => &["Cancel", "Open location"],
             Self::DeleteNote(..) => &["Cancel", "Delete"],
             Self::DiscardNote(_) => &["Keep editing", "Discard"],
             Self::Preview(..) => &["Cancel", "Preview data"],
@@ -157,10 +159,17 @@ impl Violet {
             .map(Path::to_owned)
             .or_else(|| {
                 self.tree_focus.clone().filter(|focus| {
-                    focus.is_absolute() && !self.navigation.paused.blocks(focus) && self.roots.iter().any(|r| focus.starts_with(r))
+                    focus.is_absolute()
+                        && !self.navigation.paused.blocks(focus)
+                        && self.roots.iter().any(|r| focus.starts_with(r))
                 })
             })
-            .or_else(|| self.roots.iter().find(|r| r.is_absolute() && !self.navigation.paused.blocks(r)).cloned())
+            .or_else(|| {
+                self.roots
+                    .iter()
+                    .find(|r| r.is_absolute() && !self.navigation.paused.blocks(r))
+                    .cloned()
+            })
             .or_else(std::env::home_dir)
             .unwrap_or_else(root_dir);
         let name = if untitled(&path) {
@@ -264,6 +273,17 @@ impl Violet {
                     AfterValue::Dismiss => {}
                 }
             }
+            (Dialog::ChangedBook(version, mut target), "Open location")
+                if !self.panes.is_empty() && self.current().version() == version =>
+            {
+                target.source = None;
+                target.mark = None;
+                target.locator = None;
+                let path = self.pane().path.clone();
+                if let Some(r) = self.docs.get_mut(&path).and_then(|d| d.reading.as_mut()) {
+                    r.jump = Some(target)
+                }
+            }
             (Dialog::DeleteNote(version, id), "Delete")
                 if !self.panes.is_empty() && self.current().version() == version =>
             {
@@ -357,7 +377,10 @@ impl Violet {
     }
     // hygiene: allow-long(reason="The command dispatcher maps a single command to one handler, with common focus and menu cleanup.")
     pub fn command(&mut self, id: &str, w: &mut Window, cx: &mut Context<Self>) {
-        if self.dialog.is_some() || self.remote.attempt.is_some() {
+        if self.dialog.is_some()
+            || self.remote.attempt.is_some()
+            || (id == "cite" && self.ime.is_some())
+        {
             return;
         }
         if matches!(id, "undo" | "redo")
@@ -534,6 +557,7 @@ impl Violet {
                 self.docks.toggle_outline();
             }
             "annotations" => self.toggle_notes(),
+            "cite" => self.cite(None, cx),
             "export-notes" => self.export_notes(),
             "line" | "reading-go" if self.reading_units().is_some() => {
                 self.palette(Kind::ReadingUnit, cx)
@@ -635,7 +659,9 @@ impl Violet {
             "follow" => self.follow_log(cx),
             "pause-log" => self.pause_log(),
             "pdf-select" | "pdf-region" | "typeset" | "sync-pdf" | "pdf-prev" | "pdf-next"
-            | "pdf-flow" | "pdf-out" | "pdf-in" | "pdf-fit" | "pdf-close" => self.pdf_command(id, w),
+            | "pdf-flow" | "pdf-out" | "pdf-in" | "pdf-fit" | "pdf-close" => {
+                self.pdf_command(id, w)
+            }
             "find-next" | "find-previous" if self.find.query.is_empty() => {
                 self.palette(Kind::Find, cx)
             }
@@ -681,7 +707,8 @@ impl Violet {
                 let forward = id == "next";
                 if let Some(idx) = self.adjacent_tab(at, forward) {
                     self.switch(self.tabs[idx].clone(), None, false, true);
-                    if self.tabs.len() > 2 && self.pane().path == self.tabs[idx]
+                    if self.tabs.len() > 2
+                        && self.pane().path == self.tabs[idx]
                         && let Some(next) = self.adjacent_tab(idx, forward)
                         && next != at
                     {
@@ -689,6 +716,7 @@ impl Violet {
                     }
                 }
             }
+            "split" if self.panes.len() == 1 && self.reading().is_some() => self.note_beside(),
             "split" => {
                 if self.panes.len() == 1 {
                     self.switch(self.pane().path.clone(), None, true, false)

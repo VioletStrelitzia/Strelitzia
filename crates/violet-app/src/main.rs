@@ -61,7 +61,7 @@ use std::{
     time::{Duration, Instant},
 };
 use tabs::OpenAt;
-use violet_core::{Buffer, Change, Rope, Selection, boundary, line_range, translate};
+use violet_core::{Buffer, Change, Rope, Selection, boundary, line_range};
 use violet_document::{Document, Mode};
 use violet_editor::{Asset, Fonts, MediaCache, Theme, Typography, Viewport, Width};
 use violet_workspace::{
@@ -135,6 +135,7 @@ fn default_root() -> Option<PathBuf> {
 #[derive(Deserialize, Default)]
 #[serde(default)]
 struct Config {
+    libraries: violet_workbench::citation::Libraries,
     trajectories: trajectory::Registry,
     language_servers: HashMap<String, navigation::Server>,
     auto_pairs: Option<bool>,
@@ -226,6 +227,8 @@ struct FileDoc {
     parse_due: Option<Instant>,
     parse: ParseState,
     cache_weight: usize,
+    rebuild_us: u64,
+    visits: u32,
     last_shown: u64,
     changed: Option<Instant>,
     drafted: bool,
@@ -269,6 +272,8 @@ impl FileDoc {
             pending: Default::default(),
             parse: ParseState::Deferred,
             cache_weight: 0,
+            rebuild_us: 0,
+            visits: 0,
             last_shown: 0,
             changed: None,
             drafted: false,
@@ -291,40 +296,17 @@ impl FileDoc {
             && self.pages.is_none()
     }
 }
-#[derive(Clone, Debug)]
-struct Place {
-    chapter: Option<usize>,
-    path: PathBuf,
-    sel: Vec<Selection>,
-    mode: Mode,
-    anchor: usize,
-    offset: f32,
-    x: f64,
-    wrap: bool,
-    width: Width,
-}
-impl Place {
-    fn new(path: PathBuf, rich: bool, width: Width, config: &Config) -> Self {
-        Self {
-            chapter: None,
-            wrap: config.source_wrap.unwrap_or(true),
-            path,
-            sel: vec![Selection::at(0)],
-            mode: if rich { Mode::Live } else { Mode::Source },
-            anchor: 0,
-            offset: 0.,
-            x: 0.,
-            width,
-        }
-    }
-    fn adjust(&mut self, c: &[Change]) {
-        self.anchor = translate(self.anchor, c);
-        for s in &mut self.sel {
-            s.adjust(c)
-        }
-    }
+type Place = violet_workbench::ViewState<Mode, Width>;
+fn initial_place(path: PathBuf, rich: bool, width: Width, config: &Config) -> Place {
+    Place::new(
+        path,
+        if rich { Mode::Live } else { Mode::Source },
+        width,
+        config.source_wrap.unwrap_or(true),
+    )
 }
 struct Pane {
+    id: violet_workbench::ViewId,
     chapter: Option<usize>,
     reader: Option<Box<trajectory::Reader>>,
     cell_anchor: Option<violet_document::data::Cell>,
@@ -364,6 +346,7 @@ impl Pane {
             s.anchor = boundary(t, s.anchor);
         }
         Self {
+            id: violet_workbench::ViewId::new(),
             chapter: place.chapter,
             reader: None,
             cell_anchor: None,
@@ -387,16 +370,7 @@ impl Pane {
         self.sel.last().unwrap().head
     }
 }
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Side {
-    Files,
-    Review,
-    Memory,
-    Modules,
-    Git,
-    History,
-    Remote,
-}
+use violet_workbench::layout::Side;
 #[derive(Clone, Copy)]
 enum Drag {
     Illustration(usize),
@@ -926,7 +900,7 @@ mod tests {
     fn navigation_preserves_place() {
         let t = Rope::from_str("one\ntwo\nthree\n");
         let config = Config::default();
-        let mut pos = Place::new("doc.md".into(), true, Width::Focus, &config);
+        let mut pos = initial_place("doc.md".into(), true, Width::Focus, &config);
         pos.anchor = 4;
         pos.offset = 3.;
         pos.sel = vec![Selection { anchor: 4, head: 7 }];
@@ -960,7 +934,7 @@ mod tests {
             "log.txt",
         ] {
             let place =
-                |config| Place::new(name.into(), markdown(Path::new(name)), Width::Full, config);
+                |config| initial_place(name.into(), markdown(Path::new(name)), Width::Full, config);
             let mut pane = Pane::from(place(&default), &text);
             pane.mode = Mode::Source;
             assert!(pane.view.wrap);

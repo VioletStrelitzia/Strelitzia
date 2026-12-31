@@ -39,6 +39,30 @@ impl Violet {
         }
         p.text.passage()
     }
+    pub(crate) fn visit_pdf_location(
+        &mut self,
+        page: usize,
+        region: Option<[f32; 4]>,
+        w: &mut Window,
+    ) {
+        let zoom = self.tex.preview.as_ref().map_or(1., |p| p.zoom.max(1.));
+        self.visit_pdf_note(page, w);
+        if let Some([x, y, r, b]) = region
+            && let Some(p) = &mut self.tex.preview
+            && p.page == page
+        {
+            p.zoom = zoom;
+            let at = ((x + r) * 0.5, (y + b) * 0.5);
+            p.marker = Some(at);
+            p.restore = Some(PageView {
+                page,
+                zoom,
+                x: 0.5 - at.0,
+                y: 0.5 - at.1,
+                text: p.text.enabled,
+            });
+        }
+    }
     pub(crate) fn visit_pdf_note(&mut self, page: usize, w: &mut Window) {
         let Some(p) = self.tex.preview.as_mut() else {
             return;

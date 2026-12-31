@@ -29,6 +29,24 @@ impl Violet {
 // hygiene: allow-long(reason="This is the flat English to Chinese message catalog.")
 pub(super) fn chinese(label: &str) -> &str {
     match label {
+        "Cite" => "引用",
+        "Insert citation into note" => "引用到笔记",
+        "Citation inserted · save the note when ready" => "已插入引用，笔记尚未保存",
+        "Check the book link and local library mapping" => {
+            "无法定位原书，请核对链接和设置中的书库映射"
+        }
+        "Book changed. Open the page without the old annotation?" => {
+            "书籍版本已变化，仍打开原位置并忽略旧批注吗？"
+        }
+        "Open location" => "打开原位置",
+        "Set a local book library in settings.toml" => {
+            "请先在 settings.toml 的 [libraries] 中设置本地书库"
+        }
+        "Annotation unavailable · opened the original location" => "未找到批注，已打开原位置",
+        "Book location is unavailable" => "书中没有这个位置",
+        "Finish the edit or save before citing" => "请先完成当前编辑或保存，再插入引用",
+        "Citation cancelled · note changed" => "笔记已变化，取消跳转",
+        "Unsupported book" => "暂不支持此书籍格式",
         "Could not clear the recovery draft" => "未能清除恢复稿，请检查状态目录",
         "Temporary folder" => "临时目录",
         "Only run trusted code. The example runs with your permissions in a temporary folder." => {
@@ -350,6 +368,8 @@ pub(super) fn chinese(label: &str) -> &str {
         "Visible layouts" => "可见排版",
         "Shared images" => "共享图像",
         "PDF and zoom tiles" => "PDF 与缩放图块",
+        "Page text cache" => "PDF 文字缓存",
+        "Workspace path index" => "工作区路径索引",
         "Texture estimate" => "纹理估算",
         "Not loaded" => "尚未加载",
         "Show earlier tabs" => "显示前面的标签",
@@ -602,7 +622,9 @@ pub(super) fn chinese(label: &str) -> &str {
         "Folder unavailable · still paused" => "目录不可用，仍保持暂停",
         "Resume a folder to search" => "请先在文件栏恢复文件夹",
         "Resume the folder to open its files" => "请先在文件栏恢复这个文件夹",
-        "Pause scanning, search and Git · keep open tabs" => "暂停目录扫描、搜索和 Git，保留已打开的标签",
+        "Pause scanning, search and Git · keep open tabs" => {
+            "暂停目录扫描、搜索和 Git，保留已打开的标签"
+        }
         "Remove from workspace" => "从工作区移除",
         "Delete…" => "删除…",
         "Cancel" => "取消",

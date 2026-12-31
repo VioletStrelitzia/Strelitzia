@@ -2,19 +2,8 @@
 //! rasters that were on screen are retained. Never cache compiled TeX output.
 use super::*;
 
-const MAX_BYTES: usize = 8 << 20;
-const MAX_BOOKS: usize = 2;
-
-/// Unlike a raster, a view belongs to the open tab. A resize or a cache
-/// eviction must not reset a reader's zoom or place within a scanned page.
-#[derive(Clone, Copy)]
-pub(crate) struct PageView {
-    page: usize,
-    zoom: f32,
-    x: f32,
-    y: f32,
-    text: bool,
-}
+pub(crate) use violet_reader::viewport::PageView;
+use violet_reader::viewport::{RETURN_BOOKS as MAX_BOOKS, RETURN_BYTES as MAX_BYTES};
 
 impl Preview {
     fn place(&self) -> Option<PageView> {
@@ -45,6 +34,15 @@ impl Preview {
         }
     }
 
+    pub(super) fn cool(&mut self, w: &mut Window) {
+        self.flow.drop_textures(w);
+        if let Some(b) = &mut self.bitmap {
+            b.image.cool(w)
+        }
+        if let Some(pdf) = &self.pdf {
+            pdf.words.clear()
+        }
+    }
     pub(super) fn bytes(&self) -> usize {
         self.flow.bytes()
             + self.tiles.raster_bytes()
@@ -64,6 +62,9 @@ impl State {
             && (all || paths.contains(&p.source))
         {
             p.revision = None;
+            if let Some(pdf) = &p.pdf {
+                pdf.words.clear()
+            }
         }
     }
 }
@@ -91,6 +92,7 @@ impl Violet {
             if !cfg!(windows) && !self.navigation.paused.blocks(&p.source) {
                 let mut p = self.tex.preview.take().unwrap();
                 p.trim_offscreen(w);
+                p.cool(w);
                 // When a spread exceeds the budget, retain the focused page.
                 // Its visible neighbor is first in line to be reloaded on return.
                 if p.bytes() > MAX_BYTES {
@@ -101,10 +103,6 @@ impl Violet {
                 p.text = Default::default();
                 p.text.enabled = enabled;
                 p.region = Default::default();
-                p.flow.drop_textures(w);
-                if let Some(b) = &p.bitmap {
-                    let _ = w.drop_image(b.image.image.clone());
-                }
                 let bytes = p.bytes();
                 if bytes <= MAX_BYTES {
                     let recent = &mut self.tex.recent;
@@ -132,6 +130,9 @@ impl Violet {
         );
         p.hidden = false;
         p.render_token = Cancel::default();
+        if let Some(image) = &p.bitmap {
+            image.access(p.revision.map_or(0, |r| r.0), p.page, true)
+        }
         let text = p.text.enabled;
         tracing::info!(page = p.page, bytes = p.bytes(), "PDF tab restored");
         self.tex.preview = Some(p);

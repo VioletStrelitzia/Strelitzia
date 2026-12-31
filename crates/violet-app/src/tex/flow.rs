@@ -2,7 +2,7 @@
 //! and high-resolution tiles. Coordinates are relative to the viewport center.
 use super::*;
 
-const GAP: f32 = 12.;
+use violet_reader::viewport::GAP;
 
 #[derive(Default)]
 pub(super) struct Flow {
@@ -21,18 +21,26 @@ fn sign(down: bool) -> f32 {
 
 pub(super) fn dimensions(image: &Rendered, view: Bounds<Pixels>, zoom: f32) -> gpui::Size<Pixels> {
     let b = &image.image;
-    let scale = ((f32::from(view.size.width) - 24.) / b.w)
-        .min((f32::from(view.size.height) - 24.) / b.h)
-        .max(0.01)
-        * zoom;
-    size(px(b.w * scale), px(b.h * scale))
+    let [width, height] = violet_reader::viewport::dimensions(
+        [b.w, b.h],
+        [view.size.width.into(), view.size.height.into()],
+        zoom,
+    );
+    size(px(width), px(height))
 }
 
 impl Flow {
-    pub(super) fn drop_textures(&self, w: &mut Window) {
-        for r in self.nearby.iter().flatten() {
-            let _ = w.drop_image(r.image.image.clone());
+    pub(super) fn drop_textures(&mut self, w: &mut Window) {
+        for r in self.nearby.iter_mut().flatten() {
+            r.image.cool(w);
         }
+    }
+    pub(super) fn upload_bytes(&self) -> usize {
+        self.nearby
+            .iter()
+            .flatten()
+            .map(|r| r.image.upload_bytes())
+            .sum()
     }
     pub(super) fn bytes(&self) -> usize {
         self.nearby
@@ -43,7 +51,7 @@ impl Flow {
     }
     pub(super) fn clear(&mut self, w: &mut Window) {
         for r in self.nearby.iter_mut().filter_map(Option::take) {
-            let _ = w.drop_image(r.image.image);
+            r.image.release(w);
         }
         *self = Self::default();
     }
@@ -61,7 +69,7 @@ impl Preview {
                 .is_some_and(|r| r.intersect(&self.flow.view).is_empty())
                 && let Some(old) = self.flow.nearby[side(down)].take()
             {
-                let _ = w.drop_image(old.image.image);
+                old.image.release(w);
             }
         }
     }
@@ -84,7 +92,7 @@ impl Preview {
         Some(Bounds::new(point(left, top), dims))
     }
 
-    pub(super) fn paint_neighbors(&self, notes: Option<&reading::Notes>, w: &mut Window) {
+    pub(super) fn paint_neighbors(&mut self, notes: Option<&reading::Notes>, w: &mut Window) {
         for down in [false, true] {
             let Some(rect) = self.adjacent_rect(down) else {
                 continue;
@@ -92,7 +100,11 @@ impl Preview {
             if rect.intersect(&self.flow.view).is_empty() {
                 continue;
             }
-            let image = &self.flow.nearby[side(down)].as_ref().unwrap().image;
+            let image = self.flow.nearby[side(down)]
+                .as_mut()
+                .unwrap()
+                .image
+                .display();
             let _ = w.paint_image(
                 rect,
                 rect,
@@ -151,7 +163,9 @@ impl Violet {
             return;
         }
         let prefer = if p.flow.deferred == 0. {
-            p.scroll.y <= px(0.)
+            p.motion
+                .direction(Instant::now())
+                .unwrap_or(p.scroll.y <= px(0.))
         } else {
             p.flow.deferred < 0.
         };
@@ -162,17 +176,27 @@ impl Violet {
             if p.flow.nearby[side(down)].is_some() || p.flow.failed[side(down)].is_some() {
                 continue;
             }
+            let edge = p
+                .motion
+                .base(p.viewport, p.dpi, p.zoom, true, Instant::now());
             let pdf = p.pdf.clone().unwrap();
             let id = self.tex.request;
             let token = p.render_token.clone();
             self.tex.fetching = self.jobs.submit(false, move |out| {
+                let started = Instant::now();
                 // Still signal completion so the next page can prefetch.
                 let result = if token.stopped() {
                     Err(String::new())
                 } else {
-                    pdf.render(page, BASE_EDGE).map_err(|e| e.to_string())
+                    pdf.render(page, edge, true, &token)
+                        .map_err(|e| e.to_string())
                 };
-                let _ = out.send_blocking(Event::Typeset(Update::Neighbor(id, page, result)));
+                let _ = out.send_blocking(Event::Typeset(Update::Neighbor(
+                    id,
+                    page,
+                    started.elapsed(),
+                    result,
+                )));
             });
             break;
         }
@@ -182,8 +206,10 @@ impl Violet {
         &mut self,
         id: u64,
         page: usize,
+        elapsed: Duration,
         result: Result<Rendered, String>,
         w: &mut Window,
+        cx: &mut Context<Self>,
     ) {
         self.tex.fetching = false;
         if let Some(p) = &mut self.tex.preview
@@ -195,12 +221,32 @@ impl Violet {
         {
             let down = page > p.page;
             match result {
-                Ok(image) => p.flow.nearby[side(down)] = Some(image),
+                Ok(image) => {
+                    tracing::info!(
+                        page,
+                        work_prefetch_bytes = image.image.raster_bytes(),
+                        decode_us = elapsed.as_micros() as u64,
+                        "PDF neighbor"
+                    );
+                    image.access(p.revision.map_or(0, |r| r.0), page, false);
+                    p.motion.finished(elapsed);
+                    p.flow.nearby[side(down)] = Some(image)
+                }
                 Err(e) => p.flow.failed[side(down)] = Some(e),
             }
             if p.flow.deferred * sign(down) < 0. {
                 let delta = std::mem::take(&mut p.flow.deferred);
                 self.scroll_pdf(delta, w);
+                cx.notify();
+            } else if p
+                .adjacent_rect(down)
+                .is_some_and(|r| !r.intersect(&p.flow.view).is_empty())
+            {
+                if let Some(cache) = &self.chrome {
+                    cache.scrolled(cx)
+                } else {
+                    cx.notify()
+                }
             }
         }
         self.prefetch_pdf();
@@ -215,8 +261,13 @@ impl Violet {
             return;
         };
         let next = p.flow.nearby[side(down)].take().unwrap();
+        next.access(
+            p.revision.map_or(0, |r| r.0),
+            p.neighbor(down).unwrap(),
+            true,
+        );
         if let Some(old) = p.flow.nearby[side(!down)].take() {
-            let _ = w.drop_image(old.image.image);
+            old.image.release(w);
         }
         p.flow.nearby[side(!down)] = p.bitmap.replace(next);
         p.flow.failed = Default::default();
@@ -280,6 +331,7 @@ impl Violet {
         if !p.ready() || delta == 0. || p.flow.view.is_empty() {
             return;
         }
+        p.motion.sample(delta, Instant::now());
         let down = delta < 0.;
         let height = p.bounds.size.height;
         let queued = if p.flow.deferred * delta > 0. {

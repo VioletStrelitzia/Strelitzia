@@ -157,6 +157,7 @@ pub const COMMANDS: &[Spec] = &[
     entry!("book-prev", "Previous chapter", "ctrl-pageup", View, ChevronLeft, Book, "上一章 上一页 epub"),
     entry!("book-next", "Next chapter", "ctrl-pagedown", View, ChevronRight, Book, "下一章 下一页 epub"),
     entry!("reading-go", "Go to chapter or page", "", View, Locate, Reading, "跳转 章节 页码 page chapter"),
+    entry!("cite", "Insert citation into note", "ctrl-alt-u", Edit, CornerDownRight, Reading, "引用 笔记 摘录 出处 cite quote markdown"),
     entry!("export-notes", "Export annotations to Markdown", "", Edit, FilePlus, Reading, "导出 摘录 笔记 高亮 评论 notes"),
     entry!("book-find", "Search in book", "", Edit, Search, Book, "全书查找 epub"),
     entry!("book-width", "Cycle reading width", "", View, AlignLeft, Book, "阅读宽度"),

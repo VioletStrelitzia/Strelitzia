@@ -9,8 +9,9 @@ pub(super) struct Panel {
     pub error: Option<&'static str>,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(super) enum Change {
+    Library(String, PathBuf),
     Language(Language),
     Theme(&'static str),
     Width(Width),
@@ -26,6 +27,45 @@ fn patch(mut text: String, change: Change) -> Result<String, &'static str> {
     let fields: HashMap<String, toml::Spanned<serde::de::IgnoredAny>> =
         toml::from_str(&text).map_err(|_| INVALID)?;
     let (key, value) = match change {
+        Change::Library(key, path) => {
+            // Only insert new names. A concurrent settings write must never redirect a library.
+            if !violet_workbench::citation::valid_name(&key) || !path.is_absolute() {
+                return Err(INVALID);
+            }
+            let current: Config = toml::from_str(&text).map_err(|_| INVALID)?;
+            if let Some(existing) = current.libraries.get(&key) {
+                return if existing == &path {
+                    Ok(text)
+                } else {
+                    Err(INVALID)
+                };
+            }
+            let newline = if text.contains("\r\n") { "\r\n" } else { "\n" };
+            let value = toml::Value::from(path.to_str().ok_or(INVALID)?).to_string();
+            let line = format!("{key} = {value}{newline}");
+            if fields.contains_key("libraries") {
+                let mut offset = 0;
+                for row in text.split_inclusive('\n') {
+                    offset += row.len();
+                    if row.split('#').next().unwrap_or_default().trim() == "[libraries]" {
+                        let entry = if row.ends_with('\n') {
+                            line.clone()
+                        } else {
+                            format!("{newline}{line}")
+                        };
+                        text.insert_str(offset, &entry);
+                        break;
+                    }
+                }
+            } else {
+                text.push_str(&format!("{newline}[libraries]{newline}{line}"));
+            }
+            let updated: Config = toml::from_str(&text).map_err(|_| INVALID)?;
+            if updated.libraries.get(&key) != Some(&path) {
+                return Err(INVALID);
+            }
+            return Ok(text);
+        }
         Change::Language(lang) => (
             "language",
             toml::Value::from(if lang == Language::Chinese {
@@ -217,11 +257,11 @@ fn edit_only_top_level_preferences() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("settings.toml");
     let change = Some(Change::Language(Language::English));
-    write(&path, change).unwrap();
+    write(&path, change.clone()).unwrap();
     assert_eq!(fs::read_to_string(&path).unwrap(), "language = \"en\"\n");
     let text = "# custom\r\n'language'  = 'zh'  # UI\r\n[fonts]\r\nmono='My Mono'\r\n[keys]\r\nlanguage='ctrl-l'\r\n";
     fs::write(&path, text).unwrap();
-    write(&path, change).unwrap();
+    write(&path, change.clone()).unwrap();
     assert_eq!(
         fs::read_to_string(&path).unwrap(),
         text.replace("'zh'", "\"en\"")
@@ -244,7 +284,7 @@ fn edit_only_top_level_preferences() {
     }
     for invalid in ["[bad", "language = 100"] {
         fs::write(&path, invalid).unwrap();
-        assert_eq!(write(&path, change), Err(INVALID));
+        assert_eq!(write(&path, change.clone()), Err(INVALID));
         assert_eq!(fs::read_to_string(&path).unwrap(), invalid);
     }
     fs::remove_file(&path).unwrap();
@@ -252,4 +292,19 @@ fn edit_only_top_level_preferences() {
     let created = fs::read_to_string(&path).unwrap();
     assert!(created.contains("# language = \"zh-CN\""));
     toml::from_str::<Config>(&created).unwrap();
+}
+
+#[test]
+fn local_bindings_keep_earlier_aliases_and_comments() {
+    let base = std::env::current_dir().unwrap();
+    let s = patch(
+        "language='en'\r\n# note\r\n".into(),
+        Change::Library("books".into(), base.join("library")),
+    )
+    .unwrap();
+    let s = patch(s, Change::Library("books2".into(), base.join("中文 书库"))).unwrap();
+    let t: Config = toml::from_str(&s).unwrap();
+    assert!(s.contains("# note\r\n"));
+    assert_eq!(t.libraries["books2"], base.join("中文 书库"));
+    assert!(patch(s, Change::Library("books".into(), base.join("other"))).is_err());
 }

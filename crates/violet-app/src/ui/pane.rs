@@ -3,7 +3,7 @@ use super::*;
 use violet_editor::Page;
 
 impl Violet {
-    pub(super) fn pane_width(&self, i: usize) -> f32 {
+    pub(crate) fn pane_width(&self, i: usize) -> f32 {
         let w = self.docks.frame.center;
         if self.panes.len() > 1 {
             (w - workbench::DIVIDER) * if i == 0 { self.split } else { 1. - self.split }
@@ -91,8 +91,12 @@ impl Violet {
                     .child(self.unit_button(reader.unit + 1, book.sections(), reader.busy(), cx))
                     .child(self.tool("book-next", Icon::ChevronRight, false, cx));
             }
-            head =
-                self.annotation_tools(head, width > if self.chinese() { 654. } else { 776. }, cx);
+            head = self.annotation_tools(
+                head,
+                width > if self.chinese() { 710. } else { 830. },
+                width > 475.,
+                cx,
+            );
         }
         if width > 365. && !image(path) && d.reading.is_none() {
             head = head.child(self.tool("find", Icon::Search, false, cx));
@@ -304,6 +308,9 @@ impl Violet {
 
     // hygiene: allow-long(reason="The GPUI canvas, input handler and scroll hitbox must use the same pane and clipping bounds.")
     pub(super) fn pane_ui(&self, i: usize, cx: &Context<Self>) -> Div {
+        if tex::is_pdf(&self.panes[i].path) && self.showing_pdf(&self.panes[i].path) {
+            return self.pdf_pane(true, i, cx);
+        }
         let t = self.theme;
         let pane = &self.panes[i];
         let d = &self.docs[&pane.path];

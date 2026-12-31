@@ -24,7 +24,9 @@ impl Violet {
             ("Visible layouts", total.layout),
             ("Shared images", total.images),
             ("PDF and zoom tiles", total.tiles),
-            ("Texture estimate", total.images + total.tiles),
+            ("Page text cache", total.page_text),
+            ("Workspace path index", total.path_index),
+            ("Texture estimate", total.texture_bytes),
         ] {
             panel = panel.child(
                 row()
@@ -46,9 +48,9 @@ impl Violet {
                 .text_size(px(11.))
                 .text_color(rgb(t.faint))
                 .child(if cn {
-                    "正文为原文长度，其余为预算估算。纹理可能共用，不可相加。"
+                    "每个标签依次列出正文、撤销、解析、排版和页图。估算不等于进程占用，纹理可能共享。"
                 } else {
-                    "Logical text bytes and cache estimates. Textures can be shared. Do not sum."
+                    "Per tab: text, undo, analysis, layout and page images. Estimates exclude process overhead. Textures can be shared."
                 }),
         );
         panel.child(
@@ -62,11 +64,12 @@ impl Violet {
                             let detail = if let Some(file) = v.docs.get(&path) {
                                 let m = v.memory_for(&path, file);
                                 format!(
-                                    "{} · {} · {} · {}",
+                                    "{} · {} · {} · {} · {}",
                                     bytes(m.text),
                                     bytes(m.history),
                                     bytes(m.derived),
-                                    bytes(m.layout)
+                                    bytes(m.layout),
+                                    bytes(m.tiles)
                                 )
                             } else {
                                 v.tr("Not loaded").to_owned()

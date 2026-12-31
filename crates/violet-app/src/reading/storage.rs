@@ -5,66 +5,15 @@ use anyhow::{Context as _, Result, ensure};
 use serde::Serialize;
 use std::io::{Read, Seek, SeekFrom};
 
-const MAX_BYTES: u64 = 4 << 20;
-const MAX_NOTES: usize = 4096;
-pub(crate) const COMMENT_LIMIT: usize = 16 << 10;
-pub(crate) const MAX_BOXES: usize = 4096;
-
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
-pub(crate) enum Anchor {
-    Text(Range<usize>),
-    Image { at: usize, rect: [f32; 4] },
-    Pdf(Vec<[f32; 4]>),
-    Page,
-}
-
-#[derive(Clone, Serialize, Deserialize)]
-pub(crate) struct Note {
-    pub id: u64,
-    pub unit: usize,
-    pub anchor: Anchor,
-    pub quote: String,
-    pub comment: String,
-    pub color: u8,
-}
-
-impl Note {
-    pub fn valid(&self) -> bool {
-        let normalized =
-            |b: &[f32; 4]| b.iter().all(|c| (0.0..=1.0).contains(c)) && b[0] < b[2] && b[1] < b[3];
-        self.unit < 1_000_000
-            && self.id != 0
-            && self.color < 4
-            && self.quote.len() <= 2048
-            && self.comment.len() <= COMMENT_LIMIT
-            && match &self.anchor {
-                Anchor::Page => true,
-                Anchor::Image { at, rect } => *at <= 16 << 20 && normalized(rect),
-                Anchor::Text(r) => !r.is_empty() && r.end <= 16 << 20,
-                Anchor::Pdf(boxes) => {
-                    (1..=MAX_BOXES).contains(&boxes.len()) && boxes.iter().all(normalized)
-                }
-            }
-    }
-    pub fn tint(&self) -> u32 {
-        [0xe6b633, 0x53bc93, 0x719fe8, 0xe97e95][self.color as usize % 4]
-    }
-    pub(super) fn start(&self) -> usize {
-        match &self.anchor {
-            Anchor::Image { at, .. } => *at,
-            Anchor::Text(r) => r.start,
-            Anchor::Pdf(boxes) => (boxes[0][1] * 100_000.0) as usize,
-            Anchor::Page => 0,
-        }
-    }
-    fn order(&self) -> (usize, usize, u64) {
-        (self.unit, self.start(), self.id)
-    }
-}
+pub(crate) use violet_reader::{Anchor, COMMENT_LIMIT, MAX_BOXES, Note};
+use violet_reader::{MAX_NOTES, NOTE_BYTES as MAX_BYTES};
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub(crate) struct Notes {
     pub entries: Vec<Note>,
+    /// Never reuse the last deleted mark. Old sidecars start at their maximum live ID.
+    #[serde(default)]
+    high_water: u64,
     #[serde(skip)]
     pub bytes: usize,
     #[serde(skip)]
@@ -108,6 +57,17 @@ pub(crate) enum Change {
     Delete(u64),
 }
 
+/// Release the lock explicitly on all return paths. On Unix, a concurrently
+/// spawned tool can briefly share this open file description until exec.
+struct EditLock(fs::File);
+impl Drop for EditLock {
+    fn drop(&mut self) {
+        if let Err(error) = self.0.unlock() {
+            tracing::warn!(%error,"Cannot unlock annotation store");
+        }
+    }
+}
+
 impl Notes {
     pub fn read(name: &str) -> Result<Self> {
         Self::load(&directory().join(format!("{name}.json")))
@@ -130,6 +90,9 @@ impl Notes {
             "Invalid annotations"
         );
         notes.entries.sort_unstable_by_key(Note::order);
+        notes.high_water = notes
+            .high_water
+            .max(notes.entries.iter().map(|n| n.id).max().unwrap_or(0));
         notes.digest = Some(blake3::hash(&data));
         notes.bytes = data.len() + notes.entries.capacity() * size_of::<Note>();
         Ok(notes)
@@ -137,16 +100,7 @@ impl Notes {
     /// Keep untrusted book passages as text. In particular, a quote must
     /// not turn into an image, link or executable diagram in the new note.
     pub(super) fn markdown(&self, title: &str, unit: &str) -> Rope {
-        fn plain(value: &str) -> String {
-            let mut out = String::with_capacity(value.len());
-            for c in value.chars() {
-                if "\\[]#*_!-$>+~`|<".contains(c) {
-                    out.push('\\')
-                }
-                out.push(if c.is_control() { ' ' } else { c });
-            }
-            out
-        }
+        use violet_workbench::citation::plain;
         let mut body = violet_core::RopeBuilder::new();
         body.append(&format!("# {}\n", plain(title)));
         let mut last = None;
@@ -189,6 +143,7 @@ impl Notes {
             .open(dir.join("edit.lock"))?;
         lock.try_lock()
             .context("Another window is saving annotations")?;
+        let _held = EditLock(lock);
         let filename = format!("{name}.json");
         let mut next = Self::load(&dir.join(&filename))?;
         ensure!(
@@ -199,14 +154,11 @@ impl Notes {
             Change::Upsert(mut note) => {
                 if note.id == 0 {
                     ensure!(next.entries.len() < MAX_NOTES, "Annotation limit reached");
-                    note.id = next
-                        .entries
-                        .iter()
-                        .map(|n| n.id)
-                        .max()
-                        .unwrap_or(0)
+                    next.high_water = next
+                        .high_water
                         .checked_add(1)
                         .context("Annotation limit reached")?;
+                    note.id = next.high_water;
                     ensure!(note.valid(), "Invalid annotation");
                     next.entries.push(note);
                 } else {
@@ -288,6 +240,22 @@ mod tests {
     }
 
     #[test]
+    fn concurrent_tool_handle_does_not_keep_a_released_lock() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let path = tmp.path().join("edit.lock");
+        let lock = fs::File::create(&path)?;
+        lock.try_lock()?;
+        let inherited = lock.try_clone()?;
+        let held = EditLock(lock);
+        let other = fs::OpenOptions::new().read(true).write(true).open(path)?;
+        assert!(other.try_lock().is_err());
+        drop(held);
+        other.try_lock()?;
+        drop(inherited);
+        Ok(())
+    }
+
+    #[test]
     fn preserve_source_reject_stale_and_invalid_writes_reopen_normally() -> Result<()> {
         let tmp = tempfile::tempdir()?;
         let dir = tmp.path();
@@ -324,6 +292,13 @@ mod tests {
         let v3 = v2.write_to(dir, "book", Change::Upsert(rect))?;
         v3.write_to(dir, "book", Change::Delete(1))?;
         assert_eq!(Notes::load(&file)?.entries.len(), 1);
+        let current = Notes::load(&file)?;
+        let mut new = current.entries[0].clone();
+        let old_id = new.id;
+        new.id = 0;
+        let empty = current.write_to(dir, "book", Change::Delete(old_id))?;
+        let added = empty.write_to(dir, "book", Change::Upsert(new))?;
+        assert!(added.entries[0].id > old_id);
         fs::write(&file, b"corrupt")?;
         assert!(Notes::load(&file).is_err());
         assert!(v3.write_to(dir, "book", Change::Delete(2)).is_err());

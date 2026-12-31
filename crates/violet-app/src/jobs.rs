@@ -104,6 +104,7 @@ pub enum Event {
         revision: u64,
         document: Arc<Document>,
         projection_unchanged: bool,
+        rebuild_us: u64,
     },
     Hits(u64, Vec<Hit>, bool),
     GitRoot(PathBuf, Option<PathBuf>),
@@ -198,8 +199,9 @@ impl Jobs {
                             let _ = send.send_blocking(Event::DraftsFinished(result));
                         }
                         Write::Settings(change) => {
+                            let open = change.is_none();
                             let result = settings::write(&config_path(), change);
-                            let _ = send.send_blocking(Event::Settings(change.is_none(), result));
+                            let _ = send.send_blocking(Event::Settings(open, result));
                         }
                         Write::Journal(path, draft) => {
                             if let Err(e) =
@@ -312,7 +314,7 @@ impl Jobs {
 }
 
 impl Violet {
-    fn composing_in(&self, path: &Path) -> bool {
+    pub(crate) fn composing_in(&self, path: &Path) -> bool {
         self.ime.is_some()
             && self.palette.is_none()
             && self.panes.get(self.active).is_some_and(|p| p.path == path)
@@ -327,6 +329,7 @@ impl Violet {
         if !matches!(
             event,
             Event::Parsed { .. }
+                | Event::Typeset(tex::Update::Tile(..) | tex::Update::Neighbor(..))
                 | Event::GitRoot(..)
                 | Event::Git(..)
                 | Event::Log(..)
@@ -416,7 +419,7 @@ impl Violet {
                     }
                 }
             }
-            Event::Typeset(update) => self.typeset_result(update, w),
+            Event::Typeset(update) => self.typeset_result(update, w, cx),
             Event::Log(path, generation, result) => self.log_result(path, generation, result, cx),
             Event::Page(path, generation, id, index, result) => {
                 self.page_ready(path, generation, id, index, result)
@@ -516,6 +519,7 @@ impl Violet {
                 revision,
                 document,
                 projection_unchanged,
+                rebuild_us,
             } => {
                 if self.first_trace.as_ref().is_some_and(|(p, _)| *p == path) {
                     self.first_trace = None
@@ -540,6 +544,7 @@ impl Violet {
                     d.parse = ParseState::Ready;
                     d.doc = document;
                     d.cache_weight = weight;
+                    d.rebuild_us = rebuild_us;
                     if !projection_unchanged {
                         d.parsed += 1;
                     }

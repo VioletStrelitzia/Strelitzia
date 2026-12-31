@@ -25,6 +25,8 @@ libc = "0.2"
 zeroize = "1"
 getrandom = "0.4"
 violet-core.workspace = true
+violet-reader.workspace = true
+violet-workbench.workspace = true
 violet-editor.workspace = true
 violet-workspace.workspace = true
 violet-document.workspace = true
@@ -63,3 +65,9 @@ embed-resource = "3"
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 wgpu = { version = "=31.0.1", default-features = false, features = ["std", "vulkan", "wgsl"] }
 
+
+[target.'cfg(windows)'.dev-dependencies]
+windows = { version = "0.62", features = [
+    "Win32_Graphics_Direct2D_Common", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Dxgi_Common", "Win32_System_WinRT_Pdf",
+] }

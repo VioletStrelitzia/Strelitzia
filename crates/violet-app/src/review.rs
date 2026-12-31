@@ -208,15 +208,26 @@ impl Violet {
                 return;
             }
             let _ = this.update(cx, |v, cx| {
+                let cache = v.review.paths.clone();
                 if symbols {
                     let open = v.search_snapshots();
                     let request = navigation::Request::Symbols(query.needle, false);
                     if !v.jobs.submit(false, move |out| {
-                        let result =
-                            navigation::scan(&request, &roots, &paused, &open, &token, |items| {
+                        let result = navigation::scan(
+                            navigation::Sources {
+                                paths: cache,
+                                ..Default::default()
+                            },
+                            &request,
+                            &roots,
+                            &paused,
+                            &open,
+                            &token,
+                            |items| {
                                 let _ = out.send_blocking(Event::Review(id, Reply::Batch(items)));
-                            })
-                            .map_err(|e| e.to_string());
+                            },
+                        )
+                        .map_err(|e| e.to_string());
                         if !token.stopped() {
                             let _ = out.send_blocking(Event::Review(id, Reply::Complete(result)));
                         }
@@ -228,6 +239,8 @@ impl Violet {
                     return;
                 }
                 let inputs = v.search_inputs(query.only_open, target);
+                // Never base a change preview on cached directory membership.
+                let inventory = query.replacement.is_none().then_some(cache);
                 if !v.jobs.files(
                     !query.only_open && roots.iter().any(|p| ws::remote(p)),
                     false,
@@ -240,7 +253,7 @@ impl Violet {
                             .and_then(|q| {
                                 let open = inputs.iter().map(search::Input::borrow);
                                 q.search(
-                                    &mut fs.excluding(paused),
+                                    &mut fs.excluding(paused).with_paths(inventory),
                                     &roots,
                                     open,
                                     &token,
@@ -286,6 +299,13 @@ impl Violet {
             Reply::Batch(hits) => self.review.add(hits),
             Reply::Names(names) => self.review.names.extend(names),
             Reply::Complete(res) => {
+                if let Ok(stats) = &res {
+                    tracing::info!(
+                        work_files_opened = stats.local_opens,
+                        work_read_bytes = stats.payload_bytes,
+                        "Search work"
+                    );
+                }
                 self.review.busy = false;
                 self.review.ready = res.is_ok();
                 self.review.note = match res {

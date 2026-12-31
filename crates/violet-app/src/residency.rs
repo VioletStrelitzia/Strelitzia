@@ -1,5 +1,9 @@
 //! The text and undo history belong to the tab. Only derived views are disposable.
 use super::*;
+use violet_workbench::{
+    DocumentId,
+    residency::{Resource, ResourceBudget},
+};
 
 /// Keep large parser scratch buffers out of long-lived worker heaps. glibc's
 /// adaptive threshold otherwise grows as successive document parses finish.
@@ -64,6 +68,7 @@ impl Violet {
                 && doc.doc.needs_trace_source();
             if (matches!(doc.parse, ParseState::Deferred) || missing_data || missing_source)
                 && doc.parse_due.is_none()
+                && !self.composing_in(path)
                 && doc.can_parse()
             {
                 self.start_parse(&path.clone());
@@ -77,8 +82,11 @@ impl Violet {
 
     pub(super) fn spare_cache(&self) -> usize {
         let used = self.docs.values().map(|d| d.cache_weight).sum::<usize>();
-        self.projection_budget()
-            .saturating_sub(used + self.cache.decoded_bytes())
+        ResourceBudget {
+            limit: self.projection_budget(),
+            used: used + self.cache.decoded_bytes(),
+        }
+        .remaining()
     }
 
     pub(super) fn trim_inactive(&mut self) {
@@ -131,24 +139,44 @@ impl Violet {
                 used = used.saturating_sub(size);
             }
         }
+        let ledger = ResourceBudget {
+            limit: budget,
+            used,
+        };
         let mut cold: Vec<_> = self
             .docs
-            .iter_mut()
-            .filter(|(path, d)| {
-                d.reading.is_none()
-                    && d.workbook.is_none()
-                    && d.cache_weight != 0
-                    && !self.panes.iter().any(|pane| pane.path == **path)
+            .iter()
+            .filter(|(_, d)| d.reading.is_none() && d.workbook.is_none() && d.cache_weight > 0)
+            .map(|(path, doc)| Resource {
+                owner: DocumentId(doc.generation),
+                bytes: doc.cache_weight,
+                rebuild_us: doc.rebuild_us,
+                last_used: doc.last_shown,
+                visits: doc.visits,
+                visible: self.panes.iter().any(|p| p.path == *path),
+                disposable: true,
             })
-            .map(|(_, d)| d)
             .collect();
-        cold.sort_unstable_by_key(|d| d.last_shown);
-        for doc in cold {
-            if used <= budget {
-                break;
+        // FileDoc never moves out of the map for editable text. Only the derived
+        // projection is an eviction candidate, even for an unsaved document.
+        let victims: HashSet<_> = ledger.victims(&mut cold).collect();
+        for (path, doc) in &mut self.docs {
+            if !victims.contains(&DocumentId(doc.generation))
+                || doc.reading.is_some()
+                || doc.workbook.is_some()
+                || self.panes.iter().any(|p| p.path == *path)
+            {
+                continue;
             }
             used -= std::mem::take(&mut doc.cache_weight);
-            tracing::info!(used, budget, dirty = doc.unsaved(), "projection evicted");
+            tracing::info!(
+                used,
+                budget,
+                dirty = doc.unsaved(),
+                rebuild_us = doc.rebuild_us,
+                visits = doc.visits,
+                "projection evicted"
+            );
             doc.parsed = 0;
             doc.parse = ParseState::Deferred;
             doc.pending = Default::default();
@@ -167,6 +195,9 @@ pub(crate) struct MemoryEstimate {
     pub layout: usize,
     pub images: usize,
     pub tiles: usize,
+    pub path_index: usize,
+    pub page_text: usize,
+    pub texture_bytes: usize,
 }
 
 impl Violet {
@@ -202,13 +233,19 @@ impl Violet {
                     view.lines.capacity() * size_of::<ws::PatchLine>() + view.colors.len()
                 }),
             images: self.cache.image_bytes(path),
-            tiles: 0,
+            tiles: self.tex.for_file(path),
+            ..Default::default()
         }
     }
     pub(crate) fn memory_totals(&self) -> MemoryEstimate {
         let mut m = MemoryEstimate {
             images: self.cache.decoded_bytes(),
             tiles: self.tex.raster_bytes() + self.diagram_tiles.raster_bytes(),
+            page_text: self.tex.text_bytes(),
+            path_index: self.review.paths.allocated(),
+            texture_bytes: self.cache.decoded_bytes()
+                + self.diagram_tiles.raster_bytes()
+                + self.tex.upload_bytes(),
             ..Default::default()
         };
         for (path, d) in &self.docs {

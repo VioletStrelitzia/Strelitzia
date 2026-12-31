@@ -110,7 +110,7 @@ impl Enlarged {
                                 let [w, h] = key.page_size;
                                 let [x, y] = key.origin;
                                 let [tw, th] = key.size;
-                                app.diagram_tiles.submit(key, &app.jobs, move || {
+                                app.diagram_tiles.submit(key, &app.jobs, move |_| {
                                     let bitmap =
                                         Bitmap::diagram_tile(&source, t.dark, [w, h, x, y, tw, th])
                                             .map_err(|e| e.to_string());

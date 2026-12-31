@@ -30,15 +30,22 @@ impl Violet {
             .on_click(cx.listener(|v, _, w, cx| v.command("reading-go", w, cx)))
     }
 
-    pub(crate) fn annotation_tools(&self, base: Div, wide: bool, cx: &Context<Self>) -> Div {
+    pub(crate) fn annotation_tools(
+        &self,
+        base: Div,
+        wide: bool,
+        cite_label: bool,
+        cx: &Context<Self>,
+    ) -> Div {
         let mut bar = base;
         for (id, text, symbol) in [
             ("highlight", "Highlight", Icon::PencilLine),
             ("add-note", "Comment", Icon::MessageSquare),
             ("annotations", "Annotations", Icon::MessagesSquare),
+            ("cite", "Cite", Icon::CornerDownRight),
         ] {
             let on = id == "annotations" && self.notes_open();
-            bar = bar.child(if wide {
+            bar = bar.child(if wide || (id == "cite" && cite_label) {
                 self.text_tool(id, text, symbol, on, cx)
             } else {
                 self.tool(id, symbol, on, cx)
@@ -169,6 +176,7 @@ impl Violet {
                 .child(position),
         );
         for (act, symbol, label) in [
+            ("cite", Icon::CornerDownRight, "Insert citation into note"),
             ("color", Icon::Circle, "Change highlight color"),
             ("edit", Icon::SquarePen, "Edit comment"),
             ("remove", Icon::Trash2, "Delete annotation"),

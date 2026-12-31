@@ -139,7 +139,14 @@ fn is_code(p: &Path) -> bool {
     )
 }
 
+#[derive(Default)]
+pub(crate) struct Sources {
+    pub paths: search::PathCache,
+    pub libraries: violet_workbench::citation::Libraries,
+}
+
 pub fn scan(
+    sources: Sources,
     req: &Request,
     roots: &[PathBuf],
     paused: &ws::PausedFolders,
@@ -148,7 +155,9 @@ pub fn scan(
     mut emit: impl FnMut(Vec<SearchHit>),
 ) -> Result<Report> {
     let code = matches!(req, Request::Symbols(..));
-    let (paths, incomplete) = search::local_paths(roots, paused, stop, |p| {
+    let inventory =
+        (!matches!(req, Request::Rename(..) | Request::Broken)).then_some(sources.paths);
+    let (paths, incomplete) = search::local_paths_with(inventory, roots, paused, stop, |p| {
         if code { is_code(p) } else { markdown(p) }
     })?;
     let mut files: BTreeSet<_> = paths.into_iter().collect();
@@ -248,7 +257,27 @@ pub fn scan(
                     break 'work;
                 }
                 let (name, fragment) = link.target.split_once('#').unwrap_or((&link.target, ""));
-                let paths = resolve(path, name, link.wiki, &files, roots, paused);
+                let paths = if !link.wiki
+                    && (fragment.starts_with("page=") || fragment.starts_with("chapter="))
+                    && (tex::is_pdf(Path::new(name))
+                        || violet_document::book::supported(Path::new(name)))
+                {
+                    match violet_workbench::citation::resolve(
+                        &link.target,
+                        path,
+                        roots,
+                        &sources.libraries,
+                    ) {
+                        Some(dest) if paused.blocks(&dest.path) => {
+                            report.skipped += 1;
+                            continue;
+                        }
+                        Some(dest) if dest.path.is_file() => vec![dest.path],
+                        _ => Vec::new(),
+                    }
+                } else {
+                    resolve(path, name, link.wiki, &files, roots, paused)
+                };
                 let resolved = paths.first().filter(|_| paths.len() == 1);
                 let edit = match req {
                     Request::Backlinks(p) if resolved == Some(p) => None,
@@ -333,8 +362,12 @@ impl Violet {
         let token = r.token.clone();
         let id = r.id;
         r.navigation = Some(req.clone());
+        let cache = Sources {
+            paths: r.paths.clone(),
+            libraries: self.config.libraries.clone(),
+        };
         r.busy = self.jobs.submit(false, move |out| {
-            let result = scan(&req, &roots, &paused, &open, &token, |items| {
+            let result = scan(cache, &req, &roots, &paused, &open, &token, |items| {
                 let _ = out.send_blocking(Event::Review(id, Reply::Batch(items)));
             })
             .map_err(|e| e.to_string());
@@ -477,6 +510,7 @@ mod tests {
         let scan_all = |r: Request| -> Result<Vec<SearchHit>> {
             let mut hits = vec![];
             scan(
+                Default::default(),
                 &r,
                 std::slice::from_ref(&dir),
                 &Default::default(),

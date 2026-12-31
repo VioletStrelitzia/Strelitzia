@@ -293,7 +293,7 @@ impl Violet {
             if change.action == Action::NewFile {
                 // A blank note is editable immediately. Empty grids and
                 // diagrams need source text before their previews can exist.
-                let place = Place::new(
+                let place = initial_place(
                     created.clone(),
                     markdown(&created),
                     self.width,

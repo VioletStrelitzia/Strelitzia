@@ -1,5 +1,6 @@
 //! One read-only source per tab. Only the current section is mounted. A
 //! chapter change replaces text, projection and annotation ranges together.
+mod citation;
 pub(crate) mod geometry;
 mod notes;
 mod paging;
@@ -17,8 +18,9 @@ use violet_editor::Highlight;
 
 pub(crate) struct Reading {
     #[cfg(not(windows))]
-    pub(crate) waiting_for_pdf: bool,
+    pub(crate) waiting_for_pdf: Option<Cancel>,
     pub pdf_view: Option<tex::PageView>,
+    pub jump: Option<violet_reader::Passage>,
     pub search: search::Matches,
     index_bytes: usize,
     toc: Vec<(usize, usize)>,
@@ -39,6 +41,10 @@ pub(crate) struct Reading {
 
 impl Drop for Reading {
     fn drop(&mut self) {
+        #[cfg(not(windows))]
+        if let Some(stop) = self.waiting_for_pdf.take() {
+            stop.stop();
+        }
         self.cancel();
     }
 }
@@ -104,8 +110,9 @@ impl Reading {
         let damaged = notes.is_err();
         let mut reader = Box::new(Self {
             #[cfg(not(windows))]
-            waiting_for_pdf: false,
+            waiting_for_pdf: None,
             pdf_view: None,
+            jump: None,
             search: Default::default(),
             index_bytes: book.as_ref().map_or(0, |b| b.index_bytes()),
             toc: Vec::new(),

@@ -1,10 +1,12 @@
 //! The Windows PDF API works on the existing render workers. It rasterizes
 //! only the requested page or tile and never runs a command from a document.
+use super::surface::{PageImage, Rendered};
 use crate::tiles::Tile;
 use anyhow::{Context, Result, bail, ensure};
 use std::path::{Path, PathBuf};
 use violet_core::Rope;
 use violet_editor::{Asset, Bitmap};
+use violet_workspace::Cancel;
 use windows::{
     Data::Pdf::{PdfDocument, PdfPage, PdfPageRenderOptions},
     Foundation::Rect,
@@ -40,12 +42,8 @@ fn init() -> Result<()> {
 pub(crate) struct Pdf {
     pub path: PathBuf,
     document: PdfDocument,
+    pub(super) words: super::text::Words,
     pub pages: usize,
-}
-
-pub(crate) struct Rendered {
-    pub image: Bitmap,
-    pub points: (f32, f32),
 }
 
 impl Pdf {
@@ -66,25 +64,43 @@ impl Pdf {
         ensure!(pages > 0, "Empty PDF");
         Ok(Self {
             document,
+            words: Default::default(),
             pages,
             path,
         })
     }
 
-    fn render_region(&self, page: usize, scale: u32, tile: Option<Tile>) -> Result<Rendered> {
+    fn render_region(
+        &self,
+        page: usize,
+        scale: u32,
+        tile: Option<Tile>,
+        compact: bool,
+    ) -> Result<Rendered> {
         ensure!((1..=self.pages).contains(&page), "Invalid page");
         init()?;
         let page = self.document.GetPage((page - 1) as u32)?;
-        let result = raster(&page, scale, tile);
+        let result = raster(&page, scale, tile, compact);
         page.Close()?;
         result
     }
 
-    pub fn render(&self, page: usize, scale: u32) -> Result<Rendered> {
-        self.render_region(page, scale, None)
+    pub fn render(
+        &self,
+        page: usize,
+        scale: u32,
+        compact: bool,
+        stop: &Cancel,
+    ) -> Result<Rendered> {
+        ensure!(!stop.stopped(), "Cancelled");
+        self.render_region(page, scale, None, compact)
     }
-    pub fn render_tile(&self, page: usize, tile: Tile) -> Result<Bitmap> {
-        Ok(self.render_region(page, 0, Some(tile))?.image)
+    pub fn render_tile(&self, page: usize, tile: Tile, stop: &Cancel) -> Result<Bitmap> {
+        ensure!(!stop.stopped(), "Cancelled");
+        Ok(self
+            .render_region(page, 0, Some(tile), false)?
+            .image
+            .into_bitmap())
     }
 
     // The Linux compiler isolates untrusted TeX with Bubblewrap. Never
@@ -104,7 +120,8 @@ pub(super) fn diagnostic(_: &str) -> Option<(usize, String)> {
     None
 }
 
-fn raster(page: &PdfPage, scale: u32, tile: Option<Tile>) -> Result<Rendered> {
+fn raster(page: &PdfPage, scale: u32, tile: Option<Tile>, compact: bool) -> Result<Rendered> {
+    let started = std::time::Instant::now();
     let size = page.Size()?;
     let (w, h) = (size.Width, size.Height);
     ensure!(
@@ -161,7 +178,8 @@ fn raster(page: &PdfPage, scale: u32, tile: Option<Tile>) -> Result<Rendered> {
         "Unexpected PDF raster size"
     );
     Ok(Rendered {
-        image,
+        image: PageImage::native(image, compact),
         points: (w * 0.75, h * 0.75),
+        rebuild_us: started.elapsed().as_micros() as u64,
     })
 }
