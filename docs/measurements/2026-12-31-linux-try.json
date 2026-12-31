@@ -1,0 +1,396 @@
+{
+  "edition": "Strelitzia 0.2.7 Full Linux x86-64, local trial, no release tag change",
+  "binaries": {
+    "first": {
+      "bytes": 50117696,
+      "sha256": "38f4a22755cdf1cdd12366e09b1c3617f03c66d50940239bf2541d534028ad71"
+    },
+    "folder1": {
+      "bytes": 50205408,
+      "sha256": "905efe3ae9ff11355b4e4d49bbb4da1d3aee8ef6003fb72e94716828f542daec"
+    },
+    "final1": {
+      "bytes": 50228960,
+      "sha256": "7848694b1583094ea40ff515c12a4535676fc5e6baadb9bfcdc763ce92c23276"
+    },
+    "final2": {
+      "bytes": 50230880,
+      "sha256": "a2f9460a4bcbb9d97f76b67c30394f9f6a8ed3960ae7582d01a91fcac21ed650"
+    },
+    "r2": {
+      "bytes": 51063872,
+      "sha256": "370209115f180ebeba084498252d5d4016061f5798dd223c7dc217ca113ec6a7"
+    },
+    "archive": {
+      "bytes": 17613420,
+      "sha256": "0ff1311898e7e13865b2a30d0a8b44506b0a33e1fdcc5a64788c73bee055d139"
+    }
+  },
+  "method": "Short observations, no system cache flush. One process per launch, no statistics on tail latency. Two real roots, NTFS notes plus a Linux book library. Isolated HOME, XDG state and desktop. User titles, book pixels and paths omitted.",
+  "desktop": "Intel RPL-S Vulkan, Weston GL 1520x1000 hosted on Xvfb. Window 1280x840. Not native Windows.",
+  "launch": {
+    "definition": "From process spawn to the first observed 327x261 region within 2.5 green-channel intensity levels (mean absolute difference) of the settled cover. External sampling interval approximately 6 ms. One observation per book per executable per pass. Each round alternates order.",
+    "final2_vs_r2": [
+      {
+        "book": 3,
+        "version": "original",
+        "visible_ms": 1512.2,
+        "frames": [
+          15.4,
+          79.8,
+          1512.2
+        ],
+        "diff": [
+          122.13,
+          202.35,
+          0.0
+        ]
+      },
+      {
+        "book": 3,
+        "version": "trial",
+        "visible_ms": 82.8,
+        "frames": [
+          1.8,
+          66.0,
+          82.8
+        ],
+        "diff": [
+          121.86,
+          199.1,
+          0.0
+        ]
+      },
+      {
+        "book": 2,
+        "version": "trial",
+        "visible_ms": 120.6,
+        "frames": [
+          1.4,
+          70.9,
+          120.6
+        ],
+        "diff": [
+          72.04,
+          105.39,
+          0.0
+        ]
+      },
+      {
+        "book": 2,
+        "version": "original",
+        "visible_ms": 456.6,
+        "frames": [
+          2.6,
+          78.0,
+          456.6
+        ],
+        "diff": [
+          67.47,
+          96.67,
+          0.0
+        ]
+      },
+      {
+        "book": 1,
+        "version": "original",
+        "visible_ms": 539.0,
+        "frames": [
+          2.5,
+          67.2,
+          539.0
+        ],
+        "diff": [
+          125.64,
+          204.3,
+          0.0
+        ]
+      },
+      {
+        "book": 1,
+        "version": "trial",
+        "visible_ms": 165.9,
+        "frames": [
+          1.9,
+          76.0,
+          165.9
+        ],
+        "diff": [
+          125.61,
+          213.2,
+          0.0
+        ]
+      }
+    ],
+    "final1_vs_r2": [
+      {
+        "book": 3,
+        "version": "original",
+        "visible_ms": 1423.4,
+        "frames": [
+          9.3,
+          34.1,
+          116.8,
+          1423.4
+        ],
+        "diff": [
+          122.13,
+          121.8,
+          202.35,
+          0.0
+        ]
+      },
+      {
+        "book": 3,
+        "version": "trial",
+        "visible_ms": 98.8,
+        "frames": [
+          1.6,
+          74.7,
+          98.8
+        ],
+        "diff": [
+          121.86,
+          199.1,
+          0.0
+        ]
+      },
+      {
+        "book": 2,
+        "version": "trial",
+        "visible_ms": 123.3,
+        "frames": [
+          1.8,
+          71.7,
+          123.3
+        ],
+        "diff": [
+          72.04,
+          105.39,
+          0.0
+        ]
+      },
+      {
+        "book": 2,
+        "version": "original",
+        "visible_ms": 438.7,
+        "frames": [
+          2.7,
+          74.9,
+          438.7
+        ],
+        "diff": [
+          67.47,
+          96.67,
+          0.0
+        ]
+      },
+      {
+        "book": 1,
+        "version": "original",
+        "visible_ms": 545.1,
+        "frames": [
+          2.5,
+          73.7,
+          545.1
+        ],
+        "diff": [
+          125.64,
+          204.3,
+          0.0
+        ]
+      },
+      {
+        "book": 1,
+        "version": "trial",
+        "visible_ms": 154.5,
+        "frames": [
+          2.6,
+          67.8,
+          154.5
+        ],
+        "diff": [
+          125.61,
+          213.2,
+          0.0
+        ]
+      }
+    ]
+  },
+  "interaction": {
+    "binary": "final2",
+    "method": "Keyboard timing includes key injection and nested compositor. Elapsed milliseconds from sending the shortcut to last observed center-region change in the sample interval. Warm pages may subsequently request detail tiles. No full-frame monitor.",
+    "first_two_switches_ms": [
+      114,
+      82
+    ],
+    "cached_switches_ms": [
+      39,
+      33,
+      30,
+      37,
+      47
+    ],
+    "dark_center_samples_in_scroll_passes": [
+      0,
+      0,
+      0
+    ],
+    "cache_bytes_reused": [
+      3835200,
+      3619200,
+      4204800,
+      3835200,
+      4204800
+    ],
+    "zoom_three_steps_ms": [
+      110,
+      274
+    ],
+    "page_window_pss_mib": [
+      52.17,
+      65.88
+    ],
+    "seam_check": "On final1 at 1.25^3 zoom on page 44, after visiting a second book and returning, the settled 475x623 sample had zero green-channel mean absolute difference from its prior value. A partially visible neighbor and detail tiles can arrive later."
+  },
+  "workspace": {
+    "binary": "final1",
+    "scope": "388 non-dot files under the NTFS notes root (434 entries tracked by Git). 16 non-dot files in the book library. Counts are directory observations, not a search index. One unmatched search per scope. Includes typing, debounce, scan and result notification. PSS snapshots follow different prior activity, not independent memory comparisons. Linux rchar is bytes requested, not physical disk transfer. Idle windows are 440 ms.",
+    "observations": [
+      {
+        "stage": "both",
+        "watches": 3,
+        "settled_pss_mib": 44.51,
+        "idle_rchar": 0,
+        "idle_ticks": 0,
+        "query_ms": 160.2,
+        "query_rchar": 17134479
+      },
+      {
+        "stage": "library_only",
+        "watches": 1,
+        "settled_pss_mib": 51.39,
+        "idle_rchar": 10720,
+        "idle_ticks": 1,
+        "query_ms": 118.0,
+        "query_rchar": 12702788
+      },
+      {
+        "stage": "notes_only",
+        "watches": 2,
+        "settled_pss_mib": 51.8,
+        "idle_rchar": 0,
+        "idle_ticks": 0,
+        "query_ms": 97.9,
+        "query_rchar": 4431953
+      }
+    ],
+    "no_active_folder_watches": 0,
+    "git_status_ms": {
+      "normal": 420.64,
+      "omit_untracked": 423.42
+    },
+    "watch_trace": {
+      "binary": "folder1",
+      "method": "Isolated X11 UI with strace of this process tree. Path mentions cover traced file operations; ls counts getdents64 calls, not distinct directories. No file under the paused root was open. The first build ran one extra git status on subdirectory expansion.",
+      "events": [
+        {
+          "stage": "open",
+          "git": 1,
+          "ls": 458,
+          "watches": 3,
+          "note_root_path_mentions": 17
+        },
+        {
+          "stage": "pause-right",
+          "git": 0,
+          "ls": 0,
+          "watches": 1,
+          "note_root_path_mentions": 0
+        },
+        {
+          "stage": "quick",
+          "git": 0,
+          "ls": 6,
+          "watches": 1,
+          "note_root_path_mentions": 0
+        },
+        {
+          "stage": "review",
+          "git": 0,
+          "ls": 6,
+          "watches": 1,
+          "note_root_path_mentions": 0
+        },
+        {
+          "stage": "restored",
+          "git": 0,
+          "ls": 270,
+          "watches": 1,
+          "note_root_path_mentions": 0
+        },
+        {
+          "stage": "body",
+          "git": 0,
+          "ls": 0,
+          "watches": 1,
+          "note_root_path_mentions": 0
+        },
+        {
+          "stage": "resume",
+          "git": 1,
+          "ls": 190,
+          "watches": 3,
+          "note_root_path_mentions": 16
+        },
+        {
+          "stage": "subfolder",
+          "git": 0,
+          "ls": 2,
+          "watches": 4,
+          "note_root_path_mentions": 6
+        },
+        {
+          "stage": "icon",
+          "git": 0,
+          "ls": 0,
+          "watches": 1,
+          "note_root_path_mentions": 0
+        }
+      ]
+    },
+    "scale": {
+      "binary": "folder1",
+      "condition": "100 synthetic subdirectories, 10000 files, 100 matching files. Other library unchanged. Timed from text injection to search report. These short timings include debounce.",
+      "runs": [
+        {
+          "label": "active",
+          "elapsed_ms": 188,
+          "read": 12709542,
+          "hits": " names=0 hits=100 files=100 ready=true",
+          "watches": 3
+        },
+        {
+          "label": "paused",
+          "elapsed_ms": 112,
+          "read": 12702876,
+          "hits": " names=0 hits=0 files=0 ready=true",
+          "watches": 1
+        },
+        {
+          "label": "resumed",
+          "elapsed_ms": 159,
+          "read": 12709396,
+          "hits": " names=0 hits=100 files=100 ready=true",
+          "watches": 3
+        }
+      ]
+    }
+  },
+  "checks": [
+    "17 workspace review tests including nested paused roots and warmed paths",
+    "Keyboard navigation across locked tab placeholders, both directions",
+    "Edit before pause, undo, save, restart with a paused tab and resume using disposable files",
+    "Offline root stays paused until explicit resume, then removing the last root clears saved membership"
+  ]
+}

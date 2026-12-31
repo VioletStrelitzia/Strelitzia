@@ -1,0 +1,426 @@
+{
+  "baseline": "0.2.7 r2",
+  "environment": "Linux x86-64, Rust 1.100.1, system Poppler 26.01.0",
+  "scope": "Short component checks on local sources. One sample per input, no cache flushing, no desktop or release timing. Local PDF identities and contents omitted.",
+  "pdf": {
+    "method": "Linux PDF backend with an image sink. Before stops at the compressed PNG and reads dimensions, without PNG decoding. After includes the BGRA conversion. No UI upload. Pages 1 and 9 opened separately, next means following page. Old and new order alternates. Type checking was also running.",
+    "samples": [
+      {
+        "sample": 1,
+        "page": 1,
+        "open": {
+          "before_ms": 498.83,
+          "after_ms": 134.84,
+          "width": 799,
+          "height": 1200
+        },
+        "next": {
+          "before_ms": 242.68,
+          "after_ms": 56.49,
+          "width": 799,
+          "height": 1200
+        }
+      },
+      {
+        "sample": 1,
+        "page": 9,
+        "open": {
+          "before_ms": 252.76,
+          "after_ms": 44.93,
+          "width": 799,
+          "height": 1200
+        },
+        "next": {
+          "before_ms": 66.44,
+          "after_ms": 29.6,
+          "width": 799,
+          "height": 1200
+        },
+        "tile": {
+          "before_ms": 352.47,
+          "after_ms": 66.51,
+          "width": 1024,
+          "height": 832
+        }
+      },
+      {
+        "sample": 2,
+        "page": 1,
+        "open": {
+          "before_ms": 388.27,
+          "after_ms": 88.92,
+          "width": 754,
+          "height": 1200
+        },
+        "next": {
+          "before_ms": 159.35,
+          "after_ms": 79.48,
+          "width": 854,
+          "height": 1200
+        }
+      },
+      {
+        "sample": 2,
+        "page": 9,
+        "open": {
+          "before_ms": 285.82,
+          "after_ms": 53.21,
+          "width": 862,
+          "height": 1200
+        },
+        "next": {
+          "before_ms": 181.78,
+          "after_ms": 45.74,
+          "width": 862,
+          "height": 1200
+        },
+        "tile": {
+          "before_ms": 201.85,
+          "after_ms": 46.61,
+          "width": 1024,
+          "height": 832
+        }
+      },
+      {
+        "sample": 3,
+        "page": 1,
+        "open": {
+          "before_ms": 1405.38,
+          "after_ms": 49.22,
+          "width": 876,
+          "height": 1200
+        },
+        "next": {
+          "before_ms": 1155.0,
+          "after_ms": 44.99,
+          "width": 876,
+          "height": 1200
+        }
+      },
+      {
+        "sample": 3,
+        "page": 9,
+        "open": {
+          "before_ms": 393.57,
+          "after_ms": 69.8,
+          "width": 912,
+          "height": 1200
+        },
+        "next": {
+          "before_ms": 348.73,
+          "after_ms": 57.55,
+          "width": 912,
+          "height": 1200
+        },
+        "tile": {
+          "before_ms": 248.28,
+          "after_ms": 68.06,
+          "width": 1024,
+          "height": 832
+        }
+      },
+      {
+        "sample": 4,
+        "page": 1,
+        "open": {
+          "before_ms": 221.43,
+          "after_ms": 44.92,
+          "width": 928,
+          "height": 1200
+        },
+        "next": {
+          "before_ms": 214.22,
+          "after_ms": 52.88,
+          "width": 928,
+          "height": 1200
+        }
+      },
+      {
+        "sample": 4,
+        "page": 9,
+        "open": {
+          "before_ms": 317.25,
+          "after_ms": 61.95,
+          "width": 928,
+          "height": 1200
+        },
+        "next": {
+          "before_ms": 279.8,
+          "after_ms": 60.45,
+          "width": 928,
+          "height": 1200
+        },
+        "tile": {
+          "before_ms": 217.07,
+          "after_ms": 69.99,
+          "width": 1024,
+          "height": 832
+        }
+      }
+    ],
+    "separate_example_smoke": "Bundled example PPM-only probe first observed 1360 ms. Later backend opens (with metadata) were 71 ms with system tools and 87 ms with the environment wrapper. These are different probes, not a before/after pair.",
+    "follow_up": "Final source after the rotation fix. No concurrent cargo check, same measurement boundaries, one page per book with a neighbor and tile. Warm system cache.",
+    "follow_up_samples": [
+      {
+        "sample": 1,
+        "page": 1,
+        "open": {
+          "before_ms": 462.31,
+          "after_ms": 121.13,
+          "width": 799,
+          "height": 1200
+        },
+        "next": {
+          "before_ms": 225.7,
+          "after_ms": 50.03,
+          "width": 799,
+          "height": 1200
+        },
+        "tile": {
+          "before_ms": 284.12,
+          "after_ms": 177.89,
+          "width": 1024,
+          "height": 832
+        }
+      },
+      {
+        "sample": 2,
+        "page": 9,
+        "open": {
+          "before_ms": 287.82,
+          "after_ms": 49.47,
+          "width": 862,
+          "height": 1200
+        },
+        "next": {
+          "before_ms": 171.67,
+          "after_ms": 48.87,
+          "width": 862,
+          "height": 1200
+        },
+        "tile": {
+          "before_ms": 184.55,
+          "after_ms": 38.57,
+          "width": 1024,
+          "height": 832
+        }
+      },
+      {
+        "sample": 3,
+        "page": 1,
+        "open": {
+          "before_ms": 1328.46,
+          "after_ms": 43.21,
+          "width": 876,
+          "height": 1200
+        },
+        "next": {
+          "before_ms": 1098.43,
+          "after_ms": 44.33,
+          "width": 876,
+          "height": 1200
+        },
+        "tile": {
+          "before_ms": 726.25,
+          "after_ms": 78.2,
+          "width": 1024,
+          "height": 832
+        }
+      },
+      {
+        "sample": 4,
+        "page": 9,
+        "open": {
+          "before_ms": 288.67,
+          "after_ms": 56.13,
+          "width": 928,
+          "height": 1200
+        },
+        "next": {
+          "before_ms": 261.69,
+          "after_ms": 48.04,
+          "width": 928,
+          "height": 1200
+        },
+        "tile": {
+          "before_ms": 208.25,
+          "after_ms": 48.42,
+          "width": 1024,
+          "height": 832
+        }
+      }
+    ]
+  },
+  "workspace_and_input": {
+    "method": "Debug libraries with a counting Rust allocator. peak_extra and live_delta are requested heap bytes relative to operation start, not PSS. allocs includes realloc. read is Linux rchar delta with measurement overhead. Timings in microseconds, one run, no GUI.",
+    "cases": {
+      "binary": "16 MiB of zero bytes",
+      "log": "40 hits across 81960 CRLF/LF lines in approximately 8 MiB UTF-8",
+      "wide": "5 MiB line then a valid hit",
+      "many": "11000 matching lines with 10000 retained",
+      "late": "NUL after a dense matching prefix and 1 MiB of padding",
+      "doc": "First query across two directories with 650 paths each. Keep 25 hits.",
+      "doc-0": "Second query, same roots",
+      "doc-05": "Third query, same roots",
+      "type": "256 single-cursor inserts of one CJK character each in a 3000-byte Rope",
+      "undo_redo": "Undo each insert then redo each insert"
+    },
+    "before": {
+      "binary": {
+        "us": 42217,
+        "allocs": 2979,
+        "peak_extra": 33629272,
+        "live_delta": 25184,
+        "read": 16778534
+      },
+      "log": {
+        "us": 374706,
+        "allocs": 83123,
+        "peak_extra": 8449162,
+        "live_delta": 6637,
+        "read": 8357289
+      },
+      "wide": {
+        "us": 100209,
+        "allocs": 1079,
+        "peak_extra": 8439740,
+        "live_delta": 854,
+        "read": 5244065
+      },
+      "many": {
+        "us": 28272,
+        "allocs": 51865,
+        "peak_extra": 3170581,
+        "live_delta": 2849519,
+        "read": 243172
+      },
+      "late": {
+        "us": 7604,
+        "allocs": 1069,
+        "peak_extra": 2146790,
+        "live_delta": 0,
+        "read": 1115749
+      },
+      "doc": {
+        "us": 12600,
+        "allocs": 10065,
+        "peak_extra": 364451,
+        "live_delta": 93403,
+        "read": 2237
+      },
+      "doc-0": {
+        "us": 13428,
+        "allocs": 10065,
+        "peak_extra": 275400,
+        "live_delta": 4350,
+        "read": 2237
+      },
+      "doc-05": {
+        "us": 12211,
+        "allocs": 10027,
+        "peak_extra": 275401,
+        "live_delta": 4350,
+        "read": 2237
+      },
+      "type": {
+        "us": 4319,
+        "allocs": 2057,
+        "peak_extra": 555176,
+        "live_delta": 555008,
+        "read": 109
+      },
+      "undo_redo": {
+        "us": 174,
+        "allocs": 1543,
+        "peak_extra": 18496,
+        "live_delta": 18432,
+        "read": 109
+      }
+    },
+    "after": {
+      "binary": {
+        "us": 2720,
+        "allocs": 2959,
+        "peak_extra": 140380,
+        "live_delta": 25184,
+        "read": 66848
+      },
+      "log": {
+        "us": 355366,
+        "allocs": 1112,
+        "peak_extra": 134884,
+        "live_delta": 6557,
+        "read": 8357280
+      },
+      "wide": {
+        "us": 48082,
+        "allocs": 1069,
+        "peak_extra": 4310144,
+        "live_delta": 852,
+        "read": 5244057
+      },
+      "many": {
+        "us": 22580,
+        "allocs": 12020,
+        "peak_extra": 3105613,
+        "live_delta": 2739519,
+        "read": 243165
+      },
+      "late": {
+        "us": 12970,
+        "allocs": 1059,
+        "peak_extra": 2212314,
+        "live_delta": 0,
+        "read": 1115742
+      },
+      "doc": {
+        "us": 12277,
+        "allocs": 8823,
+        "peak_extra": 204074,
+        "live_delta": 22501,
+        "read": 2230
+      },
+      "doc-0": {
+        "us": 2104,
+        "allocs": 200,
+        "peak_extra": 140916,
+        "live_delta": 6375,
+        "read": 102
+      },
+      "doc-05": {
+        "us": 1481,
+        "allocs": 162,
+        "peak_extra": 140917,
+        "live_delta": 6375,
+        "read": 102
+      },
+      "type": {
+        "us": 1775,
+        "allocs": 265,
+        "peak_extra": 22552,
+        "live_delta": 22528,
+        "read": 102
+      },
+      "undo_redo": {
+        "us": 1814,
+        "allocs": 520,
+        "peak_extra": 20504,
+        "live_delta": 20480,
+        "read": 102
+      }
+    }
+  },
+  "tree_sitter": {
+    "grammars": 9,
+    "sparse_states": 23943,
+    "sparse_cells": 9284001,
+    "sparse_input_bytes": 1978762,
+    "sparse_packed_bytes": 937788,
+    "lookaheads": 1913677,
+    "total_states": 31128,
+    "dense_states": 7185,
+    "dense_cells": 3553842,
+    "dense_input_bytes": 7107684,
+    "dense_packed_bytes": 1421880
+  }
+}

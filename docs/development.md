@@ -65,6 +65,35 @@ Lite 的信任判断依赖编译时内嵌的模块摘要。即使源码不变，
 
 搜索和恢复的回归检查应保留已经修改且尚未保存的文档、BOM、CRLF、中文、表情、同一行多个命中，以及输入法组合中途取消的情形。涉及用户数据时只在私有副本上写入，检查原始身份和字节，不向报告写入会话正文。
 
+## 日常小步验证
+
+只选和改动有关的一行。下列命令都在仓库根目录执行。前两项无需编译桌面应用。
+
+| 改动 | 快速检查 |
+| --- | --- |
+| Linux PDF 像素读取 | `sh tools/quick-pdf` 使用随仓库的小样本。也可指定 `sh tools/quick-pdf "/path/to/book.pdf" 9`。只读一页，不记录路径、原文或页图，退出后删除临时程序。 |
+| 搜索、路径缓存与替换 | `sh tools/cargo-local test --locked --offline -p violet-workspace --lib --no-default-features review::` |
+| 文本与撤销 | `sh tools/cargo-local test --locked --offline -p violet-core --lib` |
+| 桌面接线或跨 crate 接口 | `sh tools/cargo-local check --locked --offline -p violet-app --bin violet` 只做类型检查。 |
+| 语法压缩 | 按需运行 `python3 -B tools/test-tables.py`，需要核对增量解析、错误恢复和回退时再运行 `python3 -B tools/test-parsers.py`。沿用项目离线 Cargo 缓存时，先设置 `CARGO_HOME` 指向它。 |
+
+[2026-12-31 的局部测量](measurements/2026-12-31-quick-io.json)使用独立进程、合成编辑输入和匿名本地 PDF 样本。单次测量只用于定位问题。编辑和检索记录分配器请求的堆字节，PDF 记录渲染后端完成时间，均不代表整个窗口的常驻内存或用户看到页面的时刻。
+
+- **短编辑。** [撤销记录](../crates/violet-core/src/history.rs)在单次改动前后都不超过 24 字节时保存局部 UTF-8 字节。一次输入仍对应一次撤销。恢复时需回写少量文本，连续撤销的单步耗时会高于切换快照。多处改动和大段文本继续使用共享快照。
+- **工作区检索。** [本地读取](../crates/violet-workspace/src/review/scan.rs)按 64 KiB 分块，跨块的行最多保留 4 MiB。完整校验 UTF-8、文件长度和摘要之后，才发布这份文件的正文命中。文件名仍可先显示。过晚出现的无效字节会使暂存匹配失效，这种输入可能比整份预检多做一次匹配。
+- **语法表。** [构建脚本](../tools/grammar_tables.py)保留原有稠密表分块，额外让稀疏状态共享有序的符号列表。只有一个符号时直接内联。九套语法的稀疏数据与索引合计从 1,978,762 字节降至 937,788 字节。该差值不包括查表代码、链接对齐和下载压缩。
+- **PDF。** 通过 `pdfinfo` 和 `pdftoppm` 并行请求页数与上次阅读的页面。底图和高清局部使用同一坐标系，保持与文字层和已有批注对齐。旋转检查 `rotated_tiles_match_the_visible_page` 使用四种方向的合成页面。单页快速检查只计 Poppler 与像素转换。
+
+### PDF 和常驻文件夹的桌面检查
+
+[Linux 试用版短测](measurements/2026-12-31-linux-try.json)记录了外部窗口采样、目录活动和适用边界。使用隔离的应用状态目录。真实书页和文件路径不进入报告。
+
+工作区参考了 [IntelliJ IDEA 在搜索时排除卸载模块的做法](https://www.jetbrains.com/help/idea/unloading-modules.html)和 [VS Code 对目录监听的排除策略](https://code.visualstudio.com/docs/setup/linux)。Strelitzia 默认只监听已展开的目录、已打开文件所在目录和相关 Git 元数据。手动暂停另外收窄主动检索范围。Git 的[后台刷新说明](https://git-scm.com/docs/git-status)解释了扫描未跟踪文件和可选索引写入的成本。应用保留未跟踪文件，复用已知仓库状态，继续传递 `--no-optional-locks`。
+
+1. 指定一本大 PDF 打开，检查窗口首个可见书页。切到连续滚动，页码跳转后放大三次，停在两页之间切换标签，返回后核对同一位置。确认单页模式仍能使用方向键。检查[回切缓存](../crates/violet-app/src/tex/recent.rs)与[跨页几何](../crates/violet-app/src/tex/flow.rs)。
+2. 打开两个本地目录，分别收起和暂停第一个。搜索同一个只在第一个目录内出现的名称和正文，检查暂停时不命中、手动恢复后重新命中。进入已知仓库内的普通子目录不应额外触发 Git 状态扫描。
+3. 在临时文件中输入后暂停目录，撤销并保存，核对原始字节。启用恢复会话后复查无参数重启。离线目录不应被自动探测。两个可用标签之间的锁定占位标签不应阻挡正反向切换。检查[暂停策略](../crates/violet-app/src/jobs/pause.rs)和[会话恢复](../crates/violet-app/src/session.rs)。
+
 ## 后台工作与性能基准
 
 前台 I/O 与后台解析各有一个有界队列，当前容量各为 64。每个队列按需启动至多两个工作线程。一次输入会让后台任务在开始前至多等 12 ms，每项任务只等一次。提交通道已满时，调用方要处理提交失败并释放对应的等待状态。后台结果还需校验版本。解析结果和视口内容允许失效，回收时需保留用户的文本与撤销历史。
