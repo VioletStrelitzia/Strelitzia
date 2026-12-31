@@ -125,7 +125,12 @@ fn first_page_on_a_dxgi_surface() -> Result<()> {
         .parent()
         .unwrap()
         .join("docs/example/Spiral/Spiral-study.pdf");
-    let file = StorageFile::GetFileFromPathAsync(&HSTRING::from(sample.as_os_str()))?.join()?;
+    // Deliberately join a forward-slash suffix, just like a portable book link.
+    assert!(sample.is_file());
+    let native = violet_workspace::winrt_path(&sample);
+    assert!(!native.as_encoded_bytes().contains(&b'/'));
+    let file = StorageFile::GetFileFromPathAsync(&HSTRING::from(&*native))?.join()?;
+    eprintln!("StorageFile opened the portable path");
     let pdf = PdfDocument::LoadFromFileAsync(&file)?.join()?;
     let page = pdf.GetPage(0)?;
     let size = page.Size()?;
@@ -163,6 +168,7 @@ fn first_page_on_a_dxgi_surface() -> Result<()> {
         IgnoreHighContrast: true,
     };
     let mut image = None;
+    eprintln!("Rendering the first page to {width} x {height} BGRA");
     // SAFETY: rendering stays on the initialized thread. The surface belongs to this
     // device, and the destination rect fits it exactly. All references outlive the call.
     unsafe {

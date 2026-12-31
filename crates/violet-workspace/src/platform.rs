@@ -13,6 +13,33 @@ pub use dunce::canonicalize;
 #[cfg(unix)]
 pub use std::fs::canonicalize;
 
+/// StorageFile::GetFileFromPathAsync rejects forward slashes, even in an
+/// absolute path that Win32 can already read. Preserve UNC and UTF-16 data.
+#[cfg(windows)]
+pub fn winrt_path(path: &Path) -> std::borrow::Cow<'_, std::ffi::OsStr> {
+    use std::{borrow::Cow, os::windows::ffi::OsStringExt};
+    let raw = path.as_os_str();
+    if !raw.as_encoded_bytes().contains(&b'/') {
+        return Cow::Borrowed(raw);
+    }
+    let mut units = raw.encode_wide().collect::<Vec<_>>();
+    for unit in &mut units {
+        if *unit == b'/' as u16 {
+            *unit = b'\\' as u16;
+        }
+    }
+    Cow::Owned(OsString::from_wide(&units))
+}
+
+#[cfg(all(test, windows))]
+#[test]
+fn mixed_winrt_paths_preserve_unc_and_normal_paths_are_borrowed() {
+    let native = Path::new(r"\\server\share\书 库\sample.pdf");
+    let mixed = Path::new(r"\\server\share/书 库/sample.pdf");
+    assert!(matches!(winrt_path(native), std::borrow::Cow::Borrowed(_)));
+    assert_eq!(&*winrt_path(mixed), native.as_os_str());
+}
+
 #[cfg(windows)]
 pub(crate) fn background(command: &mut std::process::Command) {
     use std::os::windows::process::CommandExt;

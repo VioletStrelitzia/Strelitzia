@@ -9,3 +9,8 @@
 工作流只读仓库，不持有发布权限，也不自动创建 Release。托管 Windows、Wine 和消费级 Windows 实机的证据分别登记。当前面向用户的下载仍是 0.2.7 r2，原构建清单见 [SOURCE.md](../../SOURCE.md)。
 
 未来更换引擎要独立审核来源、传递依赖、许可证、平台体积、资源上限和回退。实验示例不能直接进入用户模块清单。
+
+## 首次接入 Windows 时发现的两个边界
+
+- [第一次运行](https://github.com/VioletStrelitzia/Strelitzia/actions/runs/52989398251)的临时文件可以通过多个等价路径访问。恢复稿索引先查原路径，未命中时再查规范路径，同时验证记录内部的文件身份。已规范化的打开流程不增加第二次文件系统读取。[恢复测试](../../crates/violet-workspace/src/storage.rs)
+- [第二次运行](https://github.com/VioletStrelitzia/Strelitzia/actions/runs/52990804866)通过了文档、模块和 R8 检查，PDF 探针在读文件时返回 `0x800700A1`。Win32 可以读取包含正斜杠的路径，[StorageFile.GetFileFromPathAsync](https://learn.microsoft.com/en-us/uwp/api/windows.storage.storagefile.getfilefrompathasync) 要求反斜杠。程序和探针现在共用[路径转换](../../crates/violet-workspace/src/platform.rs)，保留 UNC 前缀和 UTF-16 编码。测试刻意保留混合分隔符的输入。

@@ -24,6 +24,8 @@ use nucleo_matcher::{
     Config, Matcher, Utf32Str,
     pattern::{CaseMatching, Normalization, Pattern},
 };
+#[cfg(windows)]
+pub use platform::winrt_path;
 pub use platform::{canonicalize, config_path, is_running_binary, private_dir, state_dir};
 pub use service::*;
 use std::{

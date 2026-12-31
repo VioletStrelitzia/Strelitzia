@@ -52,7 +52,8 @@ impl Pdf {
         const UNAVAILABLE: &str =
             "The Windows PDF component is unavailable. Use your system PDF viewer.";
         init().context(UNAVAILABLE)?;
-        let file = StorageFile::GetFileFromPathAsync(&HSTRING::from(path.as_os_str()))
+        let native = violet_workspace::winrt_path(&path);
+        let file = StorageFile::GetFileFromPathAsync(&HSTRING::from(&*native))
             .context(UNAVAILABLE)?
             .join()
             .context("Cannot read the selected PDF")?;
