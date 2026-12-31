@@ -99,7 +99,7 @@ def summarize(records, image):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--program", type=Path, default=Path("dist/violet"))
+    p.add_argument("--program", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
     p.add_argument(
         "reports", type=Path, nargs=4, help="Four report.json files in launch order"

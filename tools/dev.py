@@ -1,0 +1,164 @@
+"""Non-publishing developer entry point. See docs/engineering/development.md."""
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import time
+
+sys.dont_write_bytecode = True
+from lab.build import (ROOT, TARGET, Run, affected, baseline, changes, digest,
+                       environment, git, pin, save_report, source_id, space)
+
+AREAS = ("reader", "search", "edit", "trace", "data", "workbench", "app", "docs", "lab")
+LAB = TARGET / "lab"
+
+
+def contracts(run, areas, full):
+    run.run("format", "cargo", "fmt", "--all", "--", "--check")
+    if areas & {"lab", "docs"}:
+        run.run("documentation", sys.executable, "-B", "tools/dev.py", "docs-check")
+    if "lab" in areas:
+        run.run("measurement contracts", sys.executable, "-B", "-m", "unittest", "discover",
+                "-s", "benchmarks", "-p", "test_*.py")
+        run.run("driver contracts", "node", "--test", *sorted(ROOT.glob("benchmarks/*.test.mjs")))
+    base = ["cargo", "test", "--locked", "--offline", "-q"]
+    for pkg, required, case in [
+        ("core", {"edit", "app"}, ""),
+        ("workbench", {"reader", "workbench", "app"}, ""),
+        ("reader", {"reader", "app"}, ""),
+        ("workspace", {"search"}, "review::"),
+        ("document", {"data"}, "data::"),
+        ("records", {"trace"}, ""),
+    ]:
+        if areas & required and (ROOT / f"crates/violet-{pkg}").is_dir():
+            run.run(f"{pkg} contracts", *base, "-p", f"violet-{pkg}", "--lib",
+                    *(["--no-default-features"] if pkg == "workspace" else []),
+                    *([case] if case else []))
+    if full and areas & {"reader", "workbench", "app", "search", "data", "trace", "edit"}:
+        # The GUI executable has a separate harness. One target, never another release build.
+        run.run("application contracts", *base, "-p", "violet-app", "--bin", "violet")
+
+
+def verification(args):
+    run = Run(args.seconds)
+    files = changes()
+    areas = {args.area} if args.area and args.area != "startup" else affected(files)
+    if args.command == "probe":
+        areas = {args.area or "startup"}
+    desktop = args.command in ("prepare", "probe") or (
+        args.command == "check" and bool(areas - {"docs", "lab"}))
+    case = next((i for i in AREAS[:5] if i in areas), "edit")
+    print("Checks for", ", ".join(sorted(areas)), "·", len(files), "changed files")
+    if args.plan:
+        print("Desktop:", case if desktop else "none", "· budget", args.seconds, "seconds")
+        return
+    result = {"areas": sorted(areas), "command": args.command, "stages": run.stages,
+              "status": "incomplete", "head": git("rev-parse", "HEAD").decode().strip()}
+    try:
+        if args.command in ("quick", "check"):
+            contracts(run, areas, desktop)
+        if desktop:
+            state = source_id()
+            image = run.build()
+            info = {"source": state, "profile": run.profile, "sha256": digest(image)}
+            result["image"] = info
+            prev = baseline(info["sha256"], run.profile) if args.command != "prepare" else None
+            if prev:
+                result["baseline_sha256"] = digest(prev)
+            observation = run.desktop(image, case, prev)
+            result["desktop"] = observation
+            if observation.get("accesses"):
+                save_report(LAB / "access.json", observation["accesses"])
+            if not prev:
+                print("No matched pair. This run establishes a reference only.")
+                if args.command == "probe":
+                    raise TimeoutError("No distinct matching baseline. Use prepare before making changes.")
+            if source_id() != state or digest(image) != info["sha256"]:
+                raise ValueError("Sources or program changed during check")
+            print(json.dumps(observation, ensure_ascii=False))
+            if args.command != "probe" and observation.get("signal") not in ("possible slowdown", "inconclusive"):
+                pin(image, info)
+        run.remaining()
+        result["status"] = "passed"
+    except subprocess.CalledProcessError:
+        result["status"] = "failed"
+        raise
+    finally:
+        result["seconds"] = round(time.monotonic() - run.start, 3)
+        save_report(LAB / "last.json", result)
+        print(result["status"], result["seconds"], "s · target/lab/last.json")
+
+
+def main():
+    os.chdir(ROOT)
+    cli = argparse.ArgumentParser(description=__doc__)
+    sub = cli.add_subparsers(dest="command", required=True)
+    for name in ["quick", "check", "prepare", "probe"]:
+        cmd = sub.add_parser(name)
+        cmd.add_argument("area", nargs="?", choices=AREAS + (("startup",) if name == "probe" else ()))
+        cmd.add_argument("--plan", action="store_true")
+        cmd.add_argument("--seconds", type=int, default=420 if name == "prepare" else 120)
+    sub.add_parser("space").add_argument("--trim",action="store_true")
+    for name in ["doctor", "docs-check"]:
+        sub.add_parser(name)
+    lab = sub.add_parser("research")
+    lab.add_argument("--write", action="store_true", help="Regenerate the public index and dashboard")
+    replay = sub.add_parser("replay")
+    replay.add_argument("trace", type=Path, nargs="?")
+    replay.add_argument("--budget-mib", type=int, default=8)
+    replay.add_argument("--history", action="store_true")
+    release = sub.add_parser("release-check")
+    release.add_argument("directory", type=Path)
+    bench = sub.add_parser("benchmark")
+    bench.add_argument("--full", action="store_true", required=True)
+    bench.add_argument("--current", type=Path, required=True)
+    bench.add_argument("--baseline", type=Path, required=True)
+    args = cli.parse_args()
+    if args.command in ("check", "quick", "probe", "prepare"):
+        if args.seconds <= 0:
+            cli.error("Expected a positive budget")
+        verification(args)
+    elif args.command == "doctor":
+        env = environment()
+        for tool in ("rustc", "cargo", "node", "pdftoppm", "pdftotext", "xvfb-run", "xdotool", "xauth"):
+            print(f"{tool:12}", shutil.which(tool, path=env["PATH"]) or "absent")
+        subprocess.run(["rustc", "-V"], env=env, check=True)
+        subprocess.run(["cargo", "metadata", "--format-version", "1", "--no-deps",
+                        "--locked", "--offline"], env=env, stdout=subprocess.DEVNULL, check=True)
+        baseline_file = LAB / "baseline/green/image.json"
+        if baseline_file.exists():
+            print("Last verified dev program", json.loads(baseline_file.read_bytes())["sha256"])
+        print(json.dumps(space()))
+    elif args.command == "space":
+        from lab.cache import trim
+        rotation = trim(args.trim)
+        totals = space()
+        print(json.dumps({**totals,"rotation":rotation}, indent=2))
+        if totals["status"] == "over":
+            raise SystemExit(2)
+    elif args.command in ("docs-check", "research"):
+        from lab.knowledge import verify
+        verify(args.command == "research" and args.write)
+    elif args.command == "replay":
+        sys.path.insert(0, str(ROOT / "benchmarks"))
+        from replay import run
+        run(args)
+    elif args.command == "benchmark":
+        subprocess.run([sys.executable, "-B", "benchmarks/workstation.py", "--current", args.current,
+                        "--baseline", args.baseline], env=environment(), check=True)
+    elif args.command == "release-check":
+        from lab.native import gate
+        gate()
+        subprocess.run([sys.executable, "-B", "tools/verify-release.py", args.directory],
+                       env=environment(), check=True)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (RuntimeError, ValueError, OSError, subprocess.SubprocessError) as error:
+        print("Verification stopped:", error, file=sys.stderr)
+        raise SystemExit(2 if isinstance(error, TimeoutError) else 1)

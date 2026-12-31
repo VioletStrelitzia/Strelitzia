@@ -17,6 +17,9 @@ SOURCES = [
     "Cargo.toml",
     "Cargo.lock",
     ".gitignore",
+    ".gitattributes",
+    ".hygiene.json",
+    ".github",
     "README.md",
     "LICENSE",
     "SOURCE.md",
@@ -50,15 +53,18 @@ def command(*args):
 
 
 def sources():
-    # The deployed baseline included untracked assets. An archive of HEAD
-    # alone is insufficient. Only include the project's explicit source roots.
+    from lab.knowledge import approved
+    approved()
+    # Only reviewed, committed input is eligible for a new public source package.
+    # Historical local baselines are verified against their own immutable manifests.
+    if command("status","--porcelain","-uall","--",*SOURCES):
+        raise ValueError("Unreviewed files under source roots. Verify and commit the intended inputs first.")
     listed = subprocess.check_output(
         [
             "git",
             "ls-files",
             "--cached",
-            "--others",
-            "--exclude-standard",
+
             "-z",
             "--",
             *SOURCES,

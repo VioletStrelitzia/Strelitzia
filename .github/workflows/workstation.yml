@@ -1,0 +1,83 @@
+name: Workstation
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    name: native-${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    env:
+      CARGO_TERM_COLOR: never
+      CARGO_INCREMENTAL: "0"
+      CARGO_BUILD_JOBS: "3"
+      RUSTUP_TOOLCHAIN: "1.100.1"
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUTF8: "1"
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target/dev
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Prepare native Linux desktop
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends pkg-config clang libfontconfig1-dev libfreetype-dev libxkbcommon-dev libxkbcommon-x11-dev libxcb-xkb-dev libwayland-dev libxcb1-dev libssl-dev libvulkan1 mesa-vulkan-drivers xvfb xauth xdotool xclip poppler-utils fonts-noto-cjk
+      - name: Locate the Windows SDK
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $fxc = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\fxc.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+          if (!$fxc) { throw "Missing Windows SDK shader compiler" }
+          "GPUI_FXC_PATH=$($fxc.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Select Rust and restore the locked package graph
+        run: rustup toolchain install 1.100.1 --profile minimal --component rustfmt
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            target/dev/debug/deps
+            target/dev/debug/.fingerprint
+            target/dev/debug/build
+          key: native-v1-${{ matrix.os }}-rust-1.100.1-${{ hashFiles('Cargo.lock', '**/Cargo.toml', 'tools/*.patch', 'tools/windows/*.patch') }}
+          lookup-only: false
+      - name: Test native host, data safety and both editions
+        run: python -B tools/lab/native.py
+      - name: Linux desktop, rotation and R8
+        if: runner.os == 'Linux'
+        run: |
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          python -B benchmarks/pdf_pages.py
+          cargo test --locked --offline -p violet-app --bin violet rotated_tiles -- --ignored
+          cargo test --locked --offline -p violet-app --test indirect reader_gray8 -- --ignored --nocapture
+          xvfb-run -a -s '-screen 0 1440x1000x24 -noreset -nolisten tcp' env DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent-strelitzia-bus python -B tools/lab/desktop.py "$CARGO_TARGET_DIR/debug/violet" reader
+      - name: Windows D3D11 and PDF surface
+        if: runner.os == 'Windows'
+        run: cargo test --locked --offline -p violet-app --test reader_windows -- --ignored --nocapture
+  gate:
+    name: release-checks
+    runs-on: ubuntu-24.04
+    needs: native
+    if: always()
+    steps:
+      - name: Report both native results
+        run: test '${{ needs.native.result }}' = success

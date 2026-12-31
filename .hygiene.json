@@ -1,0 +1,7 @@
+{
+  "docs_dir": "docs/internals",
+  "max_docs": 12,
+  "entry_docs": ["README.md", "README.zh-CN.md", "docs/README.md"],
+  "pure_prefixes": ["crates/violet-reader/src", "crates/violet-workbench/src"],
+  "forbid_regexes": ["\\bgpui(::|_)", "\\bstd::(fs|net|process)::", "\\btokio::"]
+}

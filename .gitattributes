@@ -1,0 +1,11 @@
+# Generated evidence, patches and templates have byte-level checks on both platforms.
+* text=auto eol=lf
+*.png binary
+*.pdf binary
+*.epub binary
+*.xlsx binary
+*.otf binary
+*.ttf binary
+*.ico binary
+*.zip binary
+*.vmod binary

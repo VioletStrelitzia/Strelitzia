@@ -317,7 +317,7 @@ def summarize(measurements, images):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--current", type=Path, default=Path("dist/violet"))
+    p.add_argument("--current", type=Path, required=True)
     p.add_argument("--baseline", type=Path)
     p.add_argument("--out", type=Path)
     p.add_argument(

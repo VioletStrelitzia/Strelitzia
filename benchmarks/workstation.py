@@ -129,9 +129,9 @@ def run(args):
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("--current", type=Path, default=ROOT / "dist/violet")
+    cli.add_argument("--current", type=Path, required=True)
     cli.add_argument(
-        "--baseline", type=Path, default=ROOT / "dist/Violet-0.1.2-linux-x64"
+        "--baseline", type=Path, required=True
     )
     cli.add_argument("--group", choices=["all", *GROUPS], default="all")
     cli.add_argument("--out", type=Path)
