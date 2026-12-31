@@ -57,7 +57,7 @@ def sources():
     approved()
     # Only reviewed, committed input is eligible for a new public source package.
     # Historical local baselines are verified against their own immutable manifests.
-    if command("status","--porcelain","-uall","--",*SOURCES):
+    if command("git", "status", "--porcelain", "-uall", "--", *SOURCES):
         raise ValueError("Unreviewed files under source roots. Verify and commit the intended inputs first.")
     listed = subprocess.check_output(
         [

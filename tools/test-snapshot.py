@@ -53,6 +53,12 @@ class SnapshotTest(unittest.TestCase):
         ):
             fn(self.out, self.profiles, [])
 
+    def test_unreviewed_measurements_never_enter_public_snapshot(self):
+        fn = SNAPSHOT["sources"]
+        with patch.dict(fn.__globals__, command=lambda *args: "?? docs/measurements/private"):
+            with self.assertRaisesRegex(ValueError, "Unreviewed"):
+                fn()
+
     def test_crane_and_compact_marks(self):
         def paths(name):
             tree = ET.parse(TOOLS.parent / "assets/brand" / f"strelitzia{name}.svg")
