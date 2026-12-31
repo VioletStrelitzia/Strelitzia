@@ -540,6 +540,7 @@ mod tests {
         let word = |text: &str, coords| Word {
             label: text.into(),
             coords,
+            aspect: 1.,
         };
         layer.set_words(vec![
             word("HEADER", [0.81, 0.05, 0.92, 0.07]),
@@ -560,7 +561,7 @@ mod tests {
     fn normalized_word_bounds_ignore_markup() {
         let source = r#"<page width="400" height="600"><word xMin="100" yMin="300" xMax="150" yMax="360">&amp;&lt;</word></page>"#;
         let items = pages(source).unwrap();
-        assert_eq!(items[0][0].label, "&<");
+        assert_eq!(&*items[0][0].label, "&<");
         assert_eq!(items[0][0].coords, [0.25, 0.5, 0.375, 0.6]);
         assert!(pages(&source.replace("300", "NaN")).is_err())
     }

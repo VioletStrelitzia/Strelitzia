@@ -9,8 +9,24 @@ pub const MAX_PAGES: usize = 2048;
 
 #[derive(Clone, Debug)]
 pub struct Word {
-    pub label: String,
+    pub label: Box<str>,
     pub coords: [f32; 4],
+    /// X and Y are independently normalized. Convert horizontal gaps to
+    /// fractions of page height before comparing with a vertical line height.
+    pub aspect: f32,
+}
+
+fn decode_label(s: &str) -> Box<str> {
+    if !s.contains('&') {
+        return s.into();
+    }
+    // Decode the XML layer exactly once. Preserve literal "&lt;" in "&amp;lt;".
+    s.replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&apos;", "'")
+        .replace("&amp;", "&")
+        .into_boxed_str()
 }
 
 fn number(tag: &str, key: &str) -> Result<f32> {
@@ -27,16 +43,12 @@ pub fn pages(data: &str) -> Result<Vec<Vec<Word>>> {
         let width = number(tag, "width=\"")?;
         let height = number(tag, "height=\"")?;
         ensure!(width > 0.0 && height > 0.0, "Invalid page bounds");
+        let aspect = width / height;
+        ensure!(aspect.is_finite() && aspect > 0., "Invalid page aspect");
         let mut words = vec![];
         for row in body.split("<word ").skip(1) {
             let (tag, rest) = row.split_once('>').context("Invalid text layer")?;
             let (s, _) = rest.split_once("</word>").context("Missing word")?;
-            let label = s
-                .replace("&lt;", "<")
-                .replace("&gt;", ">")
-                .replace("&quot;", "\"")
-                .replace("&apos;", "'")
-                .replace("&amp;", "&");
             let coords = [
                 number(tag, "xMin=\"")? / width,
                 number(tag, "yMin=\"")? / height,
@@ -48,7 +60,11 @@ pub fn pages(data: &str) -> Result<Vec<Vec<Word>>> {
                 && coords[1] < coords[3]
             {
                 ensure!(words.len() < MAX_WORDS, "Too many words on this page");
-                words.push(Word { label, coords });
+                words.push(Word {
+                    label: decode_label(s),
+                    coords,
+                    aspect,
+                });
             }
         }
         pages.push(words);
@@ -68,10 +84,10 @@ fn separator(a: &Word, b: &Word) -> &'static str {
     let [left, top, right, bot] = a.coords;
     let [x, y, _, bottom] = b.coords;
     let height = (bot - top).min(bottom - y);
-    let gap = x - right;
+    let gap = (x - right) * a.aspect;
     if bot.min(bottom) - top.max(y) <= height * 0.5
         || gap > height * 2.0
-        || x < left - height * 0.25
+        || (x - left) * a.aspect < -height * 0.25
     {
         return "\n";
     }
@@ -163,7 +179,7 @@ impl TextCache {
     }
 
     pub fn insert(&mut self, page: usize, words: Arc<[Word]>) {
-        let n = size_of_val(&*words) + words.iter().map(|w| w.label.capacity()).sum::<usize>();
+        let n = size_of_val(&*words) + words.iter().map(|w| w.label.len()).sum::<usize>();
         if n > TEXT_BUDGET {
             return;
         }
@@ -191,9 +207,33 @@ mod tests {
 
     fn word(name: &str, x: f32, y: f32) -> Word {
         Word {
-            label: name.to_string(),
+            label: name.into(),
             coords: [x, y, x + 0.05, y + 0.03],
+            aspect: 1.,
         }
+    }
+
+    #[test]
+    fn page_aspect_does_not_create_a_gap_or_erase_one() {
+        // 5 pt gap with 10 pt characters, then 9 pt. Both must be stable
+        // when only the paper dimensions change. No real document required.
+        for (width, height) in [(300, 900), (600, 600), (900, 300)] {
+            let raw = format!(
+                r#"<page width="{width}" height="{height}">
+              <word xMin="20" yMin="20" xMax="30" yMax="30">跨</word>
+              <word xMin="35" yMin="20" xMax="45" yMax="30">页</word>
+              <word xMin="54" yMin="20" xMax="64" yMax="30">字</word>
+              </page>"#
+            );
+            let words = pages(&raw).unwrap().pop().unwrap();
+            assert_eq!(join(&words, 20), "跨页 字");
+            let mut index = SearchText::default();
+            index.rebuild(&words);
+            assert_eq!(index.matches("跨页").next(), Some(0..2));
+            assert!(index.matches("页字").next().is_none());
+        }
+        assert_eq!(&*decode_label("&amp;lt;&quot;"), "&lt;\"");
+        assert!(size_of::<Word>() <= size_of::<(String, [f32; 4])>());
     }
 
     #[test]

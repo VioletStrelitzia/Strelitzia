@@ -2,10 +2,17 @@
 # Linux, one page. Reuses the reader crate and never builds the desktop.
 set -eu
 base=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+VIOLET_PAGE_CHECK=one_page
+if [ "${1:-}" = --text ]; then
+    VIOLET_PAGE_CHECK=word_gaps
+    shift
+fi
+export VIOLET_PAGE_CHECK
 export VIOLET_SAMPLE_PDF=$(realpath -- "${1:-$base/docs/example/Spiral/Spiral-study.pdf}")
 export VIOLET_SAMPLE_PAGE="${2:-1}"
 cd "$base"
 PYTHONPATH=tools exec python3 -B -c '
 from lab.build import environment, os
 os.execvpe("cargo", ["cargo", "test", "--offline", "--locked", "-q", "-p",
-    "violet-reader", "--test", "page", "--", "--ignored", "--nocapture"], environment())'
+    "violet-reader", "--test", "page", "--", "--ignored", "--exact",
+    os.environ["VIOLET_PAGE_CHECK"], "--nocapture"], environment())'

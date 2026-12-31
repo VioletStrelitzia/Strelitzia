@@ -58,3 +58,106 @@ fn one_page() -> std::io::Result<()> {
     );
     Ok(())
 }
+
+/// Independent of the window. Report counts only, never a local file name or a quotation.
+#[test]
+#[ignore = "compare a single pdftotext page, via sh tools/quick-pdf --text"]
+fn word_gaps() -> anyhow::Result<()> {
+    use anyhow::ensure;
+    use std::collections::BTreeSet;
+    use std::io::Read;
+    use std::process::{Command, Stdio};
+    use violet_reader::text::{SearchText, pages};
+
+    fn triples(text: &str) -> BTreeSet<String> {
+        let mut chars = [' '; 3];
+        let mut result = BTreeSet::new();
+        for ch in text.chars() {
+            chars = [chars[1], chars[2], ch];
+            if chars.iter().all(|c| ('\u{3400}'..='\u{9fff}').contains(c)) {
+                result.insert(chars.iter().collect());
+            }
+        }
+        result
+    }
+
+    let file = std::fs::canonicalize(std::env::var_os("VIOLET_SAMPLE_PDF").unwrap())?;
+    let n = std::env::var("VIOLET_SAMPLE_PAGE")?.parse::<u32>()?;
+    ensure!(file.is_file() && n > 0);
+    let page = n.to_string();
+    let extract = |mode: &[&str]| -> anyhow::Result<String> {
+        let mut child = Command::new("timeout")
+            .args([
+                "-k",
+                "1",
+                "8",
+                "prlimit",
+                "--cpu=6",
+                "--as=2147483648",
+                "--",
+                "pdftotext",
+                "-q",
+                "-f",
+                &page,
+                "-l",
+                &page,
+            ])
+            .args(mode)
+            .arg(&file)
+            .arg("-")
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()?;
+        let mut bytes = Vec::new();
+        let cap = 8 << 20;
+        let r = child
+            .stdout
+            .take()
+            .unwrap()
+            .take(cap + 1)
+            .read_to_end(&mut bytes);
+        let success = child.wait()?.success();
+        ensure!(
+            r? <= cap as usize && success,
+            "Text extraction failed or exceeded limit"
+        );
+        Ok(String::from_utf8(bytes)?)
+    };
+    let plain = extract(&[])?;
+    ensure!(
+        plain.len() <= 256 << 10,
+        "Page too large for the short text probe"
+    );
+    let layers = pages(&extract(&["-bbox"])?)?;
+    ensure!(layers.len() == 1);
+    let words = &layers[0];
+    let old = words
+        .iter()
+        .map(|w| w.label.as_ref())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let reference = triples(&plain);
+    let old_set = triples(&old);
+    let mut index = SearchText::default();
+    index.rebuild(words);
+    let mut misses = 0;
+    let mut recovered = 0;
+    for needle in reference.difference(&old_set) {
+        misses += 1;
+        ensure!(misses <= 512, "Too many candidates for a short comparison");
+        if let Some(range) = index.matches(needle).next() {
+            ensure!(
+                range.len() >= 2 && range.end <= words.len(),
+                "Invalid word mapping"
+            );
+            recovered += 1;
+        }
+    }
+    eprintln!(
+        "Page {n} · {} word boxes · {} distinct Han triples · {misses} absent with spaces · {recovered} found with mapped boxes",
+        words.len(),
+        reference.len()
+    );
+    Ok(())
+}
