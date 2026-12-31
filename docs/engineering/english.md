@@ -33,10 +33,13 @@ python3 -B tools/dev.py doctor
 python3 -B tools/dev.py quick reader
 python3 -B tools/dev.py prepare reader
 python3 -B tools/dev.py check reader
+python3 -B tools/dev.py reading-flow
 python3 -B tools/dev.py replay --history
 python3 -B tools/dev.py replay --budget-mib 8
 python3 -B tools/dev.py docs-check
 ~~~
+
+`reading-flow` is an optional longer interaction. It selects a PDF title, saves a comment, inserts a link, undoes and redoes the edit, then moves the synthetic library and follows the same link in a new process. It also checks an EPUB chapter in a new draft and compares both book files byte for byte. All input goes to a private X server.
 
 A missing baseline produces a single observation. Short pairs screen for large changes. Only the explicit release series can support release performance claims. The dashboard compares byte accounting, first-page delivery, paired delivery and five offline cache policies. E0 is a hypothesis, E1 a source audit, E2 an isolated test, E3 desktop verification and E4 a verified distribution.
 

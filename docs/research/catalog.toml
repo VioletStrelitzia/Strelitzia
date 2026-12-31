@@ -4,6 +4,7 @@ schema = 1
 [commands]
 fixture = "python3 -B benchmarks/pdf_pages.py"
 reader = "python3 -B tools/dev.py check reader"
+reading_flow = "python3 -B tools/dev.py reading-flow"
 search = "python3 -B tools/dev.py check search"
 edit = "python3 -B tools/dev.py check edit"
 trace = "python3 -B tools/dev.py check trace"
@@ -68,7 +69,21 @@ sources = ["https://github.com/mozilla/pdf.js/blob/master/web/pdf_find_controlle
 code = "crates/violet-reader/src/text.rs#SearchText"
 test = "crates/violet-reader/src/text.rs#same_line_chinese_keeps_original_boxes_and_column_barriers"
 command = "reader"
-evidence = "2026-12-31-reading-research.json#text"
+evidence = "2026-12-31-iteration.json#word_gaps"
+
+[[study]]
+id = "portable-reference"
+name = "把书页带进另一台电脑上的笔记"
+topic = "document-reading"
+level = 3
+status = "采用"
+finding = "同库保留相对路径，跨库使用本机别名。移动合成书库并重开笔记后，链接仍能回到原页。"
+revisit = "书籍格式或批注身份发生变化，或同库移动笔记使相对路径失效。"
+sources = ["https://spec.commonmark.org/0.31.2/#links","https://www.rfc-editor.org/rfc/rfc3986#section-4.2"]
+code = "crates/violet-workbench/src/citation.rs#resolve"
+test = "crates/violet-workbench/src/citation.rs#portable_cross_root_and_nested_relative_links"
+command = "reading_flow"
+evidence = "2026-12-31-iteration.json#reading_flow"
 
 [[study]]
 id = "pdfium-v1"

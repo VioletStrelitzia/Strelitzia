@@ -358,6 +358,11 @@ class Run:
             if baseline
             else []
         )
+        driver = (
+            [ROOT / "tools/lab/reading_flow.py", image]
+            if area == "reading-flow"
+            else [ROOT / "tools/lab/desktop.py", image, area, *opts]
+        )
         data = self.run(
             "isolated desktop",
             "xvfb-run",
@@ -366,10 +371,7 @@ class Run:
             "-screen 0 1440x1000x24 -noreset -nolisten tcp",
             sys.executable,
             "-B",
-            ROOT / "tools/lab/desktop.py",
-            image,
-            area,
-            *opts,
+            *driver,
             env=env,
             capture=True,
         )

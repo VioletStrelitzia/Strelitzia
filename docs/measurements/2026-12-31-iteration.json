@@ -1,0 +1,128 @@
+{
+  "scope": "Linux x86-64, Rust 1.100.1. Local Full dev binaries, warm dependencies and incremental compiler cache, Xvfb software Vulkan, synthetic GUI inputs only. No release measurements. Input fingerprint covers source files, not a git commit. No raw local logs.",
+  "word_gaps": {
+    "method": "One anonymous document, three pages. Distinct Han triples per page in plain pdftotext compared with old space-separated boxes. New matches must span at least two original boxes. Poppler 26.01.0. Input digest unchanged.",
+    "boxes": [
+      53,
+      41,
+      85
+    ],
+    "reference": [
+      659,
+      432,
+      495
+    ],
+    "absent": [
+      4,
+      2,
+      2
+    ],
+    "mapped": [
+      4,
+      2,
+      2
+    ],
+    "desktop_spot_checks": 1
+  },
+  "reading_flow": {
+    "scope": "Bundled Spiral sample and EPUB in three isolated processes, relocation with rebinding on one Linux host. The driver includes deliberate settling delays. Work counters cover the first process only.",
+    "input_fingerprint": "7b9fc33cbc4c3ec12ddeeecb60d7eaad3b7a3cd34a45f147358b15e28de58c32",
+    "desktop_s": 12.61,
+    "work": {
+      "pdf_decode": 2,
+      "base_bytes": 4771200,
+      "texture_requests": 2,
+      "prefetch_bytes": 4771200,
+      "text_batches": 1,
+      "citations": 1,
+      "citation_visits": 1,
+      "shaped": 40
+    },
+    "unchanged_books": 2,
+    "undo_redo": true,
+    "saved": true,
+    "pdf_returns": 2,
+    "remapped_library": true,
+    "epub_draft_return": true,
+    "sha256": "52861ba18ea38abab381e9a181294fc1dab03b701ded5d6b90656a7a95b70024"
+  },
+  "iterations": {
+    "method": "check reader before and after the aspect fix. Total wall clock includes setup and cache accounting outside the stages. Pair columns: first binary, reference ms, candidate ms. Spawn through observed window drawn and PDF page ready markers. Polling interval 12 ms. No timing inference on two pairs.",
+    "runs": [
+      {
+        "wall_s": 29.8,
+        "input_fingerprint": "0fbf11e47f5820d20723ea529bdb5a2bef12099bf9191f72116668f8531e764e",
+        "sha256": "c9cb6740e31a221652bc87be67c6cef3eafb9fba38dcd261888ea1644a7b3d1b",
+        "baseline_sha256": "d72933aba70beedfaa3ba089b6981f86707026a8c90f37b8e80125f99b33b4e4",
+        "stages_s": {
+          "format": 1.568,
+          "workbench contracts": 1.017,
+          "reader contracts": 0.415,
+          "application contracts": 11.948,
+          "incremental build": 6.857,
+          "isolated desktop": 5.79
+        },
+        "compilation_packages": 1,
+        "desktop_work": {
+          "pdf_decode": 5,
+          "base_bytes": 4771200,
+          "texture_requests": 5,
+          "prefetch_bytes": 4771200,
+          "text_batches": 2,
+          "citations": 1,
+          "shaped": 7
+        },
+        "pair_order": [
+          [
+            "baseline",
+            649.27,
+            597.12
+          ],
+          [
+            "current",
+            623.02,
+            584.6
+          ]
+        ],
+        "screening": "no large signal"
+      },
+      {
+        "wall_s": 26.392,
+        "input_fingerprint": "a3626f04e1e223f9d0925287b23e5434064d352d51efbf2885ff2a03e0a8a518",
+        "sha256": "9e246d97907ecab4dd9073c4809d21a847c738881d8958d1dfb0157a6f61a454",
+        "baseline_sha256": "c9cb6740e31a221652bc87be67c6cef3eafb9fba38dcd261888ea1644a7b3d1b",
+        "stages_s": {
+          "format": 1.379,
+          "workbench contracts": 0.767,
+          "reader contracts": 0.216,
+          "application contracts": 9.143,
+          "incremental build": 7.343,
+          "isolated desktop": 5.536
+        },
+        "compilation_packages": 1,
+        "desktop_work": {
+          "pdf_decode": 5,
+          "base_bytes": 4771200,
+          "texture_requests": 4,
+          "prefetch_bytes": 4771200,
+          "text_batches": 2,
+          "citations": 1,
+          "shaped": 7
+        },
+        "pair_order": [
+          [
+            "baseline",
+            565.34,
+            586.03
+          ],
+          [
+            "current",
+            586.27,
+            598.02
+          ]
+        ],
+        "screening": "no large signal"
+      }
+    ]
+  }
+}

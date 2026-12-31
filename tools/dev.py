@@ -169,6 +169,12 @@ def main():
         cmd.add_argument("--plan", action="store_true")
         cmd.add_argument("--seconds", type=int, default=420 if name == "prepare" else 120)
     sub.add_parser("space").add_argument("--trim", action="store_true")
+    flow = sub.add_parser(
+        "reading-flow", help="Verify PDF and EPUB round trips on a private desktop"
+    )
+    flow.add_argument(
+        "--binary", type=Path, help="Prebuilt local host (default: current dev build)"
+    )
     for name in ["doctor", "docs-check"]:
         sub.add_parser(name)
     lab = sub.add_parser("research")
@@ -190,6 +196,18 @@ def main():
         if args.seconds <= 0:
             cli.error("Expected a positive budget")
         verification(args)
+    elif args.command == "reading-flow":
+        run = Run()
+        if not args.binary and space()["status"] == "over":
+            raise RuntimeError("Developer caches exceed 8 GiB. Inspect tools/dev.py space first.")
+        image = args.binary.resolve(strict=True) if args.binary else run.build()
+        checksum = digest(image)
+        flow = run.desktop(image, "reading-flow")
+        if digest(image) != checksum:
+            raise RuntimeError("Program changed during check")
+        report = dict(flow, sha256=checksum, stages=run.stages)
+        save_report(LAB / "reading-flow.json", report)
+        print(json.dumps(report, ensure_ascii=False))
     elif args.command == "doctor":
         env = environment()
         for tool in (
@@ -200,6 +218,7 @@ def main():
             "pdftotext",
             "xvfb-run",
             "xdotool",
+            "xclip",
             "xauth",
         ):
             print(f"{tool:12}", shutil.which(tool, path=env["PATH"]) or "absent")

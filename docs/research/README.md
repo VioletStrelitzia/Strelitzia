@@ -12,6 +12,7 @@
 | [首屏双页合批](rendering.md#两条时间线) | E2 | 否决 | `python3 -B benchmarks/pdf_pages.py` |
 | [视口分辨率与渲染取消](rendering.md#在读者前面留多大一块) | E3 | 部分采用 | `python3 -B tools/dev.py check reader` |
 | [中文文字层与位置回映](document-reading.md#二从连续汉字回到原文) | E3 | 采用 | `python3 -B tools/dev.py check reader` |
+| [把书页带进另一台电脑上的笔记](document-reading.md#批注如何跟着笔记迁移) | E3 | 采用 | `python3 -B tools/dev.py reading-flow` |
 | [PDFium 渐进式渲染接口](document-reading.md#三边缘的-872-个差异) | E2 | 试验 | `cargo run --locked -p violet-reader --example pdfium_probe -- <LIBPDFIUM>` |
 | [R8 单通道纹理](rendering.md#从灰度缓存到纹理) | E2 | 试验 | `cargo test --locked -p violet-app --test indirect reader_gray8 -- --ignored --nocapture` |
 | [Windows 直接图形表面](rendering.md#windows-上少一次往返) | E1 | 试验 | `cargo test --locked -p violet-app --test reader_windows -- --ignored --nocapture` |
@@ -46,7 +47,13 @@
 
 按同行与横向距离拼接相邻汉字。搜索结果保留原文字框索引。 复查条件为遇到竖排、复杂分栏或组合字符的可复现反例。
 
-[实现 · SearchText](../../crates/violet-reader/src/text.rs) · [验证 · same_line_chinese_keeps_original_boxes_and_column_barriers](../../crates/violet-reader/src/text.rs) · [记录 · text](../measurements/2026-12-31-reading-research.json) · [来源 1](https://github.com/mozilla/pdf.js/blob/master/web/pdf_find_controller.js) · [来源 2](https://www.unicode.org/reports/tr29/)
+[实现 · SearchText](../../crates/violet-reader/src/text.rs) · [验证 · same_line_chinese_keeps_original_boxes_and_column_barriers](../../crates/violet-reader/src/text.rs) · [记录 · word_gaps](../measurements/2026-12-31-iteration.json) · [来源 1](https://github.com/mozilla/pdf.js/blob/master/web/pdf_find_controller.js) · [来源 2](https://www.unicode.org/reports/tr29/)
+
+### 把书页带进另一台电脑上的笔记
+
+同库保留相对路径，跨库使用本机别名。移动合成书库并重开笔记后，链接仍能回到原页。 复查条件为书籍格式或批注身份发生变化，或同库移动笔记使相对路径失效。
+
+[实现 · resolve](../../crates/violet-workbench/src/citation.rs) · [验证 · portable_cross_root_and_nested_relative_links](../../crates/violet-workbench/src/citation.rs) · [记录 · reading_flow](../measurements/2026-12-31-iteration.json) · [来源 1](https://spec.commonmark.org/0.31.2/#links) · [来源 2](https://www.rfc-editor.org/rfc/rfc3986#section-4.2)
 
 ### PDFium 渐进式渲染接口
 

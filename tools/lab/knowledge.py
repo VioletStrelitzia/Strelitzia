@@ -102,9 +102,12 @@ def validate_catalog(catalog):
             local(ROOT, argv[2])
             if argv[2] == "tools/dev.py":
                 require(
-                    argv[3] in ("doctor", "check", "replay", "probe", "quick"),
+                    argv[3] in ("doctor", "check", "replay", "probe", "quick", "reading-flow"),
                     f"Unknown action: {key}",
                 )
+                if argv[3] == "reading-flow":
+                    require(len(argv) == 4, "The public flow must use the local build")
+                    source_symbol("tools/lab/reading_flow.py#verify")
                 if argv[3] == "check":
                     require(
                         len(argv) == 5
