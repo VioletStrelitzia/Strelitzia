@@ -3,17 +3,40 @@ use super::*;
 use crate::workbench::{OUTLINE, RAIL};
 
 pub(super) fn mark(size: f32) -> impl IntoElement {
-    let svg: &'static [u8] = if size <= 24. {
-        include_bytes!("../../../../assets/brand/strelitzia-small.svg")
-    } else {
-        include_bytes!("../../../../assets/brand/strelitzia.svg")
+    draw_mark(
+        "brand-f-plus",
+        size,
+        include_bytes!("../../../../assets/brand/strelitzia.svg"),
+    )
+}
+
+fn title_mark(compact: bool, dark: bool) -> impl IntoElement {
+    // Both silhouettes share a 24px slot. Keep the artwork in the cache key
+    // so a resize or appearance change cannot reuse the previous pixels.
+    let (key, svg): (&'static str, &'static [u8]) = match (compact, dark) {
+        (false, _) => (
+            "brand-f-plus-small",
+            include_bytes!("../../../../assets/brand/strelitzia-small.svg"),
+        ),
+        (true, true) => (
+            "brand-b3-dark",
+            include_bytes!("../../../../assets/brand/strelitzia-b3-dark.svg"),
+        ),
+        (true, false) => (
+            "brand-b3-light",
+            include_bytes!("../../../../assets/brand/strelitzia-b3-light.svg"),
+        ),
     };
+    draw_mark(key, 24., svg)
+}
+
+fn draw_mark(key: &'static str, size: f32, svg: &'static [u8]) -> impl IntoElement {
     canvas(
         move |_, w, _| {
             let side = (size * w.scale_factor()).round().clamp(1., 256.) as u32;
             // One image per visible placement. Moving to another DPI discards
             // the old raster, as does closing the welcome page or dialog.
-            w.with_global_id(("brand-mark", size as u32).into(), |id, w| {
+            w.with_global_id((key, size as u32).into(), |id, w| {
                 w.with_element_state(id, |last: Option<Arc<gpui::RenderImage>>, _| {
                     let image = last
                         .filter(|img| img.size(0).width.0 == side as i32)
@@ -82,7 +105,7 @@ impl Violet {
                     .gap_1()
                     .rounded(px(5.))
                     .hover(move |s| s.bg(rgb(t.hover)))
-                    .child(mark(24.))
+                    .child(title_mark(compact, t.dark))
                     .when(!mini, |d| d.child(self.wordmark(20.).ml_1()))
                     .child(icon(Icon::ChevronDown, 13.).text_color(rgb(t.muted)))
                     .tooltip(move |_, cx| cx.new(|_| Tip(menu.clone(), t)).into())

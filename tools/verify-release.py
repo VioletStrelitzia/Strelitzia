@@ -254,6 +254,15 @@ def verify_artwork(path, source):
     }
     required = set(mapping) | {"logo/strelitzia.svg", "logo/strelitzia-small.svg",
         "logo/strelitzia-symbolic.svg", "logo/strelitzia-wordmark.svg", "README.txt"}
+    # Older release snapshots predate the compact y/ mark.
+    compact = []
+    if "assets/brand/strelitzia-b3-dark.svg" in source:
+        compact = ["logo/strelitzia-b3-dark.svg", "logo/strelitzia-b3-light.svg"]
+        required.update(compact)
+        required.update({"design/identity.md", "design/anatomy.svg", "design/anatomy.png",
+                         "design/dual-marks.png", "design/flight-angles.png", "design/controls.png"})
+        required.update(f"logo/{PurePosixPath(k).name}" for k in source
+                        if k.startswith("assets/brand/strelitzia-b3-") and k.endswith(".svg"))
     if not required.issubset(data):
         raise ValueError("Missing desktop artwork")
     for name, payload in data.items():
@@ -271,7 +280,7 @@ def verify_artwork(path, source):
     if frames[256] != data["logo/Strelitzia-desktop.png"]:
         raise ValueError("Windows and Linux desktop icons differ")
     return [data["logo/strelitzia.svg"], data["logo/strelitzia-small.svg"],
-            data["ui/StrelitziaSymbols.ttf"]], frames
+            data["ui/StrelitziaSymbols.ttf"], *(data[k] for k in compact)], frames
 
 
 def verify_desktop(directory, manifest, linux, windows):

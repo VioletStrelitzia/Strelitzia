@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1120" height="636" viewBox="0 0 1120 636">
+  <title>Strelitzia · 花与鸟 / Flower and flight</title>
+  <desc>F+ 和 B3 的橙色三瓣组成小写 y，蓝色鸟身组成正斜线。The three orange petals trace a y and the blue body traces a forward slash.</desc>
+  <defs>
+    <linearGradient id="plume" x1="0" y1="0" x2="1" y2="0.65">
+      <stop stop-color="#FFAD70"/>
+      <stop offset="1" stop-color="#FF773A"/>
+    </linearGradient>
+    <linearGradient id="crest" x1="0.18" y1="0.17" x2="0.8" y2="0.85">
+      <stop stop-color="#FF994F"/>
+      <stop offset="1" stop-color="#F44F1B"/>
+    </linearGradient>
+    <linearGradient id="fold-color" gradientUnits="userSpaceOnUse" x1="17" y1="80" x2="43" y2="61">
+      <stop stop-color="#FF9657"/>
+      <stop offset="0.58" stop-color="#E76A31"/>
+      <stop offset="1" stop-color="#B44B22"/>
+    </linearGradient>
+    <g id="fold"><path fill="url(#fold-color)" d="M3.5 83.7Q22.5 70.8 41.5 55.6L45.5 66Q26 71.3 3.5 83.7Z"/></g>
+    <g id="body">  <path fill="#8C9FCD" d="M28 91.3 45.5 66 59.5 48 72 28 82 23.7 92.5 28.4 79 30.2 64 57.4Z"/>  <path fill="#BBCBEC" d="M59.5 48 72 28 82 23.7 61.5 47.8Z"/></g>
+    <g id="wings">  <path fill="url(#crest)" d="M52.8 23.4 74 4.7 60.8 44.2Z"/>
+  <path fill="url(#plume)" d="M15 16.7 47 28.8 61.5 47.8 45.5 66Z"/>
+  <path fill="#FFBD7F" d="M15 16.7 47 28.8 47 41Z"/>
+  <path fill="#EF602A" d="M47 28.8 61.5 47.8 45.5 66Q47 51 47 28.8Z"/></g>
+    <g id="petal">  <path fill="#FF884B" d="M2 12L29 21L40 42L83 7L50 57L29 87L5 95L30 57Z"/></g>
+    <g id="slash">  <path fill="#91A6D5" d="M91 21L100.7 13L116.8 10.8L107.1 21L60.2 88L42 91Z"/></g>
+  </defs>
+  <rect width="1120" height="636" fill="#20201E"/>
+  <path d="M44 91H1076M44 303H1076M44 515H1076" stroke="#41423F"/>
+  <g font-family="DejaVu Sans, sans-serif" font-size="21" fill="#B4B2A9">
+    <text x="44" y="209">F+</text>
+    <text x="44" y="421">B3</text>
+    <text x="44" y="583" font-size="16" letter-spacing="1.4">TEXT</text>
+  </g>
+  <g transform="translate(274 0)" text-anchor="middle">
+    <text y="40" font-size="21" font-family="Noto Sans CJK SC,sans-serif" fill="#FF9C67">花瓣与羽翼</text>
+    <text y="67" font-size="15" font-family="DejaVu Sans,sans-serif" fill="#BDBBB3">Petals and wings</text>
+    <g transform="translate(-86.4 111) scale(1.8)">
+      <use xlink:href="#fold" opacity="1"/>
+      <use xlink:href="#body" opacity="0.15"/>
+      <use xlink:href="#wings" opacity="1"/>
+    </g>
+    <g transform="translate(-102 322) scale(1.7)">
+      <use xlink:href="#petal" opacity="1"/>
+      <use xlink:href="#slash" opacity="0.15"/>
+    </g>
+    <text y="588" font-family="DejaVu Sans Mono,monospace" font-size="52" fill="#FF9C67">y</text>
+  </g>
+  <g transform="translate(586 0)" text-anchor="middle">
+    <text y="40" font-size="21" font-family="Noto Sans CJK SC,sans-serif" fill="#AABDE8">躯干与鸟喙</text>
+    <text y="67" font-size="15" font-family="DejaVu Sans,sans-serif" fill="#BDBBB3">Body and beak</text>
+    <g transform="translate(-86.4 111) scale(1.8)">
+      <use xlink:href="#fold" opacity="0.15"/>
+      <use xlink:href="#body" opacity="1"/>
+      <use xlink:href="#wings" opacity="0.15"/>
+    </g>
+    <g transform="translate(-102 322) scale(1.7)">
+      <use xlink:href="#petal" opacity="0.15"/>
+      <use xlink:href="#slash" opacity="1"/>
+    </g>
+    <text y="588" font-family="DejaVu Sans Mono,monospace" font-size="52" fill="#AABDE8">/</text>
+  </g>
+  <g transform="translate(898 0)" text-anchor="middle">
+    <text y="40" font-size="21" font-family="Noto Sans CJK SC,sans-serif" fill="#FAF3E6">鹤望兰与飞鸟</text>
+    <text y="67" font-size="15" font-family="DejaVu Sans,sans-serif" fill="#BDBBB3">Flower and flight</text>
+    <g transform="translate(-86.4 111) scale(1.8)">
+      <use xlink:href="#fold" opacity="1"/>
+      <use xlink:href="#body" opacity="1"/>
+      <use xlink:href="#wings" opacity="1"/>
+    </g>
+    <g transform="translate(-102 322) scale(1.7)">
+      <use xlink:href="#petal" opacity="1"/>
+      <use xlink:href="#slash" opacity="1"/>
+    </g>
+    <text y="588" font-family="DejaVu Sans Mono,monospace" font-size="52" fill="#FAF3E6">y/</text>
+  </g>
+</svg>

@@ -22,6 +22,11 @@ def artwork():
         "logo/Strelitzia-desktop.png": art / "strelitzia.png",
         "ui/controls.svg": art / "controls.svg",
         "ui/StrelitziaSymbols.ttf": art / "StrelitziaSymbols.ttf",
+        "design/identity.md": doc / "identity.md",
+        "design/anatomy.svg": doc / "anatomy.svg",
+        "design/anatomy.png": doc / "anatomy.png",
+        "design/flight-angles.png": doc / "flight-angles.png",
+        "design/dual-marks.png": doc / "dual-marks.png",
         "design/f-plus.svg": doc / "f-plus.svg",
         "design/f-plus.png": doc / "f-plus.png",
         "design/controls.png": doc / "controls.png",
@@ -30,11 +35,15 @@ def artwork():
     }
     for name in ("strelitzia", "strelitzia-small", "strelitzia-wordmark", "strelitzia-symbolic"):
         assets[f"logo/{name}.svg"] = art / f"{name}.svg"
+    for variant in ("dark", "light", "ink", "ivory", "symbolic", "wordmark-dark", "wordmark-light"):
+        name = f"strelitzia-b3-{variant}.svg"
+        assets[f"logo/{name}"] = art / name
     for path in sorted((art / "concepts").glob("*.svg")):
         assets[f"concepts/{path.name}"] = path
     for name in ("writing", "table", "remote", "source"):
         assets[f"design/{name}.svg"] = doc / f"{name}.svg"
     for name in (
+        "dual-marks-dark", "dual-marks-light",
         "f-plus-home", "f-plus-editor", "f-plus-commands", "f-plus-about", "windows-f-plus-home",
         "reader-screen", "reader-screen-en", "code-screen", "code-screen-en", "pdf-screen", "pdf-screen-en",
         "0.2.7-ui-flow", "0.2.7-ui-flow-en",
@@ -56,7 +65,11 @@ def export(folder):
 AI 时代的轻量级个人编辑工作站
 A lightweight personal editing workstation for the AI era.
 
-正式标识为 F+ 高角延伸。先看 design/f-plus.png，或用矢量编辑器打开同名 SVG。
+设计记录与拆解图 · Design notes and diagrams — design/identity.md
+F+ 飞鹤与 B3 简标共用，见 design/dual-marks.png。纯文本简写为小写 y/。
+F+ 用于桌面、首页、关于和常规标题栏。紧凑标题栏使用 B3，橙色三瓣为羽翼，蓝色斜线为躯干和鸟首。
+Use F+ on the desktop and welcome screen, B3 in compact headers and y/ in plain text.
+For B3, dark and light indicate the background. Ink and ivory are monochrome. The symbolic SVG uses currentColor.
 logo 里有透明底 SVG、16–24px 简化版、单色版、横向组合和桌面图标。
 横向字标优先使用本机的 Anthropic Serif Web，缺少时按应用的衬线字体顺序回退。
 字标保留可编辑文字，单色 SVG 跟随 currentColor。包内不附带正文和品牌文字字体。

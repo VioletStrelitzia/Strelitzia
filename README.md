@@ -2,7 +2,7 @@
 
 <p align="center"><img src="docs/brand/cover.png" width="100%" alt="Strelitzia · 向下扎根，向上生长，飞往群星。"></p>
 
-**简体中文** · [English](#english) · [下载 0.2.7](#下载) · [新功能截图](#新功能) · [上手示例](#从一片叶子开始) · [使用手册](MANUAL.zh-CN.md) · [更新记录](CHANGELOG.md) · [MITNC-1.1](LICENSE)
+**简体中文** · [English](#english) · [下载 0.2.7](#下载) · [新功能截图](#新功能) · [上手示例](#从一片叶子开始) · [`y/` 花与飞鸟](#花与飞鸟) · [使用手册](MANUAL.zh-CN.md) · [更新记录](CHANGELOG.md) · [MITNC-1.1](LICENSE)
 
 **Strelitzia（鹤望兰）** 是一款轻量的原生编辑工作站。把笔记和代码并排打开，运行脚本核对表格里的数字，再回到论文里给那张图写一条批注。
 
@@ -22,7 +22,7 @@
 - **升级 Lite**　把相同平台的 0.2.7 模块拖进窗口，核对名称后安装。旧版 SSH 和轨迹模块需要换成配套包。[安装步骤](docs/modules.md#安装和切换轨迹与-ssh)
 - **运行代码**　按 `Ctrl+Shift+M` 启用语言。两版均自带运行配置，解释器或编译器需另装。[下载十种语言的离线合集](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-runners.zip)
 
-[校验清单](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-SHA256SUMS.txt) · [源码](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-source.tar.gz) · [验证记录](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-verification.json) · [品牌资源及截图](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-brand.zip)
+[校验清单](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-SHA256SUMS.txt) · [源码](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-source.tar.gz) · [验证记录](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-verification.json) · [0.2.7 品牌资源及截图](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-brand.zip)
 
 <details>
 <summary>运行代码所需的工具和 10 个离线语言模块</summary>
@@ -95,6 +95,18 @@
 | [工作区与 Git](docs/workspace.md) | `Ctrl+Shift+F` 搜索文件名和正文，`Ctrl+Shift+H` 预览替换，勾选后应用到缓冲区，手动保存。 |
 | [Agent 轨迹](docs/trajectories.md)与 [SSH](docs/ssh.md) | 用 Full 或装有对应模块的 Lite。按角色和工具查阅轨迹，编辑前保留副本。`Ctrl+Alt+O` 打开远程连接。 |
 
+## 花与飞鸟
+
+鹤望兰扎根在地上，花却像一只正要起飞的鸟。**F+ 飞鹤**用折纸的明暗留住这一瞬，**B3 简标**用两笔画出同一只鸟。
+
+[![F+ 飞鹤与 B3 简标的拆解图。橙色三瓣写成 y，蓝色鸟身写成正斜杠，两笔合成 y/](docs/brand/anatomy.png)](docs/brand/anatomy.png)
+
+顺着橙色的三个尖端，可以写出一个小写的 **`y`**。它们既是花瓣，也是鸟背上舒展的羽翼。从蓝色的尾端向右上方看，躯干延伸到微微上翘的鸟喙，画出一道 **`/`**。把两笔合起来，就有了能用键盘敲出来的标志 **`y/`**。在纯文本里，我们用 `y/ Strelitzia` 署名。
+
+在主分支构建中，缩窄窗口就能同时看到两款标志。标题栏用 [B3](assets/brand/strelitzia-b3-dark.svg)，欢迎页中央仍是 [F+](assets/brand/strelitzia.svg)。已发布的 0.2.7 沿用 F+。
+
+[双标与字标](docs/brand/dual-marks.png) · [从 B 到 B3 的设计记录](docs/brand/identity.md) · [深色窗口](docs/brand/dual-marks-dark.png) · [浅色窗口](docs/brand/dual-marks-light.png)
+
 ## 体积与验证
 
 0.2.7 主程序大小（Full / Lite）为 Linux **48.70 / 47.91 MiB**、Windows **37.62 / 36.93 MiB**。数值为解压后的文件大小。本版未重新测量启动耗时或整进程内存。
@@ -122,7 +134,7 @@ cargo build --release --locked -p violet-app
 
 ## English
 
-[简体中文](https://github.com/VioletStrelitzia/Strelitzia#zh-cn) · **English** · [Download 0.2.7](#download) · [Screenshots](#highlights) · [Quick tour](#try-it) · [MITNC-1.1](LICENSE)
+[简体中文](https://github.com/VioletStrelitzia/Strelitzia#zh-cn) · **English** · [Download 0.2.7](#download) · [Screenshots](#highlights) · [Quick tour](#try-it) · [`y/` Flower and flight](#flower-and-flight) · [MITNC-1.1](LICENSE)
 
 **Strelitzia** is a lightweight native editing workstation. Read a paper alongside your notes, run the code behind a figure, and check the results against a spreadsheet in the same window.
 
@@ -143,7 +155,7 @@ Both editions include Markdown, code execution, spreadsheets and reading annotat
 - **Run code** · Enable languages with `Ctrl+Shift+M`. Both editions include runner definitions. Supply your own interpreter or compiler. [Download all ten runners](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-runners.zip).
 - **Language** · Open Settings with `Ctrl+,` and select English in the first row.
 
-[SHA-256 checksums](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-SHA256SUMS.txt) · [Source](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-source.tar.gz) · [Verification record](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-verification.json) · [Brand kit and screenshots](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-brand.zip)
+[SHA-256 checksums](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-SHA256SUMS.txt) · [Source](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-source.tar.gz) · [Verification record](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-verification.json) · [0.2.7 brand kit and screenshots](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-brand.zip)
 
 <details>
 <summary>Local toolchains and all ten offline language runners</summary>
@@ -215,6 +227,18 @@ What changes when the angle between leaves shifts from 120° to 137.508°? Find 
 | Read agent sessions or work remotely | Use Full or the matching Lite module. Filter events by role or tool. Keep a copy before editing. Press `Ctrl+Alt+O` to connect via SSH. |
 
 [Command palette](docs/brand/f-plus-commands.png) · [Chinese manual](MANUAL.zh-CN.md) · [Settings](docs/settings.example.toml) · [Agent session formats](docs/trajectories.md) · [SSH](docs/ssh.md) · [Changelog](CHANGELOG.md)
+
+## Flower and flight
+
+The bird-of-paradise plant is rooted in the ground, yet its flower looks poised for takeoff. **F+** captures that moment in folds of paper. **B3** draws the same bird in two strokes.
+
+[![The F+ and B3 marks broken down into orange petals, a blue bird’s body and the two characters y/](docs/brand/anatomy.png)](docs/brand/anatomy.png)
+
+Trace the three orange petals and you’ll find a lowercase **`y`**. They double as feathers on the bird’s back. Follow the blue line from the tail to the upturned beak and you get a forward slash **`/`**. Put them together and you have a mark you can type, **`y/`**. In plain text we sign our name `y/ Strelitzia`.
+
+In a build from the main branch, narrow the window to see both marks together. [B3](assets/brand/strelitzia-b3-dark.svg) appears in the compact title bar and [F+](assets/brand/strelitzia.svg) stays at the center of the welcome screen. The 0.2.7 release still uses F+ throughout.
+
+[Both marks with the wordmark](docs/brand/dual-marks.png) · [Design notes](docs/brand/identity.md#flower-and-flight) · [Dark window](docs/brand/dual-marks-dark.png) · [Light window](docs/brand/dual-marks-light.png)
 
 ## Size and verification
 

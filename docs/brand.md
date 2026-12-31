@@ -6,6 +6,18 @@ AI 时代的轻量级个人编辑工作站
 
 一份笔记可以和它引用的代码、观测表、PDF、远程文件放在同一个窗口。标题栏负责找到文件与操作，左侧负责切换工作区工具，右侧负责当前文档的导航。编辑区保留给内容。打开轨迹文件时，消息、工具调用和原文沿用同一套查找、撤销与保存操作。
 
+## F+ 飞鹤与 B3 简标
+
+[鹤望兰、飞鸟与 `y/` 的设计记录](brand/identity.md) · [Flower and flight](brand/identity.md#flower-and-flight) · [深色窗口](brand/dual-marks-dark.png) · [浅色窗口](brand/dual-marks-light.png)
+
+![F+ 飞鹤和 B3 简标的深色图形与浅色字标](brand/dual-marks.png)
+
+两款标志共用同一只蓄势向上的飞鸟。F+ 保留鹤望兰的折面和羽色。B3 将它收成两笔，橙色 `y` 的三个分叉既是花瓣也是背上的羽翼，蓝色 `/` 从尾部延伸到微微上翘的鸟喙。纯文本中可写作 `y/`，例如 `y/ Strelitzia`。
+
+- 桌面图标、安装器、首页、「关于」和常规标题栏沿用 F+。标题栏进入紧凑布局时（窗口宽度小于 890 逻辑像素）使用 B3。两个图形沿用同一个菜单入口。
+- B3 双色稿按背景选择 [深底](../assets/brand/strelitzia-b3-dark.svg) 或 [浅底](../assets/brand/strelitzia-b3-light.svg)。横向组合见 [深底字标](../assets/brand/strelitzia-b3-wordmark-dark.svg) 和 [浅底字标](../assets/brand/strelitzia-b3-wordmark-light.svg)。
+- 单色使用 [墨色](../assets/brand/strelitzia-b3-ink.svg)、[象牙白](../assets/brand/strelitzia-b3-ivory.svg) 或 [跟随文字颜色](../assets/brand/strelitzia-b3-symbolic.svg)。软件名、命令和配置路径保持原样。
+
 ## 0.2.7 连续阅读
 
 [中文深色](brand/0.2.7-ui-flow.png) · [English, light](brand/0.2.7-ui-flow-en.png) · [下载品牌包](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-brand.zip)
@@ -42,7 +54,7 @@ AI 时代的轻量级个人编辑工作站
 | 场景 | 资源 |
 |---|---|
 | 首页、关于窗口 | [透明底 SVG](../assets/brand/strelitzia.svg) |
-| 标题栏、16–24px 图标 | [简化 SVG](../assets/brand/strelitzia-small.svg) |
+| 常规标题栏、16–24px 图标 | [简化 SVG](../assets/brand/strelitzia-small.svg) |
 | 跟随文字颜色 | [单色 SVG](../assets/brand/strelitzia-symbolic.svg) |
 | 文档与横向组合 | [可编辑字标](../assets/brand/strelitzia-wordmark.svg) · [深浅色样张](brand/f-plus.svg) |
 | Linux 应用菜单 | [SVG](../assets/violet.svg) 和 [256px PNG](../assets/brand/strelitzia.png) |
@@ -92,7 +104,7 @@ AI 时代的轻量级个人编辑工作站
 
 0.2.4 实际窗口见[首页](brand/f-plus-home.png)、[写作与大纲](brand/f-plus-editor.png)、[命令面板](brand/f-plus-commands.png)、[关于](brand/f-plus-about.png)、[Windows 首页（Wine）](brand/windows-f-plus-home.png)。
 
-在项目目录运行 `python3 -B tools/brand-kit.py --out dist`，可以导出 F+、功能图标、主题、工作区布局稿、窗口截图和六版历史原稿。已有同名包时请改用新的输出目录。
+在项目目录运行 `python3 -B tools/brand-kit.py --out dist`，可以导出 F+、B3、功能图标、主题、工作区布局稿、窗口截图和六版历史原稿。已有同名包时请改用新的输出目录。
 
 ### 0.2.2 和 0.2.3 的历史截图
 
