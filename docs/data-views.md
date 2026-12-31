@@ -8,9 +8,9 @@ Strelitzia 以文件原文为准。CSV 用表格显示，JSON、TOML、YAML 用�
 
 带有对话、步骤或调用记录的 JSON 和 JSONL 可能自动进入[轨迹阅读器](trajectories.md)。用 `Ctrl+Shift+T` 可以改选普通树。
 
-## 工作表和数组（0.2.6 源码预览）
+## 工作表和数组
 
-从首页点「打开示例 → Excel」，或直接拖入[黄金角工作簿](example/Spiral/Angles.xlsx)。在第一张表点击某个转角，选「仅看同值行」比较不同点数的分布。清除筛选，切换到 Golden angle 表。按 `Ctrl+G` 输入 `C4`，底栏会同时显示缓存值 `275.016` 和公式 `=MOD((A4-1)*B4,360)`。
+从首页点「打开示例 → Excel」，或直接拖入[黄金角工作簿](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-Angles.xlsx)。在第一张表点击某个转角，选「仅看同值行」比较不同点数的分布。清除筛选，切换到 Golden angle 表。按 `Ctrl+G` 输入 `C4`，底栏会同时显示缓存值 `275.016` 和公式 `=MOD((A4-1)*B4,360)`。
 
 ![在黄金角工作簿中拖选 A10 至 E13 的数据](brand/0.2.6-ui-grid.png)
 

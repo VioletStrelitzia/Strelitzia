@@ -1,14 +1,14 @@
 # 电子书与 PDF 批注
 
-Full 和 Lite 均可直接打开本地电子书，无需安装语言、SSH 或轨迹模块。按 `Ctrl+O`，也可以把书拖进窗口。下载《叶片之间的黄金角》试读，第三章带一幅插图。[中文 EPUB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-Golden-angle-zh-CN.epub) · [English EPUB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-Golden-angle-en.epub)
+两版都能直接打开本地电子书和 PDF。按 `Ctrl+O` 选择文件，或把文件拖入窗口。不需要安装模块。
 
-![在 EPUB 第一章选中段落，展开右侧评论](brand/0.2.6-ui-book.png)
+在首页点击「打开示例」，选择 EPUB 或 PDF。也可以下载[中文 EPUB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-Golden-angle-zh-CN.epub)、[英文 EPUB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-Golden-angle-en.epub) 或[两页插图 PDF](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-Spiral-study.pdf)。用 `Ctrl+G` 跳到电子书第三章，选中一段文字，按 `Ctrl+Alt+C` 写下第一条评论。
 
-**版本提示**　0.2.5 可拖入 EPUB、FB2、CBZ 或 PDF。使用 0.2.6 源码预览时，也可以从首页「打开示例」直接试读 EPUB，或用[两页插图 PDF](example/Spiral/Spiral-study.pdf)试试框选。传统 MOBI、点击高亮展开评论、按编号跳转和 Markdown 导出在 0.2.6 中提供。
+![阅读第三章《飞往群星》，在侧栏查看高亮与完整评论](brand/0.2.6-ui-book.png)
 
 ## 从目录读到正文
 
-- 在 0.2.6 中，点击章号或页码，或按 `Ctrl+G` 输入编号跳转。电子书工具栏的目录按钮和 `Ctrl+Shift+B` 都能打开目录。EPUB 按出版者给出的阅读顺序翻章，支持 EPUB 3 的导航文档和 EPUB 2 的 NCX 目录。目录缺失时按章节文件名列出。单击书内链接可以跳转，`Alt+Left` 返回。
+- 点击章号或页码，或按 `Ctrl+G` 输入编号跳转。电子书工具栏的目录按钮和 `Ctrl+Shift+B` 都能打开目录。EPUB 按出版者给出的阅读顺序翻章，支持 EPUB 3 的导航文档和 EPUB 2 的 NCX 目录。目录缺失时按章节文件名列出。单击书内链接可以跳转，`Alt+Left` 返回。
 - `←` 和 `→` 切换章节，`Ctrl+PageUp` 和 `Ctrl+PageDown` 也可用。`PageUp`、`PageDown` 和空格按屏阅读。滚动到章节边缘后继续滚动可以翻章。独立打开 PDF 时，方向键和翻页键直接换页。
 - 在 EPUB、FB2、传统 MOBI 和 PalmDOC 中按 `Ctrl+F` 搜索正文，选择结果并按回车。`F3` 和 `Shift+F3` 可跨章继续查找。CBZ 搜索图片文件名。搜索按需扫描章节，修改关键词会取消旧任务。最多列出 512 处匹配，单次扫描的解压内容预算为 160 MiB。达到上限或跳过不可读章节时，界面会标明结果不完整。
 - 关闭书或正常退出后再打开，可从上次的章节或 PDF 页继续阅读。进度独立于工作区会话恢复。书籍标签中的两个窗格共享当前章节。
@@ -23,9 +23,9 @@ Full 和 Lite 均可直接打开本地电子书，无需安装语言、SSH 或�
 | 批注列表 | `Ctrl+Alt+Y` | 点击正文中的高亮可以展开完整评论，点击摘录回到原处。彩色圆圈按次切换黄、绿、蓝、粉四种颜色。铅笔编辑，垃圾桶删除。 |
 | PDF 文字选择 | `Ctrl+Alt+Q` | 开启后拖选文字，再复制、高亮或评论。 |
 
-独立打开的 PDF 默认可框选区域，扫描页也能用。按 `Ctrl+Alt+Q` 启用文字选择，再拖动选词。0.2.6 的宽窗口直接显示「选文字」和「框选」，窄窗口以文字框和方框图标表示。文字选择和搜索需要 PATH 中的 `pdftotext`，目录使用 `mutool`。Linux 页面显示依赖 Poppler，Windows 沿用系统 PDF 渲染。TeX 的临时编译预览只用于校对。要写批注，请打开实际 PDF 文件。
+独立打开的 PDF 默认可框选区域，扫描页也能用。按 `Ctrl+Alt+Q` 启用文字选择，再拖动选词。宽窗口直接显示「选文字」和「框选」，窄窗口以文字框和方框图标表示。文字选择和搜索需要 PATH 中的 `pdftotext`，目录使用 `mutool`。Linux 页面显示依赖 Poppler，Windows 沿用系统 PDF 渲染。TeX 的临时编译预览只用于校对。要写批注，请打开实际 PDF 文件。
 
-## 导出批注（0.2.6）
+## 导出批注
 
 1. 按 `Ctrl+Alt+Y` 打开批注列表，点击底部「导出为 Markdown」。
 2. 在新建的 `annotations.md` 草稿中核对书名、页码或章号、摘录和评论。按 `Ctrl+S` 选择保存位置。

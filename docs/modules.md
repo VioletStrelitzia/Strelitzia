@@ -1,6 +1,6 @@
 # Full、Lite 与离线模块
 
-[运行代码](#按语言运行代码) · [安装轨迹或 SSH](#安装和切换轨迹与-ssh) · [排查问题](#常见问题) · [下载 0.2.5](https://github.com/VioletStrelitzia/Strelitzia#下载)
+[运行代码](#按语言运行代码) · [安装轨迹或 SSH](#安装和切换轨迹与-ssh) · [排查问题](#常见问题) · [下载 0.2.6](https://github.com/VioletStrelitzia/Strelitzia#下载)
 
 | 需要什么 | Full | Lite |
 | --- | --- | --- |
@@ -16,19 +16,19 @@
 
 ![0.2.6 的模块面板和 Python 输出](brand/0.2.6-ui-run.png)
 
-| 操作 | 0.2.5 下载版 | 0.2.6 源码预览 |
-| --- | --- | --- |
-| 查看运行环境 | 模块页列出所需工具 | 当前语言排在最前，显示检测到的命令，悬停查看路径。只检查命令是否存在，版本需自行确认。 |
-| 发送一行输入 | 点击输出栏的「输入」，回车发送 | 点击底部输入行或按 `Ctrl+Alt+Enter`。回车后可以继续输入。「EOF」结束标准输入。 |
-| 再次运行 | `Ctrl+F5` 重新确认 | 文件和保存状态不变时可点击「重新运行」。修改后需重新确认。 |
-| 定位报错 | 根据文件名和行号定位 | 点击带箭头的诊断行，跳回运行时同一版本的源码。 |
-| 安装语言包 | 在面板逐项安装，合集需先解压 | 可直接拖入单包或 `runners.zip`，先校验后安装。「补齐语言模块」会保留已停用的模块。 |
+| 操作 | 使用方法 |
+| --- | --- |
+| 检查环境 | 模块页优先显示当前语言。悬停可看命令路径。检测只判断命令是否存在，版本需自行确认。 |
+| 发送输入 | 点击底部输入行或按 `Ctrl+Alt+Enter`，回车发送一行。可以连续输入，点击「EOF」结束输入。 |
+| 定位报错 | 点击带箭头的诊断行，跳回同一版本的源码。 |
+| 再次运行 | 文件和保存状态没有变化时点击「重新运行」。修改后用 `Ctrl+F5` 重新确认。 |
+| 离线安装 | 拖入单个 `.vmod` 或完整的 `runners.zip`，核对后安装。「补齐语言模块」会保留已停用的模块。 |
 
-两版都支持 `Ctrl+J` 收起或展开输出，`Shift+F5` 停止程序。输出面板按行发送输入，单行上限 8 KiB。需要完整交互式终端的程序请在终端中运行。
+按 `Ctrl+J` 收起或展开输出，`Shift+F5` 停止程序。输出面板按行发送输入，单行上限 8 KiB。需要完整交互式终端的程序请在终端中运行。
 
 ### 语言与工具对照
 
-[下载 0.2.5 全部语言模块](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-runners.zip) · [逐个下载](https://github.com/VioletStrelitzia/Strelitzia#下载) · [查看运行配置](../crates/violet-modules/runners/)
+[下载 0.2.6 全部语言模块](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-runners.zip) · [逐个下载](https://github.com/VioletStrelitzia/Strelitzia#下载) · [查看运行配置](../crates/violet-modules/runners/)
 
 | 模块标识 | 文件 | 本机工具 |
 | --- | --- | --- |
@@ -52,20 +52,20 @@
 
 ## 安装和切换轨迹与 SSH
 
-1. **确认平台和版本。** 在命令面板搜索「关于」查看版本。使用 0.2.5 Lite 时，从[下载表](https://github.com/VioletStrelitzia/Strelitzia#下载)选择对应平台的轨迹或 SSH 模块。自己构建 Lite 时，请使用同一次构建输出的模块。
+1. **确认平台和版本。** 在命令面板搜索「关于」查看版本。使用 0.2.6 Lite 时，从[下载表](https://github.com/VioletStrelitzia/Strelitzia#下载)选择对应平台的轨迹或 SSH 模块。自己构建 Lite 时，请使用同一次构建输出的模块。
 2. **选择文件。** 在模块面板点击对应行的文件夹，或用 `Ctrl+Alt+1` 输入轨迹包路径、`Ctrl+Alt+2` 输入 SSH 包路径。0.2.6 也支持将文件拖入窗口并核对后安装。
 3. **开始使用。** 安装轨迹模块后，打开的 JSON 和 JSONL 会重新识别，正文、选区和撤销历史保持不变。使用 SSH 时按 `Ctrl+Alt+O` 主动连接。
 4. **停用或卸载。** 电源图标切换启用状态，垃圾桶卸载模块。已加载的原生模块会保留到进程退出，以保护当前文档和传输。保存工作，关闭各个窗口后再启动即可完成。
 
 ### 命令行示例
 
-以下命令在解压后的 Linux 0.2.5 Lite 目录执行，假设两个配套模块位于 `/media/usb`。Windows 请改用 `.\Violet.exe` 和 Windows 模块的实际路径。
+以下命令在解压后的 Linux 0.2.6 Lite 目录执行，假设两个配套模块位于 `/media/usb`。Windows 请改用 `.\Violet.exe` 和 Windows 模块的实际路径。
 
 ```sh
 ./violet --modules
 ./violet --install-module python
-./violet --install-module trajectory /media/usb/Strelitzia-0.2.5-linux-x64-lite-trajectory.vmod
-./violet --install-module ssh /media/usb/Strelitzia-0.2.5-linux-x64-lite-ssh.vmod
+./violet --install-module trajectory /media/usb/Strelitzia-0.2.6-linux-x64-lite-trajectory.vmod
+./violet --install-module ssh /media/usb/Strelitzia-0.2.6-linux-x64-lite-ssh.vmod
 ./violet --modules
 ```
 
@@ -87,30 +87,25 @@
 - SSH 和轨迹按版本与摘要分别存放。构建 Lite 时将配套原生模块的 BLAKE3 摘要写入主程序，安装及首次加载时核对。语言配置按内容保存在 `modules/runners`，相同配方可以复用。
 - 工作区中的同名文件不会自动加载。程序不带在线模块下载器。核对安装文件请使用对应 Release 的 [SHA-256 清单](../DISTRIBUTION.md#download-verification)。
 
-## 0.2.6 预览构建大小
+## 发行包大小
 
-以下为[源码预览](../SOURCE.md)的本地构建结果。两个版本都包含 EPUB、Excel 和 PDF 示例。Linux 的便携包是 tar.xz，Windows 的便携包是 ZIP。表中使用 MiB，单文件大小取自实际构建，未计可选外部工具。
+以下是 [0.2.6 正式版](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.6)的文件大小，单位为 MiB。主程序按解压后的可执行文件计算。压缩包包含示例，解释器和编译器需另行安装。
 
 | 平台 | Full 主程序 | Lite 主程序 | Full 便携包 | Lite 便携包 |
 | --- | ---: | ---: | ---: | ---: |
-| Linux x64 | 48.71 | 47.89 | 16.80 | 16.63 |
-| Windows x64 | 37.59 | 36.98 | 18.50 | 18.31 |
+| Linux x64 | 48.71 | 47.89 | [16.80](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-linux-x64.tar.xz) | [16.63](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-linux-x64-lite.tar.xz) |
+| Windows x64 | 37.59 | 36.98 | [18.50](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-windows-x64.zip) | [18.31](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-windows-x64-lite.zip) |
 
-升级到这套 Lite 时，请选用配套的 0.2.6 SSH 和轨迹包。0.2.5 的已安装模块和恢复稿会保留。语言模块按内容核对，相同配方可以继续使用。
+| Lite 专用模块 | 轨迹 | SSH / SFTP |
+| --- | ---: | ---: |
+| Windows x64 | [0.37 MiB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-windows-x64-lite-trajectory.vmod) | [1.02 MiB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-windows-x64-lite-ssh.vmod) |
+| Linux x64 | [0.44 MiB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-linux-x64-lite-trajectory.vmod) | [1.27 MiB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-linux-x64-lite-ssh.vmod) |
 
-## 0.2.5 下载与大小
+升级到 0.2.6 Lite 后，重新选择本版的原生模块。旧模块和恢复稿会保留。十个语言模块的内容与 0.2.5 相同，已安装的相同配方可以继续使用。
 
-Full 已内置轨迹和 SSH。Lite 可通过 `Ctrl+Shift+M` 分别安装。Windows 和 Linux 使用各自的原生模块。语言模块在两个系统上通用。
+## 0.2.5 历史分发大小
 
-| 平台 | 轨迹 | SSH / SFTP |
-|---|---|---|
-| Windows x64 | [0.37 MiB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-windows-x64-lite-trajectory.vmod) | [1.02 MiB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-windows-x64-lite-ssh.vmod) |
-| Linux x64 | [0.44 MiB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-linux-x64-lite-trajectory.vmod) | [1.27 MiB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-linux-x64-lite-ssh.vmod) |
-
-| 系统 | Full 主程序 | Lite 主程序 | Full 压缩包 | Lite 压缩包 |
-|---|---:|---:|---:|---:|
-| Windows x64 | 36.93 MiB | 36.28 MiB | [18.12 MiB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-windows-x64.zip) | [17.91 MiB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-windows-x64-lite.zip) |
-| Linux x64 | 48.17 MiB | 47.39 MiB | [16.61 MiB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-linux-x64.tar.xz) | [16.45 MiB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-linux-x64-lite.tar.xz) |
+[0.2.5 发行记录](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.5)中的 Linux 主程序为 48.17 / 47.39 MiB，Windows 为 36.93 / 36.28 MiB（Full / Lite）。[对应版本的下载和模块清单](https://github.com/VioletStrelitzia/Strelitzia/blob/v0.2.5/docs/modules.md)。
 
 ## 0.2.4 历史分发大小
 

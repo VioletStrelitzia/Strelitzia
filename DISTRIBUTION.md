@@ -6,30 +6,33 @@ The project started as **Violet**. The name became **Strelitzia** in 0.2.1. The 
 
 | You want to… | Start here |
 | --- | --- |
-| Install Strelitzia | [Download 0.2.5](https://github.com/VioletStrelitzia/Strelitzia#download) for Linux or Windows. The Windows installer and portable ZIP contain the same executable for each edition. |
+| Install Strelitzia | [Download 0.2.6](https://github.com/VioletStrelitzia/Strelitzia#download) for Linux or Windows. The Windows installer and portable ZIP contain the same executable for each edition. |
 | Add SSH or agent trajectories to Lite | Use the native module from the same build and platform. Open the module panel with `Ctrl+Shift+M` and choose the file. Full includes both. |
 | Run a local program | Enable its language in the module panel. Install the interpreter or compiler separately. Both editions carry the runner definitions. |
-| Try the 0.2.6 preview | [Build `main`](https://github.com/VioletStrelitzia/Strelitzia#build-from-source). Pair any Lite build with its own SSH and trajectory modules. |
+| Try the new reading and data tools | Choose **Open an example** or download an [EPUB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-Golden-angle-en.epub), [PDF](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-Spiral-study.pdf) or [workbook](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-Angles.xlsx). |
+| Build from source | [Build the release tag](https://github.com/VioletStrelitzia/Strelitzia/tree/v0.2.6). Pair Lite with the native modules from the same build. |
 
 ## Which license applies?
 
 New copies on `main` use [MIT + No Capture, MITNC-1.1](LICENSE) for the project's own contributions. The [original tags](https://github.com/VioletStrelitzia/Strelitzia/tags) and original packages remain available under their original terms. GitHub’s automatic “Source code” links follow each tag and so contain the historical version of the license.
 
-The 0.2.5 source and release packages use MITNC-1.1 with ordinary versioned names. The separately packaged `-runners.zip` carries the same pinned language modules as both editions. No interpreters or compilers are distributed.
+The 0.2.5 and 0.2.6 source and release packages use MITNC-1.1 with ordinary versioned names. The separately packaged `-runners.zip` carries the same pinned language modules as both editions. No interpreters or compilers are distributed.
 
 For the 0.1.0 through 0.2.4 reissues, select downloads with `-MITNC-1.1-` in the file name, including the separately attached `-MITNC-1.1-source.tar.gz`. The application executable and optional module bytes match the original public downloads for the same platform and edition. License and explanatory files change, so archive and installer checksums change. Keep the notices and use the checksum file with the matching label.
 
-[0.2.5 downloads](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.5) · [SHA-256](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-SHA256SUMS.txt) · [License](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-LICENSE.txt) · [Release manifest](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-manifest.json) · [Verification record](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-verification.json)
+[0.2.6 downloads](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.6) · [SHA-256](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-SHA256SUMS.txt) · [License](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-LICENSE.txt) · [Release manifest](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-manifest.json) · [Verification record](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-verification.json)
 
 ## Download verification
 
-Use the consolidated `{project}-{version}-SHA256SUMS.txt` for 0.2.5 or `{project}-{version}-MITNC-1.1-SHA256SUMS.txt` for the reissues. Download it and the files you need to one directory.
+For 0.2.5 and 0.2.6, download the consolidated `Strelitzia-<version>-SHA256SUMS.txt` to the same directory as the packages you want to check. For an earlier reissue, choose its `-MITNC-1.1-SHA256SUMS.txt`. On Linux, run the following in your download directory.
 
 ```sh
-sha256sum --check --ignore-missing Strelitzia-0.2.5-SHA256SUMS.txt
+sha256sum --check --ignore-missing Strelitzia-0.2.6-SHA256SUMS.txt
 ```
 
-On Windows use `Get-FileHash .\Strelitzia-0.2.5-windows-x64-setup.exe -Algorithm SHA256` and compare the result with the matching line. Download the SHA-256 list from the same release. Use the `-manifest.json` for the 0.2.5 source and asset inventory and `-verification.json` for the tested executables. Older releases use `-release.json`.
+On Windows, run `Get-FileHash .\Strelitzia-0.2.6-windows-x64-setup.exe -Algorithm SHA256` in PowerShell and compare the result with the matching line in the checksum list. Use the exact filename of your download.
+
+For 0.2.5 and later, `-manifest.json` lists source and distribution files, and `-verification.json` identifies the tested executables. Earlier releases use `-release.json`.
 
 ## What a tag contains
 
@@ -42,6 +45,7 @@ The tags from 0.1.0 through 0.2.4 were imported in release order. They record re
 | 0.1.2 | Verified the archived source inventory of 313 files. |
 | 0.2.0–0.2.4 | Verified the individual source inventories of 452, 495, 515, 521 and 536 files, respectively. |
 | 0.2.5 | The release tag adds bilingual screenshots, examples, updated download links and brand kit packaging to the [tested application source](https://github.com/VioletStrelitzia/Strelitzia/commit/b6c160a2a23e74ccd9b99f965260a16060d7ea8e). |
+| 0.2.6 | [The tested build](https://github.com/VioletStrelitzia/Strelitzia/commit/4240f6dd03669513b0905da2919c21525d72a158) includes the reading, data and runner updates. The tag also contains eight new screenshots and updated distribution guides. |
 
 The 0.1.0 and 0.1.1 source trees are archival reconstructions. They compile, but byte-for-byte equivalence to the original sources has not been established. In the public history we excluded local-only illustrations, added licensing and distribution notes, and updated the packaging templates. The 0.2.4 public tree also adds the bilingual landing page and the Spiral example.
 

@@ -1,21 +1,23 @@
 # Strelitzia · Source record
 
-## 0.2.6 source preview
+## 0.2.6
 
-The current development line starts from [v0.2.5](https://github.com/VioletStrelitzia/Strelitzia/tree/v0.2.5). [Commit 4240f6d](https://github.com/VioletStrelitzia/Strelitzia/commit/4240f6dd03669513b0905da2919c21525d72a158) contains the application changes, bundled examples and screenshots. The [published downloads](DISTRIBUTION.md) are for 0.2.5. To try the changes, [build the current source](https://github.com/VioletStrelitzia/Strelitzia#build-from-source).
+[Strelitzia 0.2.6](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.6) is based on [commit 4240f6d](https://github.com/VioletStrelitzia/Strelitzia/commit/4240f6dd03669513b0905da2919c21525d72a158). The release tag adds the bilingual guides, links, screenshots and brand kit export list. The application source, language recipes, native modules, lockfile and bundled examples match the tested build.
 
-| Preview build | Full executable | Lite executable |
+The [verification record](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-verification.json) identifies the build commit and executable hashes. The [manifest](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-manifest.json) records the source tree at the release tag and the packaged assets. Use the [release checksums](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-SHA256SUMS.txt) to verify an individual download.
+
+| Platform | Full executable | Lite executable |
 | --- | ---: | ---: |
 | Linux x64 | 48.71 MiB | 47.89 MiB |
 | Windows x64 | 37.59 MiB | 36.98 MiB |
 
-The figures are local executable sizes, measured before archive compression. Startup latency and process memory were not benchmarked for this version.
+These are executable file sizes before archive compression. Startup latency and process memory were not benchmarked for this version.
 
 - **Reading** · [Classic MOBI and PalmDOC](crates/violet-document/src/book/palm.rs), [PDF text selection](crates/violet-app/src/tex/text.rs) and [local annotations](crates/violet-app/src/reading/notes.rs).
 - **Data** · [Read-only sheets and arrays](crates/violet-document/src/sheets.rs) feed the existing virtual grid. The [optional Python reader](crates/violet-app/src/sheets/preview.py) runs only after confirmation. The app does not install the interpreter or data libraries.
 - **Code** · [Offline package checks](crates/violet-app/src/modules/packages.rs) and [local execution](crates/violet-app/src/run.rs) use the same runner definitions in Full and Lite.
 
-Local checks covered 60 document tests, two module tests and 16 selected application tests. The environment-dependent TeX round trip was skipped. The Linux walkthrough checked output from all ten language runners. Wine checks covered both installers, module handling and opening XLSX, MOBI, EPUB and NPZ files. Native Windows graphics, PDF rendering and input methods still need hardware validation. See the [walkthrough and screenshots](docs/experience.md).
+Checks covered 60 document tests, two module tests and 16 selected application tests. The environment-dependent TeX round trip was skipped. The Linux walkthrough checked output from all ten language runners. Wine checks covered both installers, module handling and opening XLSX, MOBI, EPUB and NPZ files. Native Windows graphics, PDF rendering and input methods still need hardware validation. See the [walkthrough and screenshots](docs/experience.md).
 
 ## 0.2.5
 

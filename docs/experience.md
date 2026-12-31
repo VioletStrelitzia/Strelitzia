@@ -1,6 +1,8 @@
 # Strelitzia 使用观察
 
-## 0.2.6 源码预览 · 从下载到第一份笔记
+## 0.2.6 · 从下载到第一份笔记
+
+[下载 0.2.6](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.6) · [验证记录](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-verification.json) · [查看中英文截图](brand.md)
 
 从 [0.2.5 发布页](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.5)下载了 Linux Full、Lite、Python 单包、语言合集、两套 Lite 原生模块和中英文 EPUB，逐项核对 SHA-256。下面是隔离桌面上的单人走查记录。试用时采用全新用户配置，操作示例文件的副本。
 
@@ -22,7 +24,7 @@
 
 古登堡计划的[《爱丽丝梦游仙境》](https://www.gutenberg.org/ebooks/11)旧 Kindle 版使用大字号段落作标题。结合分页标记可以在正文、扉页和目录等 19 个阅读段之间跳转。另用中文 MOBI 样本验证了插图显示和批注恢复。
 
-![在 EPUB 第一章展开评论](brand/0.2.6-ui-book.png)
+![在 EPUB 第三章展开评论](brand/0.2.6-ui-book.png)
 
 ### 从工作簿中取出一块数据
 

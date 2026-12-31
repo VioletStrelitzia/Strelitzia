@@ -6,11 +6,16 @@ AI 时代的轻量级个人编辑工作站
 
 一份笔记可以和它引用的代码、观测表、PDF、远程文件放在同一个窗口。标题栏负责找到文件与操作，左侧负责切换工作区工具，右侧负责当前文档的导航。编辑区保留给内容。打开轨迹文件时，消息、工具调用和原文沿用同一套查找、撤销与保存操作。
 
-## 0.2.6 源码预览
+## 0.2.6 新功能截图
 
-[语言模块与运行面板](brand/0.2.6-ui-run.png) · [EPUB 评论](brand/0.2.6-ui-book.png) · [PDF 图文批注](brand/0.2.6-ui-pdf.png) · [Excel 选区](brand/0.2.6-ui-grid.png)
+| 场景 | 简体中文 | English |
+| --- | --- | --- |
+| 工作表 | [选区转 CSV](brand/0.2.6-ui-grid.png) | [Workbook selection](brand/0.2.6-ui-grid-en.png) |
+| PDF | [高亮标题和框选插图](brand/0.2.6-ui-pdf.png) | [Text and area annotations](brand/0.2.6-ui-pdf-en.png) |
+| 语言模块 | [检测工具和运行 Python](brand/0.2.6-ui-run.png) | [Tools and Python output](brand/0.2.6-ui-run-en.png) |
+| 电子书 | [读评论和导出笔记](brand/0.2.6-ui-book.png) | [Reading notes](brand/0.2.6-ui-book-en.png) |
 
-这些截图来自 Linux 上的实际窗口。可在[试用记录](experience.md)中查看操作步骤和示例文件。
+八张图片均来自 Linux 上运行 0.2.6 的实际窗口，使用仓库内的[黄金角示例](example/Spiral/)。[下载品牌包](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-brand.zip)可获取原图、图标、字标、主题和设计稿。
 
 ## 0.2.5 新功能截图
 

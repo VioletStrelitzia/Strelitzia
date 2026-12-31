@@ -2,15 +2,15 @@
 
 [下载安装](#运行) · [阅读和编辑](#阅读和编辑) · [代码运行](#轻量代码编辑) · [工作表](#工作表与科学数据) · [电子书与批注](#电子书与阅读批注) · [设置和构建](#配置和构建)
 
-**先看版本。** [GitHub 下载页](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.5)提供 **0.2.5**。本手册同时介绍 `main` 分支的 **0.2.6 源码预览**。按 `Ctrl+Shift+P` 搜索「关于」，可以核对版本号和 Full / Lite 标识。Linux 也可在解压目录运行 `./violet --version`。
+**[下载 Strelitzia 0.2.6](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.6)**。按 `Ctrl+Shift+P` 搜索「关于」，可以核对版本号和 Full / Lite 标识。Linux 也可以在解压目录运行 `./violet --version`。
 
-| 要完成的事 | 0.2.5 下载版 | 0.2.6 源码预览 |
-| --- | --- | --- |
-| 试用示例 | 首页「打开示例」提供六份可编辑的文本副本 | 另有 EPUB、PDF 和 Excel 三个只读示例 |
-| 运行代码 | `Ctrl+F5` 确认运行，点击输出栏的「输入」发送一行 | 运行前检查工具，`Ctrl+Alt+Enter` 聚焦输入行，可连续发送 |
-| 管理模块 | `Ctrl+Shift+M` 逐个启用，下载的语言合集先解压 | 可直接拖入单个 `.vmod` 或 `runners.zip`，核对后安装 |
-| 读书与批注 | EPUB、FB2、CBZ 和独立 PDF 支持高亮与评论 | 新增传统 MOBI、PalmDOC、编号跳转和导出 Markdown 草稿 |
-| 处理表格 | 在 CSV、TSV 中直接修改单元格 | 另可浏览 Excel、ODS 和科学数据，把选区转为 CSV 副本 |
+| 想完成的事 | 第一步 |
+| --- | --- |
+| 试用示例 | 首页「打开示例」有六份可编辑的文本副本，以及 EPUB、PDF 和 Excel 三份只读示例。 |
+| 运行代码 | `Ctrl+F5` 检查工具并确认运行，`Ctrl+Alt+Enter` 聚焦输入行，回车发送。 |
+| 管理模块 | 按 `Ctrl+Shift+M` 逐个启用语言，或拖入 `.vmod` 或完整的 `runners.zip`，确认后安装。 |
+| 读书与批注 | 拖入 EPUB、传统 MOBI 或 PDF。按 `Ctrl+G` 跳转，`Ctrl+Alt+Y` 查看批注和导出入口。 |
+| 处理表格 | CSV、TSV 可直接修改。Excel、ODS 和数组以只读方式打开，选区可转为 CSV 副本。 |
 
 ## 运行
 
@@ -21,7 +21,7 @@
 | [Windows x64](docs/windows.md) | 运行安装包，或完整解压 ZIP，双击 `Violet.exe`。 |
 | Linux x64 | 解压 tar.xz，进入 `Strelitzia` 目录，运行 `./violet`。需要应用菜单入口时执行 `./install-desktop.sh`。 |
 
-[安装包和模块](https://github.com/VioletStrelitzia/Strelitzia#下载) · [校验下载文件](DISTRIBUTION.md#download-verification) · [阅读中文样书](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-Golden-angle-zh-CN.epub) · [从源码构建](#配置和构建)
+[安装包和模块](https://github.com/VioletStrelitzia/Strelitzia#下载) · [校验下载文件](DISTRIBUTION.md#download-verification) · [阅读中文样书](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-Golden-angle-zh-CN.epub) · [从源码构建](#配置和构建)
 
 **打开自己的文件。** 用 `Ctrl+O` 打开文件，`Ctrl+Shift+O` 添加工作目录。也可以同时拖入文件和目录，每次最多 32 项。文件打开为标签，目录加入工作区，重复路径自动去重。用 `Ctrl+P` 按名称找文件，输入 `>` 搜索命令。
 
@@ -98,7 +98,7 @@
 2. 选择「打开示例 → Python」打开 `train.py`。按 `Ctrl+F5`，检查文件名和工具，首次使用可在确认框启用 Python 模块。示例会输出两行结果，对应两种学习率。
 3. 按 `Ctrl+J` 收起或展开输出，`Shift+F5` 停止运行。只运行可信代码。未保存的改动从临时副本执行，原文件不会因此被写入。
 
-**0.2.6** 在模块页分别显示语言模块和本机工具。程序等待输入时，点击底部输入行或按 `Ctrl+Alt+Enter`，按回车发送。需要结束输入时点「EOF」。带箭头的诊断行可以跳回源码。详见[十种语言的工具要求与排错](docs/modules.md#按语言运行代码)。
+模块页分别显示语言模块和本机工具。程序等待输入时，点击底部输入行或按 `Ctrl+Alt+Enter`，按回车发送。需要结束输入时点「EOF」。带箭头的诊断行可以跳回源码。详见[十种语言的工具要求与排错](docs/modules.md#按语言运行代码)。
 
 ### 定位与编辑
 
@@ -198,7 +198,7 @@
 
 ## 工作表与科学数据
 
-**0.2.6 源码预览。** 以[黄金角工作簿](docs/example/Spiral/Angles.xlsx)为例。
+打开首页「打开示例 → Excel」，或下载[黄金角工作簿](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-Angles.xlsx)。
 
 1. 点击表名或按 `Ctrl+Shift+J`，输入 `Golden` 切到第二张表。按 `Ctrl+G`，输入 `C4`。底栏会显示缓存值 `275.016` 和公式 `=MOD((A4-1)*B4,360)`。
 2. 回到第一张表，选中 `137.508`，点「仅看同值行」，可以比较四种不同的点数。点击「清除筛选」恢复原表。
@@ -218,7 +218,7 @@
 | 回看 | `Ctrl+Alt+Y` 列出批注。点击摘录返回原处。 |
 | 导出（0.2.6） | 在批注栏底部点「导出为 Markdown」，再按 `Ctrl+S` 保存草稿。 |
 
-**0.2.6** 还可打开未加密的传统 MOBI 和 PalmDOC。点击章号或页码，也可以按 `Ctrl+G` 跳转。点击正文高亮可查看完整评论。批注单独保存在本机，换电脑前请参照[备份说明](docs/reading.md#批注保存在哪里)。
+还可打开未加密的传统 MOBI 和 PalmDOC。点击章号或页码，也可以按 `Ctrl+G` 跳转。点击正文高亮可查看完整评论。批注单独保存在本机，换电脑前请参照[备份说明](docs/reading.md#批注保存在哪里)。
 
 ## TeX 与 PDF
 
@@ -298,7 +298,7 @@ cargo build --release --locked -p violet-app
 
 `sh tools/verify` 离线测试并普通链接。发布构建区分[交互热路径](tools/interactive.toml)和低频依赖的优化级别。加入 [Tree-sitter 稠密表分块](tools/grammar_tables.py)、[Rope 叶节点复用](tools/rope_profile.py)、[表面配置复用](tools/surface.patch)和[可选首帧呈现观测](tools/first-frame.patch)。Full 为默认版本，Lite 和两份配套离线包使用 `VIOLET_EDITION=lite sh tools/verify packed`。两版都完成后用 `python3 -B tools/package-linux.py` 生成版本化归档和校验清单。
 
-`sh tools/verify packed` 启用 ELF 相对重定位压缩，链接器和目标系统加载器需支持该格式。0.2.5 使用普通打包链接。0.2.0 的历史发行版还按启动轨迹排列函数，`sh tools/verify profiled PROFILE` 会核对实际链接顺序。两种发行构建会在链接及顺序校验后，将静态符号保存到 `target/release/violet.debug`，剥离 `target/release/violet`，并把不含 sidecar 的单文件复制到 `dist/violet`。需要 GDB 函数符号时，使用 `target/release/violet` 并让 sidecar 留在同目录。当前 release profile 不含源码行调试信息。该步骤需要 GNU binutils 和 GNU coreutils。采集与对照步骤见下方测量记录。
+`sh tools/verify packed` 启用 ELF 相对重定位压缩，链接器和目标系统加载器需支持该格式。0.2.6 使用普通打包链接。0.2.0 的历史发行版还按启动轨迹排列函数，`sh tools/verify profiled PROFILE` 会核对实际链接顺序。两种发行构建会在链接及顺序校验后，将静态符号保存到 `target/release/violet.debug`，剥离 `target/release/violet`，并把不含 sidecar 的单文件复制到 `dist/violet`。需要 GDB 函数符号时，使用 `target/release/violet` 并让 sidecar 留在同目录。当前 release profile 不含源码行调试信息。该步骤需要 GNU binutils 和 GNU coreutils。采集与对照步骤见下方测量记录。
 
 Linux 发布脚本会把最终程序按 4 KiB 分块写进临时目录，核对内容后再原子替换 `dist/violet`。本机实测这能减少刚发布时映入进程的程序页。它不改变可执行文件的字节，复制到其他位置或重新读盘后，驻留量会随内核和文件系统变化。
 
