@@ -143,12 +143,23 @@ mod view;
 pub use history::*;
 pub use view::{GitView, PatchLine, patch_lines, read_view};
 
+pub fn git_status_in_background(root: &Path, command: Command, token: &Cancel) -> Result<Repo> {
+    ensure!(!token.stopped(), "Cancelled");
+    let bytes = git_request(
+        root,
+        command,
+        "status --porcelain=v2 --branch -z",
+        Some((token, 20)),
+    )?;
+    parse_status(root, &bytes)
+}
+
 pub fn git_status_interactive(root: &Path, command: Command, token: &Cancel) -> Result<Repo> {
     let bytes = git_request(
         root,
         command,
         "status --porcelain=v2 --branch -z",
-        Some(token),
+        Some((token, 180)),
     )?;
     parse_status(root, &bytes)
 }
@@ -159,7 +170,7 @@ fn git_request(
     root: &Path,
     mut command: Command,
     options: &str,
-    token: Option<&Cancel>,
+    token: Option<(&Cancel, u64)>,
 ) -> Result<Vec<u8>> {
     #[cfg(windows)]
     platform::background(&mut command);
@@ -189,7 +200,7 @@ fn git_request(
 fn read_git_bytes(command: Command) -> Result<Vec<u8>> {
     git_bytes(command, None)
 }
-fn git_bytes(mut command: Command, token: Option<&Cancel>) -> Result<Vec<u8>> {
+fn git_bytes(mut command: Command, token: Option<(&Cancel, u64)>) -> Result<Vec<u8>> {
     command
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GIT_NO_LAZY_FETCH", "1")
@@ -203,7 +214,7 @@ fn git_bytes(mut command: Command, token: Option<&Cancel>) -> Result<Vec<u8>> {
             .stdout(Stdio::piped())
             .kill_on_drop(true)
             .spawn()?;
-        let job=tokio::time::timeout(Duration::from_secs(if token.is_some(){180}else{20}), async {
+        let job=tokio::time::timeout(Duration::from_secs(token.map_or(20,|(_,seconds)|seconds)), async {
             let mut bytes = Vec::new();
             child
                 .stdout
@@ -216,7 +227,7 @@ fn git_bytes(mut command: Command, token: Option<&Cancel>) -> Result<Vec<u8>> {
             ensure!(child.wait().await?.success(), "Git query failed");
             Ok(bytes)
         });
-        if let Some(token)=token{
+        if let Some((token,_))=token{
             tokio::select! {
                 result=job=>result?,
                 _=async {while !token.stopped(){tokio::time::sleep(Duration::from_millis(60)).await}}=>anyhow::bail!("Cancelled"),

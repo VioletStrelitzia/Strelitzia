@@ -129,19 +129,17 @@ pub fn quick_hits<'a>(
     let mut score = path_scorer(needle);
     let mut hits: Vec<_> = paths
         .filter_map(|path| {
-            let label = roots
+            let root = roots
                 .iter()
-                .find_map(|r| path.strip_prefix(r).ok())
-                .map_or_else(|| display_path(path), |p| p.to_string_lossy().into_owned());
+                .map(PathBuf::as_path)
+                .filter(|r| path.starts_with(r))
+                .max_by_key(|r| r.as_os_str().len());
+            let relative = root.and_then(|r| path.strip_prefix(r).ok()).unwrap_or(path);
+            let score = score(root, &relative.to_string_lossy())?;
+            let label =
+                root.map_or_else(|| display_path(path), |root| quick_label(roots, root, path));
             Some(Hit {
-                score: if path
-                    .file_name()
-                    .is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case(needle))
-                {
-                    u32::MAX
-                } else {
-                    score(&label)?
-                },
+                score,
                 path: path.clone(),
                 label,
                 line: if needle == query { 0 } else { line },
@@ -152,12 +150,57 @@ pub fn quick_hits<'a>(
     hits
 }
 
-fn path_scorer(needle: &str) -> impl FnMut(&str) -> Option<u32> + use<> {
-    let pattern = Pattern::parse(needle, CaseMatching::Smart, Normalization::Smart);
+// Keep the workspace name visible when two roots contain e.g. src/main.rs.
+fn quick_label(roots: &[PathBuf], root: &Path, path: &Path) -> String {
+    let base = if roots.len() == 1 {
+        root
+    } else if roots
+        .iter()
+        .any(|r| r != root && r.file_name() == root.file_name())
+    {
+        return display_path(path);
+    } else {
+        root.parent().unwrap_or(root)
+    };
+    path.strip_prefix(base)
+        .unwrap_or(path)
+        .to_string_lossy()
+        .into_owned()
+}
+
+fn path_scorer(needle: &str) -> impl FnMut(Option<&Path>, &str) -> Option<u32> + use<> {
+    let needle = needle
+        .strip_prefix("./")
+        .or_else(|| needle.strip_prefix(".\\"))
+        .unwrap_or(needle);
+    let needle = needle.replace(['/', '\\'], std::path::MAIN_SEPARATOR_STR);
+    let pattern = Pattern::parse(&needle, CaseMatching::Smart, Normalization::Smart);
     let mut matcher = Matcher::new(Config::DEFAULT.match_paths());
     let mut scratch = vec![];
-    move |name| pattern.score(Utf32Str::new(name, &mut scratch), &mut matcher)
+    move |root, name| {
+        // An explicit repository prefix also works for nested roots. Parse
+        // path components only on a suffix match, not for every fuzzy miss.
+        if let Some(root) = root
+            && let Some(prefix) = needle
+                .strip_suffix(name)
+                .and_then(|p| p.strip_suffix(std::path::MAIN_SEPARATOR))
+            && !prefix.is_empty()
+            && root.ends_with(prefix)
+        {
+            return Some(u32::MAX);
+        }
+        if name.eq_ignore_ascii_case(&needle) {
+            return Some(u32::MAX - 1 - u32::from(name != needle));
+        }
+        if let Some(base) = name.rsplit(std::path::MAIN_SEPARATOR).next()
+            && base.eq_ignore_ascii_case(&needle)
+        {
+            return Some(u32::MAX - 3 - u32::from(base != needle));
+        }
+        pattern.score(Utf32Str::new(name, &mut scratch), &mut matcher)
+    }
 }
+
 pub fn search(
     roots: &[PathBuf],
     query: &str,
@@ -238,7 +281,7 @@ pub fn search_workspace(
                 return Ok(more);
             }
             let name = path.strip_prefix(root).unwrap_or(path).to_string_lossy();
-            if let Some(score) = score.as_mut().and_then(|f| f(&name))
+            if let Some(score) = score.as_mut().and_then(|f| f(Some(root), &name))
                 && !emit(Hit {
                     path: path.into(),
                     line,
@@ -268,11 +311,18 @@ impl Workspace {
         mut visit: impl FnMut(&mut Self, &Path) -> Result<bool>,
     ) -> Result<bool> {
         if !remote(root) {
-            for e in ignore::WalkBuilder::new(root)
-                .require_git(false)
-                .build()
-                .flatten()
-            {
+            if self.paused.blocks(root) {
+                return Ok(true);
+            }
+            let mut walk = ignore::WalkBuilder::new(root);
+            walk.require_git(false);
+            // Prune before descent, even when a containing directory is a
+            // second open root. Never build a full listing just to filter it.
+            if self.paused.intersects(root) {
+                let skip = self.paused.clone();
+                walk.filter_entry(move |entry| !skip.blocks(entry.path()));
+            }
+            for e in walk.build().flatten() {
                 if token.stopped()
                     || (e.file_type().is_some_and(|f| f.is_file()) && !visit(self, e.path())?)
                 {

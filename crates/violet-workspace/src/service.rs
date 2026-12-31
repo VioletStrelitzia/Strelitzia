@@ -142,12 +142,47 @@ fn ssh_executable() -> PathBuf {
 
 #[derive(Default, Clone)]
 pub struct Workspace {
+    pub(crate) paused: PausedFolders,
     hosts: Arc<Mutex<HashMap<String, Slot>>>,
     prepare: Option<fn(&mut Command)>,
     disconnected: Option<Arc<dyn Fn(String) + Send + Sync>>,
 }
 
+/// A local resource policy, not a filesystem access control list. Snapshots
+/// are cheap to pass to jobs and never mutate a shared SSH connection pool.
+#[derive(Clone, Default, Debug, PartialEq, Eq)]
+pub struct PausedFolders(Arc<[PathBuf]>);
+
+impl PausedFolders {
+    pub fn new(paths: Vec<PathBuf>) -> Self {
+        Self(paths.into())
+    }
+    pub fn paths(&self) -> &[PathBuf] {
+        &self.0
+    }
+    pub fn ancestor(&self, p: &Path) -> Option<&PathBuf> {
+        self.0
+            .iter()
+            .filter(|r| p.starts_with(r))
+            .min_by_key(|r| r.as_os_str().len())
+    }
+    pub fn blocks(&self, p: &Path) -> bool {
+        self.0.iter().any(|r| p.starts_with(r))
+    }
+    pub fn intersects(&self, root: &Path) -> bool {
+        self.0
+            .iter()
+            .any(|r| r.starts_with(root) || root.starts_with(r))
+    }
+}
+
 impl Workspace {
+    pub fn excluding(&self, paused: PausedFolders) -> Self {
+        Self {
+            paused,
+            ..self.clone()
+        }
+    }
     pub fn new(prepare: fn(&mut Command)) -> Self {
         Self {
             prepare: Some(prepare),

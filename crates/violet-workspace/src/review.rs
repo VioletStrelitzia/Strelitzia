@@ -1,6 +1,6 @@
 //! Snapshot locations are UTF-8 byte ranges in the editor text (without BOM).
 //! Only the selected files are reopened for commit. Search never writes files.
-use super::{Cancel, Digest, EDIT_LIMIT, Workspace, archive_name, platform, remote};
+use super::{Cancel, Digest, Workspace, archive_name, platform, remote};
 use anyhow::{Result, ensure};
 use globset::{Glob, GlobSet, GlobSetBuilder};
 use regex::{Regex, RegexBuilder};
@@ -8,13 +8,14 @@ use std::{
     borrow::Cow,
     collections::{HashMap, HashSet},
     fs,
-    io::Read,
     ops::Range,
     path::{Path, PathBuf},
     sync::Arc,
 };
 use violet_core::{Rope, find::LIMIT};
 mod changes;
+mod scan;
+use scan::{Matches, Occurrence, Scratch};
 mod paths;
 pub use changes::{ChangeSet, Staged};
 pub use paths::PathCache;
@@ -117,6 +118,7 @@ pub struct Query {
 
 pub struct Pattern {
     query: Query,
+    captures: bool,
     re: Regex,
     include: GlobSet,
     exclude: GlobSet,
@@ -168,6 +170,7 @@ impl Query {
         Ok(Pattern {
             include: globs(&self.include)?,
             exclude: globs(&self.exclude)?,
+            captures: self.regex && self.replacement.as_ref().is_some_and(|s| s.contains('$')),
             query: self,
             re,
         })
@@ -203,14 +206,25 @@ fn snippet(text: &str, range: Range<usize>, replacement: Option<&str>) -> Snippe
         }
         a = i;
     }
-    let mut out = String::new();
+    let value = replacement.unwrap_or(&text[range.clone()]);
+    let suffix = &text[range.end..];
+    let bytes = value.len() + suffix.len();
+    let start = range.start - a + if a > 0 { '…'.len_utf8() } else { 0 };
+    let mut out = String::with_capacity(start + bytes.min(120));
     if a > 0 {
-        out.push('…')
+        out.push('…');
     }
     out.push_str(&text[a..range.start]);
-    let value = replacement.unwrap_or(&text[range.clone()]);
-    let start = out.len();
-    let mut tail = value.chars().chain(text[range.end..].chars());
+    // Bytes are an upper bound on scalar count. Most short preview lines fit.
+    if bytes <= 120 {
+        out.push_str(value);
+        out.push_str(suffix);
+        return Snippet {
+            text: out,
+            focus: start..start + value.len(),
+        };
+    }
+    let mut tail = value.chars().chain(suffix.chars());
     out.extend(tail.by_ref().take(120));
     let end = out.len().min(start + value.len());
     if tail.next().is_some() {
@@ -270,7 +284,7 @@ fn expand(template: &str, caps: &regex::Captures<'_>, budget: usize) -> Result<S
     Ok(out)
 }
 
-struct Scan<'a, F> {
+struct Scan<'a> {
     pattern: &'a Pattern,
     stop: &'a Cancel,
     report: Report,
@@ -278,10 +292,10 @@ struct Scan<'a, F> {
     target: SearchTarget,
     names: Vec<NameHit>,
     batch: Vec<SearchHit>,
-    emit: F,
+    emit: &'a mut dyn FnMut(Batch),
 }
 
-impl<F: FnMut(Batch)> Scan<'_, F> {
+impl<'a> Scan<'a> {
     fn contents(&self) -> bool {
         self.target != SearchTarget::Names && !self.report.limited
     }
@@ -330,59 +344,42 @@ impl<F: FnMut(Batch)> Scan<'_, F> {
             self.flush()
         }
     }
-    fn line(&mut self, source: &Arc<Source>, text: &str, base: usize, line: usize) -> Result<()> {
-        if text.len() > LINE_LIMIT {
-            self.report.skipped += 1;
-            return Ok(());
+    fn matcher(&self, writable: bool) -> Matches<'a> {
+        Matches {
+            pattern: self.pattern,
+            stop: self.stop,
+            writable,
+            slots: LIMIT - self.report.hits,
+            remaining: self.remaining,
+            limited: false,
+            skipped: 0,
         }
-        let q = &self.pattern.query;
-        let mut start = 0;
-        let mut col = 1;
-        for caps in self.pattern.re.captures_iter(text) {
-            if self.stop.stopped() {
-                break;
-            }
-            if self.report.hits == LIMIT {
-                self.flush();
-                self.report.limited = true;
-                break;
-            }
-            let m = caps.get(0).unwrap();
-            let r = m.range();
-            col += text[start..r.start].chars().count();
-            start = r.start;
-            let replacement = if let Some(s) = &q.replacement {
-                let repl = if q.regex {
-                    expand(s, &caps, self.remaining)?
-                } else {
-                    s.clone()
-                };
-                ensure!(repl.len() <= self.remaining, "Replacement exceeds 16 MiB");
-                self.remaining -= repl.len();
-                (source.writable && m.as_str() != repl).then_some(repl)
-            } else {
-                None
-            };
-            self.batch.push(SearchHit {
-                location: Location {
-                    source: source.clone(),
-                    range: base + r.start..base + r.end,
-                    line,
-                    column: col,
-                },
-                preview: snippet(text, r.clone(), None),
-                changed: replacement
-                    .as_ref()
-                    .map(|repl| snippet(text, r, Some(repl))),
-                checked: replacement.is_some(),
-                replacement,
-            });
-            self.report.hits += 1;
-            if self.report.hits == 1 || self.batch.len() == 64 {
-                self.flush()
-            }
+    }
+    fn finish(&mut self, m: Matches<'_>) {
+        self.remaining = m.remaining;
+        self.report.limited |= m.limited;
+        self.report.skipped += m.skipped;
+        if m.limited {
+            self.flush();
         }
-        Ok(())
+    }
+    fn push(&mut self, source: &Arc<Source>, hit: Occurrence) {
+        self.batch.push(SearchHit {
+            location: Location {
+                source: source.clone(),
+                range: hit.range,
+                line: hit.line,
+                column: hit.column,
+            },
+            preview: hit.preview,
+            changed: hit.changed,
+            checked: hit.replacement.is_some(),
+            replacement: hit.replacement,
+        });
+        self.report.hits += 1;
+        if self.report.hits == 1 || self.batch.len() == 64 {
+            self.flush()
+        }
     }
     fn buffer(&mut self, path: &Path, doc: &OpenText) -> Result<()> {
         let disk = doc.writable.then(|| identity(path).ok()).flatten();
@@ -393,70 +390,28 @@ impl<F: FnMut(Batch)> Scan<'_, F> {
             disk: disk.map(|d| d.1),
             writable: disk.is_some_and(|d| d.0),
         });
+        let mut m = self.matcher(src.writable);
         let mut offset = 0;
         for (n, line) in doc.text.lines().enumerate() {
-            if self.stop.stopped() || !self.contents() {
+            if m.done() {
                 break;
             }
-            if line.len_bytes() > LINE_LIMIT + 2 {
-                self.report.skipped += 1;
+            if line.len_bytes() > LINE_LIMIT + 3 {
+                m.skipped += 1;
             } else {
                 let raw: Cow<'_, str> = line.into();
-                self.line(
-                    &src,
+                m.line(
                     raw.trim_end_matches([
                         '\n', '\r', '\u{85}', '\u{2028}', '\u{2029}', '\x0b', '\x0c',
                     ]),
                     offset,
                     doc.base_line + n + 1,
+                    &mut |hit| self.push(&src, hit),
                 )?;
             }
             offset += line.len_bytes();
         }
-        Ok(())
-    }
-    fn disk(&mut self, path: &Path, bytes: &[u8], disk: Option<(bool, (u64, u64))>) -> Result<()> {
-        let body = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
-        let Ok(text) = simdutf8::basic::from_utf8(body) else {
-            self.report.skipped += 1;
-            return Ok(());
-        };
-        if memchr::memchr(0, body).is_some() {
-            self.report.skipped += 1;
-            return Ok(());
-        }
-        if !self.pattern.query.regex && !self.pattern.re.is_match(text) {
-            return Ok(());
-        }
-        let src = Arc::new(Source {
-            path: path.to_owned(),
-            version: None,
-            hash: *blake3::hash(bytes).as_bytes(),
-            disk: disk.map(|v| v.1),
-            writable: disk.is_some_and(|v| v.0) && archive_name(path).is_none(),
-        });
-        let mut begin = 0;
-        let mut n = 1;
-        for (i, ch) in text.char_indices() {
-            if !matches!(
-                ch,
-                '\r' | '\n' | '\u{85}' | '\u{2028}' | '\u{2029}' | '\x0b' | '\x0c'
-            ) {
-                continue;
-            }
-            if i < begin {
-                continue;
-            }
-            if self.stop.stopped() || !self.contents() {
-                return Ok(());
-            }
-            self.line(&src, &text[begin..i], begin, n)?;
-            begin = i + ch.len_utf8() + usize::from(ch == '\r' && body.get(i + 1) == Some(&b'\n'));
-            n += 1;
-        }
-        if !self.stop.stopped() && self.contents() {
-            self.line(&src, &text[begin..], begin, n)?
-        }
+        self.finish(m);
         Ok(())
     }
 }
@@ -497,7 +452,7 @@ impl Pattern {
         open: impl Iterator<Item = SearchFile<'a>>,
         stop: &Cancel,
         target: SearchTarget,
-        emit: impl FnMut(Batch),
+        mut emit: impl FnMut(Batch),
     ) -> Result<Report> {
         let mut scan = Scan {
             target: if self.query.replacement.is_some() {
@@ -511,7 +466,7 @@ impl Pattern {
             report: Report::default(),
             remaining: OUTPUT_LIMIT,
             batch: vec![],
-            emit,
+            emit: &mut emit,
         };
         if self.query.only_open {
             for SearchFile {
@@ -542,7 +497,7 @@ impl Pattern {
                 open.filter_map(|f| f.buffer.map(|b| (f.path, b))).collect();
             let mut seen = HashSet::new();
             let mut remote_budget = 64 << 20;
-            let mut buf = vec![];
+            let mut scratch = Scratch::default();
             for root in roots
                 .iter()
                 .filter(|p| !remote(p))
@@ -576,28 +531,7 @@ impl Pattern {
                             scan.disk(p, &bytes, None)?;
                         }
                     } else {
-                        let read = (|| -> Result<_> {
-                            let meta = p.symlink_metadata()?;
-                            ensure!(
-                                meta.is_file() && meta.len() <= EDIT_LIMIT,
-                                "Skip oversize item"
-                            );
-                            let file = fs::File::open(p)?;
-                            let meta = file.metadata()?;
-                            ensure!(meta.is_file() && meta.len() <= EDIT_LIMIT, "File changed");
-                            let info = platform::info(&file, &meta)?;
-                            buf.clear();
-                            file.take(EDIT_LIMIT + 1).read_to_end(&mut buf)?;
-                            ensure!(buf.len() as u64 <= EDIT_LIMIT, "File grew");
-                            Ok((info.links == 1 && !meta.permissions().readonly(), info.id))
-                        })();
-                        match read {
-                            Ok(id) => scan.disk(p, &buf, Some(id))?,
-                            Err(_) => scan.report.skipped += 1,
-                        }
-                        if buf.capacity() > 8 << 20 {
-                            buf = Vec::new()
-                        }
+                        scan.local(p, &mut scratch)?;
                     }
                     Ok(scan.live())
                 })?;
@@ -681,12 +615,13 @@ impl SearchHit {
 
 pub fn local_paths(
     roots: &[PathBuf],
+    paused: &crate::PausedFolders,
     stop: &Cancel,
     accept: impl Fn(&Path) -> bool,
 ) -> Result<(Vec<PathBuf>, bool)> {
     let mut list = vec![];
     let mut budget = 8usize << 20;
-    let mut ws = Workspace::default();
+    let mut ws = Workspace::default().excluding(paused.clone());
     for root in roots.iter().filter(|r| r.is_absolute()) {
         if !ws.visit(root, stop, |_, p| {
             if accept(p) {

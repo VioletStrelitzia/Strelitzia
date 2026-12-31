@@ -42,7 +42,7 @@ pub(crate) fn decode_text(bytes: &[u8]) -> Cow<'_, str> {
 
 // At most three continuation bytes belong to a UTF-8 scalar. Bound the
 // lookbehind even on malformed or binary input.
-fn utf8_boundary(bytes: &[u8], index: usize) -> usize {
+pub(super) fn utf8_boundary(bytes: &[u8], index: usize) -> usize {
     let mut boundary = index;
     while boundary > index.saturating_sub(3)
         && bytes.get(boundary).is_some_and(|byte| byte & 0xc0 == 0x80)
