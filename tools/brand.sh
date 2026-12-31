@@ -11,12 +11,12 @@ symbol_body() {
 }
 for size in normal small; do
     case "$size" in
-        normal) symbol=brand/strelitzia.svg; placement='translate(19 12) scale(2.27)';;
+        normal) symbol=brand/strelitzia.svg; placement='translate(38 29) scale(2)';;
         small) symbol=brand/strelitzia-small.svg; placement='translate(18 14) scale(9.16667)';;
     esac
     {
         echo '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">'
-        echo '  <title>Strelitzia · F+ 高角延伸</title>'
+        echo '  <title>Strelitzia · K1-A 引颈</title>'
         echo '  <rect x="4" y="4" width="248" height="248" rx="57" fill="#141516" stroke="#303134" stroke-width="2.5"/>'
         echo "  <g transform=\"$placement\">"
         symbol_body "$symbol"
@@ -26,7 +26,9 @@ done
 {
     echo '<svg xmlns="http://www.w3.org/2000/svg" width="340" height="96" viewBox="0 0 340 96">'
     echo '  <title>Strelitzia · 鹤望兰</title>'
+    echo '  <g transform="translate(7 4) scale(.89)">'
     symbol_body brand/strelitzia.svg
+    echo '  </g>'
     echo '  <text x="106" y="65" fill="currentColor" font-family="Anthropic Serif Web,Liberation Serif,DejaVu Serif,Cambria,Times New Roman,serif" font-size="54" letter-spacing="0.2">Strelitzia</text></svg>'
 } > "$tmp/wordmark.svg"
 node ../tools/brand-preview.mjs "$tmp"
@@ -72,3 +74,15 @@ publish_artwork wordmark.svg brand/strelitzia-wordmark.svg
 publish_artwork f-plus.svg ../docs/brand/f-plus.svg
 publish_artwork f-plus.png ../docs/brand/f-plus.png
 publish_artwork controls.png ../docs/brand/controls.png
+for mark in papercut papercut-white symbolic; do
+    publish_artwork "$mark.svg" "brand/strelitzia-$mark.svg"
+done
+for scene in cover dual-marks anatomy paper-crane; do
+    case "$scene" in
+        cover) width=2160 ;;
+        *) width=1120 ;;
+    esac
+    inkscape "$tmp/$scene.svg" -w "$width" -o "$tmp/$scene.png"
+    publish_artwork "$scene.svg" "../docs/brand/$scene.svg"
+    publish_artwork "$scene.png" "../docs/brand/$scene.png"
+done

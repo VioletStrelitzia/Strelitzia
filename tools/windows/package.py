@@ -5,16 +5,17 @@ import shutil
 import struct
 import subprocess
 import tempfile
-import tomllib
+import sys
 import zipfile
 from collections import defaultdict
 from hashlib import sha256
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent.parent
-VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["workspace"]["package"]["version"]
-STEM = f"Strelitzia-{VERSION}-windows-x64"
+sys.path.insert(0, str(HERE.parent))
+from release_id import ROOT, VERSION, STEM as PACKAGE_STEM
+
+STEM = PACKAGE_STEM + "-windows-x64"
 SAMPLES = ["typography.md", "data/observations.csv", "data/stations.json", "data/report.toml",
            "data/pipeline.yaml", "code/measure.py", "example/Workspace.mmd",
            "example/Spiral/Golden-angle.epub", "example/Spiral/Golden-angle-en.epub",

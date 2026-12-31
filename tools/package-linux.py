@@ -10,9 +10,10 @@ import tempfile
 from hashlib import sha256
 from pathlib import Path
 
-from windows.package import ROOT, SAMPLES, VERSION, notices
+from release_id import ROOT, VERSION, STEM as PACKAGE_STEM
+from windows.package import SAMPLES, notices
 
-STEM = f"Strelitzia-{VERSION}-linux-x64"
+STEM = PACKAGE_STEM + "-linux-x64"
 
 
 def check_binary(file, edition):

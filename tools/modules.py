@@ -10,18 +10,39 @@ from pathlib import Path
 
 NAMES = ("trajectory", "ssh")
 
+# Reuse only the exact official v0.2.7 modules for its visual repack.
+# Fresh builds without the opt-in directory still build their own modules.
+REPACK_SHA256 = {
+    "Strelitzia-0.2.7-linux-x64-lite-ssh.vmod": "d993a8ff91555ef94a0c4ed4d2a15669203b8d569fe8a1b8962744b81332c239",
+    "Strelitzia-0.2.7-linux-x64-lite-trajectory.vmod": "89ab264a4ea08fb760be516a0b67ef058e24672697681d3657fa358cddf50f6c",
+    "Strelitzia-0.2.7-windows-x64-lite-ssh.vmod": "44d8f66ee934946cdf83953ff6cb25ce2d7616f899bb2fed82cd5d79ed579175",
+    "Strelitzia-0.2.7-windows-x64-lite-trajectory.vmod": "c41c04b87a69fced77da219fe15f262f30ba80359f843a830af74db054188fa7"
+}
+
 
 def stage(directory: Path, windows: bool):
     dest = directory / "modules"
     dest.mkdir(exist_ok=True)
     report = {}
+    original = os.getenv("VIOLET_REPACK_MODULES")
+    if original:
+        from release_id import ORIGINAL, STEM
+        if STEM != "Strelitzia-0.2.7-r2":
+            raise ValueError("No matching module pins for this repack")
+        platform = "windows" if windows else "linux"
     for name in NAMES:
         filename = f"violet_{name}.dll" if windows else f"libviolet_{name}.so"
         src = directory / filename
         target = dest / (name + ".vmod")
         with tempfile.TemporaryDirectory(dir=dest) as tmp:
             staged = Path(tmp) / "next"
-            if windows:
+            if original:
+                package = f"{ORIGINAL}-{platform}-x64-lite-{name}.vmod"
+                payload = (Path(original) / package).read_bytes()
+                if sha256(payload).hexdigest() != REPACK_SHA256[package]:
+                    raise ValueError(f"Unexpected original module: {package}")
+                staged.write_bytes(payload)
+            elif windows:
                 staged.write_bytes(src.read_bytes())
             else:
                 subprocess.run(["strip", "--strip-unneeded", "-o", staged, src], check=True)

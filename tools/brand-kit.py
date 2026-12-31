@@ -5,11 +5,10 @@ from hashlib import sha256
 from pathlib import Path
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 import tempfile
-import tomllib
 
-ROOT = Path(__file__).resolve().parents[1]
-VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text("utf-8"))["workspace"]["package"]["version"]
-NAME = f"Strelitzia-{VERSION}-brand"
+from release_id import ROOT, STEM
+
+NAME = STEM + "-brand"
 
 
 def artwork():
@@ -35,6 +34,12 @@ def artwork():
     }
     for name in ("strelitzia", "strelitzia-small", "strelitzia-wordmark", "strelitzia-symbolic"):
         assets[f"logo/{name}.svg"] = art / f"{name}.svg"
+    for variant in ("papercut", "papercut-white"):
+        name = f"strelitzia-{variant}.svg"
+        assets[f"logo/{name}"] = art / name
+    for name in ("dual-marks.svg", "paper-crane.svg", "paper-crane.png", "feather-studies.png",
+                 "k1-studies.png", "beak-studies.png", "cover.png", "cover.svg"):
+        assets[f"design/{name}"] = doc / name
     for variant in ("dark", "light", "ink", "ivory", "symbolic", "wordmark-dark", "wordmark-light"):
         name = f"strelitzia-b3-{variant}.svg"
         assets[f"logo/{name}"] = art / name
@@ -61,15 +66,16 @@ def export(folder):
     assets = artwork()
     data = {k: v.read_bytes() for k, v in assets.items()}
     assert sum(k.startswith("concepts/") and k.endswith(".svg") for k in data) == 7
-    data["README.txt"] = f"""Strelitzia {VERSION} · 鹤望兰
+    data["README.txt"] = f"""{STEM} · 鹤望兰
 AI 时代的轻量级个人编辑工作站
 A lightweight personal editing workstation for the AI era.
 
 设计记录与拆解图 · Design notes and diagrams — design/identity.md
-F+ 飞鹤与 B3 简标共用，见 design/dual-marks.png。纯文本简写为小写 y/。
-F+ 用于桌面、首页、关于和常规标题栏。紧凑标题栏使用 B3，橙色三瓣为羽翼，蓝色斜线为躯干和鸟首。
-Use F+ on the desktop and welcome screen, B3 in compact headers and y/ in plain text.
-For B3, dark and light indicate the background. Ink and ivory are monochrome. The symbolic SVG uses currentColor.
+K1-A 飞鹤与 B3+ 简标共用，见 design/dual-marks.png。纯文本简写为小写 y/。
+K1-A 用于桌面、首页、关于和常规标题栏。紧凑标题栏使用 B3+，橙色三瓣为羽翼，蓝色斜线为躯干和鸟首。
+Use K1-A on the desktop and welcome screen, B3+ in compact headers and y/ in plain text.
+For B3+, dark and light indicate the background. Ink and ivory are monochrome. The symbolic SVG uses currentColor.
+备用剪纸飞鹤 · Paper-cut crane (optional) — logo/strelitzia-papercut.svg / strelitzia-papercut-white.svg
 logo 里有透明底 SVG、16–24px 简化版、单色版、横向组合和桌面图标。
 横向字标优先使用本机的 Anthropic Serif Web，缺少时按应用的衬线字体顺序回退。
 字标保留可编辑文字，单色 SVG 跟随 currentColor。包内不附带正文和品牌文字字体。

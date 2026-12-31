@@ -7,15 +7,10 @@ import re
 import runpy
 import struct
 import tarfile
-import tomllib
 import zipfile
 from pathlib import Path, PurePosixPath
 
-ROOT = Path(__file__).resolve().parents[1]
-VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["workspace"][
-    "package"
-]["version"]
-STEM = f"Strelitzia-{VERSION}"
+from release_id import ORIGINAL, ROOT, STEM, VERSION
 
 
 def digest(stream):
@@ -263,6 +258,10 @@ def verify_artwork(path, source):
                          "design/dual-marks.png", "design/flight-angles.png", "design/controls.png"})
         required.update(f"logo/{PurePosixPath(k).name}" for k in source
                         if k.startswith("assets/brand/strelitzia-b3-") and k.endswith(".svg"))
+    if "assets/brand/strelitzia-papercut.svg" in source:
+        required.update({"logo/strelitzia-papercut.svg", "logo/strelitzia-papercut-white.svg",
+                         "design/paper-crane.png", "design/paper-crane.svg", "design/k1-studies.png",
+                         "design/feather-studies.png", "design/beak-studies.png"})
     if not required.issubset(data):
         raise ValueError("Missing desktop artwork")
     for name, payload in data.items():
@@ -486,4 +485,7 @@ if __name__ == "__main__":
     if args.baseline:
         VERSION = "0.2.0"
         STEM = "Violet-0.2.0"
+    elif (STEM != ORIGINAL and not (args.directory / (STEM + "-manifest.json")).exists()
+          and (args.directory / (ORIGINAL + "-manifest.json")).is_file()):
+        STEM = ORIGINAL
     verify(args.directory)

@@ -6,17 +6,25 @@ AI 时代的轻量级个人编辑工作站
 
 一份笔记可以和它引用的代码、观测表、PDF、远程文件放在同一个窗口。标题栏负责找到文件与操作，左侧负责切换工作区工具，右侧负责当前文档的导航。编辑区保留给内容。打开轨迹文件时，消息、工具调用和原文沿用同一套查找、撤销与保存操作。
 
-## F+ 飞鹤与 B3 简标
+## K1-A 飞鹤与 B3+ 简标
 
 [鹤望兰、飞鸟与 `y/` 的设计记录](brand/identity.md) · [Flower and flight](brand/identity.md#flower-and-flight) · [深色窗口](brand/dual-marks-dark.png) · [浅色窗口](brand/dual-marks-light.png)
 
-![F+ 飞鹤和 B3 简标的深色图形与浅色字标](brand/dual-marks.png)
+![K1-A 飞鹤和 B3+ 简标的深色图形与浅色字标](brand/dual-marks.png)
 
-两款标志共用同一只蓄势向上的飞鸟。F+ 保留鹤望兰的折面和羽色。B3 将它收成两笔，橙色 `y` 的三个分叉既是花瓣也是背上的羽翼，蓝色 `/` 从尾部延伸到微微上翘的鸟喙。纯文本中可写作 `y/`，例如 `y/ Strelitzia`。
+两款标志共用同一只蓄势向上的飞鸟。K1-A 保留鹤望兰的折面和羽色。B3+ 将它收成两笔，橙色 `y` 的三个分叉既是花瓣也是背上的羽翼，蓝色 `/` 从尾部延伸到微微上翘的鸟喙。纯文本中可写作 `y/`，例如 `y/ Strelitzia`。
 
-- 桌面图标、安装器、首页、「关于」和常规标题栏沿用 F+。标题栏进入紧凑布局时（窗口宽度小于 890 逻辑像素）使用 B3。两个图形沿用同一个菜单入口。
-- B3 双色稿按背景选择 [深底](../assets/brand/strelitzia-b3-dark.svg) 或 [浅底](../assets/brand/strelitzia-b3-light.svg)。横向组合见 [深底字标](../assets/brand/strelitzia-b3-wordmark-dark.svg) 和 [浅底字标](../assets/brand/strelitzia-b3-wordmark-light.svg)。
+- 桌面图标、安装器、首页、「关于」和常规标题栏沿用 K1-A。标题栏进入紧凑布局时（窗口宽度小于 890 逻辑像素）使用 B3+。两个图形沿用同一个菜单入口。
+- B3+ 双色稿按背景选择 [深底](../assets/brand/strelitzia-b3-dark.svg) 或 [浅底](../assets/brand/strelitzia-b3-light.svg)。横向组合见 [深底字标](../assets/brand/strelitzia-b3-wordmark-dark.svg) 和 [浅底字标](../assets/brand/strelitzia-b3-wordmark-light.svg)。
 - 单色使用 [墨色](../assets/brand/strelitzia-b3-ink.svg)、[象牙白](../assets/brand/strelitzia-b3-ivory.svg) 或 [跟随文字颜色](../assets/brand/strelitzia-b3-symbolic.svg)。软件名、命令和配置路径保持原样。
+
+### 备用单色稿 · 剪纸飞鹤
+
+![彩色鹤望兰、墨黑飞鹤与反白稿](brand/paper-crane.png)
+
+[墨黑 SVG](../assets/brand/strelitzia-papercut.svg) · [反白 SVG](../assets/brand/strelitzia-papercut-white.svg) · [跟随文字颜色](../assets/brand/strelitzia-symbolic.svg)
+
+三份单色稿从 K1-A 的同一轮廓生成。墨黑沿用选稿图中的 `#242422`，反白使用 `#FFFFFF`。它们是印刷与单色场景的备用形式，默认应用图标保持彩色。
 
 ## 0.2.7 连续阅读
 
@@ -43,13 +51,13 @@ AI 时代的轻量级个人编辑工作站
 | 运行代码 | [查看 Python 输出](brand/code-screen.png) | [Running Python](brand/code-screen-en.png) |
 | PDF | [选中段落并写评论](brand/pdf-screen.png) | [Annotating a PDF](brand/pdf-screen-en.png) |
 
-## F+ 高角延伸
+## K1-A 引颈
 
 ![飞鹤在桌面、深浅色背景和小尺寸下的效果](brand/f-plus.png)
 
-橙色翼尖向上展开，蓝色颈线与长尾沿同一方向穿过主体。左下的细长折面从翼根延伸，两边都有很浅的弧度。小图拉开两翼的间隙，合并蓝颈高光，保留左下的橙色尖端。
+橙色翼尖向上展开，蓝色颈线与长尾沿同一方向穿过主体。左下的长尾从翼根沿两条直边收成尖端，上喙外缘和 B3+ 共同上扬约 13°。小图拉开两翼的间隙，合并蓝颈高光，保留左下的橙色尖端。
 
-[六款早期选稿](brand/concepts.svg)记录了 0.2.1 的设计过程。0.2.1 至 0.2.3 使用其中的 E 飞鹤。F+ 是在该设计上重新推敲飞行角度和左下折面后选定的版本，早期选稿中的 F 仍指[初绽](../assets/brand/concepts/F-bud.svg)。
+[六款早期选稿](brand/concepts.svg)记录了 0.2.1 的设计过程。0.2.1 至 0.2.3 使用其中的 E 飞鹤。F+ 是在该设计上重新推敲飞行角度和左下折面后选定的版本，0.2.7 r2 在 F+ 的基础上定稿 K1-A，保留它的折纸质感。[羽翼取舍与剪影对照](brand/identity.md#为什么选-k1-a)记录了这次改动。早期选稿中的 F 仍指[初绽](../assets/brand/concepts/F-bud.svg)。
 
 | 场景 | 资源 |
 |---|---|
@@ -104,7 +112,7 @@ AI 时代的轻量级个人编辑工作站
 
 0.2.4 实际窗口见[首页](brand/f-plus-home.png)、[写作与大纲](brand/f-plus-editor.png)、[命令面板](brand/f-plus-commands.png)、[关于](brand/f-plus-about.png)、[Windows 首页（Wine）](brand/windows-f-plus-home.png)。
 
-在项目目录运行 `python3 -B tools/brand-kit.py --out dist`，可以导出 F+、B3、功能图标、主题、工作区布局稿、窗口截图和六版历史原稿。已有同名包时请改用新的输出目录。
+在项目目录运行 `python3 -B tools/brand-kit.py --out dist`，可以导出 K1-A、剪纸稿、B3+、功能图标、主题、工作区布局稿、窗口截图和六版历史原稿。已有同名包时请改用新的输出目录。
 
 ### 0.2.2 和 0.2.3 的历史截图
 

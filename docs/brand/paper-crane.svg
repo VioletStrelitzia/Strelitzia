@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1120" height="366" viewBox="0 0 1120 366">
+  <title>K1-A · 鹤望兰与剪纸飞鹤 / Flower and paper crane</title>
+  <defs>
+    <g id="flower">
+  <defs>
+    <linearGradient id="plume" x1="0" y1="0" x2="1" y2="0.65">
+      <stop stop-color="#FFAD70"/>
+      <stop offset="1" stop-color="#FF773A"/>
+    </linearGradient>
+    <linearGradient id="crest" x1="0.18" y1="0.17" x2="0.8" y2="0.85">
+      <stop stop-color="#FF994F"/>
+      <stop offset="1" stop-color="#F44F1B"/>
+    </linearGradient>
+    <linearGradient id="fold" gradientUnits="userSpaceOnUse" x1="17" y1="80" x2="43" y2="61">
+      <stop stop-color="#FF9657"/>
+      <stop offset="0.58" stop-color="#E76A31"/>
+      <stop offset="1" stop-color="#B44B22"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#fold)" d="M-5.7 90.2L41.5 55.6L45.5 66Z"/>
+  <path fill="#8C9FCD" d="M26.5 94L45.5 66L59.5 48L72.8 22.55L81.6 13.6L95.8 10.3204686L82.3 21.8L63.6 56.8Z"/>
+  <path fill="#BBCBEC" d="M59.5 48L72.8 22.55L81.6 13.6L61.5 47.8Z"/>
+  <path fill="url(#crest)" d="M52.8 23.4L72.5 4.1L60.8 44.2Z"/>
+  <path fill="url(#plume)" d="M15 16.7L47 28.8L61.5 47.8L45.5 66Z"/>
+  <path fill="#FFBD7F" d="M15 16.7L47 28.8L47 41Z"/>
+  <path fill="#EF602A" d="M47 28.8L61.5 47.8L45.5 66Z"/>
+    </g>
+    <path id="crane" d="M-5.7 90.2L41.5 55.6L45.5 66ZM26.5 94L45.5 66L59.5 48L72.8 22.55L81.6 13.6L95.8 10.3204686L82.3 21.8L63.6 56.8ZM52.8 23.4L72.5 4.1L60.8 44.2ZM15 16.7L47 28.8L61.5 47.8L45.5 66Z"/>
+  </defs>
+  <rect width="1120" height="366" fill="#FAF8F1"/>
+  <path fill="#20201E" d="M746 0H1120V366H746Z"/>
+  <path stroke="#D9D7CC" d="M373 40V326"/>
+  <use xlink:href="#flower" transform="translate(75 44) scale(2.45)"/>
+  <use xlink:href="#crane" fill="#242422" transform="translate(449 44) scale(2.45)"/>
+  <use xlink:href="#crane" fill="#FFFFFF" transform="translate(823 44) scale(2.45)"/>
+  <g text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="15" letter-spacing="2.5" fill="#615E55">
+    <text x="186" y="315">K1-A  ·  COLOR</text>
+    <text x="560" y="315">PAPER CUT</text>
+    <text x="934" y="315" fill="#DFDED8">REVERSE</text>
+  </g>
+</svg>

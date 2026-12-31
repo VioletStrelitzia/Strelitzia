@@ -6,17 +6,13 @@ import os
 import subprocess
 import tarfile
 import tempfile
-import tomllib
 import zipfile
 from gzip import GzipFile
 from hashlib import sha256
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text("utf-8"))["workspace"][
-    "package"
-]["version"]
-STEM = f"Strelitzia-{VERSION}"
+from release_id import ROOT, STEM, VERSION
+
 SOURCES = [
     "Cargo.toml",
     "Cargo.lock",

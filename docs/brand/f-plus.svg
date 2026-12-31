@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="864" height="384" viewBox="0 0 864 384">
-  <title>Strelitzia · F+ 高角延伸 · 桌面、深色与浅色字标</title>
+  <title>Strelitzia · K1-A 引颈 · 桌面、深色与浅色字标</title>
   <defs>
     <g id="standard">
   <defs>
@@ -17,25 +17,25 @@
       <stop offset="1" stop-color="#B44B22"/>
     </linearGradient>
   </defs>
-  <path fill="url(#fold)" d="M3.5 83.7Q22.5 70.8 41.5 55.6L45.5 66Q26 71.3 3.5 83.7Z"/>
-  <path fill="#8C9FCD" d="M28 91.3 45.5 66 59.5 48 72 28 82 23.7 92.5 28.4 79 30.2 64 57.4Z"/>
-  <path fill="#BBCBEC" d="M59.5 48 72 28 82 23.7 61.5 47.8Z"/>
-  <path fill="url(#crest)" d="M52.8 23.4 74 4.7 60.8 44.2Z"/>
-  <path fill="url(#plume)" d="M15 16.7 47 28.8 61.5 47.8 45.5 66Z"/>
-  <path fill="#FFBD7F" d="M15 16.7 47 28.8 47 41Z"/>
-  <path fill="#EF602A" d="M47 28.8 61.5 47.8 45.5 66Q47 51 47 28.8Z"/>
+  <path fill="url(#fold)" d="M-5.7 90.2L41.5 55.6L45.5 66Z"/>
+  <path fill="#8C9FCD" d="M26.5 94L45.5 66L59.5 48L72.8 22.55L81.6 13.6L95.8 10.3204686L82.3 21.8L63.6 56.8Z"/>
+  <path fill="#BBCBEC" d="M59.5 48L72.8 22.55L81.6 13.6L61.5 47.8Z"/>
+  <path fill="url(#crest)" d="M52.8 23.4L72.5 4.1L60.8 44.2Z"/>
+  <path fill="url(#plume)" d="M15 16.7L47 28.8L61.5 47.8L45.5 66Z"/>
+  <path fill="#FFBD7F" d="M15 16.7L47 28.8L47 41Z"/>
+  <path fill="#EF602A" d="M47 28.8L61.5 47.8L45.5 66Z"/>
     </g>
     <g id="small">
-  <path fill="#EF7136" d="M0 21.5 10.5 13.5 11.5 16.7Q6 18 0 21.5Z"/>
-  <path fill="#96AADA" d="M6 23.5 11.5 16.7 14.5 12.5 18 6.7 20.7 5.5 24 7.2 20 7.8 16.5 14.9Z"/>
-  <path fill="#FF7D37" d="M13.3 5.6 18.8 0.5 15 10Z"/>
-  <path fill="#FF934E" d="M3 4 11.6 7 15.5 12 11.5 16.7Z"/>
-  <path fill="#FFC183" d="M3 4 11.6 7 11.6 10.3Z"/>
-  <path fill="#F15F25" d="M11.6 7 15.5 12 11.5 16.7Z"/>
+  <path fill="#EF7136" d="M0 21.9L11.6 13.4L12.2 16Z"/>
+  <path fill="#96AADA" d="M7.4 23L12.2 16L15.2 11.8L18.4 5.2L20.4 3L24 2.16854L20.7 5.2L16.6 13.5Z"/>
+  <path fill="#FF7D37" d="M13.7 5.6L18.45 0.95L15.7 10.1Z"/>
+  <path fill="#FF934E" d="M4.7 3.9L12.2 6.8L15.9 11.3L12.2 16Z"/>
+  <path fill="#FFC183" d="M4.7 3.9L12.2 6.8V9.9Z"/>
+  <path fill="#F15F25" d="M12.2 6.8L15.9 11.3L12.2 16Z"/>
     </g>
     <g id="desktop">
   <rect x="4" y="4" width="248" height="248" rx="57" fill="#141516" stroke="#303134" stroke-width="2.5"/>
-  <g transform="translate(19 12) scale(2.27)">
+  <g transform="translate(38 29) scale(2)">
 <use xlink:href="#standard"/>
   </g>
     </g>
@@ -46,7 +46,9 @@
   </g>
     </g>
     <g id="wordmark">
+  <g transform="translate(7 4) scale(.89)">
 <use xlink:href="#standard"/>
+  </g>
   <text x="106" y="65" fill="currentColor" font-family="Anthropic Serif Web,Liberation Serif,DejaVu Serif,Cambria,Times New Roman,serif" font-size="54" letter-spacing="0.2">Strelitzia</text>
     </g>
   </defs>

@@ -2,6 +2,8 @@
 
 import hashlib
 import json
+import math
+import xml.etree.ElementTree as ET
 import runpy
 import tarfile
 import tempfile
@@ -50,6 +52,25 @@ class SnapshotTest(unittest.TestCase):
             sources=lambda: {"Cargo.lock": self.root / "Cargo.lock"},
         ):
             fn(self.out, self.profiles, [])
+
+    def test_crane_and_compact_marks(self):
+        def paths(name):
+            tree = ET.parse(TOOLS.parent / "assets/brand" / f"strelitzia{name}.svg")
+            return [p.attrib["d"] for p in tree.iter("{http://www.w3.org/2000/svg}path")]
+
+        full = paths("")
+        silhouette = "".join(full[i] for i in (0, 1, 3, 4))
+        for name in ("-papercut", "-papercut-white", "-symbolic"):
+            self.assertEqual(paths(name), [silhouette])
+        compact = paths("-b3-dark")
+        for name in ("light", "ink", "ivory", "symbolic", "wordmark-dark", "wordmark-light"):
+            self.assertEqual(paths("-b3-" + name), compact)
+        # The segment from the crown to the tip is the upper edge of the beak.
+        for body, crown in ((full[1], 4), (compact[1], 1), (paths("-small")[1], 4)):
+            points = body.removeprefix("M").removesuffix("Z").split("L")
+            x, y = map(float, points[crown].split())
+            u, v = map(float, points[crown + 1].split())
+            self.assertAlmostEqual(math.degrees(math.atan2(y - v, u - x)), 13, delta=0.01)
 
     def test_profile_records_in_both_archives(self):
         self.snapshot()

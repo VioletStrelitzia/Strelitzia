@@ -1,4 +1,5 @@
 Strelitzia 0.2.7  ·  Windows x64
+r2 · K1-A 飞鹤与 B3+ 简标 / K1-A crane and B3+ compact mark
 鹤望兰，AI 时代的轻量级个人编辑工作站
 
 使用 Windows 10 或 Windows 11 的 64 位版本，显卡驱动需要支持 Direct3D 11。

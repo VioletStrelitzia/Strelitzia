@@ -27,12 +27,12 @@
 
 直接构建软件使用仓库中的 SVG、ICO 和图标字体，无需安装图形制作工具。
 
-- 修改[标准飞鹤](../assets/brand/strelitzia.svg)或[小尺寸飞鹤](../assets/brand/strelitzia-small.svg)后，运行 `sh tools/brand.sh`。它使用 Inkscape、ImageMagick 和 Node.js 生成桌面图标、横向字标、预览和四张工作区布局稿。单色稿单独保留折面之间的留白。
+- 修改[标准飞鹤](../assets/brand/strelitzia.svg)或[小尺寸飞鹤](../assets/brand/strelitzia-small.svg)后，运行 `sh tools/brand.sh`。它使用 Inkscape、ImageMagick 和 Node.js 生成桌面图标、横向字标、预览和四张工作区布局稿。剪纸稿由 K1-A 的尾羽、躯干、尖羽、主翼合成，去掉高光和内部折痕。主图的路径顺序用于提取四个轮廓，更改时检查 [生成脚本](../tools/brand-preview.mjs) 和 [剪纸对照](brand/paper-crane.png)。
 - 修改[功能图标](../assets/brand/controls.svg)时，每个组的 `id` 对应一个 Rust 枚举名。只在组上设置整张图中的平移位置，内部路径采用 24 × 24 局部坐标。运行 `python3 -B tools/compile-icons.py` 重建字体和[字符映射](../crates/violet-app/src/icons.rs)，再运行 `sh tools/brand.sh` 更新预览。仅核对生成结果时使用 `--check`。本次使用 Inkscape 1.4.3 和 FontTools 4.68.0。
-- B3 简标用于紧凑标题栏。修改 `assets/brand/strelitzia-b3-*.svg` 时，保持深浅色、单色和横向组合的两条路径一致，并更新 [双标样张](brand/dual-marks.png)。窗口跨过 890 逻辑像素和切换主题时应检查缓存是否正确刷新。
+- B3+ 简标用于紧凑标题栏。修改 `assets/brand/strelitzia-b3-*.svg` 时，保持深浅色、单色和横向组合的两条路径一致，并更新 [双标样张](brand/dual-marks.png)。窗口跨过 890 逻辑像素和切换主题时应检查缓存是否正确刷新。
 - [飞鹤的绘制](../crates/violet-app/src/ui/frame.rs)按实际像素尺寸缓存到可见元素。切换显示器后按新尺寸绘制，[生成位图时](../crates/violet-editor/src/media.rs)先处理透明边缘再缩小，避免重复乘透明度。
 - GPUI 在 Linux 上用小写 m 的字宽检验主字体。生成器保留这一度量字形和空格，避免图标落入其他字体的私用区。图标与文字采用不同字体，避免修改全局字体回退规则。
-- `tools/verify-release.py` 将品牌包内的F+ 标准标识和小图、B3 深浅色稿与功能图标字体同两平台的程序逐项核对，并对照 Windows 主程序和安装器的九个 ICO 图像。
+- `tools/verify-release.py` 将品牌包内的 K1-A 标准标识和小图、B3+ 深浅色稿与功能图标字体同两平台的程序逐项核对，并对照 Windows 主程序和安装器的九个 ICO 图像。
 
 ## 编辑入口和保存
 

@@ -14,18 +14,14 @@ import subprocess
 import sys
 import tarfile
 import tempfile
-import tomllib
 import hashlib
 import zipfile
 from pathlib import Path
 
 from build_layout import checksum, local
 
-ROOT = Path(__file__).resolve().parents[1]
-VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text("utf-8"))["workspace"][
-    "package"
-]["version"]
-STEM = f"Strelitzia-{VERSION}"
+from release_id import ROOT, STEM, VERSION
+
 GENERATORS = {"crates", "modules", "assets", "tools", "Cargo.toml", "Cargo.lock"}
 INPUTS = {
     "training.json",
