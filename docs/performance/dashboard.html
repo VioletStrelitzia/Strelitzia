@@ -1,0 +1,605 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Strelitzia · 阅读与性能实验室</title>
+<style>
+:root{color-scheme:dark;--bg:#20201e;--paper:#262624;--ink:#eceae3;--quiet:#c2c0b6;--line:#41413c;--accent:#ed9c78;--blue:#a6b7df;--dim:#393935;--good:#aac896}
+*{box-sizing:border-box}body{max-width:1100px;padding:0 32px 42px;margin:auto;background:var(--bg);color:var(--ink);font:15px/1.65 system-ui,sans-serif}
+header,footer,.line,.controls{display:flex;align-items:center;gap:16px;flex-wrap:wrap}header{padding:24px 0;border-bottom:1px solid var(--line)}a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}a:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid var(--blue)}
+.logo{width:39px;height:39px}header strong,h1,h2,.num,.lead{font-family:Georgia,"Noto Serif CJK SC",serif}
+header strong{font-size:25px;font-weight:500;line-height:1}
+nav{margin-left:auto;display:flex;gap:22px}h1{font-size:clamp(29px,4.7vw,51px);line-height:1.3;font-weight:500;margin:10px 0 16px}
+h2{font-weight:500;margin:0;font-size:25px}p{color:var(--quiet);margin:6px 0 12px}section{border-top:1px solid var(--line);padding:30px 0}small,.mono,th,.metric,button,select{font:13px/1.6 ui-monospace,monospace}
+small{color:var(--quiet)}.hero{padding:36px 0 23px}.mono{color:var(--accent);letter-spacing:1px}
+.hero .lead{font-size:17px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:5%}.column{min-width:0}button,select{border:1px solid var(--line);border-radius:4px;padding:4px 10px;background:var(--paper);cursor:pointer;color:var(--quiet)}
+button[aria-pressed=true]{background:var(--dim);color:var(--accent);border-color:var(--accent)}.controls{margin:14px 0;gap:6px}
+.metric{color:var(--quiet);margin:12px 0}.num{font-size:clamp(30px,4vw,43px);letter-spacing:-.8px;color:var(--ink);font-variant-numeric:tabular-nums}.bar{display:flex;align-items:center;gap:10px;margin:11px 0;font-size:13px}
+.bar label{min-width:67px;color:var(--quiet)}.bar output{width:95px;text-align:right;font-variant-numeric:tabular-nums}.track{flex:1;height:12px;background:var(--dim)}.fill{height:100%;background:var(--blue)}.orange{background:var(--accent)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{padding:8px 9px;text-align:right;border-bottom:1px solid var(--line)}td:first-child,th:first-child{text-align:left;padding-left:0}th{color:var(--quiet)}.short td{font:14px/1.6 ui-monospace,monospace}
+em{color:var(--accent);font-style:normal}.ok{color:var(--good)}.findings{display:grid;grid-template-columns:minmax(200px,27%) 92px 1fr;align-items:baseline;gap:14px;border-bottom:1px solid var(--line);padding:13px 0}.findings span:last-child{color:var(--quiet);font-size:14px}
+.line>select{margin-left:auto}footer{border-top:1px solid var(--line);padding-top:14px;justify-content:space-between}
+@media(max-width:760px){body{padding:0 16px 20px}.grid{grid-template-columns:1fr;gap:25px}.findings{grid-template-columns:1fr auto;gap:4px}.findings span:last-child{grid-column:1/-1}nav{font-size:13px;gap:10px;margin:0}h2{font-size:22px}td,th{padding:7px 4px}}
+@media(prefers-color-scheme:light){:root{color-scheme:light;--bg:#faf9f5;--paper:#f5f4ed;--ink:#2c2b27;--quiet:#605f59;--line:#dedbd3;--accent:#8a3f27;--blue:#445c8a;--dim:#eceae2;--good:#456632}}
+</style>
+<header><img class="logo" src="../../assets/brand/strelitzia.svg" alt=""><strong>Strelitzia</strong><small>RESEARCH / 01</small>
+<nav><a href="#pages">阅读器</a><a href="#reuse">缓存模拟</a><a href="#atlas">研究地图</a></nav></header>
+<div class="hero"><div class="mono">PERFORMANCE FIELD NOTES　/　0.3</div>
+<h1>一张纸，几种代价</h1>
+<p class="lead">页图占多少内存，第一张纸何时可读，离开再回来还要等多久？</p>
+<small>离线实验台　·　实测、换算与模拟分别标明　·　所有交互都在本页完成</small></div>
+<section id="pages" class="grid">
+<div class="column"><h2>01　底图的字节数</h2><p>抽样正文，按长边 1,200 像素换算。每个像素都检查了三个颜色通道。</p>
+<div class="controls" id="kinds" role="group" aria-label="选择样本"></div><div id="memory" aria-live="polite"></div>
+<small>仅含像素。彩色封面仍用 BGRA，程序驻留和显存另计。</small></div>
+<div class="column"><h2>02　更快的两页</h2><p>Linux · Poppler 26.01.0。每种方法各两次，查看完整页到达时间的算术平均值。</p>
+<div class="controls" id="loads" role="group" aria-label="选择计时边界"></div>
+<table class="short"><thead><tr><th>页面</th><th>独立</th><th>合批</th><th>差值 / ms</th></tr></thead><tbody id="delivery"></tbody></table>
+<p id="verdict" aria-live="polite"></p></div></section>
+<section class="grid" id="reuse"><div class="column"><h2>03　回访能省多少等待</h2>
+<p>模拟顺序阅读、回翻和反复看两张资料页。选取不同的字节预算，观察五种策略。</p>
+<div class="controls" id="budgets" role="group" aria-label="选择缓存大小"></div>
+<div id="policies" aria-live="polite"></div>
+<small>横条为避免的前台重建时间。模拟不包含调度及管理开销。</small></div>
+<div class="column"><h2>04　短测会选错方向吗</h2>
+<p>将 0.2.0 对照 0.1.2 的常规空窗样本，依时间顺序切成若干组，每组两对。</p>
+<div id="stats"></div><p>只看两轮，结论可能和全部 50 轮相反。短测先筛查明显变化，小差异保留为待验证。</p>
+<a href="../measurements/2026-12-31-replay.json">查看合成序列与重放结果 ↗</a></div></section>
+<section id="atlas"><div class="line"><h2>05　从问题到实现</h2><select id="filter" aria-label="筛选决策"><option value="">所有决策</option></select></div>
+<p>点击标题查看来源、适用条件与复查方法。E0 是外部思路，E4 表示发行程序已验收。</p>
+<div id="list"></div></section>
+<footer><a href="../research/README.md">研究索引</a><small>向下扎根，向上生长，飞往群星。</small><a href="../README.md">技术手册</a></footer>
+<script>
+"use strict";
+const data={
+  "studies": [
+    {
+      "id": "pdf-gray",
+      "topic": "document-reading",
+      "name": "无损灰度底图",
+      "level": 3,
+      "status": "采用",
+      "finding": "验证所有通道。只在缓存不可见页面时用一字节保存亮度。",
+      "href": "document-reading.md#保留颜色的判据"
+    },
+    {
+      "id": "pdf-batch",
+      "topic": "rendering",
+      "name": "首屏双页合批",
+      "level": 2,
+      "status": "否决",
+      "finding": "相邻两页合计更快，首张完整页面却更晚。首屏继续独立请求。",
+      "href": "rendering.md#两条时间线"
+    },
+    {
+      "id": "pdf-motion",
+      "topic": "rendering",
+      "name": "视口分辨率与渲染取消",
+      "level": 3,
+      "status": "部分采用",
+      "finding": "按视口安排预读，滚动时保留重叠图块。统一降低底图分辨率的方案已放弃。",
+      "href": "rendering.md#在读者前面留多大一块"
+    },
+    {
+      "id": "pdf-text",
+      "topic": "document-reading",
+      "name": "中文文字层与位置回映",
+      "level": 3,
+      "status": "采用",
+      "finding": "按同行与横向距离拼接相邻汉字。搜索结果保留原文字框索引。",
+      "href": "document-reading.md#二从连续汉字回到原文"
+    },
+    {
+      "id": "pdfium-v1",
+      "topic": "document-reading",
+      "name": "PDFium 渐进式渲染接口",
+      "level": 2,
+      "status": "试验",
+      "finding": "单进程串行探针已验证调用边界。样例裁剪需要额外边缘，尚未交付原生模块。",
+      "href": "document-reading.md#三边缘的-872-个差异"
+    },
+    {
+      "id": "r8-upload",
+      "topic": "rendering",
+      "name": "R8 单通道纹理",
+      "level": 2,
+      "status": "试验",
+      "finding": "离屏验证 256 级灰度和不透明度，应用仍在显示时转换成 BGRA。",
+      "href": "rendering.md#从灰度缓存到纹理"
+    },
+    {
+      "id": "win-surface",
+      "topic": "rendering",
+      "name": "Windows 直接图形表面",
+      "level": 1,
+      "status": "试验",
+      "finding": "已隔离 D3D11 与系统 PDF 探针，默认路径继续使用系统编码流。",
+      "href": "rendering.md#windows-上少一次往返"
+    },
+    {
+      "id": "frame-reuse",
+      "topic": "text-editing",
+      "name": "跨帧布局与输入",
+      "level": 2,
+      "status": "部分采用",
+      "finding": "GPUI 已保留布局节点。应用只刷新变化的投影和视口，组合输入推迟解析。",
+      "href": "text-editing.md#二一帧里到底做了什么"
+    },
+    {
+      "id": "cache-replay",
+      "topic": "caching",
+      "name": "扫描与回访的缓存淘汰策略",
+      "level": 2,
+      "status": "试验",
+      "finding": "固定字节预算进行五种策略模拟，运行时保留原有按年龄回收。",
+      "href": "caching.md"
+    },
+    {
+      "id": "workspace-scan",
+      "topic": "search",
+      "name": "文件名、正文与目录清单",
+      "level": 2,
+      "status": "采用",
+      "finding": "共享短期目录清单，名称检索不打开正文，批量改动采用新鲜遍历。",
+      "href": "search.md"
+    },
+    {
+      "id": "jsonl-pages",
+      "topic": "search",
+      "name": "超长轨迹分段与偏移合并",
+      "level": 2,
+      "status": "采用",
+      "finding": "异步扫描保持原序。合并偏移时只生成新表，旧快照无需填满所有事件页。",
+      "href": "search.md#轨迹为什么需要两种分段"
+    },
+    {
+      "id": "layout-binary",
+      "topic": "binary-size",
+      "name": "语法表和启动页布局",
+      "level": 3,
+      "status": "部分采用",
+      "finding": "采用无损语法表查找。专用启动排序保留为显式实验。",
+      "href": "binary-size.md"
+    },
+    {
+      "id": "short-pairs",
+      "topic": "evaluation",
+      "name": "有限时间内的性能判定",
+      "level": 2,
+      "status": "采用",
+      "finding": "两轮只作筛查。按噪声追加配对，保留不确定结论。",
+      "href": "evaluation.md"
+    }
+  ],
+  "gray": {
+    "method": "Three local documents, two body pages each at long edge 1200. Equality checked for every RGB triplet. All three covers needed color.",
+    "observations": [
+      {
+        "content": "JPEG scan",
+        "width": 799,
+        "height": 1200,
+        "pages": 2,
+        "gray_levels_example": 204
+      },
+      {
+        "content": "typeset text",
+        "width": 862,
+        "height": 1200,
+        "pages": 2,
+        "gray_levels_example": 256
+      },
+      {
+        "content": "CCITT stencil",
+        "width": 912,
+        "height": 1200,
+        "pages": 2,
+        "gray_levels_example": 18
+      }
+    ],
+    "bgra_bytes": 24700800,
+    "gray_bytes": 6175200,
+    "covers_requiring_color": 3,
+    "gpu_probe": "Intel RPL-S and Mesa llvmpipe. All 256 opaque grayscale values survived R8Unorm upload and WGSL expansion. Not the production GPUI path."
+  },
+  "batch": {
+    "method": "Two adjacent pages, paired B A A B. A separate processes, B shared stdout. Arithmetic means of two observations per method. ms from launch through reading one complete P6 frame or two complete frames incl. process completion. No GUI. All compared pixels matched.",
+    "columns": [
+      "separate_first_ms",
+      "paired_first_ms",
+      "separate_total_ms",
+      "paired_total_ms"
+    ],
+    "means_ms": [
+      [
+        36.69,
+        54.035,
+        73.95,
+        58.44
+      ],
+      [
+        45.265,
+        75.57,
+        101.825,
+        81.15
+      ],
+      [
+        50.555,
+        70.41,
+        100.84,
+        74.83
+      ]
+    ],
+    "decision": "Single visible page first. Do not enable speculative batching by default."
+  },
+  "startup": {
+    "version": "0.2.0",
+    "met": 3,
+    "goals": 14,
+    "warm_empty_delta_ms": 1.0,
+    "blocks": 25,
+    "opposite": 11,
+    "interval_ms": [
+      -17.5,
+      16.0
+    ]
+  },
+  "sim": {
+    "4": {
+      "lru": {
+        "requests": 78,
+        "hits": 20,
+        "evictions": 56,
+        "peak_bytes": 4108800,
+        "peak_entries": 4,
+        "modeled_wait_us": 1839000,
+        "rebuilt_bytes": 84825600,
+        "saved_visible_us": 792000
+      },
+      "fifo": {
+        "requests": 78,
+        "hits": 20,
+        "evictions": 56,
+        "peak_bytes": 4108800,
+        "peak_entries": 4,
+        "modeled_wait_us": 1839000,
+        "rebuilt_bytes": 84825600,
+        "saved_visible_us": 792000
+      },
+      "sieve": {
+        "requests": 78,
+        "hits": 19,
+        "evictions": 57,
+        "peak_bytes": 4108800,
+        "peak_entries": 4,
+        "modeled_wait_us": 1900000,
+        "rebuilt_bytes": 86054400,
+        "saved_visible_us": 731000
+      },
+      "s3-fifo": {
+        "requests": 78,
+        "hits": 20,
+        "evictions": 56,
+        "peak_bytes": 4108800,
+        "peak_entries": 4,
+        "modeled_wait_us": 1839000,
+        "rebuilt_bytes": 84825600,
+        "saved_visible_us": 792000
+      },
+      "cost": {
+        "requests": 78,
+        "hits": 16,
+        "evictions": 60,
+        "peak_bytes": 4108800,
+        "peak_entries": 4,
+        "modeled_wait_us": 1987000,
+        "rebuilt_bytes": 89203200,
+        "saved_visible_us": 644000
+      }
+    },
+    "8": {
+      "lru": {
+        "requests": 78,
+        "hits": 24,
+        "evictions": 49,
+        "peak_bytes": 8217600,
+        "peak_entries": 7,
+        "modeled_wait_us": 1661000,
+        "rebuilt_bytes": 75225600,
+        "saved_visible_us": 970000
+      },
+      "fifo": {
+        "requests": 78,
+        "hits": 24,
+        "evictions": 49,
+        "peak_bytes": 8217600,
+        "peak_entries": 7,
+        "modeled_wait_us": 1661000,
+        "rebuilt_bytes": 75225600,
+        "saved_visible_us": 970000
+      },
+      "sieve": {
+        "requests": 78,
+        "hits": 28,
+        "evictions": 45,
+        "peak_bytes": 8217600,
+        "peak_entries": 8,
+        "modeled_wait_us": 1539000,
+        "rebuilt_bytes": 70310400,
+        "saved_visible_us": 1092000
+      },
+      "s3-fifo": {
+        "requests": 78,
+        "hits": 32,
+        "evictions": 41,
+        "peak_bytes": 8217600,
+        "peak_entries": 7,
+        "modeled_wait_us": 1417000,
+        "rebuilt_bytes": 65395200,
+        "saved_visible_us": 1214000
+      },
+      "cost": {
+        "requests": 78,
+        "hits": 30,
+        "evictions": 43,
+        "peak_bytes": 8217600,
+        "peak_entries": 8,
+        "modeled_wait_us": 1534000,
+        "rebuilt_bytes": 72537600,
+        "saved_visible_us": 1097000
+      }
+    },
+    "12": {
+      "lru": {
+        "requests": 78,
+        "hits": 32,
+        "evictions": 38,
+        "peak_bytes": 12480000,
+        "peak_entries": 9,
+        "modeled_wait_us": 1417000,
+        "rebuilt_bytes": 65395200,
+        "saved_visible_us": 1214000
+      },
+      "fifo": {
+        "requests": 78,
+        "hits": 28,
+        "evictions": 42,
+        "peak_bytes": 12480000,
+        "peak_entries": 10,
+        "modeled_wait_us": 1539000,
+        "rebuilt_bytes": 70310400,
+        "saved_visible_us": 1092000
+      },
+      "sieve": {
+        "requests": 78,
+        "hits": 34,
+        "evictions": 36,
+        "peak_bytes": 12057600,
+        "peak_entries": 11,
+        "modeled_wait_us": 1356000,
+        "rebuilt_bytes": 62937600,
+        "saved_visible_us": 1275000
+      },
+      "s3-fifo": {
+        "requests": 78,
+        "hits": 34,
+        "evictions": 36,
+        "peak_bytes": 12057600,
+        "peak_entries": 9,
+        "modeled_wait_us": 1356000,
+        "rebuilt_bytes": 62937600,
+        "saved_visible_us": 1275000
+      },
+      "cost": {
+        "requests": 78,
+        "hits": 34,
+        "evictions": 35,
+        "peak_bytes": 12057600,
+        "peak_entries": 12,
+        "modeled_wait_us": 1356000,
+        "rebuilt_bytes": 62937600,
+        "saved_visible_us": 1275000
+      }
+    },
+    "16": {
+      "lru": {
+        "requests": 78,
+        "hits": 34,
+        "evictions": 34,
+        "peak_bytes": 15897600,
+        "peak_entries": 13,
+        "modeled_wait_us": 1356000,
+        "rebuilt_bytes": 62937600,
+        "saved_visible_us": 1275000
+      },
+      "fifo": {
+        "requests": 78,
+        "hits": 30,
+        "evictions": 38,
+        "peak_bytes": 16588800,
+        "peak_entries": 13,
+        "modeled_wait_us": 1478000,
+        "rebuilt_bytes": 67852800,
+        "saved_visible_us": 1153000
+      },
+      "sieve": {
+        "requests": 78,
+        "hits": 34,
+        "evictions": 34,
+        "peak_bytes": 15897600,
+        "peak_entries": 13,
+        "modeled_wait_us": 1356000,
+        "rebuilt_bytes": 62937600,
+        "saved_visible_us": 1275000
+      },
+      "s3-fifo": {
+        "requests": 78,
+        "hits": 34,
+        "evictions": 34,
+        "peak_bytes": 15897600,
+        "peak_entries": 13,
+        "modeled_wait_us": 1356000,
+        "rebuilt_bytes": 62937600,
+        "saved_visible_us": 1275000
+      },
+      "cost": {
+        "requests": 78,
+        "hits": 33,
+        "evictions": 32,
+        "peak_bytes": 15897600,
+        "peak_entries": 16,
+        "modeled_wait_us": 1421000,
+        "rebuilt_bytes": 66777600,
+        "saved_visible_us": 1210000
+      }
+    },
+    "24": {
+      "lru": {
+        "requests": 78,
+        "hits": 34,
+        "evictions": 28,
+        "peak_bytes": 24537600,
+        "peak_entries": 19,
+        "modeled_wait_us": 1356000,
+        "rebuilt_bytes": 62937600,
+        "saved_visible_us": 1275000
+      },
+      "fifo": {
+        "requests": 78,
+        "hits": 32,
+        "evictions": 30,
+        "peak_bytes": 24960000,
+        "peak_entries": 19,
+        "modeled_wait_us": 1417000,
+        "rebuilt_bytes": 65395200,
+        "saved_visible_us": 1214000
+      },
+      "sieve": {
+        "requests": 78,
+        "hits": 34,
+        "evictions": 28,
+        "peak_bytes": 24537600,
+        "peak_entries": 19,
+        "modeled_wait_us": 1356000,
+        "rebuilt_bytes": 62937600,
+        "saved_visible_us": 1275000
+      },
+      "s3-fifo": {
+        "requests": 78,
+        "hits": 34,
+        "evictions": 28,
+        "peak_bytes": 24537600,
+        "peak_entries": 19,
+        "modeled_wait_us": 1356000,
+        "rebuilt_bytes": 62937600,
+        "saved_visible_us": 1275000
+      },
+      "cost": {
+        "requests": 78,
+        "hits": 33,
+        "evictions": 26,
+        "peak_bytes": 24537600,
+        "peak_entries": 22,
+        "modeled_wait_us": 1421000,
+        "rebuilt_bytes": 66777600,
+        "saved_visible_us": 1210000
+      }
+    },
+    "32": {
+      "lru": {
+        "requests": 78,
+        "hits": 34,
+        "evictions": 22,
+        "peak_bytes": 33177600,
+        "peak_entries": 25,
+        "modeled_wait_us": 1356000,
+        "rebuilt_bytes": 62937600,
+        "saved_visible_us": 1275000
+      },
+      "fifo": {
+        "requests": 78,
+        "hits": 32,
+        "evictions": 24,
+        "peak_bytes": 33177600,
+        "peak_entries": 25,
+        "modeled_wait_us": 1417000,
+        "rebuilt_bytes": 65395200,
+        "saved_visible_us": 1214000
+      },
+      "sieve": {
+        "requests": 78,
+        "hits": 34,
+        "evictions": 22,
+        "peak_bytes": 33177600,
+        "peak_entries": 25,
+        "modeled_wait_us": 1356000,
+        "rebuilt_bytes": 62937600,
+        "saved_visible_us": 1275000
+      },
+      "s3-fifo": {
+        "requests": 78,
+        "hits": 34,
+        "evictions": 22,
+        "peak_bytes": 33177600,
+        "peak_entries": 25,
+        "modeled_wait_us": 1356000,
+        "rebuilt_bytes": 62937600,
+        "saved_visible_us": 1275000
+      },
+      "cost": {
+        "requests": 78,
+        "hits": 34,
+        "evictions": 19,
+        "peak_bytes": 33177600,
+        "peak_entries": 28,
+        "modeled_wait_us": 1356000,
+        "rebuilt_bytes": 62937600,
+        "saved_visible_us": 1275000
+      }
+    }
+  }
+};
+const el=id=>document.getElementById(id);
+const showMiB=bytes=>(bytes/1048576).toFixed(2);
+const labels=["灰度扫描","文字排版","位图蒙版"];
+function buttons(id, names, initial, update){
+ const choose=i=>{Array.from(el(id).children).forEach((b,n)=>b.setAttribute("aria-pressed",n===i));update(i);};
+ names.forEach((name,i)=>{const b=document.createElement("button");b.textContent=name;b.onclick=()=>choose(i);el(id).append(b);});choose(initial);
+}
+function bar(label,fraction,text,orange=false){
+ return '<div class="bar"><label>'+label+'</label><div class="track"><div class="fill '+(orange?'orange':'')+'" style="width:'+100*fraction+'%"></div></div><output>'+text+'</output></div>';
+}
+buttons("kinds",["六页合计",...labels],0,i=>{
+ const row=data.gray.observations[i-1],gray=i?row.width*row.height:data.gray.gray_bytes;
+ el("memory").innerHTML='<div class="metric">少存 <span class="num">'+showMiB(3*gray)+'</span> MiB · '+(i?"单页":"六页")+'</div>'+bar("BGRA8",1,showMiB(gray*4)+" MiB")+bar("Gray8",.25,showMiB(gray)+" MiB",true);
+});
+buttons("loads",["第一张完整页","两张完整页"],0,i=>{
+ el("delivery").innerHTML=data.batch.means_ms.map((r,j)=>{
+ const a=r[i*2],b=r[i*2+1];
+ return '<tr><td>'+labels[j]+'</td><td>'+a.toFixed(1)+'</td><td>'+b.toFixed(1)+'</td><td class="'+(a<b?'mono':'ok')+'">'+(a<b?'+':'')+(b-a).toFixed(1)+'</td></tr>';
+ }).join("");
+ el("verdict").textContent=i?"两页合计的等待缩短，适合作为后台实验。":"第一张完整页较晚到达。首屏保持独立请求。";
+});
+const budgets=Object.keys(data.sim);
+buttons("budgets",budgets.map(n=>n+" MiB"),budgets.indexOf("8"),i=>{
+ const rows=Object.entries(data.sim[budgets[i]]),max=Math.max(...rows.map(([,r])=>r.saved_visible_us),1);
+ el("policies").innerHTML=rows.map(([name,r])=>bar(name.toUpperCase(),r.saved_visible_us/max,r.hits+" 次 · "+(r.saved_visible_us/1000).toFixed(0)+" ms",r.saved_visible_us===max)).join("");
+});
+const s=data.startup;
+el("stats").innerHTML='<div class="metric"><span class="num">'+s.opposite+' / '+s.blocks+'</span> 组方向相反</div><small>组间差值范围 '+s.interval_ms.join(" 至 ")+' ms · 全批差值 '+s.warm_empty_delta_ms+' ms</small>';
+const filter=el("filter");
+for(const status of new Set(data.studies.map(s=>s.status))) filter.add(new Option(status,status));
+filter.onchange=()=>{
+ const list=el("list");list.replaceChildren();
+ for(const item of data.studies){
+ if(filter.value && item.status!==filter.value)continue;
+ const row=document.createElement("div");row.className="findings";
+ const title=document.createElement("a");title.textContent=item.name;title.href="../research/"+item.href;
+ const stage=document.createElement("small");stage.textContent="E"+item.level+" · "+item.status;
+ const text=document.createElement("span");text.textContent=item.finding;
+ row.append(title,stage,text);list.append(row);
+ }
+};
+filter.onchange();
+</script>
+</html>

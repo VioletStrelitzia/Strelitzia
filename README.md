@@ -2,7 +2,7 @@
 
 <p align="center"><img src="docs/brand/cover.png" width="100%" alt="Strelitzia · 向下扎根，向上生长，飞往群星。"></p>
 
-**简体中文** · [English](#english) · [下载 0.2.7](#下载) · [新功能截图](#新功能) · [上手示例](#从一片叶子开始) · [`y/` 花与飞鸟](#花与飞鸟) · [使用手册](MANUAL.zh-CN.md) · [更新记录](CHANGELOG.md) · [MITNC-1.1](LICENSE)
+**简体中文** · [English](#english) · [下载 0.2.7](#下载) · [新功能截图](#新功能) · [上手示例](#从一片叶子开始) · [`y/` 花与飞鸟](#花与飞鸟) · [使用手册](MANUAL.zh-CN.md) · [技术手册](#技术手册) · [更新记录](CHANGELOG.md) · [MITNC-1.1](LICENSE)
 
 **Strelitzia（鹤望兰）** 是一款轻量的原生编辑工作站。把笔记和代码并排打开，运行脚本核对表格里的数字，再回到论文里给那张图写一条批注。
 
@@ -117,6 +117,16 @@
 
 [各版本与模块大小](docs/modules.md#发行包大小) · [实际操作记录](docs/experience.md) · [历史性能测量](docs/performance.md)
 
+## 技术手册
+
+[系统架构](docs/architecture.md) · [五篇技术专题](docs/README.md) · [研究地图](docs/research/README.md) · [开发与验证](docs/engineering/development.md) · [离线实验台](docs/performance/README.md)
+
+**开发版预览**　把书和笔记放在两栏。选中原文或批注，按 `Ctrl+Alt+U` 插入摘录和来源。点开链接可以回到原书。没有可编辑笔记时会创建草稿。[操作与书库映射](docs/reading.md#在笔记和原书间跳转)
+
+![左侧高亮 PDF，右侧 Markdown 保留引用和评论](docs/brand/reading-quote.png)
+
+以上是 main 分支的新能力。页面上方的下载仍为 0.2.7 r2。
+
 ## 从源码构建
 
 在仓库根目录运行以下命令构建 Linux Full。需要 Rust 1.100+、C/C++ 工具链、pkg-config、Fontconfig、XKB、Wayland 和 XCB 开发文件，以及可用的图形驱动。
@@ -138,7 +148,7 @@ cargo build --release --locked -p violet-app
 
 ## English
 
-[简体中文](https://github.com/VioletStrelitzia/Strelitzia#zh-cn) · **English** · [Download 0.2.7](#download) · [Screenshots](#highlights) · [Quick tour](#try-it) · [`y/` Flower and flight](#flower-and-flight) · [MITNC-1.1](LICENSE)
+[简体中文](https://github.com/VioletStrelitzia/Strelitzia#zh-cn) · **English** · [Download 0.2.7](#download) · [Screenshots](#highlights) · [Quick tour](#try-it) · [Engineering](#engineering) · [`y/` Flower and flight](#flower-and-flight) · [MITNC-1.1](LICENSE)
 
 **Strelitzia** is a lightweight native editing workstation. Read a paper alongside your notes, run the code behind a figure, and check the results against a spreadsheet in the same window.
 
@@ -253,6 +263,14 @@ In color, the flower catches the eye. In silhouette, a paper crane emerges. The 
 The 0.2.7 r2 executables measure **48.70 / 47.93 MiB** on Linux and **37.57 / 36.93 MiB** on Windows (Full / Lite). These are file sizes. This release has no new startup or whole-process memory benchmarks.
 
 [Build record](SOURCE.md) · [Verification results](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-r2-verification.json) · [Earlier measurements](docs/performance.md)
+
+## Engineering
+
+[Architecture and quick checks](docs/engineering/english.md) · [Technical essays](docs/README.md) · [Research atlas](docs/research/README.md) · [Offline experiments](docs/performance/README.md)
+
+**Preview from main**　Keep a book beside a Markdown note. Select a passage or annotation, then press **Ctrl+Alt+U** to insert a quotation and a link. Strelitzia creates an unsaved draft if needed. Follow the link to return to the source. The downloads above still point to 0.2.7 r2.
+
+![EPUB chapter and a portable Markdown citation side by side](docs/brand/epub-quote.png)
 
 ## Build from source
 

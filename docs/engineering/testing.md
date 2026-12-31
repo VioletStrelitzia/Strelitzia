@@ -1,0 +1,27 @@
+# 测试口径与故障定位
+
+| 改动 | 低成本合约 | 桌面复核 |
+|---|---|---|
+| 文字与撤销 | `cargo test --locked -p violet-core --lib` | 输入后保存，一次撤销，全文字节相同 |
+| 阅读器 | `cargo test --locked -p violet-reader --lib` | Ctrl+Alt+Q、下一页、放大、引用到笔记 |
+| 导航与布局 | `cargo test --locked -p violet-workbench --lib` | 同库相对路径、跨库别名、两个窗格 |
+| 文件和搜索 | `cargo test --locked -p violet-workspace --lib --no-default-features review::` | 名称和正文、暂停目录、失效快照 |
+| 排版与图像 | `cargo test --locked -p violet-editor --lib` | 中文、数学、双向文字、Emoji、缩放 |
+| 轨迹 | `cargo test --locked -p violet-document --lib trajectory` | 首屏、字段编辑、取消、回退 |
+| 方法变化 | `python3 -B tools/dev.py replay --history` | 重放只用于核对统计规则 |
+
+## 失败也是输出
+
+先把可复现问题缩到一个小输入，优先合成夹具。对解析器比较增量结果和全量结果，对视图检查显示与命中使用同一几何，对文件检查提交前后的原始字节。队列满、取消、关窗、文档重载和过期返回都属于合约。
+
+[Windows 图形检查](../../crates/violet-app/tests/reader_windows.rs)和[Linux Vulkan 检查](../../crates/violet-app/tests/indirect.rs)需要显式选择。源码中的忽略项不会因为常规测试通过而自动升级为已验证。
+
+## 正式研究与开发观察
+
+常规、程序冷副本、全新缓存、实际画面、长时间驻留分别报告。保留原始慢样本。按键事件与视口回调可以重叠，禁止相加。正式对照显式绑定两个不同的镜像，并确认版本、硬件、后端和采样条件。
+
+~~~sh
+python3 -B tools/dev.py benchmark --full --current "$CURRENT" --baseline "$BASELINE"
+~~~
+
+完整命令需要预先准备的 Linux 图形环境，包含 50 轮启动对照，耗时明显长于开发检查。持续编辑长测仍需单独选择。更详细的规则见[评估研究](../research/evaluation.md)。

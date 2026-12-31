@@ -4,6 +4,10 @@ Start with an issue for a workflow or design change. For a small fix, include th
 
 ## Development
 
+Use the [short feedback loop](docs/engineering/english.md) for ordinary changes.
+Start with `python3 -B tools/dev.py check --plan` and run `python3 -B tools/dev.py check` after preparing dependencies. The local deadline defaults to two minutes. Keep measurement data outside the public source roots until it has been reviewed. See the [research protocol](docs/engineering/research.md) for evidence levels and the [decision log](docs/decisions/README.md) for tradeoffs.
+
+
 Use Rust 1.100 or newer. The [manual](MANUAL.zh-CN.md#配置和构建) covers native prerequisites. The [maintenance guide](docs/development.md) maps the editing, layout and workspace subsystems to their owners.
 
 ```sh

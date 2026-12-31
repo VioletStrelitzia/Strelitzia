@@ -1,0 +1,196 @@
+# Shared index. Markdown explains why. Each row points to an implementation, a falsifiable check and its evidence.
+schema = 1
+
+[commands]
+fixture = "python3 -B benchmarks/pdf_pages.py"
+reader = "python3 -B tools/dev.py check reader"
+search = "python3 -B tools/dev.py check search"
+edit = "python3 -B tools/dev.py check edit"
+trace = "python3 -B tools/dev.py check trace"
+cache = "python3 -B tools/dev.py replay"
+history = "python3 -B tools/dev.py replay --history"
+binary = "python3 -B tools/dev.py doctor"
+pdfium = "cargo run --locked -p violet-reader --example pdfium_probe -- <LIBPDFIUM>"
+gpu = "cargo test --locked -p violet-app --test indirect reader_gray8 -- --ignored --nocapture"
+d3d = "cargo test --locked -p violet-app --test reader_windows -- --ignored --nocapture"
+
+[[study]]
+id = "pdf-gray"
+name = "无损灰度底图"
+topic = "document-reading"
+level = 3
+status = "采用"
+finding = "验证所有通道。只在缓存不可见页面时用一字节保存亮度。"
+revisit = "上传转换开始占据回切帧，或出现颜色与透明度差异。"
+sources = ["https://blog.mozilla.org/nnethercote/2014/02/07/a-slimmer-and-faster-pdf-js/"]
+code = "crates/violet-app/src/tex/surface.rs#cool"
+test = "crates/violet-reader/src/pixels.rs#every_gray_level_round_trips_and_a_late_tint_survives"
+command = "reader"
+evidence = "2026-12-31-reading-research.json#gray"
+
+[[study]]
+id = "pdf-batch"
+name = "首屏双页合批"
+topic = "rendering"
+level = 2
+status = "否决"
+finding = "相邻两页合计更快，首张完整页面却更晚。首屏继续独立请求。"
+revisit = "输出能逐页交付，且后台预读不会推迟前台请求。"
+sources = ["https://manpages.debian.org/unstable/poppler-utils/pdftoppm.1.en.html"]
+code = "crates/violet-app/src/tex/engine.rs#open_at"
+test = "benchmarks/pdf_pages.py#pair_test"
+command = "fixture"
+evidence = "2026-12-31-reading-research.json#batch"
+
+[[study]]
+id = "pdf-motion"
+name = "视口分辨率与渲染取消"
+topic = "rendering"
+level = 3
+status = "部分采用"
+finding = "按视口安排预读，滚动时保留重叠图块。统一降低底图分辨率的方案已放弃。"
+revisit = "快速换向后出现空白帧，或静止后高清图块延迟超出原记录。"
+sources = ["https://github.com/mozilla/pdf.js/blob/master/web/pdf_rendering_queue.js","https://github.com/mozilla/pdf.js/blob/master/web/pdf_page_detail_view.js","https://www.nutrient.io/blog/rendering-pdfs-on-android/"]
+code = "crates/violet-reader/src/viewport.rs#Motion"
+test = "crates/violet-app/src/tex/engine/stream.rs#cancels_a_renderer_that_has_not_written_the_header"
+command = "reader"
+evidence = "2026-12-31-reading-research.json#linux_dev"
+
+[[study]]
+id = "pdf-text"
+name = "中文文字层与位置回映"
+topic = "document-reading"
+level = 3
+status = "采用"
+finding = "按同行与横向距离拼接相邻汉字。搜索结果保留原文字框索引。"
+revisit = "遇到竖排、复杂分栏或组合字符的可复现反例。"
+sources = ["https://github.com/mozilla/pdf.js/blob/master/web/pdf_find_controller.js","https://www.unicode.org/reports/tr29/"]
+code = "crates/violet-reader/src/text.rs#SearchText"
+test = "crates/violet-reader/src/text.rs#same_line_chinese_keeps_original_boxes_and_column_barriers"
+command = "reader"
+evidence = "2026-12-31-reading-research.json#text"
+
+[[study]]
+id = "pdfium-v1"
+name = "PDFium 渐进式渲染接口"
+topic = "document-reading"
+level = 2
+status = "试验"
+finding = "单进程串行探针已验证调用边界。样例裁剪需要额外边缘，尚未交付原生模块。"
+revisit = "已验证页型的实际端到端性能有显著优势，并通过许可、校验与像素检查。"
+sources = ["https://pdfium.googlesource.com/pdfium/+/refs/heads/main/public/fpdf_progressive.h","https://pdfium.googlesource.com/pdfium/+/refs/heads/main/public/fpdfview.h"]
+code = "crates/violet-reader/src/provider.rs#PdfProviderV1"
+test = "crates/violet-reader/examples/pdfium_probe.rs#render"
+command = "pdfium"
+evidence = "2026-12-31-reading-research.json#crop"
+
+[[study]]
+id = "r8-upload"
+name = "R8 单通道纹理"
+topic = "rendering"
+level = 2
+status = "试验"
+finding = "离屏验证 256 级灰度和不透明度，应用仍在显示时转换成 BGRA。"
+revisit = "GPUI 普通图像支持独立亮度纹理，并能验证跨平台裁剪与设备恢复。"
+sources = ["https://github.com/linebender/vello/blob/main/ARCHITECTURE.md","https://docs.rs/wgpu/latest/wgpu/enum.TextureFormat.html"]
+code = "crates/violet-reader/src/pixels.rs#expand"
+test = "crates/violet-app/tests/indirect.rs#reader_gray8_samples_are_opaque"
+command = "gpu"
+evidence = "2026-12-31-reading-research.json#gray"
+
+[[study]]
+id = "win-surface"
+name = "Windows 直接图形表面"
+topic = "rendering"
+level = 1
+status = "试验"
+finding = "已隔离 D3D11 与系统 PDF 探针，默认路径继续使用系统编码流。"
+revisit = "对照 Windows 真机的显存、渲染、设备丢失与批注位置。"
+sources = ["https://learn.microsoft.com/en-us/windows/win32/api/windows.data.pdf.interop/nf-windows-data-pdf-interop-ipdfrenderernative-renderpagetosurface"]
+code = "crates/violet-app/src/tex/windows_pdf.rs#raster"
+test = "crates/violet-app/tests/reader_windows.rs#first_page_on_a_dxgi_surface"
+command = "d3d"
+
+[[study]]
+id = "frame-reuse"
+name = "跨帧布局与输入"
+topic = "text-editing"
+level = 2
+status = "部分采用"
+finding = "GPUI 已保留布局节点。应用只刷新变化的投影和视口，组合输入推迟解析。"
+revisit = "同一文本重新排版、热切标签或缩放后的命中出现变化。"
+sources = ["https://zed.dev/blog/this-month-in-gpui-2026-11","https://xi-editor.io/docs/rope_science_05.html","https://xi-editor.io/docs/rope_science_12.html"]
+code = "crates/violet-editor/src/viewport/cache.rs#LayoutCache"
+test = "crates/violet-editor/src/viewport/inline.rs#cached_object_positions_match_the_hit_map_after_wrapping"
+command = "edit"
+evidence = "2026-12-29-workstation-0.2.0.json#qa"
+
+[[study]]
+id = "cache-replay"
+name = "扫描与回访的缓存淘汰策略"
+topic = "caching"
+level = 2
+status = "试验"
+finding = "固定字节预算进行五种策略模拟，运行时保留原有按年龄回收。"
+revisit = "不同真实访问序列都减少可见等待，管理开销保持可控。"
+sources = ["https://pdl.cmu.edu/PDL-FTP/Storage/FIFOqueues-SOSP23_abs.shtml","https://www.usenix.org/conference/nsdi24/presentation/zhang-yazhuo","https://arxiv.org/abs/2610.21035","https://github.com/koreader/koreader/blob/master/frontend/document/doccache.lua"]
+code = "benchmarks/replay.py#simulate"
+test = "benchmarks/test_replay.py#test_bytes_never_exceed_budget_even_after_resize"
+command = "cache"
+evidence = "2026-12-31-replay.json#simulations"
+
+[[study]]
+id = "workspace-scan"
+name = "文件名、正文与目录清单"
+topic = "search"
+level = 2
+status = "采用"
+finding = "共享短期目录清单，名称检索不打开正文，批量改动采用新鲜遍历。"
+revisit = "目录变更后的结果不一致，或底层文件读取量增加。"
+sources = ["https://burntsushi.net/ripgrep/","https://zed.dev/blog/nerd-sniped-project-search"]
+code = "crates/violet-workspace/src/review/paths.rs#PathCache"
+test = "crates/violet-workspace/src/review/tests.rs#directory_snapshot_never_reuses_contents_or_paused_entries"
+command = "search"
+evidence = "2026-12-31-quick-io.json#workspace_and_input"
+
+[[study]]
+id = "jsonl-pages"
+name = "超长轨迹分段与偏移合并"
+topic = "search"
+level = 2
+status = "采用"
+finding = "异步扫描保持原序。合并偏移时只生成新表，旧快照无需填满所有事件页。"
+revisit = "事件数量、长字段或编辑分布改变峰值分配。"
+sources = ["https://lemire.me/blog/2021/09/25/new-release-of-the-simdjson-library-version-1-0/"]
+code = "crates/violet-document/src/data/trajectory/events.rs#moved"
+test = "crates/violet-document/src/data/trajectory/events.rs#flattening_offsets_does_not_populate_the_prior_snapshot"
+command = "trace"
+evidence = "2026-12-29-workstation-0.2.0.json#qa"
+
+[[study]]
+id = "layout-binary"
+name = "语法表和启动页布局"
+topic = "binary-size"
+level = 3
+status = "部分采用"
+finding = "采用无损语法表查找。专用启动排序保留为显式实验。"
+revisit = "代码页驻留成为启动主开销，且有同构建训练数据。"
+sources = ["https://chromium.googlesource.com/chromium/src/+/refs/heads/main/docs/orderfile.md","https://research.google/pubs/propeller-a-profile-guided-relinking-optimizer-for-warehouse-scale-applications/","https://nnethercote.github.io/perf-book/compile-times.html"]
+code = "tools/grammar_tables.py#pack_sparse"
+test = "tools/test-tables.py#main"
+command = "binary"
+evidence = "2026-12-31-quick-io.json#tree_sitter"
+
+[[study]]
+id = "short-pairs"
+name = "有限时间内的性能判定"
+topic = "evaluation"
+level = 2
+status = "采用"
+finding = "两轮只作筛查。按噪声追加配对，保留不确定结论。"
+revisit = "换平台或构建配置后，先重放新环境的完整序列。"
+sources = ["https://kar.kent.ac.uk/33611/","https://arxiv.org/abs/2501.12878","https://arxiv.org/abs/2611.01255","https://rustc-dev-guide.rust-lang.org/profiling/with-rustc-perf.html"]
+code = "tools/lab/desktop.py#assess"
+test = "benchmarks/test_replay.py#test_frozen_statistics_and_short_pairs"
+command = "history"
+evidence = "2026-12-31-replay.json#startup"

@@ -1,0 +1,135 @@
+{
+  "scope": "Linux x86-64, Poppler 26.01.0. Anonymous aggregate observations only. No private files, text, pixels or raw logs. Workloads are not comparable to a full desktop benchmark.",
+  "gray": {
+    "method": "Three local documents, two body pages each at long edge 1200. Equality checked for every RGB triplet. All three covers needed color.",
+    "observations": [
+      {
+        "content": "JPEG scan",
+        "width": 799,
+        "height": 1200,
+        "pages": 2,
+        "gray_levels_example": 204
+      },
+      {
+        "content": "typeset text",
+        "width": 862,
+        "height": 1200,
+        "pages": 2,
+        "gray_levels_example": 256
+      },
+      {
+        "content": "CCITT stencil",
+        "width": 912,
+        "height": 1200,
+        "pages": 2,
+        "gray_levels_example": 18
+      }
+    ],
+    "bgra_bytes": 24700800,
+    "gray_bytes": 6175200,
+    "covers_requiring_color": 3,
+    "gpu_probe": "Intel RPL-S and Mesa llvmpipe. All 256 opaque grayscale values survived R8Unorm upload and WGSL expansion. Not the production GPUI path."
+  },
+  "batch": {
+    "method": "Two adjacent pages, paired B A A B. A separate processes, B shared stdout. Arithmetic means of two observations per method. ms from launch through reading one complete P6 frame or two complete frames incl. process completion. No GUI. All compared pixels matched.",
+    "columns": [
+      "separate_first_ms",
+      "paired_first_ms",
+      "separate_total_ms",
+      "paired_total_ms"
+    ],
+    "means_ms": [
+      [
+        36.69,
+        54.035,
+        73.95,
+        58.44
+      ],
+      [
+        45.265,
+        75.57,
+        101.825,
+        81.15
+      ],
+      [
+        50.555,
+        70.41,
+        100.84,
+        74.83
+      ]
+    ],
+    "decision": "Single visible page first. Do not enable speculative batching by default."
+  },
+  "text": {
+    "method": "Chinese three-character windows in pdftotext output compared with space-joined word boxes. Each missing sequence also occurred in a single bbox-layout line.",
+    "distinct_missing_trigrams": 8,
+    "per_page": [
+      4,
+      2,
+      2
+    ],
+    "max_abs_gap_in_line_heights": 0.0059
+  },
+  "crop": {
+    "fixture": "docs/example/Spiral/Spiral-study.pdf",
+    "page": 1,
+    "page_size": [
+      994,
+      1200
+    ],
+    "rect": [
+      210,
+      280,
+      128,
+      128
+    ],
+    "guard_px": [
+      0,
+      4,
+      16,
+      64
+    ],
+    "pdfium_153_bgra_changed_channels": [
+      872,
+      410,
+      0,
+      0
+    ],
+    "poppler_26_rgb_changed_channels": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "method": "Each engine compared with its own full-size page. One fixture only. PDFium 153.0.7999.0 serial external probe. No library bundled."
+  },
+  "linux_dev": {
+    "platform": "Linux Full x86-64, packed, archived sources at 8534af2. No release tag or startup acceptance series. Interaction in isolated Xvfb software Vulkan.",
+    "source": "8534af2af9e7635eadb3ed680734f9ef26896aba",
+    "sha256": "50e8c29eaf123c42cfdf4d185f51900b6a263d147775b39fd925f2c757c6a725",
+    "bytes": 50489760,
+    "sections": {
+      ".rodata": 16201488,
+      ".text": 27628945,
+      ".eh_frame": 3200736,
+      ".eh_frame_hdr": 469300,
+      ".gcc_except_table": 1210848,
+      ".data.rel.ro": 1527760
+    },
+    "trial_bytes": 50230880,
+    "r2_bytes": 51063872,
+    "real_books": {
+      "distinct": 3,
+      "unchanged_sha256": 3,
+      "observed_cached_switches": 4,
+      "tested_trigrams": 1,
+      "found": 1,
+      "reused_word_layers": 1
+    },
+    "synthetic_checks": [
+      "Select a PDF title, add comment, cite in a second open Markdown file, compare original bytes, undo, redo, save, follow the link, reopen only the note, follow again",
+      "Open EPUB chapter three, cite to new note and jump back without changing the book"
+    ],
+    "scope": "Functional observations in one local session. No per-document names, identifiers, traces, screenshots or quotations of personal material."
+  }
+}

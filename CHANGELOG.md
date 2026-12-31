@@ -1,5 +1,11 @@
 # Strelitzia 更新记录
 
+## 开发中 · 0.3 工作站
+
+- 阅读页可与 Markdown 同屏。选中内容后用 Ctrl+Alt+U 引用到对侧笔记，支持本地书库别名、位置回跳和单次撤销。
+- 新增无窗口阅读器与工作站库、无损灰度缓存、可取消的 PDF 渲染、中文文字框拼接和共享目录清单。保留 0.2.7 r2 下载及原有批注格式。
+- 新增[技术手册](docs/README.md)、[研究索引](docs/research/README.md)、[离线实验台](docs/performance/dashboard.html)和限时开发检查。双平台工作流只做验证。
+
 ## 0.2.7 · 图标更新（r2） · 2026-12-31
 
 [下载](README.md#下载) · [设计取舍](docs/brand/identity.md) · [品牌包](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-r2-brand.zip) · [r2 校验清单](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-r2-SHA256SUMS.txt)

@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/brand/cover.png" width="100%" alt="Strelitzia · 向下扎根，向上生长，飞往群星。"></p>
 
-[在仓库主页阅读](https://github.com/VioletStrelitzia/Strelitzia#zh-cn) · [English](https://github.com/VioletStrelitzia/Strelitzia#english) · [下载 0.2.7](#下载) · [新功能截图](#新功能) · [上手示例](#从一片叶子开始) · [`y/` 花与飞鸟](#花与飞鸟) · [使用手册](MANUAL.zh-CN.md) · [更新记录](CHANGELOG.md) · [MITNC-1.1](LICENSE)
+[在仓库主页阅读](https://github.com/VioletStrelitzia/Strelitzia#zh-cn) · [English](https://github.com/VioletStrelitzia/Strelitzia#english) · [下载 0.2.7](#下载) · [新功能截图](#新功能) · [上手示例](#从一片叶子开始) · [`y/` 花与飞鸟](#花与飞鸟) · [使用手册](MANUAL.zh-CN.md) · [技术手册](#技术手册) · [更新记录](CHANGELOG.md) · [MITNC-1.1](LICENSE)
 
 **Strelitzia（鹤望兰）** 是一款轻量的原生编辑工作站。把笔记和代码并排打开，运行脚本核对表格里的数字，再回到论文里给那张图写一条批注。
 
@@ -114,6 +114,16 @@
 0.2.7 r2 主程序大小（Full / Lite）为 Linux **48.70 / 47.93 MiB**、Windows **37.57 / 36.93 MiB**。数值为解压后的文件大小。本版未重新测量启动耗时或整进程内存。
 
 [各版本与模块大小](docs/modules.md#发行包大小) · [实际操作记录](docs/experience.md) · [历史性能测量](docs/performance.md)
+
+## 技术手册
+
+[系统架构](docs/architecture.md) · [五篇技术专题](docs/README.md) · [研究地图](docs/research/README.md) · [开发与验证](docs/engineering/development.md) · [离线实验台](docs/performance/README.md)
+
+**开发版预览**　把书和笔记放在两栏。选中原文或批注，按 `Ctrl+Alt+U` 插入摘录和来源。点开链接可以回到原书。没有可编辑笔记时会创建草稿。[操作与书库映射](docs/reading.md#在笔记和原书间跳转)
+
+![左侧高亮 PDF，右侧 Markdown 保留引用和评论](docs/brand/reading-quote.png)
+
+以上是 main 分支的新能力。页面上方的下载仍为 0.2.7 r2。
 
 ## 从源码构建
 

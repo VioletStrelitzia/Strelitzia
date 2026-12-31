@@ -15,6 +15,8 @@ cache_mib = 32
 auto_pairs = true
 # Soft-wrap source text to the width of each pane. Alt+Z toggles the active pane.
 source_wrap = true
+# Optional local reading roots, configured per machine. A new citation can also
+# allocate an alias automatically. Use absolute directories. Example at end of file.
 
 [formats]
 # Lowercase file extensions, without the dot. Omit entries to use the defaults.
@@ -116,3 +118,7 @@ wrap = "alt-z"
 theme = "ctrl-alt-t"
 fold = "ctrl-shift-["
 focus = "f11"
+
+# [libraries]
+# books = '/path/to/local/books'
+# papers = 'D:\Library\Papers'
