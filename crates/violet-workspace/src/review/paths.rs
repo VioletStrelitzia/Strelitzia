@@ -74,6 +74,104 @@ impl PathCache {
         cache.roots.clear();
     }
 
+    /// Immutable, complete snapshots only. Never hold the lock across a callback,
+    /// filesystem operation, or cancellation check. SFTP always uses a live walk.
+    fn relative(
+        &self,
+        workspace: &mut Workspace,
+        root: &Path,
+        cancel: &Cancel,
+        mut callback: impl FnMut(&mut Workspace, &Path) -> Result<bool>,
+    ) -> Result<bool> {
+        if workspace.paused.blocks(root) {
+            return Ok(true);
+        }
+        let (epoch, cached, budget) = {
+            let mut g = self.0.lock().unwrap();
+            g.roots
+                .retain(|r| r.when.elapsed() < AGE && r.paused == workspace.paused);
+            let cached = g
+                .roots
+                .iter()
+                .find(|r| r.root == *root)
+                .map(|r| r.paths.clone());
+            (g.generation, cached, g.left())
+        };
+        if let Some(cached) = cached {
+            for path in cached.paths() {
+                if cancel.stopped() {
+                    return Ok(false);
+                }
+                if !callback(workspace, path)? {
+                    return Ok(false);
+                }
+            }
+            return Ok(true);
+        }
+        let overhead = root.as_os_str().len()
+            + size_of::<Listing>()
+            + size_of::<Names>()
+            + 2 * size_of::<usize>();
+        let mut remaining = budget.saturating_sub(overhead);
+        let mut pending = (!remote(root) && remaining > 0).then(Names::default);
+        let done = workspace.walk(root, cancel, |fs, p| {
+            let relative = p.strip_prefix(root).unwrap_or(p);
+            if !callback(fs, relative)? {
+                return Ok(false);
+            }
+            if let Some(names) = &mut pending
+                && !names.push(relative, &mut remaining)
+            {
+                pending = None;
+            }
+            Ok(!cancel.stopped())
+        })?;
+        if done
+            && !cancel.stopped()
+            && let Some(mut names) = pending
+        {
+            names.utf8.shrink_to_fit();
+            names.native.shrink_to_fit();
+            let bytes = budget - remaining;
+            let mut g = self.0.lock().unwrap();
+            if g.generation == epoch
+                && g.left() >= bytes
+                && !g.roots.iter().any(|r| r.root == *root)
+            {
+                g.roots.push(Listing {
+                    root: root.to_owned(),
+                    paused: workspace.paused.clone(),
+                    when: Instant::now(),
+                    paths: Arc::new(names),
+                    bytes,
+                })
+            }
+        }
+        Ok(done)
+    }
+
+    pub(crate) fn visit(
+        &self,
+        fs: &mut Workspace,
+        root: &Path,
+        stop: &Cancel,
+        mut visit: impl FnMut(&mut Workspace, &Path) -> Result<bool>,
+    ) -> Result<bool> {
+        if remote(root) {
+            return fs.walk(root, stop, visit);
+        }
+        let mut full = PathBuf::new();
+        self.relative(fs, root, stop, |ctx, relative| {
+            full.clear();
+            full.push(root);
+            full.push(relative);
+            visit(ctx, &full)
+        })
+    }
+    pub fn allocated(&self) -> usize {
+        self.0.lock().map_or(0, |c| CACHE_BYTES - c.left())
+    }
+
     pub fn best(
         &self,
         workspace: &mut Workspace,
@@ -128,66 +226,10 @@ impl PathCache {
                     *worst = (key, root, relative.into());
                 }
             };
-            let (epoch, cached, budget) = {
-                let mut g = self.0.lock().unwrap();
-                g.roots.retain(|r| {
-                    r.when.elapsed() < AGE
-                        && r.paused == workspace.paused
-                        && roots.contains(&r.root)
-                });
-                let cached = g
-                    .roots
-                    .iter()
-                    .find(|r| r.root == *root)
-                    .map(|r| r.paths.clone());
-                (g.generation, cached, g.left())
-            };
-            if let Some(cached) = cached {
-                for path in cached.paths() {
-                    if cancel.stopped() {
-                        return Ok(vec![]);
-                    }
-                    rank(path)
-                }
-                continue;
-            }
-            let overhead = root.as_os_str().len()
-                + size_of::<Listing>()
-                + size_of::<Names>()
-                + 2 * size_of::<usize>();
-            let mut remaining = budget.saturating_sub(overhead);
-            let mut pending = (!remote(root) && remaining > 0).then(Names::default);
-            let done = workspace.visit(root, cancel, |_, p| {
-                let relative = p.strip_prefix(root).unwrap_or(p);
-                rank(relative);
-                if let Some(names) = &mut pending
-                    && !names.push(relative, &mut remaining)
-                {
-                    pending = None;
-                }
-                Ok(!cancel.stopped())
+            self.relative(workspace, root, cancel, |_, path| {
+                rank(path);
+                Ok(true)
             })?;
-            if done
-                && !cancel.stopped()
-                && let Some(mut names) = pending
-            {
-                names.utf8.shrink_to_fit();
-                names.native.shrink_to_fit();
-                let bytes = budget - remaining;
-                let mut g = self.0.lock().unwrap();
-                if g.generation == epoch
-                    && g.left() >= bytes
-                    && !g.roots.iter().any(|r| r.root == *root)
-                {
-                    g.roots.push(Listing {
-                        root: root.clone(),
-                        paused: workspace.paused.clone(),
-                        when: Instant::now(),
-                        paths: Arc::new(names),
-                        bytes,
-                    })
-                }
-            }
         }
         if cancel.stopped() {
             return Ok(vec![]);

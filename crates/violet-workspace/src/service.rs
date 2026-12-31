@@ -143,6 +143,7 @@ fn ssh_executable() -> PathBuf {
 #[derive(Default, Clone)]
 pub struct Workspace {
     pub(crate) paused: PausedFolders,
+    pub(crate) paths: Option<crate::review::PathCache>,
     hosts: Arc<Mutex<HashMap<String, Slot>>>,
     prepare: Option<fn(&mut Command)>,
     disconnected: Option<Arc<dyn Fn(String) + Send + Sync>>,
@@ -177,6 +178,10 @@ impl PausedFolders {
 }
 
 impl Workspace {
+    pub fn with_paths(mut self, paths: Option<crate::review::PathCache>) -> Self {
+        self.paths = paths;
+        self
+    }
     pub fn excluding(&self, paused: PausedFolders) -> Self {
         Self {
             paused,

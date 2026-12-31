@@ -200,12 +200,15 @@ impl LayoutCache {
                 && parsed == page.parsed
                 && mode == page.mode
                 && page.marked.is_none()
-                && let Some(n) = page.pending.single_line()
+                && let Some(dirty) = page.pending.dirty_rows()
             {
-                if let Some(slot) = self.projections.get_mut(n % PROJECTION_SLOTS)
-                    && let Some(old) = slot.take()
-                {
-                    self.projected_bytes -= old.bytes;
+                for n in dirty {
+                    if let Some(slot) = self.projections.get_mut(n % PROJECTION_SLOTS)
+                        && slot.as_ref().is_some_and(|prior| prior.line == n)
+                        && let Some(old) = slot.take()
+                    {
+                        self.projected_bytes -= old.bytes;
+                    }
                 }
             } else {
                 self.projections.clear();
@@ -243,7 +246,7 @@ impl LayoutCache {
         let grouped = page.doc.grouped(n, page.pending);
         // A group can span the edit even when this particular line did not move.
         let single = page.pending.single_line();
-        if (grouped && (self.preedit_start.is_some() || single.is_some()))
+        if (grouped && (self.preedit_start.is_some() || page.pending.dirty_rows().is_some()))
             || self
                 .preedit_start
                 .is_some_and(|first| n == first || (n > first && single.is_none()))

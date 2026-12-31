@@ -10,6 +10,8 @@ rust-version = "1.100"
 
 [workspace.dependencies]
 violet-core = { path = "crates/violet-core" }
+violet-reader = { path = "crates/violet-reader" }
+violet-workbench = { path = "crates/violet-workbench" }
 violet-document = { path = "crates/violet-document", default-features = false }
 violet-records = {path="crates/violet-records", default-features=false}
 violet-modules = { path = "crates/violet-modules" }
@@ -27,6 +29,13 @@ tracing = "0.1"
 
 [profile.dev]
 debug = 0
+incremental = true
+
+[profile.trial]
+inherits = "release"
+lto = "off"
+incremental = true
+opt-level = 2
 
 [profile.release]
 debug = 0

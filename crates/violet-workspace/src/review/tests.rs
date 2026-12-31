@@ -377,3 +377,53 @@ fn paused_root_is_pruned_before_descent_even_with_an_active_parent() -> Result<(
     assert!(!limited);
     Ok(())
 }
+
+#[test]
+fn directory_snapshot_never_reuses_contents_or_paused_entries() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let root = crate::canonicalize(temp.path())?;
+    let roots = std::slice::from_ref(&root);
+    let book = root.join("folder");
+    std::fs::create_dir(&book)?;
+    let path = book.join("sample.md");
+    std::fs::write(&path, "sample")?;
+    let cache = PathCache::default();
+    let stop = Cancel::default();
+    let mut store = Workspace::default().with_paths(Some(cache.clone()));
+    let pattern = Query {
+        needle: "sample".into(),
+        ..Default::default()
+    }
+    .compile()?;
+    let scan = |workspace: &mut Workspace, target: SearchTarget| {
+        pattern.search(workspace, roots, std::iter::empty(), &stop, target, |_| {})
+    };
+    let names = scan(&mut store, SearchTarget::Names)?;
+    assert_eq!(
+        (names.names, names.local_opens, names.payload_bytes),
+        (1, 0, 0)
+    );
+    assert!(cache.allocated() > 0);
+    let both = scan(&mut store, SearchTarget::Both)?;
+    assert_eq!((both.names, both.hits, both.payload_bytes), (1, 1, 6));
+    std::fs::write(&path, "different")?;
+    let changed = scan(&mut store, SearchTarget::Both)?;
+    assert_eq!(
+        (changed.names, changed.hits, changed.payload_bytes),
+        (1, 0, 9)
+    );
+    let paused = crate::PausedFolders::new(vec![book]);
+    let report = scan(&mut store.excluding(paused.clone()), SearchTarget::Both)?;
+    assert_eq!((report.local_opens, report.names), (0, 0));
+    assert!(
+        local_paths_with(Some(cache.clone()), roots, &paused, &stop, |_| true)?
+            .0
+            .is_empty()
+    );
+    cache.invalidate();
+    assert_eq!(
+        local_paths_with(Some(cache), roots, &Default::default(), &stop, |_| true)?.0,
+        [path]
+    );
+    Ok(())
+}

@@ -13,6 +13,7 @@ type Disk = (bool, (u64, u64));
 
 #[derive(Default)]
 pub(super) struct Scratch {
+    pub(super) read_bytes: u64,
     block: Vec<u8>,
     tail: String,
 }
@@ -243,6 +244,7 @@ impl Scan<'_> {
             self.report.skipped += 1;
             return Ok(());
         };
+        self.report.local_opens += 1;
         if len <= BLOCK {
             buf.block.clear();
             buf.block.reserve(len + 1);
@@ -250,6 +252,7 @@ impl Scan<'_> {
                 self.report.skipped += 1;
                 return Ok(());
             }
+            buf.read_bytes += buf.block.len() as u64;
             return self.disk(path, &buf.block, Some(disk));
         }
         let mut m = self.matcher(disk.0 && archive_name(path).is_none());
@@ -338,7 +341,11 @@ impl Scratch {
             }
             let n = left.min(BLOCK);
             let read = &mut self.block[carry..carry + n];
-            if file.read_exact(read).is_err() || memchr::memchr(0, read).is_some() {
+            if file.read_exact(read).is_err() {
+                return Ok(None);
+            }
+            self.read_bytes += n as u64;
+            if memchr::memchr(0, read).is_some() {
                 return Ok(None);
             }
             hash.update(read);

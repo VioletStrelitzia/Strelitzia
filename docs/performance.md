@@ -2141,7 +2141,7 @@ Criterion 采用 30 个样本，10 MiB Rope 起始位置插入单个汉字并撤
 ## 可重复检查
 
 ```sh
-sh tools/cargo-local bench --offline -p violet-core --bench edit -- --sample-size 30 --warm-up-time 1 --measurement-time 2
+sh tools/cargo-local bench --offline -p violet-core --features benchmarks --bench edit -- --sample-size 30 --warm-up-time 1 --measurement-time 2
 sh tools/smoke
 sh tools/smoke ime
 VIOLET_GL=1 sh tools/wayland

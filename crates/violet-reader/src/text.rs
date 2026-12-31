@@ -1,0 +1,250 @@
+//! Poppler word boxes in extraction order. Normalization is a secondary index;
+//! a hit, selection, copied text and annotation always refer back to these boxes.
+use anyhow::{Context as _, Result, ensure};
+use std::{collections::VecDeque, ops::Range, sync::Arc};
+
+pub const MAX_WORDS: usize = 65_535;
+pub const MAX_MATCHES: usize = 512;
+pub const MAX_PAGES: usize = 2048;
+
+#[derive(Clone, Debug)]
+pub struct Word {
+    pub label: String,
+    pub coords: [f32; 4],
+}
+
+fn number(tag: &str, key: &str) -> Result<f32> {
+    let (_, s) = tag.split_once(key).context("Missing coordinate")?;
+    let n: f32 = s.split_once('"').context("Missing end quote")?.0.parse()?;
+    ensure!(n.is_finite(), "Invalid coordinate");
+    Ok(n)
+}
+pub fn pages(data: &str) -> Result<Vec<Vec<Word>>> {
+    let mut pages = vec![];
+    for chunk in data.split("<page ").skip(1) {
+        let (content, _) = chunk.split_once("</page>").context("Incomplete page")?;
+        let (tag, body) = content.split_once('>').context("Missing page size")?;
+        let width = number(tag, "width=\"")?;
+        let height = number(tag, "height=\"")?;
+        ensure!(width > 0.0 && height > 0.0, "Invalid page bounds");
+        let mut words = vec![];
+        for row in body.split("<word ").skip(1) {
+            let (tag, rest) = row.split_once('>').context("Invalid text layer")?;
+            let (s, _) = rest.split_once("</word>").context("Missing word")?;
+            let label = s
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .replace("&quot;", "\"")
+                .replace("&apos;", "'")
+                .replace("&amp;", "&");
+            let coords = [
+                number(tag, "xMin=\"")? / width,
+                number(tag, "yMin=\"")? / height,
+                number(tag, "xMax=\"")? / width,
+                number(tag, "yMax=\"")? / height,
+            ];
+            if coords.iter().all(|c| c.is_finite())
+                && coords[0] < coords[2]
+                && coords[1] < coords[3]
+            {
+                ensure!(words.len() < MAX_WORDS, "Too many words on this page");
+                words.push(Word { label, coords });
+            }
+        }
+        pages.push(words);
+    }
+    Ok(pages)
+}
+
+fn cjk(ch: char) -> bool {
+    matches!(ch, '\u{2e80}'..='\u{30ff}' | '\u{3100}'..='\u{312f}' |
+        '\u{3400}'..='\u{9fff}' | '\u{f900}'..='\u{faff}' |
+        '\u{ff01}'..='\u{ff60}' | '\u{20000}'..='\u{323af}')
+}
+
+/// A line break is also a search barrier. In particular the right column must
+/// never complete a phrase started in the left column at the same vertical offset.
+fn separator(a: &Word, b: &Word) -> &'static str {
+    let [left, top, right, bot] = a.coords;
+    let [x, y, _, bottom] = b.coords;
+    let height = (bot - top).min(bottom - y);
+    let gap = x - right;
+    if bot.min(bottom) - top.max(y) <= height * 0.5
+        || gap > height * 2.0
+        || x < left - height * 0.25
+    {
+        return "\n";
+    }
+    if a.label.ends_with(char::is_whitespace) || b.label.starts_with(char::is_whitespace) {
+        return "";
+    }
+    if let (Some(end), Some(start)) = (a.label.chars().next_back(), b.label.chars().next())
+        && ((cjk(end) && cjk(start) && gap <= 0.62 * height)
+            || ((cjk(end) || cjk(start)) && gap <= 0.15 * height)
+            || (",.;:?!%)]}".contains(start) && gap <= 0.25 * height))
+    {
+        return "";
+    }
+    " "
+}
+
+pub fn join(words: &[Word], limit: usize) -> String {
+    let mut s = String::new();
+    let mut left = limit;
+    for (i, w) in words.iter().enumerate() {
+        if left == 0 {
+            break;
+        }
+        if i > 0 {
+            let gap = separator(&words[i - 1], w);
+            left -= gap.len();
+            s.push_str(gap);
+        }
+        for c in w.label.chars().take(left) {
+            s.push(c);
+            left -= 1;
+        }
+    }
+    s
+}
+
+#[derive(Default)]
+pub struct SearchText {
+    text: String,
+    starts: Vec<usize>,
+}
+
+impl SearchText {
+    /// Index after lowercasing. One original glyph can expand to several UTF-8 bytes.
+    pub fn rebuild(&mut self, words: &[Word]) {
+        self.text.clear();
+        self.starts.clear();
+        for (i, w) in words.iter().enumerate() {
+            if i > 0 {
+                self.text.push_str(separator(&words[i - 1], w))
+            }
+            self.starts.push(self.text.len());
+            self.text
+                .extend(w.label.chars().flat_map(char::to_lowercase));
+        }
+    }
+
+    pub fn matches<'a>(&'a self, folded_query: &'a str) -> impl Iterator<Item = Range<usize>> + 'a {
+        let valid = !folded_query.is_empty() && !folded_query.contains(['\r', '\n']);
+        self.text
+            .match_indices(folded_query)
+            .take(if valid { usize::MAX } else { 0 })
+            .map(move |(offset, s)| {
+                let first = self
+                    .starts
+                    .partition_point(|&p| p <= offset)
+                    .saturating_sub(1);
+                let end = self.starts.partition_point(|&p| p < offset + s.len());
+                first..end
+            })
+    }
+}
+
+/// Small FIFO with promotion on an actual visit. The document that owns this
+/// cache is replaced when its source changes. Only hit pages and visits enter it.
+#[derive(Default)]
+pub struct TextCache {
+    recent: VecDeque<(usize, Arc<[Word]>, usize)>,
+    bytes: usize,
+}
+pub const TEXT_BUDGET: usize = 2 << 20;
+impl TextCache {
+    pub fn get(&mut self, page: usize) -> Option<Arc<[Word]>> {
+        let i = self.recent.iter().position(|v| v.0 == page)?;
+        let item = self.recent.remove(i)?;
+        let words = item.1.clone();
+        self.recent.push_back(item);
+        Some(words)
+    }
+
+    pub fn insert(&mut self, page: usize, words: Arc<[Word]>) {
+        let n = size_of_val(&*words) + words.iter().map(|w| w.label.capacity()).sum::<usize>();
+        if n > TEXT_BUDGET {
+            return;
+        }
+        if let Some(i) = self.recent.iter().position(|v| v.0 == page) {
+            self.bytes -= self.recent.remove(i).unwrap().2;
+        }
+        while self.bytes + n > TEXT_BUDGET || self.recent.len() >= 32 {
+            self.bytes -= self.recent.pop_front().unwrap().2;
+        }
+        self.bytes += n;
+        self.recent.push_back((page, words, n));
+    }
+
+    pub fn bytes(&self) -> usize {
+        self.bytes
+    }
+    pub fn clear(&mut self) {
+        *self = Self::default();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn word(name: &str, x: f32, y: f32) -> Word {
+        Word {
+            label: name.to_string(),
+            coords: [x, y, x + 0.05, y + 0.03],
+        }
+    }
+
+    #[test]
+    fn same_line_chinese_keeps_original_boxes_and_column_barriers() {
+        let w = [
+            word("连续", 0.1, 0.5),
+            word("函数", 0.1501, 0.5),
+            word("，", 0.2, 0.5),
+            word("中文", 0.65, 0.5),
+            word("示例", 0.1, 0.55),
+        ];
+        let mut index = SearchText::default();
+        index.rebuild(&w);
+        assert_eq!(join(&w, 32), "连续函数，\n中文\n示例");
+        assert_eq!(index.matches("续函数").next(), Some(0..2));
+        assert_eq!(index.matches("函数，").next(), Some(1..3));
+        assert!(index.matches("，中文").next().is_none());
+        assert!(index.matches("中文示例").next().is_none());
+        assert!(index.matches("中文\n示例").next().is_none());
+        assert_eq!(join(&w, 3), "连续函");
+    }
+
+    #[test]
+    fn folded_offsets_do_not_join_english_or_lose_punctuation() {
+        let w = [
+            word("İ", 0., 0.),
+            word("Quick", 0.06, 0.),
+            word("fox", 0.12, 0.),
+            word("!", 0.17, 0.),
+        ];
+        let mut index = SearchText::default();
+        index.rebuild(&w);
+        assert_eq!(join(&w, 32), "İ Quick fox!");
+        assert_eq!(index.matches("quick fox!").next(), Some(1..4));
+        assert!(index.matches("quickfox").next().is_none());
+        index.rebuild(&[]);
+        assert!(index.matches("").next().is_none());
+    }
+
+    #[test]
+    fn repeated_visits_share_storage_and_periodic_eviction_is_bounded() {
+        let mut c = TextCache::default();
+        let raw: Arc<[Word]> = vec![word("字", 0., 0.)].into();
+        for page in 1..=64 {
+            c.insert(page, raw.clone());
+        }
+        assert!(c.get(1).is_none());
+        assert!(Arc::ptr_eq(&raw, &c.get(64).unwrap()));
+        c.insert(65, vec![word(&"X".repeat(TEXT_BUDGET), 0., 0.)].into());
+        assert!(c.get(65).is_none());
+        c.clear();
+        assert_eq!(c.bytes(), 0);
+    }
+}

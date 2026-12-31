@@ -165,6 +165,17 @@ impl Pending {
             _ => None,
         }
     }
+    /// Every edit in this batch preserves line identities. A projection of
+    /// any unlisted, ungrouped row may keep its visual layout and shift its offsets.
+    pub fn dirty_rows(&self) -> Option<impl Iterator<Item = usize> + '_> {
+        (!self.fallback
+            && !self.edits.is_empty()
+            && self
+                .edits
+                .iter()
+                .all(|(range, lines, _)| *lines == 0 && range.len() == 1))
+        .then(|| self.edits.iter().map(|(range, _, _)| range.start))
+    }
     pub fn record(&mut self, text: &Rope, previous_lines: usize, changes: &[Change]) {
         if self.fallback || changes.len() != 1 {
             self.fallback = true;

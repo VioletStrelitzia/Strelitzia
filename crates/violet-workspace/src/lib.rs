@@ -308,6 +308,18 @@ impl Workspace {
         &mut self,
         root: &Path,
         token: &Cancel,
+        visit: impl FnMut(&mut Self, &Path) -> Result<bool>,
+    ) -> Result<bool> {
+        if let Some(paths) = self.paths.clone() {
+            paths.visit(self, root, token, visit)
+        } else {
+            self.walk(root, token, visit)
+        }
+    }
+    fn walk(
+        &mut self,
+        root: &Path,
+        token: &Cancel,
         mut visit: impl FnMut(&mut Self, &Path) -> Result<bool>,
     ) -> Result<bool> {
         if !remote(root) {

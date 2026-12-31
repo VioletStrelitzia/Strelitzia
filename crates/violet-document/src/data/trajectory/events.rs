@@ -103,11 +103,18 @@ impl Events {
         if let Some(s) = &self.shifted {
             if s.changes.len() >= MAX_CHANGES {
                 let mut data = Vec::with_capacity(self.len());
-                for i in 0..self.len() {
-                    if i % PAGE == 0 && stop() {
+                // Reading through self[i] would populate every lazy page of
+                // the old snapshot while also constructing the new full table.
+                for block in self.base.chunks(PAGE) {
+                    if stop() {
                         return None;
                     }
-                    data.push(self[i].clone());
+                    let from = data.len();
+                    data.extend_from_slice(block);
+                    let changed = from.max(s.first).min(data.len());
+                    for event in &mut data[changed..] {
+                        s.adjust(event);
+                    }
                 }
                 base = Arc::new(data);
             } else {
@@ -181,5 +188,39 @@ impl<'a> IntoIterator for &'a Events {
     type IntoIter = Iter<'a>;
     fn into_iter(self) -> Iter<'a> {
         self.iter()
+    }
+}
+
+#[cfg(all(test, feature = "trajectory"))]
+mod tests {
+    use super::*;
+    use violet_records::{Kind, Role, Span};
+    #[test]
+    fn flattening_offsets_does_not_populate_the_prior_snapshot() {
+        let e = Event {
+            role: Role::User,
+            turn: 1,
+            record: 1,
+            pair: None,
+            kind: Kind::String,
+            start: 1000,
+            body: Span { a: 1010, b: 1020 },
+            name: Default::default(),
+            link: Default::default(),
+            time: Default::default(),
+            single_line: true,
+            fallback: false,
+        };
+        let mut events = Events::default();
+        events.building().resize(PAGE * 4, e);
+        for _ in 0..MAX_CHANGES {
+            events = events.moved(0, 1, 2, &|| false).unwrap();
+        }
+        let before = events.storage_bytes();
+        assert!(events.moved(0, 1, 1, &|| true).is_none());
+        let fresh = events.moved(0, 1, 1, &|| false).unwrap();
+        assert_eq!(events.storage_bytes(), before);
+        assert_eq!(fresh[PAGE * 3].start, 1000 + 2 * MAX_CHANGES as u32 + 1);
+        assert_eq!(events[PAGE * 3].start, 1000 + 2 * MAX_CHANGES as u32);
     }
 }

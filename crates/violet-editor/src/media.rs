@@ -304,7 +304,6 @@ impl Bitmap {
     }
 
     /// Accept the final opaque PDF pixel buffer without a second full-page copy.
-    #[cfg(not(windows))]
     pub fn from_bgra8(width: u32, height: u32, bytes: Vec<u8>) -> Result<Self> {
         ensure!(
             width > 0

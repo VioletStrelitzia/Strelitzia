@@ -10,9 +10,12 @@ regex = "1"
 ropey = "1.6"
 unicode-segmentation.workspace = true
 
-[dev-dependencies]
-criterion = "0.7"
+criterion = { version = "0.7", optional = true }
+
+[features]
+benchmarks = ["dep:criterion"]
 
 [[bench]]
 name = "edit"
 harness = false
+required-features = ["benchmarks"]

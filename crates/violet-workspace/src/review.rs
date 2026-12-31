@@ -22,11 +22,7 @@ pub use paths::PathCache;
 pub const OUTPUT_LIMIT: usize = 16 << 20;
 pub const LINE_LIMIT: usize = 4 << 20;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Version {
-    pub generation: u64,
-    pub revision: u64,
-}
+pub use violet_core::DocumentVersion as Version;
 
 #[derive(Clone)]
 pub struct OpenText {
@@ -125,6 +121,8 @@ pub struct Pattern {
 }
 #[derive(Default)]
 pub struct Report {
+    pub local_opens: usize,
+    pub payload_bytes: u64,
     pub skipped: usize,
     pub limited: bool,
     pub hits: usize,
@@ -536,6 +534,7 @@ impl Pattern {
                     Ok(scan.live())
                 })?;
             }
+            scan.report.payload_bytes = scratch.read_bytes;
         }
         scan.flush();
         Ok(scan.report)
@@ -619,9 +618,21 @@ pub fn local_paths(
     stop: &Cancel,
     accept: impl Fn(&Path) -> bool,
 ) -> Result<(Vec<PathBuf>, bool)> {
+    local_paths_with(None, roots, paused, stop, accept)
+}
+
+pub fn local_paths_with(
+    paths: Option<PathCache>,
+    roots: &[PathBuf],
+    paused: &crate::PausedFolders,
+    stop: &Cancel,
+    accept: impl Fn(&Path) -> bool,
+) -> Result<(Vec<PathBuf>, bool)> {
     let mut list = vec![];
     let mut budget = 8usize << 20;
-    let mut ws = Workspace::default().excluding(paused.clone());
+    let mut ws = Workspace::default()
+        .excluding(paused.clone())
+        .with_paths(paths);
     for root in roots.iter().filter(|r| r.is_absolute()) {
         if !ws.visit(root, stop, |_, p| {
             if accept(p) {

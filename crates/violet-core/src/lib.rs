@@ -6,6 +6,14 @@ pub use ropey::{Rope, RopeBuilder, RopeSlice, iter::Chunks};
 use std::{borrow::Cow, collections::VecDeque, ops::Range};
 use unicode_segmentation::{GraphemeCursor, GraphemeIncomplete};
 
+/// Instance IDs survive a rename, never a close and reopen. The revision tracks
+/// in-memory edits. A save acknowledgement instead uses Buffer::serial().
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct DocumentVersion {
+    pub generation: u64,
+    pub revision: u64,
+}
+
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Selection {
     pub anchor: usize,

@@ -1,0 +1,10 @@
+[package]
+name = "violet-workbench"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+violet-core.workspace = true
+violet-reader.workspace = true
+percent-encoding = "2"
