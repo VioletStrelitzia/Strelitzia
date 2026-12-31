@@ -59,7 +59,11 @@ C 把斜线收得更整齐。随后试过把 B 的鸟喙和 C 的平行线组合
 
 ![B3、B3+ 和 H2.5 的喙部角度比较](beak-studies.png)
 
-**B3+** 只抬高了 B3 的喙尖。K1-A 延续 H2.5 的上喙线，和 B3+ 同样比水平线高约 13°。这个角度量的是上喙外缘，躯干与翼尖各有自己的方向。两只鸟可以有不同的姿态，却望向同一片天空。
+最初的 **B3+** 只抬高了 B3 的喙尖。K1-A 延续 H2.5 的上喙线，和 B3+ 同样比水平线高约 13°。这个角度量的是上喙外缘，躯干与翼尖各有自己的方向。两只鸟可以有不同的姿态，却望向同一片天空。
+
+**B3+ 轻羽** 收细了橙色羽翼交汇的地方，也略微收窄了蓝色鸟颈。和衬线字标放在一起，羽翼轻了，两笔之间的空白却显得宽了。于是让橙色和蓝色各向内靠近画布宽度的 1%，保留原来的切角和上扬方向。在 24 像素的标题栏图标里，两条平行边之间的距离从约 2.65 像素缩至 2.25 像素，羽翼与鸟身靠得更近，仍能读出 `y/`。
+
+**轻羽怎样居中？** 右上方的喙尖探得很远，左侧的橙色羽翼却占了近六成面积。只看两端，图形几乎居中，缩小后仍显得偏左。于是把两笔一起向右移了 3.4 个单位（画布宽 120），保留喙尖外侧的一点空隙。横向组合按图形和衬线字标的整体宽度另行居中。
 
 ## 字标和界面图标
 
@@ -79,6 +83,10 @@ In **K1-A**, three orange petals spread from a single fold. They double as feath
 
 ![K1-A in color, ink and white](paper-crane.png)
 
-**B3+** keeps the two strokes of B3 and lifts just the tip of the beak. Both marks now share a 13° upper beak angle. The small turn underneath keeps the diagonal recognizable as a bird.
+The original **B3+** lifted the tip of the beak. Both marks now share a 13° upper beak angle. The small turn underneath keeps the diagonal recognizable as a bird.
+
+The lighter **B3+** narrows the wing joint and neck to sit more comfortably beside the serif wordmark. Thinner strokes left too much space between the wing and body, so each moved inward by 1% of the canvas width. At 24 px, the gap between the parallel edges measures about 2.25 px, down from 2.65 px.
+
+The long beak reaches to the right, but the orange wing on the left accounts for almost 60% of the filled area. Moving both strokes 3.4 units to the right on a 120-unit canvas balances the small mark while leaving room at the beak. The horizontal lockup is centered separately, including the serif lettering.
 
 Both marks belong to Strelitzia. Use K1-A for the desktop, installer, welcome screen, About dialog and regular title bar. Use B3+ for compact title bars. Both pair with the same serif wordmark. In plain text, write `y/ Strelitzia` or simply `y/`. The application command remains `violet`.

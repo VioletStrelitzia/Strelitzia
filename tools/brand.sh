@@ -74,7 +74,7 @@ publish_artwork wordmark.svg brand/strelitzia-wordmark.svg
 publish_artwork f-plus.svg ../docs/brand/f-plus.svg
 publish_artwork f-plus.png ../docs/brand/f-plus.png
 publish_artwork controls.png ../docs/brand/controls.png
-for mark in papercut papercut-white symbolic; do
+for mark in papercut papercut-white symbolic b3-papercut b3-papercut-white; do
     publish_artwork "$mark.svg" "brand/strelitzia-$mark.svg"
 done
 for scene in cover dual-marks anatomy paper-crane; do

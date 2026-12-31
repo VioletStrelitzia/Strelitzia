@@ -98,6 +98,17 @@ for (const [name, fill] of Object.entries({
 
 const dark = drawing('brand/strelitzia-b3-dark.svg')
 const light = drawing('brand/strelitzia-b3-light.svg')
+const compactOutline = [...dark.matchAll(/ d="([^"]+)"/g)].map(m => m[1])
+if (compactOutline.length !== 2) throw Error('Check the two B3+ strokes')
+const compactView = read('brand/strelitzia-b3-dark.svg').split('\n')[0]
+for (const [name, fill] of [['papercut', '#242422'], ['papercut-white', '#FFFFFF']]) {
+  writeFileSync(join(dir, 'b3-' + name + '.svg'), `${compactView}
+  <title>Strelitzia · B3+ · 轻羽剪影</title>
+  <path fill="${fill}" fill-rule="nonzero" d="${compactOutline.join('')}"/>
+</svg>
+`)
+}
+
 function updateScene(name, parts) {
   let src = read('../docs/brand/' + name + '.svg')
   if (name === 'anatomy') {

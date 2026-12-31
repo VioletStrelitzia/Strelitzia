@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="462" height="120" viewBox="0 0 462 120">
-  <title>Strelitzia · y/ · B3+</title>
-  <g transform="translate(0 10)">
-    <path fill="#F47132" d="M2 12L29 21L40 42L83 7L50 57L29 87L5 95L30 57Z"/>
-    <path fill="#6079AF" d="M91 21L100.7 13L116.8 9.2816581L107.1 21L60.2 88L42 91Z"/>
+  <title>Strelitzia · y/ · B3+ 轻羽</title>
+  <g transform="translate(7.7 10)">
+    <path fill="#F47132" d="M6.6 12L29.1 19.5L44.6 45.5L87.6 7L52.6 57L30.9 88L10.2 95L36.8 57Z"/>
+    <path fill="#6079AF" d="M91.55 21L102.9 13L119 9.2816581L105.85 21L58.95 88L42.55 91Z"/>
   </g>
-  <text x="143" y="84" fill="#222220" font-family="Anthropic Serif Web,Liberation Serif,DejaVu Serif,Cambria,Times New Roman,serif" font-size="70">Strelitzia</text>
+  <text x="300" text-anchor="middle" y="84" fill="#222220" font-family="Anthropic Serif Web,Liberation Serif,DejaVu Serif,Cambria,Times New Roman,serif" font-size="70">Strelitzia</text>
 </svg>

@@ -33,16 +33,16 @@
     <text x="1058" y="48" font-family="DejaVu Sans Mono" font-size="22" fill="#FAF3E6">y/</text>
   </g>
   <use xlink:href="#bird" transform="translate(169 62) scale(2.47)"/>
-  <g id="compact-dark" transform="translate(700 64) scale(2.35)">
-  <path fill="#FF884B" d="M2 12L29 21L40 42L83 7L50 57L29 87L5 95L30 57Z"/>
-  <path fill="#91A6D5" d="M91 21L100.7 13L116.8 9.2816581L107.1 21L60.2 88L42 91Z"/>
+  <g id="compact-dark" transform="translate(699 64) scale(2.35)">
+  <path fill="#FF884B" d="M6.6 12L29.1 19.5L44.6 45.5L87.6 7L52.6 57L30.9 88L10.2 95L36.8 57Z"/>
+  <path fill="#91A6D5" d="M91.55 21L102.9 13L119 9.2816581L105.85 21L58.95 88L42.55 91Z"/>
   </g>
-  <use xlink:href="#bird" transform="translate(109 408) scale(.77)"/>
-  <g id="compact-light" transform="translate(663 411) scale(.69)">
-  <path fill="#F47132" d="M2 12L29 21L40 42L83 7L50 57L29 87L5 95L30 57Z"/>
-  <path fill="#6079AF" d="M91 21L100.7 13L116.8 9.2816581L107.1 21L60.2 88L42 91Z"/>
+  <use xlink:href="#bird" transform="translate(119.26 408) scale(.77)"/>
+  <g id="compact-light" transform="translate(670.3 411) scale(.69)">
+  <path fill="#F47132" d="M6.6 12L29.1 19.5L44.6 45.5L87.6 7L52.6 57L30.9 88L10.2 95L36.8 57Z"/>
+  <path fill="#6079AF" d="M91.55 21L102.9 13L119 9.2816581L105.85 21L58.95 88L42.55 91Z"/>
   </g>
   <g font-family="Anthropic Serif Web,Liberation Serif,serif" font-size="55" fill="#2C2B27">
-    <text x="202" y="465">Strelitzia</text><text x="762" y="465">Strelitzia</text>
+    <text text-anchor="middle" x="329.1" y="465">Strelitzia</text><text text-anchor="middle" x="889.1" y="465">Strelitzia</text>
   </g>
 </svg>

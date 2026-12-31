@@ -18,11 +18,18 @@ AI 时代的轻量级个人编辑工作站
 - B3+ 双色稿按背景选择 [深底](../assets/brand/strelitzia-b3-dark.svg) 或 [浅底](../assets/brand/strelitzia-b3-light.svg)。横向组合见 [深底字标](../assets/brand/strelitzia-b3-wordmark-dark.svg) 和 [浅底字标](../assets/brand/strelitzia-b3-wordmark-light.svg)。
 - 单色使用 [墨色](../assets/brand/strelitzia-b3-ink.svg)、[象牙白](../assets/brand/strelitzia-b3-ivory.svg) 或 [跟随文字颜色](../assets/brand/strelitzia-b3-symbolic.svg)。软件名、命令和配置路径保持原样。
 
-### 备用单色稿 · 剪纸飞鹤
+### 单色剪影
+
+两款均为透明底 SVG，使用一条复合路径保留留白。
+
+| 标志 | 浅底用墨黑 | 深底用反白 |
+| --- | --- | --- |
+| K1-A 飞鹤 | [墨黑](../assets/brand/strelitzia-papercut.svg) | [反白](../assets/brand/strelitzia-papercut-white.svg) |
+| B3+ 轻羽 | [墨黑](../assets/brand/strelitzia-b3-papercut.svg) | [反白](../assets/brand/strelitzia-b3-papercut-white.svg) |
 
 ![彩色鹤望兰、墨黑飞鹤与反白稿](brand/paper-crane.png)
 
-[墨黑 SVG](../assets/brand/strelitzia-papercut.svg) · [反白 SVG](../assets/brand/strelitzia-papercut-white.svg) · [跟随文字颜色](../assets/brand/strelitzia-symbolic.svg)
+[K1-A 跟随文字颜色](../assets/brand/strelitzia-symbolic.svg) · [B3+ 跟随文字颜色](../assets/brand/strelitzia-b3-symbolic.svg)
 
 三份单色稿从 K1-A 的同一轮廓生成。墨黑沿用选稿图中的 `#242422`，反白使用 `#FFFFFF`。它们是印刷与单色场景的备用形式，默认应用图标保持彩色。
 

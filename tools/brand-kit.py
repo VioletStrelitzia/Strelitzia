@@ -34,7 +34,7 @@ def artwork():
     }
     for name in ("strelitzia", "strelitzia-small", "strelitzia-wordmark", "strelitzia-symbolic"):
         assets[f"logo/{name}.svg"] = art / f"{name}.svg"
-    for variant in ("papercut", "papercut-white"):
+    for variant in ("papercut", "papercut-white", "b3-papercut", "b3-papercut-white"):
         name = f"strelitzia-{variant}.svg"
         assets[f"logo/{name}"] = art / name
     for name in ("dual-marks.svg", "paper-crane.svg", "paper-crane.png", "feather-studies.png",
@@ -75,7 +75,8 @@ K1-A 飞鹤与 B3+ 简标共用，见 design/dual-marks.png。纯文本简写为
 K1-A 用于桌面、首页、关于和常规标题栏。紧凑标题栏使用 B3+，橙色三瓣为羽翼，蓝色斜线为躯干和鸟首。
 Use K1-A on the desktop and welcome screen, B3+ in compact headers and y/ in plain text.
 For B3+, dark and light indicate the background. Ink and ivory are monochrome. The symbolic SVG uses currentColor.
-备用剪纸飞鹤 · Paper-cut crane (optional) — logo/strelitzia-papercut.svg / strelitzia-papercut-white.svg
+K1-A 剪纸飞鹤 · Silhouette — logo/strelitzia-papercut.svg / strelitzia-papercut-white.svg
+B3+ 轻羽剪影 · Silhouette — logo/strelitzia-b3-papercut.svg / strelitzia-b3-papercut-white.svg
 logo 里有透明底 SVG、16–24px 简化版、单色版、横向组合和桌面图标。
 横向字标优先使用本机的 Anthropic Serif Web，缺少时按应用的衬线字体顺序回退。
 字标保留可编辑文字，单色 SVG 跟随 currentColor。包内不附带正文和品牌文字字体。
