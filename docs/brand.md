@@ -28,7 +28,7 @@ AI 时代的轻量级个人编辑工作站
 
 ## 0.2.7 连续阅读
 
-[中文深色](brand/0.2.7-ui-flow.png) · [English, light](brand/0.2.7-ui-flow-en.png) · [下载品牌包](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-brand.zip)
+[中文深色](brand/0.2.7-ui-flow.png) · [English, light](brand/0.2.7-ui-flow-en.png) · [下载品牌包](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-r2-brand.zip)
 
 两张截图均使用 Linux Full 打开同一份[示例 PDF](example/Spiral/Spiral-study.pdf)，停在第一页与第二页之间。
 

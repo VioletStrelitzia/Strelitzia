@@ -1,5 +1,13 @@
 # Strelitzia 更新记录
 
+## 0.2.7 · 图标更新（r2） · 2026-12-31
+
+[下载](README.md#下载) · [设计取舍](docs/brand/identity.md) · [品牌包](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-r2-brand.zip) · [r2 校验清单](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-r2-SHA256SUMS.txt)
+
+- K1-A 引颈飞鹤更新了桌面图标、安装器、首页和常规标题栏。紧凑标题栏使用 B3+。两款上喙均向上约 13°，文本简写仍为 `y/`。
+- 墨黑、反白和跟随文字颜色的剪纸稿随品牌包提供，保留彩色标志的轮廓。
+- Linux 和 Windows 的 Full、Lite 均重新构建。版本号和 `v0.2.7` 标签不变。新文件名含 `-r2-`，原包保留。官方 0.2.7 原生模块和语言模块可继续使用。
+
 ## 0.2.7 · PDF 连续阅读 · 2026-12-31
 
 [正式下载](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.7) · [连续阅读截图](docs/brand/0.2.7-ui-flow.png) · [阅读指南](docs/reading.md) · [校验清单](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-SHA256SUMS.txt)

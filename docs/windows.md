@@ -8,6 +8,8 @@
 
 ## 0.2.7 新功能
 
+重构建包文件名带 `-r2-`，版本号仍是 0.2.7。K1-A 用于桌面与常规窗口，B3+ 用于紧凑标题栏。原版安装目录、设置、恢复稿和 0.2.7 官方原生模块沿用。
+
 打开独立 PDF 后可连续滚动。页码旁的「连续滚动」切换单页模式并自动保存偏好。按屏阅读用 `PageUp`、`PageDown` 或空格，整页跳转用左右方向键。
 
 首页「打开示例」提供 EPUB、PDF 和 Excel。按 `Ctrl+Shift+J` 切换工作表，选中数据后按 `Ctrl+Enter` 创建 CSV 草稿。Excel 原件保持只读。Parquet 数据、旧 XLS 和 Feather 预览按需调用本机 Python 库，详见[工作表和数组](data-views.md)。
@@ -18,11 +20,11 @@ Full 和 Lite 都支持[电子书阅读与批注](reading.md)和[按语言运行
 
 从 [0.2.7 发布页](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.7)选择一个版本、一个安装方式。同一版本的 ZIP 和安装程序提供同一份可执行文件。Lite 需要轨迹或 SSH 时，另外复制对应的 `.vmod`，无需重新安装主程序。
 
-| 用途 | 0.2.7 文件 |
+| 用途 | 0.2.7 r2 文件 |
 | --- | --- |
-| Full | [安装版](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-windows-x64-setup.exe) · [便携 ZIP](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-windows-x64.zip) · [校验值](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-windows-x64-SHA256SUMS.txt) |
-| Lite | [安装版](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-windows-x64-lite-setup.exe) · [便携 ZIP](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-windows-x64-lite.zip) · [校验值](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-windows-x64-lite-SHA256SUMS.txt) |
-| Lite 原生模块 | [轨迹](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-windows-x64-lite-trajectory.vmod) · [SSH / SFTP](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-windows-x64-lite-ssh.vmod) |
+| Full | [安装版](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-r2-windows-x64-setup.exe) · [便携 ZIP](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-r2-windows-x64.zip) · [校验值](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-r2-windows-x64-SHA256SUMS.txt) |
+| Lite | [安装版](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-r2-windows-x64-lite-setup.exe) · [便携 ZIP](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-r2-windows-x64-lite.zip) · [校验值](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-r2-windows-x64-lite-SHA256SUMS.txt) |
+| Lite 原生模块 | [轨迹](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-r2-windows-x64-lite-trajectory.vmod) · [SSH / SFTP](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-r2-windows-x64-lite-ssh.vmod) |
 
 完整解压 ZIP 后运行 `Strelitzia\Violet.exe`，随附 12 个示例文件，包括中英文 EPUB、PDF 和 Excel 工作簿。安装版写入 `%LOCALAPPDATA%\Programs\Violet`。Full 和 Lite 的安装版使用同一个目录，切换时先保存并关闭所有窗口。希望两版并存时可将 ZIP 分别解压到不同文件夹。
 
@@ -33,8 +35,8 @@ Full 和 Lite 都支持[电子书阅读与批注](reading.md)和[按语言运行
 在下载目录的 PowerShell 里计算所选包的散列值，与清单里对应的一行核对。
 
 ```powershell
-Get-FileHash .\Strelitzia-0.2.7-windows-x64.zip -Algorithm SHA256
-Get-FileHash .\Strelitzia-0.2.7-windows-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Strelitzia-0.2.7-r2-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\Strelitzia-0.2.7-r2-windows-x64-setup.exe -Algorithm SHA256
 ```
 
 ## 上手
@@ -54,7 +56,11 @@ Get-FileHash .\Strelitzia-0.2.7-windows-x64-setup.exe -Algorithm SHA256
 
 本地文件写入期间可以继续编辑和保存。多次按 `Ctrl+S` 时，Strelitzia 会在前一次保存成功后写入最后一次按键时的内容。后续输入仍需手动保存。外部修改会触发重新核对，未保存的内容留在窗口里。
 
-## 0.2.7 发布检查
+## 0.2.7 r2 发布检查
+
+在独立 Wine 环境中核对了 Full 和 Lite 的版本、ZIP 清单、安装和卸载。安装后的程序与 ZIP 内的程序字节一致。先用首发 Lite 安装 SSH 和轨迹模块，再启动 r2，两个模块都显示为已安装。Windows 真机 PDF 渲染、输入法与图形驱动没有在本次重打包中验证。
+
+## 0.2.7 首发检查
 
 在隔离的 Wine 环境中分别核对 Full 和 Lite 的校验值、便携包、版本号、安装与卸载。安装后的主程序与相应 ZIP 里的程序逐字节一致。Lite 另行安装了本版 SSH 和轨迹模块，并核对启用状态。安装程序未签名。Wine 无法验证 Windows 原生 PDF 渲染，连续阅读截图来自 Linux。
 

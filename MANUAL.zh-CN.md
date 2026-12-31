@@ -2,7 +2,7 @@
 
 [下载安装](#运行) · [阅读和编辑](#阅读和编辑) · [代码运行](#轻量代码编辑) · [工作表](#工作表与科学数据) · [电子书与批注](#电子书与阅读批注) · [设置和构建](#配置和构建)
 
-**[下载 Strelitzia 0.2.7](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.7)**。按 `Ctrl+Shift+P` 搜索「关于」，可以核对版本号和 Full / Lite 标识。Linux 也可以在解压目录运行 `./violet --version`。
+**[下载 Strelitzia 0.2.7 r2](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.7)**。重构建包文件名带 `-r2-`，解压后可查 `README.txt`。按 `Ctrl+Shift+P` 搜索「关于」，可以核对版本号和 Full / Lite 标识。Linux 也可以在解压目录运行 `./violet --version`。
 
 | 想完成的事 | 第一步 |
 | --- | --- |
@@ -21,7 +21,7 @@
 | [Windows x64](docs/windows.md) | 运行安装包，或完整解压 ZIP，双击 `Violet.exe`。 |
 | Linux x64 | 解压 tar.xz，进入 `Strelitzia` 目录，运行 `./violet`。需要应用菜单入口时执行 `./install-desktop.sh`。 |
 
-[安装包和模块](https://github.com/VioletStrelitzia/Strelitzia#下载) · [校验下载文件](DISTRIBUTION.md#download-verification) · [阅读中文样书](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-Golden-angle-zh-CN.epub) · [从源码构建](#配置和构建)
+[安装包和模块](https://github.com/VioletStrelitzia/Strelitzia#下载) · [校验下载文件](DISTRIBUTION.md#download-verification) · [阅读中文样书](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-r2-Golden-angle-zh-CN.epub) · [从源码构建](#配置和构建)
 
 **打开自己的文件。** 用 `Ctrl+O` 打开文件，`Ctrl+Shift+O` 添加工作目录。也可以同时拖入文件和目录，每次最多 32 项。文件打开为标签，目录加入工作区，重复路径自动去重。用 `Ctrl+P` 按名称找文件，输入 `>` 搜索命令。
 
@@ -198,7 +198,7 @@
 
 ## 工作表与科学数据
 
-打开首页「打开示例 → Excel」，或下载[黄金角工作簿](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-Angles.xlsx)。
+打开首页「打开示例 → Excel」，或下载[黄金角工作簿](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-r2-Angles.xlsx)。
 
 1. 点击表名或按 `Ctrl+Shift+J`，输入 `Golden` 切到第二张表。按 `Ctrl+G`，输入 `C4`。底栏会显示缓存值 `275.016` 和公式 `=MOD((A4-1)*B4,360)`。
 2. 回到第一张表，选中 `137.508`，点「仅看同值行」，可以比较四种不同的点数。点击「清除筛选」恢复原表。

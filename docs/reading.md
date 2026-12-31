@@ -2,7 +2,7 @@
 
 两版都能直接打开本地电子书和 PDF。按 `Ctrl+O` 选择文件，或把文件拖入窗口。不需要安装模块。
 
-在首页点击「打开示例」，选择 EPUB 或 PDF。也可以下载[中文 EPUB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-Golden-angle-zh-CN.epub)、[英文 EPUB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-Golden-angle-en.epub) 或[两页插图 PDF](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-Spiral-study.pdf)。用 `Ctrl+G` 跳到电子书第三章，选中一段文字，按 `Ctrl+Alt+C` 写下第一条评论。
+在首页点击「打开示例」，选择 EPUB 或 PDF。也可以下载[中文 EPUB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-r2-Golden-angle-zh-CN.epub)、[英文 EPUB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-r2-Golden-angle-en.epub) 或[两页插图 PDF](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-r2-Spiral-study.pdf)。用 `Ctrl+G` 跳到电子书第三章，选中一段文字，按 `Ctrl+Alt+C` 写下第一条评论。
 
 ![阅读第三章《飞往群星》，在侧栏查看高亮与完整评论](brand/0.2.6-ui-book.png)
 

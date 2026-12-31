@@ -1,6 +1,12 @@
 # Strelitzia · Source record
 
-## 0.2.7
+## 0.2.7 r2
+
+The [rebuild inputs](https://github.com/VioletStrelitzia/Strelitzia/commit/055cd5857c61909694daa7737461a86c02ff8b8c) retain the version, lockfile and module interfaces of 0.2.7. The [r2 source archive](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-r2-source.tar.gz) also includes the final distribution notes. GitHub’s automatic source archives still point to the original `v0.2.7` tag. The [manifest](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-r2-manifest.json) records the exact source tree and commit. See [verification](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-r2-verification.json) and [checksums](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-r2-SHA256SUMS.txt).
+
+Lite identifies native modules by their exact bytes. A local rebuild produced different hashes even though the module sources were unchanged. To keep installed modules working, r2 pins the original official 0.2.7 Linux and Windows modules. To reproduce that pairing, set `VIOLET_REPACK_MODULES` to a directory containing the two original platform files named `Strelitzia-0.2.7-<platform>-x64-lite-<kind>.vmod`. The staging tool checks their SHA-256 against the original release before including their digests in the host. With that variable unset, local Lite builds continue to use the modules they compile.
+
+## 0.2.7 · Original release
 
 [Strelitzia 0.2.7](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.7) uses the application, lockfile, modules and examples in [commit 39b1a47](https://github.com/VioletStrelitzia/Strelitzia/commit/39b1a47f1b19f918fe69421adde067ff655f687a). The tagged tree also includes the two PDF screenshots, bilingual guides and brand kit list.
 

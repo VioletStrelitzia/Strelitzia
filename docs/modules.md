@@ -28,7 +28,7 @@
 
 ### 语言与工具对照
 
-[下载 0.2.7 全部语言模块](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-runners.zip) · [逐个下载](https://github.com/VioletStrelitzia/Strelitzia#下载) · [查看运行配置](../crates/violet-modules/runners/)
+[下载 0.2.7 全部语言模块](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-r2-runners.zip) · [逐个下载](https://github.com/VioletStrelitzia/Strelitzia#下载) · [查看运行配置](../crates/violet-modules/runners/)
 
 | 模块标识 | 文件 | 本机工具 |
 | --- | --- | --- |
@@ -64,8 +64,8 @@
 ```sh
 ./violet --modules
 ./violet --install-module python
-./violet --install-module trajectory /media/usb/Strelitzia-0.2.7-linux-x64-lite-trajectory.vmod
-./violet --install-module ssh /media/usb/Strelitzia-0.2.7-linux-x64-lite-ssh.vmod
+./violet --install-module trajectory /media/usb/Strelitzia-0.2.7-r2-linux-x64-lite-trajectory.vmod
+./violet --install-module ssh /media/usb/Strelitzia-0.2.7-r2-linux-x64-lite-ssh.vmod
 ./violet --modules
 ```
 
@@ -89,19 +89,19 @@
 
 ## 发行包大小
 
-以下是 [0.2.7 正式版](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.7)的文件大小，单位为 MiB。主程序按解压后的可执行文件计算。压缩包包含示例，解释器和编译器需另行安装。
+以下是 [0.2.7 r2](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.7)的文件大小，单位为 MiB。主程序按解压后的可执行文件计算。压缩包包含示例，解释器和编译器需另行安装。
 
 | 平台 | Full 主程序 | Lite 主程序 | Full 便携包 | Lite 便携包 |
 | --- | ---: | ---: | ---: | ---: |
-| Linux x64 | 48.70 | 47.91 | [16.80](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-linux-x64.tar.xz) | [16.64](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-linux-x64-lite.tar.xz) |
-| Windows x64 | 37.62 | 36.93 | [18.50](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-windows-x64.zip) | [18.30](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-windows-x64-lite.zip) |
+| Linux x64 | 48.70 | 47.93 | [16.80](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-r2-linux-x64.tar.xz) | [16.64](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-r2-linux-x64-lite.tar.xz) |
+| Windows x64 | 37.57 | 36.93 | [18.49](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-r2-windows-x64.zip) | [18.30](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-r2-windows-x64-lite.zip) |
 
 | Lite 专用模块 | 轨迹 | SSH / SFTP |
 | --- | ---: | ---: |
-| Windows x64 | [0.37 MiB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-windows-x64-lite-trajectory.vmod) | [1.02 MiB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-windows-x64-lite-ssh.vmod) |
-| Linux x64 | [0.44 MiB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-linux-x64-lite-trajectory.vmod) | [1.27 MiB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-linux-x64-lite-ssh.vmod) |
+| Windows x64 | [0.37 MiB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-r2-windows-x64-lite-trajectory.vmod) | [1.02 MiB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-r2-windows-x64-lite-ssh.vmod) |
+| Linux x64 | [0.44 MiB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-r2-linux-x64-lite-trajectory.vmod) | [1.27 MiB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-r2-linux-x64-lite-ssh.vmod) |
 
-升级到 0.2.7 Lite 后，重新选择本版的原生模块。旧模块和恢复稿会保留。十个语言模块的内容与 0.2.5 相同，已安装的相同配方可以继续使用。
+0.2.7 r2 沿用首发的四份原生模块，已经安装 0.2.7 官方模块时无需重装。更早版本的用户请选对应平台的 r2 模块。十个语言模块的内容与 0.2.5 相同，已安装的相同配方可以继续使用。
 
 ## 0.2.5 历史分发大小
 
