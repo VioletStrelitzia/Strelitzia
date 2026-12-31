@@ -1,26 +1,26 @@
 <p align="center"><img src="docs/brand/cover.png" width="100%" alt="Strelitzia · 向下扎根，向上生长，飞往群星。"></p>
 
-[在仓库主页阅读](https://github.com/VioletStrelitzia/Strelitzia#zh-cn) · [English](https://github.com/VioletStrelitzia/Strelitzia#english) · [下载 0.2.6](#下载) · [新功能截图](#新功能) · [上手示例](#从一片叶子开始) · [使用手册](MANUAL.zh-CN.md) · [更新记录](CHANGELOG.md) · [MITNC-1.1](LICENSE)
+[在仓库主页阅读](https://github.com/VioletStrelitzia/Strelitzia#zh-cn) · [English](https://github.com/VioletStrelitzia/Strelitzia#english) · [下载 0.2.7](#下载) · [新功能截图](#新功能) · [上手示例](#从一片叶子开始) · [使用手册](MANUAL.zh-CN.md) · [更新记录](CHANGELOG.md) · [MITNC-1.1](LICENSE)
 
 **Strelitzia（鹤望兰）** 是一款轻量的原生编辑工作站。把笔记和代码并排打开，运行脚本核对表格里的数字，再回到论文里给那张图写一条批注。
 
 ## 下载
 
-**[0.2.6 正式版](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.6)**　新增 Excel 和 NumPy 预览、传统 MOBI 阅读、批注导出，以及代码报错跳转。
+**[0.2.7 正式版](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.7)**　PDF 默认连续滚动。单页翻页时，新页准备好再切换，减少深色背景闪现。
 
 两版都能写 Markdown、运行代码、查阅表格和批注电子书与 PDF。想直接阅读 Agent 轨迹或连接 SSH，选 **Full**。只在本地工作可以选 **Lite**，以后按需安装右栏的模块。
 
 | 系统（x64） | Full | Lite | Lite 专用模块 |
 | --- | --- | --- | --- |
-| Windows | [安装版](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-windows-x64-setup.exe) · [便携 ZIP](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-windows-x64.zip) | [安装版](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-windows-x64-lite-setup.exe) · [便携 ZIP](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-windows-x64-lite.zip) | [轨迹](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-windows-x64-lite-trajectory.vmod) · [SSH / SFTP](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-windows-x64-lite-ssh.vmod) |
-| Linux | [tar.xz](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-linux-x64.tar.xz) | [tar.xz](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-linux-x64-lite.tar.xz) | [轨迹](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-linux-x64-lite-trajectory.vmod) · [SSH / SFTP](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-linux-x64-lite-ssh.vmod) |
+| Windows | [安装版](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-windows-x64-setup.exe) · [便携 ZIP](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-windows-x64.zip) | [安装版](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-windows-x64-lite-setup.exe) · [便携 ZIP](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-windows-x64-lite.zip) | [轨迹](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-windows-x64-lite-trajectory.vmod) · [SSH / SFTP](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-windows-x64-lite-ssh.vmod) |
+| Linux | [tar.xz](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-linux-x64.tar.xz) | [tar.xz](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-linux-x64-lite.tar.xz) | [轨迹](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-linux-x64-lite-trajectory.vmod) · [SSH / SFTP](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-linux-x64-lite-ssh.vmod) |
 
 - **Windows**　运行安装程序，或完整解压 ZIP 后打开 `Violet.exe`。安装包尚未签名。已在 Wine 下检查，仍待 Windows 真机验证。[Windows 说明](docs/windows.md)
 - **Linux**　解压后在包内运行 `./violet`。需要桌面入口时，在同一目录运行 `./install-desktop.sh`。
-- **升级 Lite**　把相同平台的 0.2.6 模块拖进窗口，核对名称后安装。旧版 SSH 和轨迹模块需要换成配套包。[安装步骤](docs/modules.md#安装和切换轨迹与-ssh)
-- **运行代码**　按 `Ctrl+Shift+M` 启用语言。两版均自带运行配置，解释器或编译器需另装。[下载十种语言的离线合集](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-runners.zip)
+- **升级 Lite**　把相同平台的 0.2.7 模块拖进窗口，核对名称后安装。旧版 SSH 和轨迹模块需要换成配套包。[安装步骤](docs/modules.md#安装和切换轨迹与-ssh)
+- **运行代码**　按 `Ctrl+Shift+M` 启用语言。两版均自带运行配置，解释器或编译器需另装。[下载十种语言的离线合集](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-runners.zip)
 
-[校验清单](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-SHA256SUMS.txt) · [源码](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-source.tar.gz) · [验证记录](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-verification.json) · [品牌资源及截图](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-brand.zip)
+[校验清单](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-SHA256SUMS.txt) · [源码](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-source.tar.gz) · [验证记录](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-verification.json) · [品牌资源及截图](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-brand.zip)
 
 <details>
 <summary>运行代码所需的工具和 10 个离线语言模块</summary>
@@ -29,11 +29,11 @@
 
 | 语言模块（Windows 与 Linux 通用） | 本机工具 |
 | --- | --- |
-| [Python](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-runner-python.vmod) | Python 3.7+ |
-| [JavaScript](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-runner-javascript.vmod) · [TypeScript](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-runner-typescript.vmod) | Node.js，TypeScript 建议使用 Node.js 24+ |
-| [C](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-runner-c.vmod) · [C++](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-runner-cpp.vmod) | GCC 或 Clang |
-| [Rust](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-runner-rust.vmod) · [Go](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-runner-go.vmod) · [Java](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-runner-java.vmod) | 分别使用 rustc、Go、JDK 11+ |
-| [Bash](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-runner-bash.vmod) · [Ruby](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-runner-ruby.vmod) | 分别使用 Bash、Ruby |
+| [Python](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-runner-python.vmod) | Python 3.7+ |
+| [JavaScript](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-runner-javascript.vmod) · [TypeScript](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-runner-typescript.vmod) | Node.js，TypeScript 建议使用 Node.js 24+ |
+| [C](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-runner-c.vmod) · [C++](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-runner-cpp.vmod) | GCC 或 Clang |
+| [Rust](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-runner-rust.vmod) · [Go](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-runner-go.vmod) · [Java](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-runner-java.vmod) | 分别使用 rustc、Go、JDK 11+ |
+| [Bash](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-runner-bash.vmod) · [Ruby](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-runner-ruby.vmod) | 分别使用 Bash、Ruby |
 
 [支持的扩展名、运行限制与排错](docs/modules.md#按语言运行代码)
 
@@ -41,8 +41,16 @@
 
 ## 新功能
 
+**把上一页的图和下一页的解释放在一起。** 打开[两页示例 PDF](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-Spiral-study.pdf)，向下滚到「Near neighbours」，上方仍能看到两种转角的对照图。点击页码旁的「连续滚动」可切回单页，下次打开会沿用你的选择。
+
+[![深色主题下的 PDF 连续阅读，第一页的两种转角和第二页的解释同时可见](docs/brand/0.2.7-ui-flow.png)](docs/brand/0.2.7-ui-flow.png)
+
+用 `PageUp`、`PageDown` 或空格按屏阅读，用 `←`、`→` 逐页跳转。两页都能直接框选和写批注，每次选区限于一页。[阅读与批注指南](docs/reading.md)
+
+### 工作表、电子书与代码
+
 - **工作表与科学数据**　直接浏览 XLSX、XLSM、ODS、NPY、NPZ 和 Parquet 字段结构。按 `Ctrl+Shift+J` 切换工作表或数组。通过本机 PyArrow 21+ 可预览 Parquet 数据、Feather V2 和 Arrow IPC，旧 XLS 使用 xlrd。[格式与上限](docs/data-views.md)
-- **电子书与 PDF**　新增未加密的传统 MOBI 和 PalmDOC。按 `Ctrl+G` 跳到章节或页码，点击高亮读取完整评论。在批注栏底部导出 Markdown 草稿，手动另存。[阅读与备份](docs/reading.md)
+- **电子书与 PDF**　支持未加密的传统 MOBI 和 PalmDOC。按 `Ctrl+G` 跳到章节或页码，点击高亮读取完整评论。在批注栏底部导出 Markdown 草稿，手动另存。[阅读与备份](docs/reading.md)
 - **代码运行**　运行前查看本机工具，程序等待输入时按 `Ctrl+Alt+Enter` 聚焦输入行。点击带箭头的报错行回到源码。文件未变时可直接重新运行。[运行指南](docs/modules.md#按语言运行代码)
 
 <table>
@@ -68,10 +76,10 @@
 
 把相邻两片叶子的夹角从 120° 改到 137.508°，排列会发生什么变化？首页「打开示例」里有这次实验的书、工作簿和 PDF，下面也可以单独下载。
 
-1. **读一章。** 打开[《叶片之间的黄金角》](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-Golden-angle-zh-CN.epub)，按 `Ctrl+F` 搜「角度」，用 `F3` 跳到下一处。
-2. **取数据。** 在 [Excel 工作簿](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-Angles.xlsx)第一张表拖选 `A10:E13`，按 `Ctrl+Enter` 得到 4 行 5 列的 CSV 草稿。原工作簿保持只读。
+1. **读一章。** 打开[《叶片之间的黄金角》](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-Golden-angle-zh-CN.epub)，按 `Ctrl+F` 搜「角度」，用 `F3` 跳到下一处。
+2. **取数据。** 在 [Excel 工作簿](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-Angles.xlsx)第一张表拖选 `A10:E13`，按 `Ctrl+Enter` 得到 4 行 5 列的 CSV 草稿。原工作簿保持只读。
 3. **算一遍。** 查看并保存[黄金角脚本](docs/example/Spiral/angles.py)，按 `Ctrl+F5` 确认运行。输出包含 `137.508°` 和前五片叶子的坐标。`Shift+F5` 可停止程序。代码以当前用户权限运行，请只运行可信文件。
-4. **对照插图。** 打开[两页 PDF](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-Spiral-study.pdf)，框选右边的螺旋图，按 `Ctrl+Alt+C` 写评论，`Ctrl+Enter` 保存。按 `Ctrl+Alt+Y` 查看批注，选择「导出为 Markdown」。
+4. **对照插图。** 打开[两页 PDF](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-Spiral-study.pdf)，框选右边的螺旋图，按 `Ctrl+Alt+C` 写评论，`Ctrl+Enter` 保存。按 `Ctrl+Alt+Y` 查看批注，选择「导出为 Markdown」。
 
 [![黄金角实验的 Markdown 笔记和 Python 源码并排显示](docs/brand/spiral-zh.png)](docs/example/Spiral/观察笔记.md)
 
@@ -87,7 +95,7 @@
 
 ## 体积与验证
 
-0.2.6 主程序大小（Full / Lite）为 Linux **48.71 / 47.89 MiB**、Windows **37.59 / 36.98 MiB**。数值为解压后的文件大小。本版未重新测量启动耗时或整进程内存。
+0.2.7 主程序大小（Full / Lite）为 Linux **48.70 / 47.91 MiB**、Windows **37.62 / 36.93 MiB**。数值为解压后的文件大小。本版未重新测量启动耗时或整进程内存。
 
 [各版本与模块大小](docs/modules.md#发行包大小) · [实际操作记录](docs/experience.md) · [历史性能测量](docs/performance.md)
 

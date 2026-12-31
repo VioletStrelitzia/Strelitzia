@@ -1,5 +1,11 @@
 # Strelitzia · Source record
 
+## 0.2.7
+
+[Strelitzia 0.2.7](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.7) uses the application, lockfile, modules and examples in [commit 39b1a47](https://github.com/VioletStrelitzia/Strelitzia/commit/39b1a47f1b19f918fe69421adde067ff655f687a). The tagged tree also includes the two PDF screenshots, bilingual guides and brand kit list.
+
+See the [verification record](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-verification.json) for executable hashes and test scope, the [manifest](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-manifest.json) for the tagged source inventory, and the [checksums](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-SHA256SUMS.txt) for individual files.
+
 ## 0.2.6
 
 [Strelitzia 0.2.6](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.6) is based on [commit 4240f6d](https://github.com/VioletStrelitzia/Strelitzia/commit/4240f6dd03669513b0905da2919c21525d72a158). The release tag adds the bilingual guides, links, screenshots and brand kit export list. The application source, language recipes, native modules, lockfile and bundled examples match the tested build.

@@ -1,6 +1,6 @@
 # Full、Lite 与离线模块
 
-[运行代码](#按语言运行代码) · [安装轨迹或 SSH](#安装和切换轨迹与-ssh) · [排查问题](#常见问题) · [下载 0.2.6](https://github.com/VioletStrelitzia/Strelitzia#下载)
+[运行代码](#按语言运行代码) · [安装轨迹或 SSH](#安装和切换轨迹与-ssh) · [排查问题](#常见问题) · [下载 0.2.7](https://github.com/VioletStrelitzia/Strelitzia#下载)
 
 | 需要什么 | Full | Lite |
 | --- | --- | --- |
@@ -28,7 +28,7 @@
 
 ### 语言与工具对照
 
-[下载 0.2.6 全部语言模块](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-runners.zip) · [逐个下载](https://github.com/VioletStrelitzia/Strelitzia#下载) · [查看运行配置](../crates/violet-modules/runners/)
+[下载 0.2.7 全部语言模块](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-runners.zip) · [逐个下载](https://github.com/VioletStrelitzia/Strelitzia#下载) · [查看运行配置](../crates/violet-modules/runners/)
 
 | 模块标识 | 文件 | 本机工具 |
 | --- | --- | --- |
@@ -52,20 +52,20 @@
 
 ## 安装和切换轨迹与 SSH
 
-1. **确认平台和版本。** 在命令面板搜索「关于」查看版本。使用 0.2.6 Lite 时，从[下载表](https://github.com/VioletStrelitzia/Strelitzia#下载)选择对应平台的轨迹或 SSH 模块。自己构建 Lite 时，请使用同一次构建输出的模块。
-2. **选择文件。** 在模块面板点击对应行的文件夹，或用 `Ctrl+Alt+1` 输入轨迹包路径、`Ctrl+Alt+2` 输入 SSH 包路径。0.2.6 也支持将文件拖入窗口并核对后安装。
+1. **确认平台和版本。** 在命令面板搜索「关于」查看版本。使用 0.2.7 Lite 时，从[下载表](https://github.com/VioletStrelitzia/Strelitzia#下载)选择对应平台的轨迹或 SSH 模块。自己构建 Lite 时，请使用同一次构建输出的模块。
+2. **选择文件。** 在模块面板点击对应行的文件夹，或用 `Ctrl+Alt+1` 输入轨迹包路径、`Ctrl+Alt+2` 输入 SSH 包路径。也可以将文件拖入窗口并核对后安装。
 3. **开始使用。** 安装轨迹模块后，打开的 JSON 和 JSONL 会重新识别，正文、选区和撤销历史保持不变。使用 SSH 时按 `Ctrl+Alt+O` 主动连接。
 4. **停用或卸载。** 电源图标切换启用状态，垃圾桶卸载模块。已加载的原生模块会保留到进程退出，以保护当前文档和传输。保存工作，关闭各个窗口后再启动即可完成。
 
 ### 命令行示例
 
-以下命令在解压后的 Linux 0.2.6 Lite 目录执行，假设两个配套模块位于 `/media/usb`。Windows 请改用 `.\Violet.exe` 和 Windows 模块的实际路径。
+以下命令在解压后的 Linux 0.2.7 Lite 目录执行，假设两个配套模块位于 `/media/usb`。Windows 请改用 `.\Violet.exe` 和 Windows 模块的实际路径。
 
 ```sh
 ./violet --modules
 ./violet --install-module python
-./violet --install-module trajectory /media/usb/Strelitzia-0.2.6-linux-x64-lite-trajectory.vmod
-./violet --install-module ssh /media/usb/Strelitzia-0.2.6-linux-x64-lite-ssh.vmod
+./violet --install-module trajectory /media/usb/Strelitzia-0.2.7-linux-x64-lite-trajectory.vmod
+./violet --install-module ssh /media/usb/Strelitzia-0.2.7-linux-x64-lite-ssh.vmod
 ./violet --modules
 ```
 
@@ -76,7 +76,7 @@
 | 现象 | 处理方法 |
 | --- | --- |
 | 打开 `.vmod` 只看到一行 JSON | 在 0.2.5 中按 `Ctrl+Shift+M`，用对应语言旁的文件夹按钮选包。也可直接安装随程序提供的配置。 |
-| 模块已启用，运行时提示缺少工具 | 在终端检查对应命令。更新 `PATH` 后重启 Strelitzia。0.2.6 可在模块页刷新检测结果。 |
+| 模块已启用，运行时提示缺少工具 | 在终端检查对应命令。更新 `PATH` 后重启 Strelitzia。可在模块页刷新检测结果。 |
 | SSH 或轨迹包提示不匹配 | 核对系统、版本和构建来源。升级后用新主程序配套的模块。旧包仍可供旧版本使用。 |
 | 命令行检查显示 `Invalid` | 已安装的模块与预期内容不符。请用同次构建的可信文件重新安装。 |
 | 想预览 Parquet 数据或旧 XLS | 需要本机 Python 和[对应的数据读取库](data-views.md#按需预览数据)。启用 Python 运行模块不会安装这些库。 |
@@ -89,19 +89,19 @@
 
 ## 发行包大小
 
-以下是 [0.2.6 正式版](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.6)的文件大小，单位为 MiB。主程序按解压后的可执行文件计算。压缩包包含示例，解释器和编译器需另行安装。
+以下是 [0.2.7 正式版](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.7)的文件大小，单位为 MiB。主程序按解压后的可执行文件计算。压缩包包含示例，解释器和编译器需另行安装。
 
 | 平台 | Full 主程序 | Lite 主程序 | Full 便携包 | Lite 便携包 |
 | --- | ---: | ---: | ---: | ---: |
-| Linux x64 | 48.71 | 47.89 | [16.80](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-linux-x64.tar.xz) | [16.63](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-linux-x64-lite.tar.xz) |
-| Windows x64 | 37.59 | 36.98 | [18.50](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-windows-x64.zip) | [18.31](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-windows-x64-lite.zip) |
+| Linux x64 | 48.70 | 47.91 | [16.80](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-linux-x64.tar.xz) | [16.64](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-linux-x64-lite.tar.xz) |
+| Windows x64 | 37.62 | 36.93 | [18.50](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-windows-x64.zip) | [18.30](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-windows-x64-lite.zip) |
 
 | Lite 专用模块 | 轨迹 | SSH / SFTP |
 | --- | ---: | ---: |
-| Windows x64 | [0.37 MiB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-windows-x64-lite-trajectory.vmod) | [1.02 MiB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-windows-x64-lite-ssh.vmod) |
-| Linux x64 | [0.44 MiB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-linux-x64-lite-trajectory.vmod) | [1.27 MiB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-linux-x64-lite-ssh.vmod) |
+| Windows x64 | [0.37 MiB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-windows-x64-lite-trajectory.vmod) | [1.02 MiB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-windows-x64-lite-ssh.vmod) |
+| Linux x64 | [0.44 MiB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-linux-x64-lite-trajectory.vmod) | [1.27 MiB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-linux-x64-lite-ssh.vmod) |
 
-升级到 0.2.6 Lite 后，重新选择本版的原生模块。旧模块和恢复稿会保留。十个语言模块的内容与 0.2.5 相同，已安装的相同配方可以继续使用。
+升级到 0.2.7 Lite 后，重新选择本版的原生模块。旧模块和恢复稿会保留。十个语言模块的内容与 0.2.5 相同，已安装的相同配方可以继续使用。
 
 ## 0.2.5 历史分发大小
 

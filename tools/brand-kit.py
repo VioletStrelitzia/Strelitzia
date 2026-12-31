@@ -37,6 +37,7 @@ def artwork():
     for name in (
         "f-plus-home", "f-plus-editor", "f-plus-commands", "f-plus-about", "windows-f-plus-home",
         "reader-screen", "reader-screen-en", "code-screen", "code-screen-en", "pdf-screen", "pdf-screen-en",
+        "0.2.7-ui-flow", "0.2.7-ui-flow-en",
         "0.2.6-ui-grid", "0.2.6-ui-grid-en", "0.2.6-ui-run", "0.2.6-ui-run-en",
         "0.2.6-ui-book", "0.2.6-ui-book-en", "0.2.6-ui-pdf", "0.2.6-ui-pdf-en",
     ):
@@ -61,6 +62,7 @@ logo 里有透明底 SVG、16–24px 简化版、单色版、横向组合和桌�
 字标保留可编辑文字，单色 SVG 跟随 currentColor。包内不附带正文和品牌文字字体。
 ui/controls.svg 是 24 单位网格上的 108 个功能图标。StrelitziaSymbols.ttf 为程序内嵌图标字体。
 themes 包含两套内置主题。design 还包含四张可编辑工作区布局稿。
+0.2.7-ui-flow 展示 PDF 连续阅读。The 0.2.7 screenshots show continuous PDF scrolling in both themes.
 screenshots 目录中的 0.2.6-ui 系列展示工作表选区、语言模块与运行输出、电子书评论和 PDF 批注。文件名以 -en 结尾的是英文版。
 The eight 0.2.6-ui screenshots show real Linux windows. Use the -en files for the English interface.
 reader、code 和 pdf 系列来自 0.2.5，f-plus 系列来自 0.2.4。windows- 开头的图片来自 Wine，其余来自 Linux。

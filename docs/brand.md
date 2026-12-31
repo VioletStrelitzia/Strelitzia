@@ -6,6 +6,12 @@ AI 时代的轻量级个人编辑工作站
 
 一份笔记可以和它引用的代码、观测表、PDF、远程文件放在同一个窗口。标题栏负责找到文件与操作，左侧负责切换工作区工具，右侧负责当前文档的导航。编辑区保留给内容。打开轨迹文件时，消息、工具调用和原文沿用同一套查找、撤销与保存操作。
 
+## 0.2.7 连续阅读
+
+[中文深色](brand/0.2.7-ui-flow.png) · [English, light](brand/0.2.7-ui-flow-en.png) · [下载品牌包](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-brand.zip)
+
+两张截图均使用 Linux Full 打开同一份[示例 PDF](example/Spiral/Spiral-study.pdf)，停在第一页与第二页之间。
+
 ## 0.2.6 新功能截图
 
 | 场景 | 简体中文 | English |

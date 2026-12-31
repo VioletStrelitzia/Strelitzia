@@ -1,5 +1,11 @@
 # Strelitzia 使用观察
 
+## 0.2.7 · 在两页之间停下来
+
+在 Linux Full 的深色和浅色界面打开[螺旋示例](example/Spiral/Spiral-study.pdf)，放大一档再滚动。第一页的 120° 与 137.508° 可以和下一页的说明同时留在屏幕上。关闭页码旁的「连续滚动」后，视图回到单页。
+
+开发时还用六页样本检查了来回滚动、翻屏、相邻页框选和重启后的偏好恢复。单页模式下人为延迟渲染，观察到旧页保持可见，随后直接显示目标页。没有新增性能基准。
+
 ## 0.2.6 · 从下载到第一份笔记
 
 [下载 0.2.6](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.6) · [验证记录](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-verification.json) · [查看中英文截图](brand.md)

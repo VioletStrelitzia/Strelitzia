@@ -1,6 +1,8 @@
 # Strelitzia 更新记录
 
-## 0.2.7 · PDF 连续阅读
+## 0.2.7 · PDF 连续阅读 · 2026-12-31
+
+[正式下载](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.7) · [连续阅读截图](docs/brand/0.2.7-ui-flow.png) · [阅读指南](docs/reading.md) · [校验清单](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-SHA256SUMS.txt)
 
 - 独立打开的 PDF 默认支持连续滚动。点击页码旁的「连续滚动」可切回单页模式，下次启动沿用上次选择。
 - 连续模式下，`PageUp`、`PageDown` 和空格按屏移动，左右方向键整页跳转。两页同时可见时可在任一页选字、框选和添加批注。每个选区限于一页。

@@ -2,7 +2,7 @@
 
 [下载安装](#运行) · [阅读和编辑](#阅读和编辑) · [代码运行](#轻量代码编辑) · [工作表](#工作表与科学数据) · [电子书与批注](#电子书与阅读批注) · [设置和构建](#配置和构建)
 
-**[下载 Strelitzia 0.2.6](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.6)**。按 `Ctrl+Shift+P` 搜索「关于」，可以核对版本号和 Full / Lite 标识。Linux 也可以在解压目录运行 `./violet --version`。
+**[下载 Strelitzia 0.2.7](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.7)**。按 `Ctrl+Shift+P` 搜索「关于」，可以核对版本号和 Full / Lite 标识。Linux 也可以在解压目录运行 `./violet --version`。
 
 | 想完成的事 | 第一步 |
 | --- | --- |
@@ -21,7 +21,7 @@
 | [Windows x64](docs/windows.md) | 运行安装包，或完整解压 ZIP，双击 `Violet.exe`。 |
 | Linux x64 | 解压 tar.xz，进入 `Strelitzia` 目录，运行 `./violet`。需要应用菜单入口时执行 `./install-desktop.sh`。 |
 
-[安装包和模块](https://github.com/VioletStrelitzia/Strelitzia#下载) · [校验下载文件](DISTRIBUTION.md#download-verification) · [阅读中文样书](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-Golden-angle-zh-CN.epub) · [从源码构建](#配置和构建)
+[安装包和模块](https://github.com/VioletStrelitzia/Strelitzia#下载) · [校验下载文件](DISTRIBUTION.md#download-verification) · [阅读中文样书](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-Golden-angle-zh-CN.epub) · [从源码构建](#配置和构建)
 
 **打开自己的文件。** 用 `Ctrl+O` 打开文件，`Ctrl+Shift+O` 添加工作目录。也可以同时拖入文件和目录，每次最多 32 项。文件打开为标签，目录加入工作区，重复路径自动去重。用 `Ctrl+P` 按名称找文件，输入 `>` 搜索命令。
 
@@ -45,7 +45,7 @@
 
 1. 打开项目里的 `docs/example/Gradient descent.md`，按 `Ctrl+E` 切换原位编辑和源码，按 `Ctrl+Shift+E` 切换只读阅读。`Alt+W` 切换自由宽度、860 px 专注栏和全宽。
 2. 在文档中按住 `Ctrl` 单击“训练循环”，打开 `train.py` 第 6 行。`Alt+Left` 回原文，`Alt+Right` 前进。`Ctrl+Alt` 单击在另一栏打开。普通文件路径也支持 `:行号` 与 `#L行号`。
-3. `Ctrl+P` 按文件名定位。输入 `>` 改搜命令。文件搜索先显示本次会话最近文件，再合并全局排序结果，可加 `:行号`。`Ctrl+Shift+F` 同时检索文件名和正文。选「文件名」只查名称，选「正文」只查内容。`Ctrl+Alt+F` 把范围限定到已打开的标签，正文包括未保存的修改。右键目录选择 `Find in folder` 可以限定搜索范围。`Ctrl+G` 在文本里跳到行号，在 0.2.6 的工作表、电子书和 PDF 中则跳到单元格、章节或页码。`Ctrl+Shift+P` 打开命令面板。
+3. `Ctrl+P` 按文件名定位。输入 `>` 改搜命令。文件搜索先显示本次会话最近文件，再合并全局排序结果，可加 `:行号`。`Ctrl+Shift+F` 同时检索文件名和正文。选「文件名」只查名称，选「正文」只查内容。`Ctrl+Alt+F` 把范围限定到已打开的标签，正文包括未保存的修改。右键目录选择 `Find in folder` 可以限定搜索范围。`Ctrl+G` 在文本里跳到行号，在 0.2.7 的工作表、电子书和 PDF 中则跳到单元格、章节或页码。`Ctrl+Shift+P` 打开命令面板。
 4. `Ctrl+F` 查找，`Ctrl+H` 替换。用上下键浏览匹配行，按 `Enter` 跳转。选中结果后，点击编辑区底部箭头或按 `F3` 和 `Shift+F3` 继续浏览。
 5. `Alt` 单击增加光标，`Ctrl+D` 选择词或下一处同样文本。`Ctrl+S` 保存，`Ctrl+Shift+S` 另存为新文件，`Ctrl+W` 关闭标签。单击树中的文件临时预览，双击、点状态栏的「保留标签」或修改后保留标签。右键标签打开菜单，中键关闭。
 
@@ -198,7 +198,7 @@
 
 ## 工作表与科学数据
 
-打开首页「打开示例 → Excel」，或下载[黄金角工作簿](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-Angles.xlsx)。
+打开首页「打开示例 → Excel」，或下载[黄金角工作簿](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-Angles.xlsx)。
 
 1. 点击表名或按 `Ctrl+Shift+J`，输入 `Golden` 切到第二张表。按 `Ctrl+G`，输入 `C4`。底栏会显示缓存值 `275.016` 和公式 `=MOD((A4-1)*B4,360)`。
 2. 回到第一张表，选中 `137.508`，点「仅看同值行」，可以比较四种不同的点数。点击「清除筛选」恢复原表。
@@ -300,7 +300,7 @@ cargo build --release --locked -p violet-app
 
 `sh tools/verify` 离线测试并普通链接。发布构建区分[交互热路径](tools/interactive.toml)和低频依赖的优化级别。加入 [Tree-sitter 稠密表分块](tools/grammar_tables.py)、[Rope 叶节点复用](tools/rope_profile.py)、[表面配置复用](tools/surface.patch)和[可选首帧呈现观测](tools/first-frame.patch)。Full 为默认版本，Lite 和两份配套离线包使用 `VIOLET_EDITION=lite sh tools/verify packed`。两版都完成后用 `python3 -B tools/package-linux.py` 生成版本化归档和校验清单。
 
-`sh tools/verify packed` 启用 ELF 相对重定位压缩，链接器和目标系统加载器需支持该格式。0.2.6 使用普通打包链接。0.2.0 的历史发行版还按启动轨迹排列函数，`sh tools/verify profiled PROFILE` 会核对实际链接顺序。两种发行构建会在链接及顺序校验后，将静态符号保存到 `target/release/violet.debug`，剥离 `target/release/violet`，并把不含 sidecar 的单文件复制到 `dist/violet`。需要 GDB 函数符号时，使用 `target/release/violet` 并让 sidecar 留在同目录。当前 release profile 不含源码行调试信息。该步骤需要 GNU binutils 和 GNU coreutils。采集与对照步骤见下方测量记录。
+`sh tools/verify packed` 启用 ELF 相对重定位压缩，链接器和目标系统加载器需支持该格式。0.2.7 使用普通打包链接。0.2.0 的历史发行版还按启动轨迹排列函数，`sh tools/verify profiled PROFILE` 会核对实际链接顺序。两种发行构建会在链接及顺序校验后，将静态符号保存到 `target/release/violet.debug`，剥离 `target/release/violet`，并把不含 sidecar 的单文件复制到 `dist/violet`。需要 GDB 函数符号时，使用 `target/release/violet` 并让 sidecar 留在同目录。当前 release profile 不含源码行调试信息。该步骤需要 GNU binutils 和 GNU coreutils。采集与对照步骤见下方测量记录。
 
 Linux 发布脚本会把最终程序按 4 KiB 分块写进临时目录，核对内容后再原子替换 `dist/violet`。本机实测这能减少刚发布时映入进程的程序页。它不改变可执行文件的字节，复制到其他位置或重新读盘后，驻留量会随内核和文件系统变化。
 

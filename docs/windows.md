@@ -1,12 +1,14 @@
 # Strelitzia · Windows x64
 
-> 0.2.6 使用 MITNC-1.1。选择 0.1.0 至 0.2.4 的历史发行物时，文件名中含 `-MITNC-1.1-` 的包使用新许可，原标签与原包保留原许可。详见[发行说明](../DISTRIBUTION.md)。
+> 0.2.7 使用 MITNC-1.1。选择 0.1.0 至 0.2.4 的历史发行物时，文件名中含 `-MITNC-1.1-` 的包使用新许可，原标签与原包保留原许可。详见[发行说明](../DISTRIBUTION.md)。
 
 目标系统为 Windows 10 或 11 的 x64 版本，需要支持 Direct3D 11 的图形驱动。此版本尚未进行代码签名，Windows 可能提示发布者未知。保留 `Violet.exe` 和旧版安装位置，显示名称和快捷方式使用 Strelitzia。Windows 真机兼容性仍需另行确认。
 
 > 公开下载校验请用 [GitHub Release](https://github.com/VioletStrelitzia/Strelitzia/releases/latest) 页面随附的 SHA-256 清单。下文保留开发阶段原始包的核对步骤与记录，公开安装包及压缩包已补入许可证。
 
-## 0.2.6 新功能
+## 0.2.7 新功能
+
+打开独立 PDF 后可连续滚动。页码旁的「连续滚动」切换单页模式并自动保存偏好。按屏阅读用 `PageUp`、`PageDown` 或空格，整页跳转用左右方向键。
 
 首页「打开示例」提供 EPUB、PDF 和 Excel。按 `Ctrl+Shift+J` 切换工作表，选中数据后按 `Ctrl+Enter` 创建 CSV 草稿。Excel 原件保持只读。Parquet 数据、旧 XLS 和 Feather 预览按需调用本机 Python 库，详见[工作表和数组](data-views.md)。
 
@@ -14,13 +16,13 @@ Full 和 Lite 都支持[电子书阅读与批注](reading.md)和[按语言运行
 
 ## 选择发行包
 
-从 [0.2.6 发布页](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.6)选择一个版本、一个安装方式。同一版本的 ZIP 和安装程序提供同一份可执行文件。Lite 需要轨迹或 SSH 时，另外复制对应的 `.vmod`，无需重新安装主程序。
+从 [0.2.7 发布页](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.7)选择一个版本、一个安装方式。同一版本的 ZIP 和安装程序提供同一份可执行文件。Lite 需要轨迹或 SSH 时，另外复制对应的 `.vmod`，无需重新安装主程序。
 
-| 用途 | 0.2.6 文件 |
+| 用途 | 0.2.7 文件 |
 | --- | --- |
-| Full | [安装版](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-windows-x64-setup.exe) · [便携 ZIP](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-windows-x64.zip) · [校验值](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-windows-x64-SHA256SUMS.txt) |
-| Lite | [安装版](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-windows-x64-lite-setup.exe) · [便携 ZIP](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-windows-x64-lite.zip) · [校验值](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-windows-x64-lite-SHA256SUMS.txt) |
-| Lite 原生模块 | [轨迹](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-windows-x64-lite-trajectory.vmod) · [SSH / SFTP](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-windows-x64-lite-ssh.vmod) |
+| Full | [安装版](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-windows-x64-setup.exe) · [便携 ZIP](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-windows-x64.zip) · [校验值](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-windows-x64-SHA256SUMS.txt) |
+| Lite | [安装版](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-windows-x64-lite-setup.exe) · [便携 ZIP](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-windows-x64-lite.zip) · [校验值](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-windows-x64-lite-SHA256SUMS.txt) |
+| Lite 原生模块 | [轨迹](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-windows-x64-lite-trajectory.vmod) · [SSH / SFTP](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-windows-x64-lite-ssh.vmod) |
 
 完整解压 ZIP 后运行 `Strelitzia\Violet.exe`，随附 12 个示例文件，包括中英文 EPUB、PDF 和 Excel 工作簿。安装版写入 `%LOCALAPPDATA%\Programs\Violet`。Full 和 Lite 的安装版使用同一个目录，切换时先保存并关闭所有窗口。希望两版并存时可将 ZIP 分别解压到不同文件夹。
 
@@ -31,8 +33,8 @@ Full 和 Lite 都支持[电子书阅读与批注](reading.md)和[按语言运行
 在下载目录的 PowerShell 里计算所选包的散列值，与清单里对应的一行核对。
 
 ```powershell
-Get-FileHash .\Strelitzia-0.2.6-windows-x64.zip -Algorithm SHA256
-Get-FileHash .\Strelitzia-0.2.6-windows-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Strelitzia-0.2.7-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\Strelitzia-0.2.7-windows-x64-setup.exe -Algorithm SHA256
 ```
 
 ## 上手
@@ -51,6 +53,10 @@ Get-FileHash .\Strelitzia-0.2.6-windows-x64-setup.exe -Algorithm SHA256
 打开单个本地文件时，读取与窗口初始化同时进行。普通文本含有零字节时会限制编辑。损坏或加密的工作簿和电子书可能无法预览。
 
 本地文件写入期间可以继续编辑和保存。多次按 `Ctrl+S` 时，Strelitzia 会在前一次保存成功后写入最后一次按键时的内容。后续输入仍需手动保存。外部修改会触发重新核对，未保存的内容留在窗口里。
+
+## 0.2.7 发布检查
+
+在隔离的 Wine 环境中分别核对 Full 和 Lite 的校验值、便携包、版本号、安装与卸载。安装后的主程序与相应 ZIP 里的程序逐字节一致。Lite 另行安装了本版 SSH 和轨迹模块，并核对启用状态。安装程序未签名。Wine 无法验证 Windows 原生 PDF 渲染，连续阅读截图来自 Linux。
 
 ## 0.2.6 发布检查
 

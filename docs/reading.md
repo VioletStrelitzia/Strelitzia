@@ -2,7 +2,7 @@
 
 两版都能直接打开本地电子书和 PDF。按 `Ctrl+O` 选择文件，或把文件拖入窗口。不需要安装模块。
 
-在首页点击「打开示例」，选择 EPUB 或 PDF。也可以下载[中文 EPUB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-Golden-angle-zh-CN.epub)、[英文 EPUB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-Golden-angle-en.epub) 或[两页插图 PDF](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.6/Strelitzia-0.2.6-Spiral-study.pdf)。用 `Ctrl+G` 跳到电子书第三章，选中一段文字，按 `Ctrl+Alt+C` 写下第一条评论。
+在首页点击「打开示例」，选择 EPUB 或 PDF。也可以下载[中文 EPUB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-Golden-angle-zh-CN.epub)、[英文 EPUB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-Golden-angle-en.epub) 或[两页插图 PDF](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.7/Strelitzia-0.2.7-Spiral-study.pdf)。用 `Ctrl+G` 跳到电子书第三章，选中一段文字，按 `Ctrl+Alt+C` 写下第一条评论。
 
 ![阅读第三章《飞往群星》，在侧栏查看高亮与完整评论](brand/0.2.6-ui-book.png)
 
@@ -14,6 +14,8 @@
 - 两页同时可见时，可直接在任一页上框选、选字或添加批注。一次选区限于一页。TeX 编译预览仍按单页显示。
 - 在 EPUB、FB2、传统 MOBI 和 PalmDOC 中按 `Ctrl+F` 搜索正文，选择结果并按回车。`F3` 和 `Shift+F3` 可跨章继续查找。CBZ 搜索图片文件名。搜索按需扫描章节，修改关键词会取消旧任务。最多列出 512 处匹配，单次扫描的解压内容预算为 160 MiB。达到上限或跳过不可读章节时，界面会标明结果不完整。
 - 关闭书或正常退出后再打开，可从上次的章节或 PDF 页继续阅读。进度独立于工作区会话恢复。书籍标签中的两个窗格共享当前章节。
+
+![连续滚动时同时阅读图示和下一页的解释](brand/0.2.7-ui-flow.png)
 
 ## 标出段落，留下评论
 

@@ -4,6 +4,8 @@ theme = "system"
 # Interface language: zh-CN or en. Command search accepts both.
 language = "zh-CN"
 width = "fluid"
+# Standalone PDFs. Set false to turn one page at a time.
+pdf_continuous = true
 tex_engine = "pdflatex"
 # Resume local tabs only on a no-argument launch.
 restore_session = false
