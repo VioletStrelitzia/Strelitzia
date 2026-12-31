@@ -1,6 +1,7 @@
 //! Interactive text and search borrow the same bounded set of page boxes.
 use super::*;
 use anyhow::{Result, ensure};
+use gpui::{fill, rgba};
 use std::process::Command;
 use ws::utility::{executable, run_tool};
 

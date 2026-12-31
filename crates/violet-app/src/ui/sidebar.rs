@@ -1,45 +1,48 @@
 //! Virtualized sidebar panels for files, outlines, and repositories.
 use super::*;
 impl Violet {
+    fn empty_files(&self, cx: &Context<Self>) -> AnyElement {
+        let t = self.theme;
+        div()
+            .flex()
+            .flex_col()
+            .p_2()
+            .gap_1()
+            .child(
+                div()
+                    .py_2()
+                    .text_size(px(13.))
+                    .text_color(rgb(t.faint))
+                    .child(self.tr("No folder open")),
+            )
+            .children(
+                [
+                    ("folder", Icon::FolderOpen, "Open folder"),
+                    ("ssh", Icon::Server, "Connect via SSH"),
+                ]
+                .map(|(id, sym, label)| {
+                    let title = self.hint(id, label);
+                    row()
+                        .id(id)
+                        .h(px(32.))
+                        .px_2()
+                        .gap_2()
+                        .rounded(px(5.))
+                        .text_size(px(13.))
+                        .text_color(rgb(t.link))
+                        .cursor_pointer()
+                        .hover(move |d| d.bg(rgb(t.hover)))
+                        .child(icon(sym, 15.))
+                        .child(self.tr(label))
+                        .tooltip(move |_, cx| cx.new(|_| Tip(title.clone(), t)).into())
+                        .on_click(cx.listener(move |v, _, w, cx| v.command(id, w, cx)))
+                }),
+            )
+            .into_any_element()
+    }
     fn files(&self, cx: &Context<Self>) -> AnyElement {
         if self.roots.is_empty() {
-            let t = self.theme;
-            return div()
-                .flex()
-                .flex_col()
-                .p_2()
-                .gap_1()
-                .child(
-                    div()
-                        .py_2()
-                        .text_size(px(13.))
-                        .text_color(rgb(t.faint))
-                        .child(self.tr("No folder open")),
-                )
-                .children(
-                    [
-                        ("folder", Icon::FolderOpen, "Open folder"),
-                        ("ssh", Icon::Server, "Connect via SSH"),
-                    ]
-                    .map(|(id, sym, label)| {
-                        let title = self.hint(id, label);
-                        row()
-                            .id(id)
-                            .h(px(32.))
-                            .px_2()
-                            .gap_2()
-                            .rounded(px(5.))
-                            .text_size(px(13.))
-                            .text_color(rgb(t.link))
-                            .cursor_pointer()
-                            .hover(move |d| d.bg(rgb(t.hover)))
-                            .child(icon(sym, 15.))
-                            .child(self.tr(label))
-                            .tooltip(move |_, cx| cx.new(|_| Tip(title.clone(), t)).into())
-                            .on_click(cx.listener(move |v, _, w, cx| v.command(id, w, cx)))
-                    }),
-                )
-                .into_any_element();
+            return self.empty_files(cx);
         }
         uniform_list(
             "folders",

@@ -376,132 +376,129 @@ impl Violet {
                 self.run_review(cx);
                 return;
             }
-            Kind::Quick => {
-                let cache = self.review.paths.clone();
-                if q.is_empty() {
-                    p.items = self
-                        .recent
-                        .iter()
-                        .filter(|p| !self.navigation.paused.blocks(p) || self.docs.contains_key(*p))
-                        .chain(self.tabs.iter().filter(|p| {
-                            !self.recent.contains(p)
-                                && (!self.navigation.paused.blocks(p) || self.docs.contains_key(*p))
-                                && !compare::virtual_file(p)
-                                && !log_view::is_log(p)
-                        }))
-                        .map(|p| {
-                            Choice::Open(Hit {
-                                path: p.clone(),
-                                line: 0,
-                                label: filename(p),
-                                score: 0,
-                            })
-                        })
-                        .collect();
-                    if p.items.is_empty() {
-                        // A newly opened folder has no history yet. Show names
-                        // already in the file tree, without starting a traversal.
-                        p.items.extend(
-                            self.roots
-                                .iter()
-                                .filter_map(|root| self.dirs.get(root).map(|dir| (root, dir)))
-                                .flat_map(|(root, dir)| {
-                                    dir.children
-                                        .iter()
-                                        .take(96)
-                                        .filter(|e| !e.dir)
-                                        .map(move |e| {
-                                            Choice::Open(Hit {
-                                                path: root.join(&e.name),
-                                                line: 0,
-                                                label: e.name.to_string_lossy().into_owned(),
-                                                score: 0,
-                                            })
-                                        })
-                                })
-                                .take(24),
-                        );
-                    }
-                    cx.notify();
-                    return;
-                }
-                if !self.recent.is_empty() {
-                    p.items = ws::quick_hits(
-                        &self.roots,
-                        self.recent
-                            .iter()
-                            .filter(|p| !self.navigation.paused.blocks(p)),
-                        &q,
-                    )
-                    .into_iter()
-                    .map(Choice::Open)
-                    .collect();
-                }
-                let query = q.to_lowercase();
-                for path in self.tabs.iter().filter(|p| untitled(p)).take(256) {
-                    let label = self
-                        .docs
-                        .get(path)
-                        .and_then(|d| d.suggestion)
-                        .map(str::to_owned)
-                        .unwrap_or_else(|| filename(path));
-                    if label.to_lowercase().contains(&query)
-                        || ("未命名".contains(&query) && label.starts_with("Untitled"))
-                    {
-                        p.items.push(Choice::Open(Hit {
-                            path: path.clone(),
-                            line: 0,
-                            label,
-                            score: 1,
-                        }));
-                    }
-                }
-                p.quick_prefix = p.items.len();
-                let paused = self.navigation.paused.clone();
-                let mut roots = p
-                    .target
-                    .as_ref()
-                    .map_or_else(|| self.roots.clone(), |dir| vec![dir.clone()]);
-                roots.retain(|r| !paused.blocks(r));
-                self.search = Cancel::default();
-                let token = self.search.clone();
-                p.busy = true;
-                let wait = cx.background_executor().timer(Duration::from_millis(28));
-                cx.spawn(async move |this, cx| {
-                    wait.await;
-                    if token.stopped() {
-                        return;
-                    }
-                    let _ = this.update(cx, |v, cx| {
-                        if !v.jobs.files(
-                            roots.iter().any(|p| ws::remote(p)),
-                            false,
-                            move |files, s| {
-                                let result = cache.best(
-                                    &mut files.excluding(paused),
-                                    &roots,
-                                    &q,
-                                    &token,
-                                    10_000,
-                                );
-                                if !token.stopped() {
-                                    let hits = result.unwrap_or_else(|e| {
-                                        let _ = s.send_blocking(Event::Message(e.to_string()));
-                                        vec![]
-                                    });
-                                    let _ = s.send_blocking(Event::Hits(id, hits, true));
-                                }
-                            },
-                        ) {
-                            v.add_hits(id, vec![], true);
-                            cx.notify();
-                        }
-                    });
-                })
-                .detach();
-            }
+            Kind::Quick => self.quick_query(q, id, cx),
         }
         cx.notify();
+    }
+    fn quick_query(&mut self, q: String, id: u64, cx: &mut Context<Self>) {
+        let Some(p) = &mut self.palette else { return };
+        let cache = self.review.paths.clone();
+        if q.is_empty() {
+            p.items = self
+                .recent
+                .iter()
+                .filter(|p| !self.navigation.paused.blocks(p) || self.docs.contains_key(*p))
+                .chain(self.tabs.iter().filter(|p| {
+                    !self.recent.contains(p)
+                        && (!self.navigation.paused.blocks(p) || self.docs.contains_key(*p))
+                        && !compare::virtual_file(p)
+                        && !log_view::is_log(p)
+                }))
+                .map(|p| {
+                    Choice::Open(Hit {
+                        path: p.clone(),
+                        line: 0,
+                        label: filename(p),
+                        score: 0,
+                    })
+                })
+                .collect();
+            if p.items.is_empty() {
+                // A newly opened folder has no history yet. Show names
+                // already in the file tree, without starting a traversal.
+                p.items.extend(
+                    self.roots
+                        .iter()
+                        .filter_map(|root| self.dirs.get(root).map(|dir| (root, dir)))
+                        .flat_map(|(root, dir)| {
+                            dir.children
+                                .iter()
+                                .take(96)
+                                .filter(|e| !e.dir)
+                                .map(move |e| {
+                                    Choice::Open(Hit {
+                                        path: root.join(&e.name),
+                                        line: 0,
+                                        label: e.name.to_string_lossy().into_owned(),
+                                        score: 0,
+                                    })
+                                })
+                        })
+                        .take(24),
+                );
+            }
+            cx.notify();
+            return;
+        }
+        if !self.recent.is_empty() {
+            p.items = ws::quick_hits(
+                &self.roots,
+                self.recent
+                    .iter()
+                    .filter(|p| !self.navigation.paused.blocks(p)),
+                &q,
+            )
+            .into_iter()
+            .map(Choice::Open)
+            .collect();
+        }
+        let query = q.to_lowercase();
+        for path in self.tabs.iter().filter(|p| untitled(p)).take(256) {
+            let label = self
+                .docs
+                .get(path)
+                .and_then(|d| d.suggestion)
+                .map(str::to_owned)
+                .unwrap_or_else(|| filename(path));
+            if label.to_lowercase().contains(&query)
+                || ("未命名".contains(&query) && label.starts_with("Untitled"))
+            {
+                p.items.push(Choice::Open(Hit {
+                    path: path.clone(),
+                    line: 0,
+                    label,
+                    score: 1,
+                }));
+            }
+        }
+        p.quick_prefix = p.items.len();
+        let paused = self.navigation.paused.clone();
+        let mut roots = p
+            .target
+            .as_ref()
+            .map_or_else(|| self.roots.clone(), |dir| vec![dir.clone()]);
+        roots.retain(|r| !paused.blocks(r));
+        self.search = Cancel::default();
+        let token = self.search.clone();
+        p.busy = true;
+        let wait = cx.background_executor().timer(Duration::from_millis(28));
+        cx.spawn(async move |this, cx| {
+            wait.await;
+            if token.stopped() {
+                return;
+            }
+            let _ = this.update(cx, |v, cx| {
+                if !v.jobs.files(
+                    roots.iter().any(|p| ws::remote(p)),
+                    false,
+                    move |files, s| {
+                        let result =
+                            cache.best(&mut files.excluding(paused), &roots, &q, &token, 10_000);
+                        if !token.stopped() {
+                            let hits = result.unwrap_or_else(|e| {
+                                let _ = s.send_blocking(Event::Message(e.to_string()));
+                                vec![]
+                            });
+                            let _ = s.send_blocking(Event::Hits(id, hits, true));
+                        }
+                    },
+                ) {
+                    v.add_hits(id, vec![], true);
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
     }
     pub fn add_hits(&mut self, id: u64, items: Vec<Hit>, done: bool) {
         if id != self.search_id {
