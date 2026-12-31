@@ -231,7 +231,11 @@ fn main() -> Result<()> {
         "Bad provider result"
     );
     ensure!(
-        bytes.chunks_exact(4).any(|p| p[0] < 120 && p[3] == 255),
+        bytes
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .any(|p| p[0] < 120 && p[3] == 255),
         "Empty page"
     );
     println!("v1 page_us={first_us}, cancellation and bounds verified");

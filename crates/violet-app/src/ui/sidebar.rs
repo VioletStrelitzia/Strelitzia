@@ -40,6 +40,7 @@ impl Violet {
             )
             .into_any_element()
     }
+    // hygiene: allow-long(reason="Virtual rows keep folder actions, focus and pause interactions bound to the same file identity.")
     fn files(&self, cx: &Context<Self>) -> AnyElement {
         if self.roots.is_empty() {
             return self.empty_files(cx);

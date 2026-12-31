@@ -407,7 +407,25 @@ pub fn drafts(dir: &Path) -> Vec<PathBuf> {
         })
         .collect()
 }
+/// Recovery is keyed on native path bytes. A Windows temp/user directory can
+/// have a short name while the loaded document has the long canonical name.
+/// Prefer the exact key (including legacy drafts) and only fall back on a miss.
 pub fn restore(dir: &Path, path: &Path) -> Result<Option<(Rope, Digest)>> {
+    let direct = restore_exact(dir, path)?;
+    if direct.is_some() || !path.is_absolute() || crate::remote(path) {
+        return Ok(direct);
+    }
+    if let Ok(full) = platform::canonicalize(path)
+        && full.as_os_str() != path.as_os_str()
+    {
+        return restore_exact(dir, &full);
+    }
+    Ok(None)
+}
+
+/// A draft enumerated by drafts(), or a freshly loaded document, already
+/// carries its filesystem identity. Do not issue an extra lookup on each open.
+pub fn restore_exact(dir: &Path, path: &Path) -> Result<Option<(Rope, Digest)>> {
     let mut f = match File::open(journal_path(dir, path)) {
         Ok(f) => f,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -517,6 +535,32 @@ mod tests {
         assert!(drafts(d.path()).is_empty());
         Ok(())
     }
+    #[test]
+    fn restore_accepts_a_native_alias_without_weakening_header_checks() -> Result<()> {
+        let d = tempfile::tempdir()?;
+        let canonical = platform::canonicalize(d.path())?;
+        let file = canonical.join("work.md");
+        fs::write(&file, "base")?;
+        let alias = canonical.join(".").join("work.md");
+        let saved = load(&file, 0)?;
+        let text = Rope::from_str("草稿 🌱");
+        journal(d.path(), &saved.path, Some((&text, saved.hash)))?;
+        assert_ne!(
+            journal_path(d.path(), &alias),
+            journal_path(d.path(), &saved.path)
+        );
+        assert_eq!(restore(d.path(), &alias)?.unwrap().0, text);
+        let unrelated = canonical.join("other.md");
+        journal(d.path(), &unrelated, Some((&text, [1; 32])))?;
+        fs::copy(
+            journal_path(d.path(), &unrelated),
+            journal_path(d.path(), &alias),
+        )?;
+        assert!(restore(d.path(), &alias).is_err());
+        assert_eq!(fs::read(&file)?, b"base");
+        Ok(())
+    }
+
     #[test]
     fn safe_save_and_restore() -> Result<()> {
         let d = tempfile::tempdir()?;

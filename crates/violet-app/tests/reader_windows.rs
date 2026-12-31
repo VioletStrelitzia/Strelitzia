@@ -178,7 +178,19 @@ fn first_page_on_a_dxgi_surface() -> Result<()> {
     }
     let bytes = readback(&device, &ctx, &image.unwrap(), &desc, 4)?;
     page.Close()?;
-    assert!(bytes.chunks_exact(4).any(|c| c[0] < 128 && c[3] > 240));
-    assert!(bytes.chunks_exact(4).any(|c| c[0] > 240 && c[3] > 240));
+    assert!(
+        bytes
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .any(|c| c[0] < 128 && c[3] > 240)
+    );
+    assert!(
+        bytes
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .any(|c| c[0] > 240 && c[3] > 240)
+    );
     Ok(())
 }

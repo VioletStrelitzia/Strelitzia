@@ -13,7 +13,9 @@ use super::*;
 use engine::Pdf;
 use gpui::point;
 use surface::Rendered;
-use violet_reader::viewport::{BASE_EDGE, Motion};
+#[cfg(not(windows))]
+use violet_reader::viewport::BASE_EDGE;
+use violet_reader::viewport::Motion;
 #[cfg(windows)]
 use windows_pdf as engine;
 

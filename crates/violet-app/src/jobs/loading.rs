@@ -149,7 +149,7 @@ impl OpenRequest {
                 let draft = if background || f.readonly {
                     None
                 } else {
-                    ws::restore(&ws::state_dir(), &f.path)?
+                    ws::restore_exact(&ws::state_dir(), &f.path)?
                 };
                 Ok((f, draft))
             })()

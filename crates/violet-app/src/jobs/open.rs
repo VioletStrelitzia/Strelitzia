@@ -20,7 +20,7 @@ impl Violet {
                     continue;
                 }
                 let result = (|| -> anyhow::Result<_> {
-                    let Some((text, hash)) = ws::restore(&dir, &path)? else {
+                    let Some((text, hash)) = ws::restore_exact(&dir, &path)? else {
                         return Ok(None);
                     };
                     let f = if untitled(&path) || !path.exists() {

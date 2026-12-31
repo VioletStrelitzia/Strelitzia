@@ -51,7 +51,7 @@ fn one_page() -> std::io::Result<()> {
         bytes.len(),
         4 * frame.width as usize * frame.height as usize
     );
-    assert!(bytes.chunks_exact(4).all(|p| p[3] == 255));
+    assert!(bytes.as_chunks::<4>().0.iter().all(|p| p[3] == 255));
     eprintln!(
         "Page {number}, {} × {}. Cache {retained} bytes. Raster and conversion {elapsed:.2?}",
         frame.width, frame.height

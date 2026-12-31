@@ -165,8 +165,15 @@ mod tests {
         }
         let frame = decode(raw.as_slice(), Some([41, 101]), true).unwrap();
         assert_eq!(frame.traits, PageTraits::ColorOrAlpha);
-        for (i, px) in frame.pixels.into_bgra().chunks_exact(4).enumerate() {
-            assert_eq!(px, [i as u8, 35, 10, 255]);
+        for (i, px) in frame
+            .pixels
+            .into_bgra()
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .enumerate()
+        {
+            assert_eq!(*px, [i as u8, 35, 10, 255]);
         }
     }
     #[test]
