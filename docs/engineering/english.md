@@ -44,3 +44,7 @@ python3 -B tools/dev.py docs-check
 A missing baseline produces a single observation. Short pairs screen for large changes. Only the explicit release series can support release performance claims. The dashboard compares byte accounting, first-page delivery, paired delivery and five offline cache policies. E0 is a hypothesis, E1 a source audit, E2 an isolated test, E3 desktop verification and E4 a verified distribution.
 
 See the [developer workflow](development.md), [research protocol](research.md), [decision log](../decisions/README.md) and [Windows build notes](../windows.md).
+
+## Native checks and their limits
+
+The [first successful run on both systems](https://github.com/VioletStrelitzia/Strelitzia/actions/runs/52992013891) covers Full and Lite, native module installation and document safety. Linux also exercised a desktop session, rotated PDF tiles and Vulkan sampling. Windows Server exercised D3D11 WARP, including a 256-value texture round trip and a PDF page drawn directly into a 400 × 483 surface. Those checks establish that the interfaces work on software adapters. Physical GPU performance, input methods and display scaling require separate tests. See the [measured inputs and observations](../measurements/2026-12-31-iteration.json).

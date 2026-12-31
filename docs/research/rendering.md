@@ -55,4 +55,6 @@ cargo test --locked -p violet-app --test indirect reader_gray8 -- --ignored --no
 cargo test --locked -p violet-app --test reader_windows -- --ignored --nocapture
 ~~~
 
+在 [Windows Server 2025 托管任务](https://github.com/VioletStrelitzia/Strelitzia/actions/runs/52992013891/job/164076683981)中，WARP 完成了两项离屏检查。R8 纹理的 256 个原始字节全部一致。系统 PDF 接口将示例首页绘制到 400 × 483 的 BGRA 表面，按驱动行距回读后能找到深色与浅色的不透明像素。这项检查能发现空白帧或接口失败，还不能证明它与现有 PNG 路径逐像素一致。下一步应在同台真实设备比较裁剪、旋转、透明和失效恢复，再讨论是否切换渲染路径。
+
 **复查条件**　连续两页之间能稳定停留，切换标签后文字与批注不偏移。若高清补齐时间缩短却带来额外空白、失焦或驻留增长，则撤回候选。

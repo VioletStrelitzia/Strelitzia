@@ -117,14 +117,15 @@ evidence = "2026-12-31-reading-research.json#gray"
 id = "win-surface"
 name = "Windows 直接图形表面"
 topic = "rendering"
-level = 1
+level = 2
 status = "试验"
-finding = "已隔离 D3D11 与系统 PDF 探针，默认路径继续使用系统编码流。"
+finding = "D3D11 WARP 已读回灰度纹理和系统 PDF 直接绘制的示例页。默认路径继续使用系统编码流。"
 revisit = "对照 Windows 真机的显存、渲染、设备丢失与批注位置。"
 sources = ["https://learn.microsoft.com/en-us/windows/win32/api/windows.data.pdf.interop/nf-windows-data-pdf-interop-ipdfrenderernative-renderpagetosurface"]
 code = "crates/violet-app/src/tex/windows_pdf.rs#raster"
 test = "crates/violet-app/tests/reader_windows.rs#first_page_on_a_dxgi_surface"
 command = "d3d"
+evidence = "2026-12-31-iteration.json#native"
 
 [[study]]
 id = "frame-reuse"

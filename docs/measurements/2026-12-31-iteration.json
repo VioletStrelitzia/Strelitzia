@@ -1,5 +1,5 @@
 {
-  "scope": "Linux x86-64, Rust 1.100.1. Local Full dev binaries, warm dependencies and incremental compiler cache, Xvfb software Vulkan, synthetic GUI inputs only. No release measurements. Input fingerprint covers source files, not a git commit. No raw local logs.",
+  "scope": "Reading-flow and iteration times use Linux x86-64, Rust 1.100.1, local Full dev binaries, warm dependencies and incremental compiler cache, Xvfb software Vulkan, synthetic GUI inputs only. The packed build and hosted jobs below have distinct scopes. No release measurements. Input fingerprint covers source files, not a git commit. No raw local logs.",
   "word_gaps": {
     "method": "One anonymous document, three pages. Distinct Han triples per page in plain pdftotext compared with old space-separated boxes. New matches must span at least two original boxes. Poppler 26.01.0. Input digest unchanged.",
     "boxes": [
@@ -124,5 +124,81 @@
         "screening": "no large signal"
       }
     ]
+  },
+  "native": {
+    "source": "f15a51315e4df5a843c7ca59c342a31945b5db91",
+    "workflow": "https://github.com/VioletStrelitzia/Strelitzia/actions/runs/52992013891",
+    "linux": {
+      "runner": "ubuntu-24.04",
+      "regular_passed": 221,
+      "regular_ignored": 11,
+      "separate_checks": [
+        "Full and Lite with module lifecycle",
+        "Poppler fixture",
+        "rotated_tiles_match_the_visible_page",
+        "reader_gray8_samples_are_opaque",
+        "Xvfb reader interaction"
+      ]
+    },
+    "windows": {
+      "runner": "windows-2025",
+      "regular_passed": 225,
+      "regular_ignored": 6,
+      "separate_checks": [
+        "Full and Lite with module lifecycle",
+        "reader_gray8_d3d11_roundtrip",
+        "first_page_on_a_dxgi_surface"
+      ],
+      "adapter": "D3D11 WARP",
+      "r8_byte_values": 256,
+      "page": {
+        "fixture": "docs/example/Spiral/Spiral-study.pdf",
+        "ordinal": 1,
+        "width": 400,
+        "height": 483,
+        "format": "DXGI_FORMAT_B8G8R8A8_UNORM",
+        "check": "Both dark and light opaque samples found in readback. No pixel-equivalence, hardware GPU or latency claim."
+      }
+    },
+    "release_checks": "success",
+    "failed_runs": [
+      {
+        "run": 52989398251,
+        "stage": "Windows draft restored through a path alias"
+      },
+      {
+        "run": 52990804866,
+        "stage": "Windows PDF probe with mixed path separators",
+        "hresult": "0x800700A1"
+      }
+    ]
+  },
+  "linux_packed": {
+    "source": "f15a51315e4df5a843c7ca59c342a31945b5db91",
+    "label": "0.3 development snapshot, compatibility version 0.2.7 Full, compact grammars, no training, .gnu_debuglink removed",
+    "bytes": 50464672,
+    "sha256": "befcbb9d8a206235be086d247b548f25097f9479a30bce833f87f6b7f11efd10",
+    "sections": {
+      ".rodata": 16201616,
+      ".gcc_except_table": 1208488,
+      ".eh_frame_hdr": 469508,
+      ".eh_frame": 3201256,
+      ".text": 27605329,
+      ".data.rel.ro": 1527760
+    },
+    "reader": "Full reading-flow repeated on this executable. Both PDF and EPUB unchanged. Three large local PDFs separately opened, scrolled, zoomed and switched, digests unchanged for all three. One Chinese query reused the text layer.",
+    "paused_roots": {
+      "method": "One isolated saved session. Linux inotify IN_OPEN and IN_ACCESS counters on two paused local roots and a synthetic active control. Events can coalesce. Does not observe stat or attribute events, guarantee absence of physical IO or cover already-open documents.",
+      "restore_quick_open_search_refresh": [
+        0,
+        0,
+        7
+      ],
+      "after_resuming_second_root": [
+        0,
+        2,
+        0
+      ]
+    }
   }
 }

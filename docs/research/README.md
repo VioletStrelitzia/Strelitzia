@@ -15,7 +15,7 @@
 | [把书页带进另一台电脑上的笔记](document-reading.md#批注如何跟着笔记迁移) | E3 | 采用 | `python3 -B tools/dev.py reading-flow` |
 | [PDFium 渐进式渲染接口](document-reading.md#三边缘的-872-个差异) | E2 | 试验 | `cargo run --locked -p violet-reader --example pdfium_probe -- <LIBPDFIUM>` |
 | [R8 单通道纹理](rendering.md#从灰度缓存到纹理) | E2 | 试验 | `cargo test --locked -p violet-app --test indirect reader_gray8 -- --ignored --nocapture` |
-| [Windows 直接图形表面](rendering.md#windows-上少一次往返) | E1 | 试验 | `cargo test --locked -p violet-app --test reader_windows -- --ignored --nocapture` |
+| [Windows 直接图形表面](rendering.md#windows-上少一次往返) | E2 | 试验 | `cargo test --locked -p violet-app --test reader_windows -- --ignored --nocapture` |
 | [跨帧布局与输入](text-editing.md#二一帧里到底做了什么) | E2 | 部分采用 | `python3 -B tools/dev.py check edit` |
 | [扫描与回访的缓存淘汰策略](caching.md) | E2 | 试验 | `python3 -B tools/dev.py replay` |
 | [文件名、正文与目录清单](search.md) | E2 | 采用 | `python3 -B tools/dev.py check search` |
@@ -69,9 +69,9 @@
 
 ### Windows 直接图形表面
 
-已隔离 D3D11 与系统 PDF 探针，默认路径继续使用系统编码流。 复查条件为对照 Windows 真机的显存、渲染、设备丢失与批注位置。
+D3D11 WARP 已读回灰度纹理和系统 PDF 直接绘制的示例页。默认路径继续使用系统编码流。 复查条件为对照 Windows 真机的显存、渲染、设备丢失与批注位置。
 
-[实现 · raster](../../crates/violet-app/src/tex/windows_pdf.rs) · [验证 · first_page_on_a_dxgi_surface](../../crates/violet-app/tests/reader_windows.rs) · [来源 1](https://learn.microsoft.com/en-us/windows/win32/api/windows.data.pdf.interop/nf-windows-data-pdf-interop-ipdfrenderernative-renderpagetosurface)
+[实现 · raster](../../crates/violet-app/src/tex/windows_pdf.rs) · [验证 · first_page_on_a_dxgi_surface](../../crates/violet-app/tests/reader_windows.rs) · [记录 · native](../measurements/2026-12-31-iteration.json) · [来源 1](https://learn.microsoft.com/en-us/windows/win32/api/windows.data.pdf.interop/nf-windows-data-pdf-interop-ipdfrenderernative-renderpagetosurface)
 
 ### 跨帧布局与输入
 

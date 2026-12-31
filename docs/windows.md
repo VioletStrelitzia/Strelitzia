@@ -6,6 +6,10 @@
 
 > 公开下载校验请用 [GitHub Release](https://github.com/VioletStrelitzia/Strelitzia/releases/latest) 页面随附的 SHA-256 清单。下文保留开发阶段原始包的核对步骤与记录，公开安装包及压缩包已补入许可证。
 
+## main 开发分支的原生检查
+
+在 [`f15a513` 的托管任务](https://github.com/VioletStrelitzia/Strelitzia/actions/runs/52992013891)中，Windows Server 2025 运行了 225 项常规测试，默认跳过 6 项。另行执行两项 [D3D11 离屏测试](research/rendering.md#windows-上少一次往返)。Full、Lite 与模块生命周期也已核对。[前两次失败](engineering/distribution.md#首次接入-windows-时发现的两个边界)促成了恢复稿别名和 WinRT 路径处理的修复。这份记录只适用于该提交。Windows 10/11 真机的显示缩放、输入法、硬件渲染和设备恢复仍需单独检查。
+
 ## 0.2.7 新功能
 
 重构建包文件名带 `-r2-`，版本号仍是 0.2.7。K1-A 用于桌面与常规窗口，B3+ 用于紧凑标题栏。原版安装目录、设置、恢复稿和 0.2.7 官方原生模块沿用。
