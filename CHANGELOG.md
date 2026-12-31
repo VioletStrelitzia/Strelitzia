@@ -1,6 +1,8 @@
 # Strelitzia 更新记录
 
-## 0.2.6 · 本地预览
+## 0.2.6 · 源码预览（未发布）
+
+[试用记录与四张界面截图](docs/experience.md) · [构建说明](MANUAL.zh-CN.md#首次构建) · [已发布的 0.2.5](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.5)
 
 - 首页「打开示例」加入双语 EPUB、带插图的 PDF 和两张工作表组成的 Excel 示例。[离线模块](docs/modules.md)可从窗口打开或拖入，安装前校验内容。语言模块和本机工具分别显示状态。
 - 运行前显示解释器或编译器的位置。缺少工具时可以直接查看模块。运行面板支持连续输入、从报错跳回原文，以及在文件版本未变时重新运行。

@@ -14,7 +14,7 @@
 
 `Strelitzia-0.2.5-source.tar.gz` 包含工作区实际源码、锁文件、界面与品牌资源、桌面补丁、构建配置和说明文档。程序、十份语言模块与合集、四份原生模块、中英文样书、平台清单和品牌包均列入总校验清单。Linux 两版使用 `packed` 链接。此次未采集性能数据或训练新的启动排序。
 
-在当前源码根目录使用 `python3 -B tools/verify-release.py dist` 离线比对当前版本各文件和包内成员。保留的 0.2.1 至 0.2.4 可在 `dist` 下分别核对各自的总清单，例如 `sha256sum -c Strelitzia-0.2.3-SHA256SUMS.txt`。历史 0.2.0 基线使用 `python3 -B tools/verify-release.py --baseline dist`。同名源码档案不会被快照工具覆盖。
+核对完整的 0.2.5 发行目录时，在 `v0.2.5` 对应源码根目录使用 `python3 -B tools/verify-release.py dist`。脚本会从当前源码读取版本号。只下载了个别文件时，按[发行说明](../DISTRIBUTION.md#download-verification)核对校验清单。保留的 0.2.1 至 0.2.4 可在 `dist` 下分别核对各自的总清单，例如 `sha256sum -c Strelitzia-0.2.3-SHA256SUMS.txt`。历史 0.2.0 基线使用 `python3 -B tools/verify-release.py --baseline dist`。同名源码档案不会被快照工具覆盖。
 
 组装同类发行目录时，在配对的 Linux 与 Windows 包就绪后，先执行 `python3 -B tools/brand-kit.py --out dist`，再运行 `python3 -B tools/source-snapshot.py --out dist --include dist/Strelitzia-0.2.5-brand.zip`。快照工具会自动生成语言合集。公开单个模块、样书及验证记录时，把对应的版本化文件放在发行目录，分别用 `--include` 添加。品牌包包括可编辑图稿、图标、主题定义与中英文窗口截图。重建 Windows 程序时，`tools/reproduce.py` 从已校验的 ZIP 内取得预期程序摘要。只有下方的历史版本使用训练数据和测量报告。
 

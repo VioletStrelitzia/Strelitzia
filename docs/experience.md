@@ -1,6 +1,6 @@
 # Strelitzia 使用观察
 
-## 0.2.6 本地预览 · 从下载到第一份笔记
+## 0.2.6 源码预览 · 从下载到第一份笔记
 
 从 [0.2.5 发布页](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.5)下载了 Linux Full、Lite、Python 单包、语言合集、两套 Lite 原生模块和中英文 EPUB，逐项核对 SHA-256。下面是隔离桌面上的单人走查记录。试用时采用全新用户配置，操作示例文件的副本。
 

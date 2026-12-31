@@ -2,6 +2,15 @@
 
 The project started as **Violet**. The name became **Strelitzia** in 0.2.1. The executable, application ID, settings and draft locations keep the original name.
 
+## Choosing a build
+
+| You want to… | Start here |
+| --- | --- |
+| Install Strelitzia | [Download 0.2.5](https://github.com/VioletStrelitzia/Strelitzia#download) for Linux or Windows. The Windows installer and portable ZIP contain the same executable for each edition. |
+| Add SSH or agent trajectories to Lite | Use the native module from the same build and platform. Open the module panel with `Ctrl+Shift+M` and choose the file. Full includes both. |
+| Run a local program | Enable its language in the module panel. Install the interpreter or compiler separately. Both editions carry the runner definitions. |
+| Try the 0.2.6 preview | [Build `main`](https://github.com/VioletStrelitzia/Strelitzia#build-from-source). Pair any Lite build with its own SSH and trajectory modules. |
+
 ## Which license applies?
 
 New copies on `main` use [MIT + No Capture, MITNC-1.1](LICENSE) for the project's own contributions. The [original tags](https://github.com/VioletStrelitzia/Strelitzia/tags) and original packages remain available under their original terms. GitHub’s automatic “Source code” links follow each tag and so contain the historical version of the license.

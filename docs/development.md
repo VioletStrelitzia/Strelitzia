@@ -9,6 +9,9 @@
 | 笔记链接、表格、代码符号错误 | [笔记目标](../crates/violet-document/src/notes.rs)、[写作命令](../crates/violet-document/src/writing.rs)、[代码投影](../crates/violet-document/src/code.rs) | [日常操作](../tools/daily.mjs)、[写作](../tools/authoring.mjs)、[代码](../tools/code.mjs) |
 | 数学排版、折行或点击位置不一致 | [公式](../crates/violet-document/src/math.rs)、[行内排版](../crates/violet-editor/src/viewport/inline.rs)、[像素覆盖](../crates/violet-editor/src/media/coverage.rs) | [几何参考](typography.md)、[画面对照](../tools/paint-reuse.mjs) |
 | 长会话漏掉事件、字段修改后顺序变化 | [映射](../crates/violet-records/src/mapping.rs)、[格式](../crates/violet-records/src/schema.rs)、[窗口](../crates/violet-app/src/trajectory.rs) | [轨迹](../tools/trajectory.mjs)、[支持范围](trajectories.md) |
+| 代码无法运行、输入或跳转到诊断行 | [工具探测](../crates/violet-app/src/modules/packages.rs)、[运行控制](../crates/violet-app/src/run.rs)、[进程与管道](../crates/violet-app/src/run/process.rs) | [执行测试](../crates/violet-app/src/run/tests.rs)、[工具要求](modules.md#按语言运行代码) |
+| 电子书分段、PDF 选区或批注回跳异常 | [书籍模型](../crates/violet-document/src/book.rs)、[PDF 文字行](../crates/violet-app/src/tex/text.rs)、[批注](../crates/violet-app/src/reading/notes.rs) | [阅读样本测试](../crates/violet-document/src/book/tests.rs)、[批注存储](../crates/violet-app/src/reading/storage.rs) |
+| Excel 切表、数组维度或 CSV 选区错误 | [工作表解析](../crates/violet-document/src/sheets.rs)、[窗口与任务](../crates/violet-app/src/sheets.rs)、[可选读取器](../crates/violet-app/src/sheets/preview.py) | [样本与边界测试](../crates/violet-document/src/sheets/tests.rs)、[数据视图](data-views.md) |
 | 模块安装或升级失败 | [接口与加载](../crates/violet-modules/src/lib.rs)、[轨迹模块](../modules/trajectory/src/lib.rs)、[SSH 模块](../modules/ssh/src/lib.rs) | [安装状态](../tools/offline.mjs)、[升级与草稿](../tools/test-module-upgrade.py) |
 | 空窗内存或长时间使用后驻留增加 | [保留和回收](../crates/violet-app/src/residency.rs)、[后台队列](../crates/violet-app/src/jobs/queue.rs) | [长期编辑](../benchmarks/soak.mjs)、[外部采样](../benchmarks/residency.mjs) |
 

@@ -1,39 +1,39 @@
-# Strelitzia 0.2.6 · 鹤望兰（本地预览）
+# Strelitzia 使用手册
 
-> 本手册包含 0.2.6 的新功能。公开下载链接仍对应 0.2.5，两版均沿用 MITNC-1.1。选择 0.1.0 至 0.2.4 的历史发行物时，文件名中含 `-MITNC-1.1-` 的包使用新许可，原标签与原包保留原许可。详见[发行说明](DISTRIBUTION.md)。
+[下载安装](#运行) · [阅读和编辑](#阅读和编辑) · [代码运行](#轻量代码编辑) · [工作表](#工作表与科学数据) · [电子书与批注](#电子书与阅读批注) · [设置和构建](#配置和构建)
 
-**AI 时代的轻量级个人编辑工作站**
+**先看版本。** [GitHub 下载页](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.5)提供 **0.2.5**。本手册同时介绍 `main` 分支的 **0.2.6 源码预览**。按 `Ctrl+Shift+P` 搜索「关于」，可以核对版本号和 Full / Lite 标识。Linux 也可在解压目录运行 `./violet --version`。
 
-*A lightweight personal editing workstation for the AI era.*
-
-Strelitzia 原名 Violet。它使用 Rust 和 GPUI，面向 Ubuntu 和 Windows x64。可在同一个窗口浏览本地与 SSH 目录，编辑 Markdown、表格、配置文件、代码、Agent 轨迹、TeX 和普通文本，阅读图片、本地 PDF 与电子书。可编辑视图共享可撤销的文本。编辑只在手动保存时写回原文件。
-
-[飞鹤标识与界面设计](docs/brand.md) · [日常编辑与跨文件替换](docs/workspace.md) · [离线模块](docs/modules.md) · [构建空间和恢复](docs/storage.md) · [Windows](docs/windows.md) · [性能与验证](docs/performance.md) · [0.2.0 性能基线](docs/performance-0.2.0.html) · [维护指南](docs/development.md) · [更新记录](CHANGELOG.md)
-
-第一次使用可以点首页的「打开示例」，试写一段带公式的笔记，或在 CSV 里双击单元格。文本示例可另存为独立文件。也可试读 EPUB、标记 PDF 或切换 Excel 工作表。想找其他功能，按 `Ctrl+P` 切到「命令」，输入中文、英文或快捷键。
-
-[启动页](docs/brand/f-plus-home.png) · [中文写作](docs/brand/f-plus-editor.png) · [命令面板](docs/brand/f-plus-commands.png) · [F+ 飞鹤与功能图标](docs/brand.md) · [0.2.2 使用观察](docs/experience.md)
-
-此版本保留原有命令、程序文件名、配置、会话和恢复稿位置。性能与回归数据仍来自历史版本。
-
-> 公开下载校验与历史构建的区别请看[发行说明](DISTRIBUTION.md)。下文的归档、工具链路径和测量记录供开发者参考。
+| 要完成的事 | 0.2.5 下载版 | 0.2.6 源码预览 |
+| --- | --- | --- |
+| 试用示例 | 首页「打开示例」提供六份可编辑的文本副本 | 另有 EPUB、PDF 和 Excel 三个只读示例 |
+| 运行代码 | `Ctrl+F5` 确认运行，点击输出栏的「输入」发送一行 | 运行前检查工具，`Ctrl+Alt+Enter` 聚焦输入行，可连续发送 |
+| 管理模块 | `Ctrl+Shift+M` 逐个启用，下载的语言合集先解压 | 可直接拖入单个 `.vmod` 或 `runners.zip`，核对后安装 |
+| 读书与批注 | EPUB、FB2、CBZ 和独立 PDF 支持高亮与评论 | 新增传统 MOBI、PalmDOC、编号跳转和导出 Markdown 草稿 |
+| 处理表格 | 在 CSV、TSV 中直接修改单元格 | 另可浏览 Excel、ODS 和科学数据，把选区转为 CSV 副本 |
 
 ## 运行
 
-**Full** 内置轨迹与 SSH。**Lite** 保留完整本地工作区、Markdown、TeX/PDF、代码和数据编辑，可分别安装同一次构建的轨迹与 SSH 离线包。`Ctrl+Shift+M` 管理模块，安装后当前窗口即可使用。Linux 目录内可直接运行 `dist/violet` 和 `dist/violet-lite`，或解压对应的 `.tar.xz`。
+**选版本。** Full 内置 [Agent 轨迹](#agent-轨迹)和 [SSH](#ssh-文件)。Lite 可用同一构建的原生模块单独补齐。两版共用配置和恢复稿，程序文件名仍沿用 Violet。第一次使用可以先点「打开示例」，试写笔记或运行 Python。
 
-[下载 0.2.5](https://github.com/VioletStrelitzia/Strelitzia/releases/tag/v0.2.5) · [语言模块合集](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-runners.zip) · [中文 EPUB 示例](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-Golden-angle-zh-CN.epub) · [校验清单](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-SHA256SUMS.txt)
+| 系统 | 第一次启动 |
+| --- | --- |
+| [Windows x64](docs/windows.md) | 运行安装包，或完整解压 ZIP，双击 `Violet.exe`。 |
+| Linux x64 | 解压 tar.xz，进入 `Strelitzia` 目录，运行 `./violet`。需要应用菜单入口时执行 `./install-desktop.sh`。 |
 
-**Windows x64** 可完整解压 `Strelitzia-0.2.5-windows-x64.zip` 或 `Strelitzia-0.2.5-windows-x64-lite.zip` 后运行 `Violet.exe`，或运行相应的 `-setup.exe` 安装到当前用户。ZIP 的 `Examples` 目录包含电子书、排版、代码、数据和轨迹示例。详见 [Windows 使用与构建说明](docs/windows.md)。
+[安装包和模块](https://github.com/VioletStrelitzia/Strelitzia#下载) · [校验下载文件](DISTRIBUTION.md#download-verification) · [阅读中文样书](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-Golden-angle-zh-CN.epub) · [从源码构建](#配置和构建)
 
-**Ubuntu** 解压 `Strelitzia-0.2.5-linux-x64.tar.xz` 或带 `-lite` 后缀的压缩包，在解压目录运行 `./violet`。需要在应用菜单中启动时，在同一目录运行 `./install-desktop.sh`。项目目录下可直接使用以下命令。
+**打开自己的文件。** 用 `Ctrl+O` 打开文件，`Ctrl+Shift+O` 添加工作目录。也可以同时拖入文件和目录，每次最多 32 项。文件打开为标签，目录加入工作区，重复路径自动去重。用 `Ctrl+P` 按名称找文件，输入 `>` 搜索命令。
+
+**从终端启动。** 在 Linux 解压目录中可以传入多个路径，或在文件名后加上行号。
 
 ```sh
-./dist/violet docs/example 'docs/example/Gradient descent.md'
-./dist/violet /path/to/notes /path/to/code /path/to/code/main.rs:42
+./violet /path/to/notes /path/to/code /path/to/code/main.rs:42
 ```
 
-不带参数时使用当前目录，并查找本地恢复稿。若当前目录就是程序所在目录，默认不展开该目录，可显式传入 `.` 打开。启动参数和会话恢复会跳过正在运行的应用程序。点击「文件」面板标题旁的打开文件夹按钮，可以添加工作目录。`Ctrl+O` 单独打开文件。也可把本地文件和文件夹一起拖入窗口，每次最多 32 项。文件打开为标签，目录加入工作区，重复路径去重，原文件留在原处。无图形会话时可以运行 `./dist/violet --version` 或 `--help`。
+无参数启动会查找本地恢复稿。若当前目录就是程序所在目录，默认不展开该目录，可传入 `.` 显式打开。下文带 `./dist/violet` 的示例在源码仓库根目录执行，适用于已完成打包的本地构建。普通 Cargo 构建请改用 `./target/release/violet`。
+
+[写作与跨文件替换](docs/workspace.md) · [离线模块](docs/modules.md) · [配置示例](docs/settings.example.toml) · [构建空间与恢复](docs/storage.md) · [性能记录](docs/performance.md) · [维护指南](docs/development.md)
 
 ## 阅读和编辑
 
@@ -45,7 +45,7 @@ Strelitzia 原名 Violet。它使用 Rust 和 GPUI，面向 Ubuntu 和 Windows x
 
 1. 打开项目里的 `docs/example/Gradient descent.md`，按 `Ctrl+E` 切换原位编辑和源码，按 `Ctrl+Shift+E` 切换只读阅读。`Alt+W` 切换自由宽度、860 px 专注栏和全宽。
 2. 在文档中按住 `Ctrl` 单击“训练循环”，打开 `train.py` 第 6 行。`Alt+Left` 回原文，`Alt+Right` 前进。`Ctrl+Alt` 单击在另一栏打开。普通文件路径也支持 `:行号` 与 `#L行号`。
-3. `Ctrl+P` 按文件名定位。输入 `>` 改搜命令。文件搜索先显示本次会话最近文件，再合并全局排序结果，可加 `:行号`。`Ctrl+Shift+F` 同时检索文件名和正文。选「文件名」只查名称，选「正文」只查内容。`Ctrl+Alt+F` 把范围限定到已打开的标签，正文包括未保存的修改。右键目录选择 `Find in folder` 可以限定搜索范围。`Ctrl+G` 跳到当前文档的行号，`Ctrl+Shift+P` 打开命令面板。
+3. `Ctrl+P` 按文件名定位。输入 `>` 改搜命令。文件搜索先显示本次会话最近文件，再合并全局排序结果，可加 `:行号`。`Ctrl+Shift+F` 同时检索文件名和正文。选「文件名」只查名称，选「正文」只查内容。`Ctrl+Alt+F` 把范围限定到已打开的标签，正文包括未保存的修改。右键目录选择 `Find in folder` 可以限定搜索范围。`Ctrl+G` 在文本里跳到行号，在 0.2.6 的工作表、电子书和 PDF 中则跳到单元格、章节或页码。`Ctrl+Shift+P` 打开命令面板。
 4. `Ctrl+F` 查找，`Ctrl+H` 替换。用上下键浏览匹配行，按 `Enter` 跳转。选中结果后，点击编辑区底部箭头或按 `F3` 和 `Shift+F3` 继续浏览。
 5. `Alt` 单击增加光标，`Ctrl+D` 选择词或下一处同样文本。`Ctrl+S` 保存，`Ctrl+Shift+S` 另存为新文件，`Ctrl+W` 关闭标签。单击树中的文件临时预览，双击、点状态栏的「保留标签」或修改后保留标签。右键标签打开菜单，中键关闭。
 
@@ -92,7 +92,15 @@ Strelitzia 原名 Violet。它使用 Rust 和 GPUI，面向 Ubuntu 和 Windows x
 
 ## 轻量代码编辑
 
-按 `Ctrl+F5` 运行当前源文件。Full 和 Lite 都支持[按语言安装模块](docs/modules.md#按语言运行代码)，运行环境和编译器使用本机工具。请只运行可信代码。未保存的内容从临时副本运行。底部可复制输出，按 `Ctrl+Alt+Enter` 聚焦输入行，回车发送，`Ctrl+J` 收起或展开，`Shift+F5` 停止。
+### 第一次运行 Python
+
+1. 在本机安装 Python 3.7 或更新版本，把解释器加入 `PATH` 后启动 Strelitzia。
+2. 选择「打开示例 → Python」打开 `train.py`。按 `Ctrl+F5`，检查文件名和工具，首次使用可在确认框启用 Python 模块。示例会输出两行结果，对应两种学习率。
+3. 按 `Ctrl+J` 收起或展开输出，`Shift+F5` 停止运行。只运行可信代码。未保存的改动从临时副本执行，原文件不会因此被写入。
+
+**0.2.6** 在模块页分别显示语言模块和本机工具。程序等待输入时，点击底部输入行或按 `Ctrl+Alt+Enter`，按回车发送。需要结束输入时点「EOF」。带箭头的诊断行可以跳回源码。详见[十种语言的工具要求与排错](docs/modules.md#按语言运行代码)。
+
+### 定位与编辑
 
 打开 [Python 示例](docs/code/measure.py)，按 `Ctrl+Shift+B` 查看类和函数，或按 `Ctrl+R` 输入符号名。代码导航复用 Tree-sitter 的语法树，适用于 Python、Rust、C、C++ 和 Bash。默认不启动语言服务器。按需运行 `language-definition` 可以查询用户明确配置的本地语言服务，详见[设置与工作范围](docs/workspace.md#代码)。
 
@@ -112,6 +120,8 @@ Strelitzia 原名 Violet。它使用 Rust 和 GPUI，面向 Ubuntu 和 Windows x
 源码模式按附近文本推断制表符或空格缩进。Enter 按光标分别插入缩进，在成对括号内会给右括号另起一行。在设置顶层写入 `auto_pairs = false` 可关闭直接输入的括号配对。粘贴、输入法组合内容和 Markdown 正文沿用原来的输入行为。
 
 ## 表格和配置文件
+
+以下操作适用于可编辑的文本表格和配置文件。只读 Excel 和数组请看[工作表与科学数据](#工作表与科学数据)。
 
 从工作区搜索进入 CSV、TSV 时，在表格里高亮所在单元格和文字。已打开的文档保留当前视图。`F3` 和 `Shift+F3` 浏览命中，`Ctrl+Enter` 查看对应原文。结构化视图按 `Ctrl+H` 会先确认是否切到源码替换。
 
@@ -188,19 +198,31 @@ Strelitzia 原名 Violet。它使用 Rust 和 GPUI，面向 Ubuntu 和 Windows x
 
 ## 工作表与科学数据
 
-在首页选择「打开示例 → Excel」。点击工作表名称，或按 Ctrl+Shift+J 搜索表名。Ctrl+G 可以输入 C4。试着拖选一块数据，Ctrl+C 复制为制表符分隔的文本，Ctrl+Enter 新建可编辑的 CSV 草稿。没有多格选区时，会复制整张当前预览或筛选结果。
+**0.2.6 源码预览。** 以[黄金角工作簿](docs/example/Spiral/Angles.xlsx)为例。
 
-XLSX、XLSM、ODS、NPY、NPZ 和 Parquet 字段结构由本机直接读取。XLS、Parquet 数据、Arrow IPC 和 Feather V2 另有可选的 Python 读取入口。[格式、依赖与预览上限](docs/data-views.md)说明了各类文件的支持范围。
+1. 点击表名或按 `Ctrl+Shift+J`，输入 `Golden` 切到第二张表。按 `Ctrl+G`，输入 `C4`。底栏会显示缓存值 `275.016` 和公式 `=MOD((A4-1)*B4,360)`。
+2. 回到第一张表，选中 `137.508`，点「仅看同值行」，可以比较四种不同的点数。点击「清除筛选」恢复原表。
+3. 拖选 `A10:E13`，或先定位 `A10` 再用 `Shift` 加方向键扩选。`Ctrl+C` 复制多格文本，`Ctrl+Enter` 把这 4 行 5 列转为 CSV 草稿。
+4. 双击草稿中的单元格修改，按回车应用。`Ctrl+Z` 撤销，`Ctrl+S` 另存。原工作簿始终只读。
+
+没有多格选区时，创建副本会使用当前筛选结果或整张预览。遇到「部分预览」提示时，副本只含已读数据。格式、依赖和读取上限见[工作表与数组](docs/data-views.md)。
 
 ## 电子书与阅读批注
 
-拖入 EPUB、未加密的传统 MOBI、PalmDOC、FB2、FBZ、FB2.ZIP 或 CBZ，左右方向键翻章，`Ctrl+Shift+B` 展开书籍目录。EPUB、传统 MOBI、PalmDOC 和 FB2 支持 `Ctrl+F` 全书搜索。可直接打开[《叶片之间的黄金角》](docs/example/Spiral/Golden-angle.epub) 试读。
+拖入[《叶片之间的黄金角》](docs/example/Spiral/Golden-angle.epub)试读。用左右方向键翻章，`Ctrl+Shift+B` 打开目录。`Ctrl+F` 搜索正文，`F3` 继续。CBZ 按图片文件名搜索。
 
-选中一段文字或框选插图后，按 `Ctrl+Alt+H` 高亮、`Ctrl+Alt+C` 写评论、`Ctrl+Enter` 保存。独立 PDF 同样支持文字和区域批注，扫描件可以框选。按 `Ctrl+Alt+Y` 查看批注，点击摘录返回原文。点击页码或章号可输入编号跳转。在批注列表下方可导出为 Markdown 草稿。原书和批注分开保存，详见[阅读与备份](docs/reading.md)。
+| 操作 | 方法 |
+| --- | --- |
+| 高亮 | 选中文字或框选插图，按 `Ctrl+Alt+H`。 |
+| 评论 | 按 `Ctrl+Alt+C`，回车换行，`Ctrl+Enter` 保存。无选区时，评论附在当前章节或页面。 |
+| 回看 | `Ctrl+Alt+Y` 列出批注。点击摘录返回原处。 |
+| 导出（0.2.6） | 在批注栏底部点「导出为 Markdown」，再按 `Ctrl+S` 保存草稿。 |
+
+**0.2.6** 还可打开未加密的传统 MOBI 和 PalmDOC。点击章号或页码，也可以按 `Ctrl+G` 跳转。点击正文高亮可查看完整评论。批注单独保存在本机，换电脑前请参照[备份说明](docs/reading.md#批注保存在哪里)。
 
 ## TeX 与 PDF
 
-打开独立 PDF 后用 `Ctrl+F` 搜索文字，`Ctrl+Shift+B` 查看目录，`Ctrl+Alt+Q` 切换文字选择，拖选后 `Ctrl+C` 复制。文字层需要 PATH 中的 `pdftotext`，目录依赖 `mutool`，命名目标还需要 `pdfinfo`。仅处理 PDF 自带文字，按页匹配，扫描上限 2,048 页、512 条结果。Linux 的 TeX 错误提示带可解析的行号时可点击跳转。
+打开独立 PDF 后用 `Ctrl+F` 搜索文字，`Ctrl+Shift+B` 查看目录，`Ctrl+Alt+Q` 启用文字选择，拖选后 `Ctrl+C` 复制。文字层需要 PATH 中的 `pdftotext`，目录依赖 `mutool`，命名目标还需要 `pdfinfo`。仅处理 PDF 自带文字，按页匹配，扫描上限 2,048 页、512 条结果。Linux 的 TeX 错误提示带可解析的行号时可点击跳转。
 
 Windows 版通过系统组件预览 PDF。独立 TeX 文件需先在外部编译，在源码中按 `Ctrl+Alt+B` 打开同目录的同名 PDF。Windows 版暂不提供内置编译和 SyncTeX。两种平台的 Markdown 公式均可离线排版。
 
@@ -259,15 +281,20 @@ Linux 在检测到可访问的 Intel 核显主显示设备及对应 Vulkan 驱�
 
 [中文文档实测](docs/chinese.png) · [命令面板](docs/chinese-commands.png) · [字体授权](assets/fonts/OFL.txt)。`./dist/violet --font-license` 可查看随程序分发的授权。正常构建直接使用仓库中的字体文件。仅重新制作字库时需要 Debian `fonts-noto-cjk` 和 FontTools 4.60.1，运行 `python3 tools/subset-font.py`。`sh tools/smoke fonts` 在隔离桌面和仅有 DejaVu 的字体环境下测试双语命令及临时文件操作，需要 `xclip`、Fontconfig 和 ImageMagick。
 
-Windows 发行包使用[独立的构建脚本](docs/windows.md#从源码构建)。0.2.5 的文件清单可用 `python3 -B tools/verify-release.py dist` 离线核对。核对 Violet 0.2.0 使用 `--baseline`。以下为 Linux 构建流程。本机已在项目的 `target` 下准备 Rust 1.100.1、Cargo 依赖缓存和本地链接路径。以下命令不会切换系统默认工具链。
+### 首次构建
+
+Windows 请使用[专用构建脚本](docs/windows.md#从源码构建)。Linux 需要 Rust 1.100+、C/C++ 工具链、pkg-config、Fontconfig、XKB、Wayland 和 XCB 开发文件，以及可用的 Vulkan 或 OpenGL 驱动。安装 Git 可启用仓库状态。
+
+在新克隆的源码目录中运行以下命令。首次构建需要获取锁定依赖。
 
 ```sh
-sh tools/cargo-local test --workspace --release --locked --offline
-sh tools/cargo-local build --release --locked --offline
+cargo build --release --locked -p violet-app
 ./target/release/violet 'docs/example/Gradient descent.md'
 ```
 
-全新环境需 Rust 1.100 或更新版本、C/C++ 工具链、pkg-config、Fontconfig、XKB、Wayland 和 XCB 开发文件，以及可用的 Vulkan 或 OpenGL 驱动。安装 Git 可启用仓库状态。首次构建用 `cargo build --release --locked`。`target` 包含这台机器专用的工具链和缓存，请勿把它当作源码分发。
+### 离线验证与打包
+
+依赖已缓存时，可用 `sh tools/cargo-local test --workspace --release --locked --offline` 运行测试。要核对完整的发行目录，用与该版本对应的源码运行 `python3 -B tools/verify-release.py dist`。只下载了部分文件时，按[下载校验说明](DISTRIBUTION.md#download-verification)核对对应的 SHA-256 即可。
 
 `sh tools/verify` 离线测试并普通链接。发布构建区分[交互热路径](tools/interactive.toml)和低频依赖的优化级别。加入 [Tree-sitter 稠密表分块](tools/grammar_tables.py)、[Rope 叶节点复用](tools/rope_profile.py)、[表面配置复用](tools/surface.patch)和[可选首帧呈现观测](tools/first-frame.patch)。Full 为默认版本，Lite 和两份配套离线包使用 `VIOLET_EDITION=lite sh tools/verify packed`。两版都完成后用 `python3 -B tools/package-linux.py` 生成版本化归档和校验清单。
 

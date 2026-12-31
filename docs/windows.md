@@ -6,9 +6,9 @@
 
 > 公开下载校验请用 [GitHub Release](https://github.com/VioletStrelitzia/Strelitzia/releases/latest) 页面随附的 SHA-256 清单。下文保留开发阶段原始包的核对步骤与记录，公开安装包及压缩包已补入许可证。
 
-## 0.2.6 本地预览
+## 0.2.6 源码预览
 
-打开安装版或便携版，从「打开示例」选择 EPUB、PDF 或 Excel。也可把离线模块直接拖进窗口，校验后确认安装。表格转为独立 CSV 草稿时，原工作簿保持不变。Parquet 数据、旧 XLS 和 Feather 预览还需要本机的 Python 库，详见[工作表和数组](data-views.md)。
+使用 [`main` 分支的源码构建](#从源码构建)后，从「打开示例」选择 EPUB、PDF 或 Excel。也可把离线模块直接拖进窗口，校验后确认安装。表格转为独立 CSV 草稿时，原工作簿保持不变。Parquet 数据、旧 XLS 和 Feather 预览还需要本机的 Python 库，详见[工作表和数组](data-views.md)。
 
 已在临时 Wine 环境中安装 Full 与 Lite，核对了安装后程序与便携包的字节，并打开了 XLSX、MOBI、EPUB 和 NPZ。Wine 检查没有覆盖 Windows 系统 PDF 组件、中文输入法或真实显卡驱动。安装包未签名。
 
@@ -40,6 +40,23 @@ Full 和 Lite 均内置[电子书阅读与批注](reading.md)。框选 PDF 区�
 Get-FileHash .\Strelitzia-0.2.5-windows-x64.zip -Algorithm SHA256
 Get-FileHash .\Strelitzia-0.2.5-windows-x64-setup.exe -Algorithm SHA256
 ```
+
+## 上手
+
+首页「打开示例」中的六份文本示例可直接编辑，首次保存会询问位置。0.2.6 增加的 EPUB、PDF 和 Excel 示例按只读方式打开。批注保存在本机，表格可转成 CSV 草稿。直接打开 ZIP 中 `Examples` 下的文本文件时，保存会修改解压后的对应文件。
+
+按 `F10` 打开主菜单，`Shift+F10` 打开文档菜单。`Ctrl+P` 可切换文件、命令、最近工作区和示例。多份文件需要保存时使用 `Ctrl+Alt+S`。退出确认框中，`Tab` 或方向键选择操作，`Enter` 确认，`Esc` 返回窗口。
+
+按 `Ctrl+Shift+M` 管理[离线模块](modules.md)，`Ctrl+Shift+H` 预览[跨文件替换](workspace.md)，`Ctrl+O` 打开文件，按 `Ctrl+Shift+O` 打开文件夹。也可以拖入文件或文件夹。`Ctrl+E` 切换源码，`Ctrl+Shift+E` 切换阅读模式，`Alt+Z` 切换软换行。更完整的快捷键见[项目说明](../MANUAL.zh-CN.md#阅读和编辑)。
+
+- 用 `Examples\typography.md` 查看中文段落中的行内公式、矩阵和上下标。中文字体、数学排版和 Mermaid 图表都内置在程序里。
+- 用 `Examples\conversation.jsonl` 试读合成对话。可用 `Ctrl+Shift+T` 选择轨迹结构。内置 Zstandard 支持 `.jsonl.zst` 等压缩轨迹，编辑后请另存为未压缩文本。
+- Git 面板需要可在命令行调用的 Git。远程目录使用支持 `SSH_ASKPASS_REQUIRE` 的 OpenSSH 客户端，在「远程」面板连接。详见 [SSH 使用说明](ssh.md)。
+- 本地 PDF 预览调用 Windows 系统组件。Wine 缺少该组件，已验证不可用时的提示，实际渲染仍待 Windows 真机确认。如需文字搜索、拖选和目录跳转，需安装提供 `pdftotext.exe`、`pdfinfo.exe` 和 `mutool.exe` 的本地工具。独立的 `.tex` 文档需先在外部编译，再按 `Ctrl+Alt+B` 打开旁边的同名 PDF。Windows 版暂不支持内置 TeX 编译和 SyncTeX。
+
+打开单个本地文件时，读取与窗口初始化同时进行。普通文本含有零字节时会限制编辑。损坏或加密的工作簿和电子书可能无法预览。
+
+本地文件写入期间可以继续编辑和保存。多次按 `Ctrl+S` 时，Strelitzia 会在前一次保存成功后写入最后一次按键时的内容。后续输入仍需手动保存。外部修改会触发重新核对，未保存的内容留在窗口里。
 
 ## 0.2.5 发布检查
 
@@ -132,23 +149,6 @@ sh RESTORED/env.sh python3 -B tools/reproduce.py windows --reference dist
 ~~~
 
 第三轮复核覆盖两个 ZIP 内的 `Violet.exe` 及两个原始 `.vmod`，未要求 ZIP 元数据或 NSIS 安装程序本身可逐字节复现。原安装程序和压缩包另有 SHA-256 核验和 Wine 安装验证。最后加入的字形准备仅在 Linux 调优配置下启用，Windows 程序与先前通过 Wine 的版本字节完全相同。详见[重建与对照记录](measurements/2026-12-29-windows-x64-0.2.0.json)。
-
-## 上手
-
-首次启动可在首页选择「打开示例」。这六份内置副本可以直接编辑，保存时会询问位置。ZIP 另外附有八份文件，直接打开它们时，保存会修改解压后的对应文件。
-
-按 `F10` 打开主菜单，`Shift+F10` 打开文档菜单。`Ctrl+P` 可切换文件、命令、最近工作区和示例。多份文件需要保存时使用 `Ctrl+Alt+S`。退出确认框中，`Tab` 或方向键选择操作，`Enter` 确认，`Esc` 返回窗口。
-
-按 `Ctrl+Shift+M` 管理[离线模块](modules.md)，`Ctrl+Shift+H` 预览[跨文件替换](workspace.md)，`Ctrl+O` 打开文件，按 `Ctrl+Shift+O` 打开文件夹。也可以拖入文件或文件夹。`Ctrl+E` 切换源码，`Ctrl+Shift+E` 切换阅读模式，`Alt+Z` 切换软换行。更完整的快捷键见[项目说明](../MANUAL.zh-CN.md#阅读和编辑)。
-
-- 用 `Examples\typography.md` 查看中文段落中的行内公式、矩阵和上下标。中文字体、数学排版和 Mermaid 图表都内置在程序里。
-- 用 `Examples\conversation.jsonl` 试读合成对话。可用 `Ctrl+Shift+T` 选择轨迹结构。内置 Zstandard 支持 `.jsonl.zst` 等压缩轨迹，编辑后请另存为未压缩文本。
-- Git 面板需要可在命令行调用的 Git。远程目录使用支持 `SSH_ASKPASS_REQUIRE` 的 OpenSSH 客户端，在「远程」面板连接。详见 [SSH 使用说明](ssh.md)。
-- 本地 PDF 预览调用 Windows 系统组件。Wine 缺少该组件，已验证不可用时的提示，实际渲染仍待 Windows 真机确认。如需文字搜索、拖选和目录跳转，需安装提供 `pdftotext.exe`、`pdfinfo.exe` 和 `mutool.exe` 的本地工具。独立的 `.tex` 文档需先在外部编译，再按 `Ctrl+Alt+B` 打开旁边的同名 PDF。Windows 版暂不支持内置 TeX 编译和 SyncTeX。
-
-打开单个本地文件时，读取与窗口初始化同时进行。文件损坏或含有零字节时，Violet 仍以只读方式打开。
-
-本地文件写入期间可以继续编辑和保存。多次按 `Ctrl+S` 时，Violet 会在前一次保存成功后写入最后一次按键时的内容。后续输入仍需手动保存。外部修改会触发重新核对，未保存的内容留在窗口里。
 
 ### 0.2.0 工作区替换与关闭检查
 

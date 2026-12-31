@@ -2,13 +2,13 @@
 
 Full 和 Lite 均可直接打开本地电子书，无需安装语言、SSH 或轨迹模块。按 `Ctrl+O`，也可以把书拖进窗口。下载《叶片之间的黄金角》试读，第三章带一幅插图。[中文 EPUB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-Golden-angle-zh-CN.epub) · [English EPUB](https://github.com/VioletStrelitzia/Strelitzia/releases/download/v0.2.5/Strelitzia-0.2.5-Golden-angle-en.epub)
 
-![在 EPUB 第一章给两段文字添加不同颜色的高亮和评论](brand/reader-screen.png)
+![在 EPUB 第一章选中段落，展开右侧评论](brand/0.2.6-ui-book.png)
 
-**0.2.6 预览**　也可以从首页选择「打开示例」，直接试读电子书，或用[两页插图 PDF](example/Spiral/Spiral-study.pdf)试试框选。在批注栏点击「导出为 Markdown」，会将全部已保存的摘录和评论按章节或页码整理成新草稿。手动保存后才能在其他应用里使用。草稿不包含原图、框选坐标或颜色。
+**版本提示**　0.2.5 可拖入 EPUB、FB2、CBZ 或 PDF。使用 0.2.6 源码预览时，也可以从首页「打开示例」直接试读 EPUB，或用[两页插图 PDF](example/Spiral/Spiral-study.pdf)试试框选。传统 MOBI、点击高亮展开评论、按编号跳转和 Markdown 导出在 0.2.6 中提供。
 
 ## 从目录读到正文
 
-- 点击章号或页码，或按 `Ctrl+G` 输入编号跳转。电子书工具栏的目录按钮和 `Ctrl+Shift+B` 都能打开目录。EPUB 按出版者给出的阅读顺序翻章，支持 EPUB 3 的导航文档和 EPUB 2 的 NCX 目录。目录缺失时按章节文件名列出。单击书内链接可以跳转，`Alt+Left` 返回。
+- 在 0.2.6 中，点击章号或页码，或按 `Ctrl+G` 输入编号跳转。电子书工具栏的目录按钮和 `Ctrl+Shift+B` 都能打开目录。EPUB 按出版者给出的阅读顺序翻章，支持 EPUB 3 的导航文档和 EPUB 2 的 NCX 目录。目录缺失时按章节文件名列出。单击书内链接可以跳转，`Alt+Left` 返回。
 - `←` 和 `→` 切换章节，`Ctrl+PageUp` 和 `Ctrl+PageDown` 也可用。`PageUp`、`PageDown` 和空格按屏阅读。滚动到章节边缘后继续滚动可以翻章。独立打开 PDF 时，方向键和翻页键直接换页。
 - 在 EPUB、FB2、传统 MOBI 和 PalmDOC 中按 `Ctrl+F` 搜索正文，选择结果并按回车。`F3` 和 `Shift+F3` 可跨章继续查找。CBZ 搜索图片文件名。搜索按需扫描章节，修改关键词会取消旧任务。最多列出 512 处匹配，单次扫描的解压内容预算为 160 MiB。达到上限或跳过不可读章节时，界面会标明结果不完整。
 - 关闭书或正常退出后再打开，可从上次的章节或 PDF 页继续阅读。进度独立于工作区会话恢复。书籍标签中的两个窗格共享当前章节。
@@ -23,11 +23,17 @@ Full 和 Lite 均可直接打开本地电子书，无需安装语言、SSH 或�
 | 批注列表 | `Ctrl+Alt+Y` | 点击正文中的高亮可以展开完整评论，点击摘录回到原处。彩色圆圈按次切换黄、绿、蓝、粉四种颜色。铅笔编辑，垃圾桶删除。 |
 | PDF 文字选择 | `Ctrl+Alt+Q` | 开启后拖选文字，再复制、高亮或评论。 |
 
-独立打开的 PDF 默认可框选区域，扫描页也能用。在工具栏选择「选文字」再拖选，点击「框选」可返回区域选择。窄窗口以文字框和方框图标表示。文字选择和搜索需要 PATH 中的 `pdftotext`，目录使用 `mutool`。Linux 页面显示依赖 Poppler，Windows 沿用系统 PDF 渲染。TeX 的临时编译预览只用于校对。要写批注，请打开实际 PDF 文件。
+独立打开的 PDF 默认可框选区域，扫描页也能用。按 `Ctrl+Alt+Q` 启用文字选择，再拖动选词。0.2.6 的宽窗口直接显示「选文字」和「框选」，窄窗口以文字框和方框图标表示。文字选择和搜索需要 PATH 中的 `pdftotext`，目录使用 `mutool`。Linux 页面显示依赖 Poppler，Windows 沿用系统 PDF 渲染。TeX 的临时编译预览只用于校对。要写批注，请打开实际 PDF 文件。
+
+## 导出批注（0.2.6）
+
+1. 按 `Ctrl+Alt+Y` 打开批注列表，点击底部「导出为 Markdown」。
+2. 在新建的 `annotations.md` 草稿中核对书名、页码或章号、摘录和评论。按 `Ctrl+S` 选择保存位置。
+3. 导出只包含文字。要在另一台设备继续使用彩色高亮、框选坐标和阅读进度，请保留原书并备份下面的目录。
 
 ## 批注保存在哪里
 
-![在独立 PDF 中标记文字并从批注列表跳转到原页](brand/pdf-screen.png)
+![在独立 PDF 中标出标题、框选插图并在右侧查看评论](brand/0.2.6-ui-pdf.png)
 
 批注按书保存在当前用户的本地状态目录。Linux 默认是 `~/.local/state/violet/reading-v1/`，设置 `XDG_STATE_HOME` 时使用其下的 `violet/reading-v1/`。Windows 使用 `%LOCALAPPDATA%\Violet\State\reading-v1`。备份时复制整个目录。
 
