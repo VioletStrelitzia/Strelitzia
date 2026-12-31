@@ -1,5 +1,7 @@
 //! Shared text, selection and undo state.
 pub mod find;
+mod history;
+use history::History;
 pub use ropey::{Rope, RopeBuilder, RopeSlice, iter::Chunks};
 use std::{borrow::Cow, collections::VecDeque, ops::Range};
 use unicode_segmentation::{GraphemeCursor, GraphemeIncomplete};
@@ -167,8 +169,12 @@ fn apply_edits(text: &mut Rope, edits: &[Edit<'_>]) {
     if edits.len() < 32 || text.len_bytes() > edits.len() * EDIT_OVERHEAD {
         for edit in edits.iter().rev() {
             let pos = text.byte_to_char(edit.range.start);
-            text.remove(pos..text.byte_to_char(edit.range.end));
-            text.insert(pos, edit.replacement);
+            if !edit.range.is_empty() {
+                text.remove(pos..text.byte_to_char(edit.range.end));
+            }
+            if !edit.replacement.is_empty() {
+                text.insert(pos, edit.replacement);
+            }
         }
         return;
     }
@@ -195,11 +201,11 @@ pub struct Prepared {
     changes: Vec<Change>,
     cost: usize,
 }
-fn validate_batch(text: &Rope, tx: &Transaction<'_>) -> Result<(Vec<Change>, usize), &'static str> {
+fn validate_batch(text: &Rope, edits: &[Edit<'_>]) -> Result<(Vec<Change>, usize), &'static str> {
     let mut end = 0;
     let mut cost = 0;
-    let mut changes = Vec::with_capacity(tx.edits.len());
-    for e in &tx.edits {
+    let mut changes = Vec::with_capacity(edits.len());
+    for e in edits {
         if e.range.start < end
             || e.range.end < e.range.start
             || boundary(text, e.range.start) != e.range.start
@@ -215,8 +221,7 @@ fn validate_batch(text: &Rope, tx: &Transaction<'_>) -> Result<(Vec<Change>, usi
         });
     }
     if changes.is_empty()
-        || tx
-            .edits
+        || edits
             .iter()
             .all(|e| e.range.is_empty() && e.replacement.is_empty())
     {
@@ -225,16 +230,6 @@ fn validate_batch(text: &Rope, tx: &Transaction<'_>) -> Result<(Vec<Change>, usi
     Ok((changes, cost))
 }
 
-struct State {
-    text: Rope,
-    serial: u64,
-    selections: Vec<Selection>,
-}
-struct History {
-    state: State,
-    changes: Vec<Change>,
-    cost: usize,
-}
 pub struct Buffer {
     text: Rope,
     revision: u64,
@@ -296,21 +291,23 @@ impl Buffer {
     pub fn recovered(&mut self) {
         self.saved = None
     }
-    fn state(&self, selections: &[Selection]) -> State {
-        State {
-            text: self.text.clone(),
-            serial: self.serial,
-            selections: selections.to_vec(),
-        }
-    }
     pub fn replace(&mut self, sel: &mut Vec<Selection>, value: &str) -> Vec<Change> {
-        let value = if !value.contains('\n') {
+        let value = if !value.contains('\n') || (!self.crlf && !value.contains("\r\n")) {
             Cow::Borrowed(value)
+        } else if self.crlf && matches!(value, "\n" | "\r\n") {
+            Cow::Borrowed("\r\n")
         } else if self.crlf {
             Cow::Owned(value.replace("\r\n", "\n").replace('\n', "\r\n"))
         } else {
             Cow::Owned(value.replace("\r\n", "\n"))
         };
+        if let [cursor] = sel.as_slice() {
+            let edit = Edit {
+                range: cursor.range(),
+                replacement: &value,
+            };
+            return self.apply_slice(sel, &[edit]).unwrap_or_default();
+        }
         let mut ranges = sel.iter().map(|s| s.range()).collect::<Vec<_>>();
         ranges.sort_by_key(|r| r.start);
         let mut edits: Vec<Edit> = vec![];
@@ -326,14 +323,7 @@ impl Buffer {
                 replacement: &value,
             });
         }
-        self.apply(
-            sel,
-            Transaction {
-                base_revision: self.revision,
-                edits,
-            },
-        )
-        .unwrap_or_default()
+        self.apply_slice(sel, &edits).unwrap_or_default()
     }
     pub fn apply(
         &mut self,
@@ -343,22 +333,31 @@ impl Buffer {
         if self.revision != tx.base_revision {
             return Err("stale revision");
         }
-        let (changes, cost) = validate_batch(&self.text, &tx)?;
+        self.apply_slice(sel, &tx.edits)
+    }
+    fn apply_slice(
+        &mut self,
+        sel: &mut Vec<Selection>,
+        edits: &[Edit<'_>],
+    ) -> Result<Vec<Change>, &'static str> {
+        let (changes, cost) = validate_batch(&self.text, edits)?;
         if changes.is_empty() {
             return Ok(changes);
         }
         self.record_history(sel, &changes, cost);
-        apply_edits(&mut self.text, &tx.edits);
+        apply_edits(&mut self.text, edits);
         self.advance();
         Ok(Self::result_selections(sel, changes))
     }
     fn record_history(&mut self, sel: &[Selection], changes: &[Change], cost: usize) {
         self.redo.clear();
-        self.undo.push_back(History {
-            state: self.state(sel),
-            changes: changes.to_vec(),
+        self.undo.push_back(History::capture(
+            &self.text,
+            self.serial,
+            sel,
+            changes,
             cost,
-        });
+        ));
         self.cost += cost;
         while self.undo.len() > 1 && (self.cost > 16 * 1024 * 1024 || self.undo.len() > 2048) {
             self.cost -= self.undo.pop_front().unwrap().cost;
@@ -370,7 +369,7 @@ impl Buffer {
     }
     /// Build a copy-on-write result off the UI thread. No undo stack is touched.
     pub fn prepare(text: &Rope, tx: Transaction<'_>) -> Result<Prepared, &'static str> {
-        let (changes, cost) = validate_batch(text, &tx)?;
+        let (changes, cost) = validate_batch(text, &tx.edits)?;
         let mut after = text.clone();
         apply_edits(&mut after, &tx.edits);
         Ok(Prepared {
@@ -402,53 +401,31 @@ impl Buffer {
     }
     fn result_selections(sel: &mut Vec<Selection>, changes: Vec<Change>) -> Vec<Change> {
         let mut delta = 0isize;
-        *sel = changes
-            .iter()
-            .map(|c| {
-                delta += c.inserted as isize - c.range.len() as isize;
-                Selection::at(c.range.end.saturating_add_signed(delta))
-            })
-            .collect();
+        sel.clear();
+        sel.extend(changes.iter().map(|c| {
+            delta += c.inserted as isize - c.range.len() as isize;
+            Selection::at(c.range.end.saturating_add_signed(delta))
+        }));
         changes
     }
     pub fn history(&mut self, sel: &mut Vec<Selection>, redo: bool) -> Vec<Change> {
-        let Some(h) = (if redo {
+        let Some(mut h) = (if redo {
             self.redo.pop()
         } else {
             self.undo.pop_back()
         }) else {
             return vec![];
         };
-        let mut delta = 0isize;
-        let reverse = h
-            .changes
-            .iter()
-            .map(|c| {
-                let start = c.range.start.saturating_add_signed(delta);
-                delta += c.inserted as isize - c.range.len() as isize;
-                Change {
-                    range: start..start + c.inserted,
-                    inserted: c.range.len(),
-                }
-            })
-            .collect();
-        let old = History {
-            state: self.state(sel),
-            changes: h.changes.clone(),
-            cost: h.cost,
-        };
+        let changes = h.exchange(&mut self.text, &mut self.serial, sel, redo);
         if redo {
             self.cost += h.cost;
-            self.undo.push_back(old)
+            self.undo.push_back(h);
         } else {
             self.cost -= h.cost;
-            self.redo.push(old)
+            self.redo.push(h);
         }
-        self.text = h.state.text;
-        self.serial = h.state.serial;
-        *sel = h.state.selections;
         self.revision += 1;
-        if redo { h.changes } else { reverse }
+        changes
     }
 }
 
