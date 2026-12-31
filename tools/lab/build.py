@@ -1,8 +1,8 @@
 """Pinned, non-publishing builds and resource accounting for short local iterations."""
+
 import hashlib
 import json
 import os
-from pathlib import Path
 import platform
 import shutil
 import signal
@@ -11,6 +11,7 @@ import sys
 import tempfile
 import time
 import tomllib
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 TARGET = ROOT / "target"
@@ -39,12 +40,19 @@ def environment():
             env["PATH"] = str(rust) + os.pathsep + env["PATH"]
         if (depot / "cargo-home/registry").is_dir():
             env["CARGO_HOME"] = str(depot / "cargo-home")
-        for key, value in [("LIBRARY_PATH", "native"), ("PATH", "qa/sys/usr/bin"),
-                           ("LD_LIBRARY_PATH", "qa/sys/usr/lib/x86_64-linux-gnu")]:
+        for key, value in [
+            ("LIBRARY_PATH", "native"),
+            ("PATH", "qa/sys/usr/bin"),
+            ("LD_LIBRARY_PATH", "qa/sys/usr/lib/x86_64-linux-gnu"),
+        ]:
             if (depot / value).is_dir():
                 env[key] = os.pathsep.join(filter(None, [str(depot / value), env.get(key)]))
-    env.update(CARGO_TARGET_DIR=str(DEV), RUST_FONTCONFIG_DLOPEN="1",
-               CARGO_INCREMENTAL="1", CARGO_NET_OFFLINE="true")
+    env.update(
+        CARGO_TARGET_DIR=str(DEV),
+        RUST_FONTCONFIG_DLOPEN="1",
+        CARGO_INCREMENTAL="1",
+        CARGO_NET_OFFLINE="true",
+    )
     env.setdefault("CARGO_BUILD_JOBS", "4")
     return env
 
@@ -61,24 +69,59 @@ def git(*args):
 def changes():
     paths = git("diff", "--name-only", "-z", "HEAD", "--")
     paths += git("ls-files", "-z", "--others", "--exclude-standard")
-    return sorted(set(os.fsdecode(x) for x in paths.split(b"\0") if x))
+    return sorted({os.fsdecode(x) for x in paths.split(b"\0") if x})
 
 
 def affected(files):
     areas = set()
     for f in files:
-        if f.startswith("docs/") and not f.startswith(("docs/example/", "docs/data/",
-                "docs/tex/", "docs/traces/", "docs/settings.", "docs/code/")):
-            areas.add("docs")
-        elif f.endswith(".md") and "/" not in f:
+        if (
+            f.startswith("docs/")
+            and not f.startswith(
+                (
+                    "docs/example/",
+                    "docs/data/",
+                    "docs/tex/",
+                    "docs/traces/",
+                    "docs/settings.",
+                    "docs/code/",
+                )
+            )
+            or f.endswith(".md")
+            and "/" not in f
+        ):
             areas.add("docs")
         elif f.startswith(("tools/lab/", "benchmarks/", "tools/dev.py", ".github/")):
             areas.add("lab")
-        elif any(s in f for s in ("violet-reader", "/tex", "/reading", "/book", "annotation",
-                                  "quick-pdf", "/tiles.rs", "Spiral-study", ".epub", "citation")):
+        elif any(
+            s in f
+            for s in (
+                "violet-reader",
+                "/tex",
+                "/reading",
+                "/book",
+                "annotation",
+                "quick-pdf",
+                "/tiles.rs",
+                "Spiral-study",
+                ".epub",
+                "citation",
+            )
+        ):
             areas.add("reader")
-        elif any(s in f for s in ("violet-workspace", "/review", "/search", "/jobs/", "/session",
-                                  "/navigation", "/pause", "/file_tree")):
+        elif any(
+            s in f
+            for s in (
+                "violet-workspace",
+                "/review",
+                "/search",
+                "/jobs/",
+                "/session",
+                "/navigation",
+                "/pause",
+                "/file_tree",
+            )
+        ):
             areas.add("search")
         elif any(s in f for s in ("violet-records", "/trajectory", "/trace", "rollout.jsonl")):
             areas.add("trace")
@@ -95,19 +138,49 @@ def affected(files):
 
 def tool_id(env):
     version = subprocess.check_output(["rustc", "-vV"], text=True, env=env).strip()
-    options = {k: v for k, v in env.items() if k in ("RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS",
-               "RUSTC", "CARGO_BUILD_TARGET", "RUSTC_WRAPPER", "CFLAGS", "CARGO_INCREMENTAL")
-               or k.startswith(("CARGO_PROFILE_DEV_", "CARGO_TARGET_"))}
-    key = [version, platform.machine(), sys.platform, options, digest(ROOT / "Cargo.lock"),
-           tomllib.loads((ROOT / "Cargo.toml").read_text("utf-8"))["profile"]["dev"], "dev-full"]
+    options = {
+        k: v
+        for k, v in env.items()
+        if k
+        in (
+            "RUSTFLAGS",
+            "CARGO_ENCODED_RUSTFLAGS",
+            "RUSTC",
+            "CARGO_BUILD_TARGET",
+            "RUSTC_WRAPPER",
+            "CFLAGS",
+            "CARGO_INCREMENTAL",
+        )
+        or k.startswith(("CARGO_PROFILE_DEV_", "CARGO_TARGET_"))
+    }
+    key = [
+        version,
+        platform.machine(),
+        sys.platform,
+        options,
+        digest(ROOT / "Cargo.lock"),
+        tomllib.loads((ROOT / "Cargo.toml").read_text("utf-8"))["profile"]["dev"],
+        "dev-full",
+    ]
     return hashlib.sha256(json.dumps(key, sort_keys=True).encode()).hexdigest()
 
 
 def space():
     """Measure new caches only. Count each inode once, never follow links or count old assets."""
-    groups = {"linux_dev": [DEV, TARGET / "debug"], "packed": [TARGET / "packed", TARGET / "release",
-              TARGET / "gpui"], "windows": [TARGET / "windows", TARGET / "x86_64-pc-windows-gnu"],
-              "lab": [TARGET / "lab", TARGET / "qa"]}
+    groups = {
+        "linux_dev": [DEV, TARGET / "debug"],
+        "packed": [TARGET / "packed", TARGET / "release", TARGET / "gpui"],
+        "windows": [TARGET / "windows", TARGET / "x86_64-pc-windows-gnu"],
+        "lab": [TARGET / "lab", TARGET / "qa"],
+    }
+    # Account for future profiles and private benchmark directories as well.
+    known = {item.name for paths in groups.values() for item in paths}
+    protected = {"archives", "toolchains", "native", "cargo-home", "baselines", "r2", "startup"}
+    groups["other"] = (
+        [p for p in TARGET.iterdir() if p.is_dir() and p.name not in known | protected]
+        if TARGET.exists()
+        else []
+    )
     seen = set()
     sizes = {}
     for group, paths in groups.items():
@@ -127,17 +200,40 @@ def space():
                     total += s.st_blocks * 512 if hasattr(s, "st_blocks") else s.st_size
         sizes[group] = total
     used = sum(sizes.values())
-    return {"cache_bytes": used, "by_group": sizes, "limit_bytes": 8 * GIB,
-            "status": "over" if used > 8 * GIB else "warn" if used >= 7 * GIB else "ok",
-            "free_bytes": shutil.disk_usage(ROOT).free}
+    return {
+        "cache_bytes": used,
+        "by_group": sizes,
+        "limit_bytes": 8 * GIB,
+        "status": "over" if used > 8 * GIB else "warn" if used >= 7 * GIB else "ok",
+        "free_bytes": shutil.disk_usage(ROOT).free,
+    }
 
 
 def source_id():
     """Working tree digest includes staged, unstaged and newly created build inputs."""
     result = hashlib.sha256()
-    for name in sorted(set(git("ls-files", "-z", "--cached", "--others", "--exclude-standard",
-                "--", "crates", "modules", "assets", "docs/example", "docs/tex", "docs/traces",
-                "docs/data", "docs/settings.example.toml", "Cargo.toml", "Cargo.lock").split(b"\0"))):
+    for name in sorted(
+        set(
+            git(
+                "ls-files",
+                "-z",
+                "--cached",
+                "--others",
+                "--exclude-standard",
+                "--",
+                "crates",
+                "modules",
+                "assets",
+                "docs/example",
+                "docs/tex",
+                "docs/traces",
+                "docs/data",
+                "docs/settings.example.toml",
+                "Cargo.toml",
+                "Cargo.lock",
+            ).split(b"\0")
+        )
+    ):
         p = ROOT / os.fsdecode(name)
         if name and p.is_file() and not p.is_symlink():
             result.update(name + b"\0" + bytes.fromhex(digest(p)))
@@ -166,10 +262,20 @@ class Run:
         return left
 
     def run(self, label, *cmd, capture=False, env=None):
+        self.remaining()
         start = time.monotonic()
+        if sys.platform.startswith("linux"):
+            import resource
+
+            usage = resource.getrusage(resource.RUSAGE_CHILDREN)
         print(f"→ {label}", flush=True)
-        proc = subprocess.Popen(cmd, cwd=ROOT, env=env or self.env, start_new_session=True,
-                                stdout=subprocess.PIPE if capture else None)
+        proc = subprocess.Popen(
+            cmd,
+            cwd=ROOT,
+            env=env or self.env,
+            start_new_session=True,
+            stdout=subprocess.PIPE if capture else None,
+        )
         try:
             out, _ = proc.communicate(timeout=self.remaining())
         except (subprocess.TimeoutExpired, TimeoutError, KeyboardInterrupt) as e:
@@ -190,20 +296,50 @@ class Run:
                 proc.wait()
             raise TimeoutError(f"Incomplete stage: {label}") from e
         finally:
-            self.stages.append({"stage": label, "seconds": round(time.monotonic() - start, 3),
-                                "exit": proc.returncode})
+            stage = {
+                "stage": label,
+                "seconds": round(time.monotonic() - start, 3),
+                "exit": proc.returncode,
+            }
+            if sys.platform.startswith("linux"):
+                now = resource.getrusage(resource.RUSAGE_CHILDREN)
+                stage.update(
+                    child_cpu_s=round(
+                        (now.ru_utime + now.ru_stime) - (usage.ru_utime + usage.ru_stime), 3
+                    ),
+                    read_blocks=now.ru_inblock - usage.ru_inblock,
+                    written_blocks=now.ru_oublock - usage.ru_oublock,
+                    largest_child_so_far_kib=now.ru_maxrss,
+                )
+            self.stages.append(stage)
         if proc.returncode:
             raise subprocess.CalledProcessError(proc.returncode, cmd)
         return out
 
     def build(self):
-        raw = self.run("incremental build", "cargo", "build", "--locked", "--offline",
-                       "--bin", "violet", "--message-format=json-render-diagnostics", capture=True)
+        raw = self.run(
+            "incremental build",
+            "cargo",
+            "build",
+            "--locked",
+            "--offline",
+            "--bin",
+            "violet",
+            "--message-format=json-render-diagnostics",
+            capture=True,
+        )
         outputs = [json.loads(line) for line in raw.splitlines()]
-        crates = {r["package_id"] for r in outputs if r.get("reason") == "compiler-artifact" and not r["fresh"]}
+        crates = {
+            r["package_id"]
+            for r in outputs
+            if r.get("reason") == "compiler-artifact" and not r["fresh"]
+        }
         self.stages[-1]["rebuilt_packages"] = len(crates)
-        binary, = [Path(r["executable"]) for r in outputs if r.get("executable")
-                   and r["target"]["name"] == "violet"]
+        (binary,) = [
+            Path(r["executable"])
+            for r in outputs
+            if r.get("executable") and r["target"]["name"] == "violet"
+        ]
         if binary.resolve() != (DEV / "debug" / EXE).resolve():
             raise ValueError("Unexpected Cargo output. Use the native dev profile.")
         return binary
@@ -217,11 +353,26 @@ class Run:
         env["DBUS_SESSION_BUS_ADDRESS"] = "unix:path=/nonexistent-strelitzia-bus"
         if not shutil.which("xvfb-run", path=env["PATH"]):
             raise RuntimeError("Missing xvfb-run and xdotool. See the development guide.")
-        opts = ["--baseline", baseline, "--seconds", str(min(20, self.remaining()))] if baseline else []
-        data = self.run("isolated desktop", "xvfb-run", "-a", "-s",
-                        "-screen 0 1440x1000x24 -noreset -nolisten tcp",
-                        sys.executable, "-B", ROOT / "tools/lab/desktop.py", image, area, *opts,
-                        env=env, capture=True)
+        opts = (
+            ["--baseline", baseline, "--seconds", str(min(20, self.remaining()))]
+            if baseline
+            else []
+        )
+        data = self.run(
+            "isolated desktop",
+            "xvfb-run",
+            "-a",
+            "-s",
+            "-screen 0 1440x1000x24 -noreset -nolisten tcp",
+            sys.executable,
+            "-B",
+            ROOT / "tools/lab/desktop.py",
+            image,
+            area,
+            *opts,
+            env=env,
+            capture=True,
+        )
         return json.loads(data.splitlines()[-1])
 
 
@@ -232,7 +383,11 @@ def baseline(current, profile):
         if not meta.is_file() or not path.is_file() or path.is_symlink():
             continue
         info = json.loads(meta.read_bytes())
-        if info["profile"] == profile and info["sha256"] != current and digest(path) == info["sha256"]:
+        if (
+            info["profile"] == profile
+            and info["sha256"] != current
+            and digest(path) == info["sha256"]
+        ):
             return path
     return None
 
@@ -253,7 +408,7 @@ def pin(binary, info):
         if green.exists():
             if prior.is_dir():
                 # Rotate only this tool's own two files, never an unknown directory tree.
-                if set(p.name for p in prior.iterdir()) != {EXE, "image.json"} or prior.is_symlink():
+                if prior.is_symlink() or {p.name for p in prior.iterdir()} != {EXE, "image.json"}:
                     raise ValueError("Unexpected files in prior baseline")
                 (prior / EXE).unlink()
                 (prior / "image.json").unlink()

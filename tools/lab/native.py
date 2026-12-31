@@ -1,11 +1,12 @@
 """Full and Lite are separate Cargo invocations so workspace feature unification cannot hide a bug."""
+
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 REPO = "VioletStrelitzia/Strelitzia"
@@ -13,18 +14,22 @@ REPO = "VioletStrelitzia/Strelitzia"
 
 def gate():
     """Only an accepted push for this exact main commit authorizes distribution checks."""
+
     def git(*args):
         return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
 
     if git("status", "--porcelain", "--untracked-files=normal"):
         raise ValueError("Release check requires a clean tree")
     sha = git("rev-parse", "HEAD")
+
     def api(route):
         return json.loads(subprocess.check_output(["gh", "api", f"repos/{REPO}/{route}"], cwd=ROOT))
 
     if api("commits/main")["sha"] != sha:
         raise ValueError("Only the published main HEAD is eligible")
-    runs = api("actions/workflows/workstation.yml/runs?branch=main&event=push&head_sha=" + sha)["workflow_runs"]
+    runs = api("actions/workflows/workstation.yml/runs?branch=main&event=push&head_sha=" + sha)[
+        "workflow_runs"
+    ]
     if not runs or runs[0]["head_sha"] != sha or runs[0]["conclusion"] != "success":
         raise ValueError("Missing successful dual-platform run for this exact main commit")
     jobs = api(f"actions/runs/{runs[0]['id']}/jobs")["jobs"]
@@ -36,29 +41,51 @@ def gate():
 
 def smoke(exe, modules=None):
     with tempfile.TemporaryDirectory() as tmp:
-        iso = {name: tmp for name in ("LOCALAPPDATA", "APPDATA", "XDG_STATE_HOME", "XDG_CONFIG_HOME",
-                                      "XDG_CACHE_HOME", "HOME", "USERPROFILE")}
+        iso = {
+            name: tmp
+            for name in (
+                "LOCALAPPDATA",
+                "APPDATA",
+                "XDG_STATE_HOME",
+                "XDG_CONFIG_HOME",
+                "XDG_CACHE_HOME",
+                "HOME",
+                "USERPROFILE",
+            )
+        }
+
         def invoke(*args, success=True):
-            p = subprocess.run([exe, *args], cwd=tmp, env={**os.environ, **iso},
-                               capture_output=True, timeout=15, encoding="utf-8", errors="replace")
+            p = subprocess.run(
+                [exe, *args],
+                check=False,
+                cwd=tmp,
+                env={**os.environ, **iso},
+                capture_output=True,
+                timeout=15,
+                encoding="utf-8",
+                errors="replace",
+            )
             if (p.returncode == 0) != success:
                 raise ValueError(f"{args[0]} unexpected exit {p.returncode}: {p.stderr[:300]}")
             return p.stdout
+
         edition = "Lite" if modules else "Full"
         if not invoke("--version").strip().endswith(edition):
             raise ValueError("Wrong binary selection")
-        if invoke("--font-license") != (ROOT/"assets/fonts/OFL.txt").read_text("utf-8"):
+        if invoke("--font-license") != (ROOT / "assets/fonts/OFL.txt").read_text("utf-8"):
             raise ValueError("Missing font notice")
         if not modules:
             if invoke("--modules").count("=Built in") != 2:
                 raise ValueError("Full lost native modules")
             return
+
         def verified(expected):
             status = invoke("--modules")
             for name in ("trajectory", "ssh"):
                 options = ["Installed", "Active"] if name in expected else ["Not installed"]
                 if not any(f"{name}={value}" in status for value in options):
                     raise ValueError("Unexpected module status: " + status[:150])
+
         verified(set())
         invalid = Path(tmp) / "truncated.vmod"
         invalid.write_bytes(b"bad module")
@@ -79,7 +106,7 @@ def smoke(exe, modules=None):
 
 def check_editions():
     os.chdir(ROOT)
-    target = Path(os.getenv("CARGO_TARGET_DIR", ROOT/"target")).resolve()
+    target = Path(os.getenv("CARGO_TARGET_DIR", ROOT / "target")).resolve()
     windows = os.name == "nt"
     exe = target / "debug" / ("violet.exe" if windows else "violet")
 
@@ -95,17 +122,27 @@ def check_editions():
     if not windows:
         run("node", "--test", *sorted(ROOT.glob("benchmarks/*.test.mjs")))
     run("cargo", "test", "--workspace", "--locked", "-q")
-    editions(run,exe,windows)
+    editions(run, exe, windows)
 
-def editions(run,exe,windows):
+
+def editions(run, exe, windows):
     run("cargo", "build", "--locked", "-p", "violet-trajectory-module", "-p", "violet-ssh-module")
     with tempfile.TemporaryDirectory() as tmp:
         # Disposable checking builds. Shipping modules must use tools/modules.py instead.
         for name in ("trajectory", "ssh"):
             lib = f"violet_{name}.dll" if windows else f"libviolet_{name}.so"
             shutil.copyfile(exe.parent / lib, Path(tmp) / f"{name}.vmod")
-        run("cargo", "build", "--locked", "-p", "violet-app", "--bin", "violet",
-            "--no-default-features", VIOLET_MODULES=tmp)
+        run(
+            "cargo",
+            "build",
+            "--locked",
+            "-p",
+            "violet-app",
+            "--bin",
+            "violet",
+            "--no-default-features",
+            VIOLET_MODULES=tmp,
+        )
         smoke(exe, Path(tmp))
     run("cargo", "build", "--locked", "-p", "violet-app", "--bin", "violet")
     smoke(exe)

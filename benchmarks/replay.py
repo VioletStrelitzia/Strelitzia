@@ -1,10 +1,11 @@
 """Compare byte-bounded caches using the same numerical references, without opening a window."""
-from collections import OrderedDict
-from dataclasses import asdict, dataclass
-from pathlib import Path
+
 import json
 import statistics
 import time
+from collections import OrderedDict
+from dataclasses import asdict, dataclass
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 REPORT = ROOT / "docs/measurements/2026-12-29-workstation-0.2.0.json"
@@ -33,8 +34,13 @@ def parse(rows):
         if not isinstance(row, list) or len(row) != 5 or any(type(x) is not int for x in row):
             raise ValueError("Expected five integers, never paths or document text")
         owner, page, size, cost, visible = row
-        if not (0 <= owner < 2**32 and 1 <= page < 2**32 and 1 <= size <= 2**30
-                and 0 <= cost <= 60_000_000 and visible in (0, 1)):
+        if not (
+            0 <= owner < 2**32
+            and 1 <= page < 2**32
+            and 1 <= size <= 2**30
+            and 0 <= cost <= 60_000_000
+            and visible in (0, 1)
+        ):
             raise ValueError("Out-of-range reference")
         requests.append(Request(owner, page, size, cost, bool(visible)))
     return requests
@@ -44,10 +50,26 @@ def synthetic():
     """Two frequently revisited sheets interleaved with a forward/reverse scan."""
     refs = []
     for base in range(1, 43, 7):
-        for pg in [base, base + 1, base + 2, base + 3, base + 2, base + 3, base + 4, base + 5, base + 6]:
+        for pg in [
+            base,
+            base + 1,
+            base + 2,
+            base + 3,
+            base + 2,
+            base + 3,
+            base + 4,
+            base + 5,
+            base + 6,
+        ]:
             refs.append([1, pg, 960000 if pg % 6 else 3840000, 24000 if pg % 6 else 65000, 1])
-        refs.extend([[2, 3, 1228800, 61000, 1], [2, 4, 1228800, 39000, 0],
-                     [2, 3, 1228800, 61000, 1], [2, 4, 1228800, 39000, 1]])
+        refs.extend(
+            [
+                [2, 3, 1228800, 61000, 1],
+                [2, 4, 1228800, 39000, 0],
+                [2, 3, 1228800, 61000, 1],
+                [2, 4, 1228800, 39000, 1],
+            ]
+        )
     return refs
 
 
@@ -151,21 +173,41 @@ def replay_history():
     """Re-score original observations. Exclude warmups only when forming paired deltas."""
     import acceptance
     import scorecard
+
     data = json.loads(REPORT.read_bytes())
     scorecard.verify_samples(data)
     acceptance.verify_order(data["runs"])
     if acceptance.evaluate(data) != data["acceptance"]:
         raise ValueError("Acceptance statistics differ from the evidence")
-    samples = next(r["samples"] for r in data["runs"] if r["work"] == "results.json"
-                   and "executable_pages_before" not in r["samples"][0] and len(r["samples"]) == 306)
-    a, b = [[row["paint_ms"] for row in samples if row["task"] == "Empty" and row["round"]
-             and row["build"] == label] for label in ("current", "baseline")]
+    samples = next(
+        r["samples"]
+        for r in data["runs"]
+        if r["work"] == "results.json"
+        and "executable_pages_before" not in r["samples"][0]
+        and len(r["samples"]) == 306
+    )
+    a, b = [
+        [
+            row["paint_ms"]
+            for row in samples
+            if row["task"] == "Empty" and row["round"] and row["build"] == label
+        ]
+        for label in ("current", "baseline")
+    ]
     delta = statistics.median(a) - statistics.median(b)
-    blocks = [statistics.median(a[i:i+2]) - statistics.median(b[i:i+2]) for i in range(0, len(a), 2)]
-    return {"version": data["version"], "met": data["acceptance"]["met"],
-            "goals": data["acceptance"]["total"], "warm_empty_delta_ms": delta,
-            "blocks": len(blocks), "opposite": sum(v * delta < 0 for v in blocks),
-            "interval_ms": [min(blocks), max(blocks)]}
+    blocks = [
+        statistics.median(a[i : i + 2]) - statistics.median(b[i : i + 2])
+        for i in range(0, len(a), 2)
+    ]
+    return {
+        "version": data["version"],
+        "met": data["acceptance"]["met"],
+        "goals": data["acceptance"]["total"],
+        "warm_empty_delta_ms": delta,
+        "blocks": len(blocks),
+        "opposite": sum(v * delta < 0 for v in blocks),
+        "interval_ms": [min(blocks), max(blocks)],
+    }
 
 
 def run(args):
@@ -180,5 +222,13 @@ def run(args):
     for name in POLICIES:
         start = time.perf_counter()
         data = simulate(requests, name, args.budget_mib << 20)
-        print(json.dumps(dict(policy=name, budget_mib=args.budget_mib,
-                         simulation_ms=round((time.perf_counter()-start)*1000, 2), **data)))
+        print(
+            json.dumps(
+                dict(
+                    policy=name,
+                    budget_mib=args.budget_mib,
+                    simulation_ms=round((time.perf_counter() - start) * 1000, 2),
+                    **data,
+                )
+            )
+        )

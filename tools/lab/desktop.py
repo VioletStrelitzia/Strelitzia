@@ -1,13 +1,14 @@
 """Run one synthetic interaction in an isolated Linux desktop, plus a short paired probe."""
+
 import argparse
 import json
 import os
-from pathlib import Path
 import re
 import shutil
 import subprocess
 import tempfile
 import time
+from pathlib import Path
 from statistics import median
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -41,7 +42,13 @@ class Window:
         env = {k: v for k, v in os.environ.items() if not k.startswith(("VIOLET_", "GPUI_"))}
         for name in ("WAYLAND_DISPLAY", "SSH_AUTH_SOCK", "SSH_ASKPASS", "XDG_CONFIG_DIRS"):
             env.pop(name, None)
-        for name in ("HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_RUNTIME_DIR"):
+        for name in (
+            "HOME",
+            "XDG_CONFIG_HOME",
+            "XDG_STATE_HOME",
+            "XDG_DATA_HOME",
+            "XDG_RUNTIME_DIR",
+        ):
             env[name] = str(directory)
         env["XDG_CACHE_HOME"] = str(cache)
         env["VIOLET_TRACE"] = "1"
@@ -51,8 +58,14 @@ class Window:
         if icd:
             env["VK_DRIVER_FILES"] = str(icd)
         self.start = time.monotonic()
-        self.app = subprocess.Popen([exe, *files], env=env, cwd=directory, stdin=subprocess.DEVNULL,
-                                    stdout=self.log, stderr=subprocess.STDOUT)
+        self.app = subprocess.Popen(
+            [exe, *files],
+            env=env,
+            cwd=directory,
+            stdin=subprocess.DEVNULL,
+            stdout=self.log,
+            stderr=subprocess.STDOUT,
+        )
         self.output = (directory / "trace").open("rb")
 
     def sync(self):
@@ -96,7 +109,9 @@ def interaction(exe, area, private, cache):
         settings = d / "violet"
         settings.mkdir()
         (settings / "settings.toml").write_text('theme = "dark"\npdf_continuous = true\n')
-        file = d / "fixture.txt"
+        workspace = d / "workspace"
+        workspace.mkdir()
+        file = workspace / "fixture.txt"
         original = "中🌱\nreview alpha\n".encode()
         file.write_bytes(original)
         if area == "reader":
@@ -105,13 +120,15 @@ def interaction(exe, area, private, cache):
             original = file.read_bytes()
         elif area == "data":
             file = d / "fixture.csv"
-            original = "field,value\nentry,7\n".encode()
+            original = b"field,value\nentry,7\n"
             file.write_bytes(original)
         elif area == "trace":
             file = d / "rollout.jsonl"
             shutil.copyfile(ROOT / "docs/traces/rollout.jsonl", file)
             original = file.read_bytes()
-        win = Window(exe, d, [file] if area != "search" else [d, file], cache)
+        if area == "search":
+            (workspace / "notebook.md").write_text("other bytes\n", encoding="utf-8")
+        win = Window(exe, d, [file] if area != "search" else [workspace, file], cache)
         try:
             win.focus()
             if area == "reader":
@@ -128,7 +145,9 @@ def interaction(exe, area, private, cache):
                 win.wait("Inserted reading reference")
                 win.wait("editor ready")
                 x("key", "--delay", "60", "ctrl+a", "ctrl+c")
-                link = subprocess.check_output(["xclip", "-selection", "clipboard", "-o"], timeout=2)
+                link = subprocess.check_output(
+                    ["xclip", "-selection", "clipboard", "-o"], timeout=2
+                )
                 if b"@books/sample.pdf#page=2" not in link or os.fsencode(str(d)) in link:
                     raise RuntimeError("Missing or non-portable page citation")
                 x("key", "--delay", "50", "ctrl+z", "ctrl+shift+z")
@@ -139,8 +158,15 @@ def interaction(exe, area, private, cache):
                 win.until(lambda: re.search(r"workspace results.*hits=1.*ready=true", win.events))
             elif area in ("data", "trace"):
                 win.wait("data viewport" if area == "data" else "trajectory viewport")
+                mark = len(win.events)
                 x("key", "ctrl+e")
-                win.wait("editor ready")
+                win.wait("viewport shaped=", mark)
+                x("key", "--delay", "50", "ctrl+a", "ctrl+c")
+                source = subprocess.check_output(
+                    ["xclip", "-selection", "clipboard", "-o"], timeout=2
+                )
+                if source != original:
+                    raise RuntimeError("Source view and input differ")
             else:
                 win.wait("editor ready")
                 x("key", "ctrl+End", "q", "ctrl+s")
@@ -150,14 +176,21 @@ def interaction(exe, area, private, cache):
             if file.read_bytes() != original:
                 raise RuntimeError("Synthetic file did not round-trip")
             win.sync()
-            return {"case": area, "unchanged": True, "events": len(win.events.splitlines()),
-                    "work": work_counts(win.events), "accesses": accesses(win.events)}
+            return {
+                "case": area,
+                "unchanged": True,
+                "events": len(win.events.splitlines()),
+                "work": work_counts(win.events),
+                "accesses": accesses(win.events),
+            }
         finally:
             win.close()
 
 
 def accesses(log):
-    rows = re.findall(r"page-access owner=(\d+) page=(\d+) bytes=(\d+) cost=(\d+) visible=([01])", log)
+    rows = re.findall(
+        r"page-access owner=(\d+) page=(\d+) bytes=(\d+) cost=(\d+) visible=([01])", log
+    )
     return [[int(v) for v in row] for row in rows]
 
 
@@ -171,38 +204,91 @@ def work_counts(log):
     return counts
 
 
-def trial(exe, private, cache):
-    with tempfile.TemporaryDirectory(dir=private) as d:
-        win = Window(exe, Path(d), [], cache)
+MARKERS = {
+    "startup": ("window drawn",),
+    "reader": ("window drawn", "PDF page ready"),
+    "edit": ("window drawn", "editor ready"),
+    "search": ("workspace results",),
+    "data": ("window drawn", "data viewport"),
+    "trace": ("window drawn", "trajectory viewport"),
+}
+
+
+def trial(exe, private, cache, area):
+    """Same input for both images. No warm/cold or visible-pixel inference."""
+    with tempfile.TemporaryDirectory(dir=private) as raw:
+        d = Path(raw)
+        files = []
+        if area == "reader":
+            files = [d / "study.pdf"]
+            shutil.copyfile(SAMPLE, files[0])
+        elif area == "trace":
+            files = [d / "rollout.jsonl"]
+            shutil.copyfile(ROOT / "docs/traces/rollout.jsonl", files[0])
+        elif area == "data":
+            files = [d / "readings.csv"]
+            files[0].write_text("a,b\n1,2\n" * 128)
+        elif area in ("edit", "search"):
+            notes = d / "project"
+            notes.mkdir()
+            note = notes / "note.md"
+            note.write_text("# Notebook\n\nMixed 中文\n\n" * 64, encoding="utf-8")
+            files = [note]
+            if area == "search":
+                for i in range(12):
+                    (notes / f"file-{i}.txt").write_text("needle\n" + "0123456789\n" * 50)
+                files = [notes, note]
+        win = Window(exe, d, files, cache)
         try:
-            win.wait("window drawn")
-            match = re.search(r"window drawn.*?elapsed_ms=(\d+)", win.events)
-            if not match:
-                raise RuntimeError("Missing paint callback timing")
-            return int(match[1])
+            start = win.start
+            if area == "search":
+                win.focus()
+                win.wait("editor ready")
+                x("key", "ctrl+shift+f")
+                start = time.monotonic()
+                x("type", "--delay", "8", "needle")
+                win.until(lambda: re.search(r"workspace results.*hits=12.*ready=true", win.events))
+            else:
+                for marker in MARKERS[area]:
+                    win.wait(marker)
+            return round((time.monotonic() - start) * 1000, 2)
         finally:
             win.close()
 
 
-def compare(current, baseline, private, cache, deadline):
+def compare(current, baseline, private, cache, deadline, area="startup"):
     pairs = []
     for i in range(6):
-        if i >= 2 and i % 2 == 0 and (assess(pairs) == "no large signal" or time.monotonic() + 4 >= deadline):
+        if (
+            i >= 2
+            and i % 2 == 0
+            and (assess(pairs) == "no large signal" or time.monotonic() + 4 >= deadline)
+        ):
             break
         order = [("baseline", baseline), ("current", current)]
         if i % 2:
             order.reverse()
-        pairs.append({name: trial(exe, private, cache) for name, exe in order})
-    return {"scope": "Xvfb software rendering, empty window callback ms, no visible-pixel claim",
-            "pairs": pairs, "signal": assess(pairs),
-            "summary": {k: {"median": median(v), "min": min(v), "max": max(v)}
-                        for k in pairs[0] if (v := [row[k] for row in pairs])}}
+        pairs.append({name: trial(exe, private, cache, area) for name, exe in order})
+    return {
+        "scope": "Xvfb software rendering, "
+        + ("query injection" if area == "search" else "process spawn")
+        + " to "
+        + " + ".join(MARKERS[area])
+        + " observed in logs, ms. 12 ms polling. No visible-pixel claim.",
+        "pairs": pairs,
+        "signal": assess(pairs),
+        "summary": {
+            k: {"median": median(v), "min": min(v), "max": max(v)}
+            for k in pairs[0]
+            if (v := [row[k] for row in pairs])
+        },
+    }
 
 
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("exe", type=Path)
-    p.add_argument("area")
+    p.add_argument("area", choices=sorted(MARKERS))
     p.add_argument("--baseline", type=Path)
     p.add_argument("--seconds", type=float, default=20)
     args = p.parse_args()
@@ -214,7 +300,16 @@ def main():
         cache.mkdir()
         result = interaction(args.exe, args.area, private, cache)
         if args.baseline:
-            result.update(compare(args.exe, args.baseline, private, cache, time.monotonic() + args.seconds))
+            result.update(
+                compare(
+                    args.exe,
+                    args.baseline,
+                    private,
+                    cache,
+                    time.monotonic() + args.seconds,
+                    args.area,
+                )
+            )
         print(json.dumps(result))
 
 
