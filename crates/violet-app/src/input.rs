@@ -380,18 +380,18 @@ impl Violet {
             let base = p.path.parent().filter(|p| p.is_absolute()).or_else(|| {
                 self.roots
                     .iter()
-                    .find(|p| p.is_absolute())
+                    .find(|p| p.is_absolute() && !self.navigation.paused.blocks(p))
                     .map(PathBuf::as_path)
             });
             let path = base.unwrap_or(Path::new(".")).join(&file);
-            let path = if path.is_file() {
+            let path = if self.navigation.paused.blocks(&path) || path.is_file() {
                 path
             } else {
                 self.roots
                     .iter()
-                    .filter(|r| r.is_absolute())
+                    .filter(|r| r.is_absolute() && !self.navigation.paused.blocks(r))
                     .map(|r| r.join(&file))
-                    .find(|path| path.is_file())
+                    .find(|path| !self.navigation.paused.blocks(path) && path.is_file())
                     .unwrap_or(path)
             };
             self.open(path, Some(line), e.modifiers.alt, false);

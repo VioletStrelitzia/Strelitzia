@@ -155,7 +155,9 @@ impl Violet {
                     .hover(move |s| s.bg(rgb(t.hover)))
                     .child(
                         icon(
-                            if self.roots.contains(&path) {
+                            if self.navigation.paused.blocks(&path) {
+                                Icon::Lock
+                            } else if self.roots.contains(&path) {
                                 Icon::FolderOpen
                             } else {
                                 Icon::Folder

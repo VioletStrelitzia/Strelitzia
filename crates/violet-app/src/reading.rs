@@ -16,6 +16,9 @@ use violet_document::book::{Book, Chapter};
 use violet_editor::Highlight;
 
 pub(crate) struct Reading {
+    #[cfg(not(windows))]
+    pub(crate) waiting_for_pdf: bool,
+    pub pdf_view: Option<tex::PageView>,
     pub search: search::Matches,
     index_bytes: usize,
     toc: Vec<(usize, usize)>,
@@ -100,6 +103,9 @@ impl Reading {
         let notes = Notes::read(&name);
         let damaged = notes.is_err();
         let mut reader = Box::new(Self {
+            #[cfg(not(windows))]
+            waiting_for_pdf: false,
+            pdf_view: None,
             search: Default::default(),
             index_bytes: book.as_ref().map_or(0, |b| b.index_bytes()),
             toc: Vec::new(),

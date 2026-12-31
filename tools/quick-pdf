@@ -1,0 +1,11 @@
+#!/bin/sh
+# Linux, one page. No application build, persistent cache, or page output.
+set -eu
+base=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+rustc="$base/target/toolchains/toolchains/stable-x86_64-unknown-linux-gnu/bin/rustc"
+if [ ! -x "$rustc" ]; then rustc=rustc; fi
+"$rustc" --edition=2024 --test -C opt-level=2 "$base/tools/quick-pdf.rs" -o "$tmp/check"
+VIOLET_SAMPLE_PDF="${1:-$base/docs/example/Spiral/Spiral-study.pdf}" \
+VIOLET_SAMPLE_PAGE="${2:-1}" "$tmp/check" --nocapture

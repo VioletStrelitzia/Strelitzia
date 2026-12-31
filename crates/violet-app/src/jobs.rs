@@ -11,6 +11,7 @@ mod edits;
 mod initial;
 mod loading;
 mod open;
+mod pause;
 mod project;
 mod queue;
 mod saving;
@@ -106,7 +107,7 @@ pub enum Event {
     },
     Hits(u64, Vec<Hit>, bool),
     GitRoot(PathBuf, Option<PathBuf>),
-    Git(PathBuf, Option<Repo>),
+    Git(PathBuf, Cancel, Option<Repo>),
     WatchReady,
     Saved(PathBuf, PathBuf, u64, u64, Result<SaveOutcome, String>),
     Settings(bool, Result<(), &'static str>),
@@ -137,9 +138,9 @@ type RemoteQueue = OnceLock<mpsc::SyncSender<FileJob>>;
 
 #[derive(Default)]
 pub(super) struct GitRefresh {
-    discovering: HashSet<PathBuf>,
+    discovering: HashMap<PathBuf, bool>,
     queued: BTreeSet<PathBuf>,
-    running: HashSet<PathBuf>,
+    running: HashMap<PathBuf, Cancel>,
     scheduled: bool,
     retries: u8,
 }
@@ -562,18 +563,34 @@ impl Violet {
                 self.trim_inactive();
             }
             Event::GitRoot(path, root) => {
-                self.git_refresh.discovering.remove(&path);
+                let Some(force) = self.git_refresh.discovering.remove(&path) else {
+                    return;
+                };
+                if self.navigation.paused.blocks(&path) {
+                    return;
+                }
                 if root.as_ref() != Some(&path) && self.repos.remove(&path).is_some() {
                     self.sync_watch();
                     cx.notify();
                 }
-                if let Some(root) = root {
+                if let Some(root) = root
+                    && !self.navigation.paused.intersects(&root)
+                    && (force
+                        || (!self.repos.contains_key(&root)
+                            && !self.git_refresh.running.contains_key(&root)))
+                {
                     self.git_refresh.queued.insert(root);
                     self.schedule_git(cx);
                 }
             }
-            Event::Git(p, r) => {
+            Event::Git(p, token, r) => {
+                if token.stopped() {
+                    return;
+                }
                 self.git_refresh.running.remove(&p);
+                if self.navigation.paused.intersects(&p) {
+                    return;
+                }
                 self.schedule_git(cx);
                 let relevant = self
                     .roots

@@ -66,6 +66,7 @@ fn resolve(
     wiki: bool,
     files: &BTreeSet<PathBuf>,
     roots: &[PathBuf],
+    paused: &ws::PausedFolders,
 ) -> Vec<PathBuf> {
     if key.is_empty() {
         return vec![base.to_owned()];
@@ -87,7 +88,7 @@ fn resolve(
         for candidate in &candidates {
             let p = dir.join(candidate);
             let path = normalize(&p);
-            if files.contains(&path) || (!wiki && path.is_file()) {
+            if !paused.blocks(&path) && (files.contains(&path) || (!wiki && path.is_file())) {
                 return vec![path];
             }
         }
@@ -141,19 +142,24 @@ fn is_code(p: &Path) -> bool {
 pub fn scan(
     req: &Request,
     roots: &[PathBuf],
+    paused: &ws::PausedFolders,
     open: &[(PathBuf, OpenText)],
     stop: &Cancel,
     mut emit: impl FnMut(Vec<SearchHit>),
 ) -> Result<Report> {
     let code = matches!(req, Request::Symbols(..));
-    let (paths, incomplete) =
-        search::local_paths(roots, stop, |p| if code { is_code(p) } else { markdown(p) })?;
+    let (paths, incomplete) = search::local_paths(roots, paused, stop, |p| {
+        if code { is_code(p) } else { markdown(p) }
+    })?;
     let mut files: BTreeSet<_> = paths.into_iter().collect();
     let current: HashMap<_, _> = open.iter().map(|(p, t)| (p, t)).collect();
     if let Request::Rename(old, _) = req {
         files.insert(old.clone());
     }
-    let read = |p: &PathBuf| search::local_snapshot(p, current.get(p).copied(), ANALYSIS_LIMIT);
+    let read = |p: &PathBuf| {
+        ensure!(!paused.blocks(p), "Resume the folder to open its files");
+        search::local_snapshot(p, current.get(p).copied(), ANALYSIS_LIMIT)
+    };
     let mut report = Report {
         skipped: usize::from(incomplete),
         ..Default::default()
@@ -173,7 +179,7 @@ pub fn scan(
     };
     if let Request::Link(from, target, wiki, _) = req {
         let (name, anchor) = target.split_once('#').unwrap_or((target, ""));
-        let paths = resolve(from, name, *wiki, &files, roots);
+        let paths = resolve(from, name, *wiki, &files, roots, paused);
         ensure!(!paths.is_empty(), "Link target not found");
         for p in paths {
             if stop.stopped() {
@@ -242,7 +248,7 @@ pub fn scan(
                     break 'work;
                 }
                 let (name, fragment) = link.target.split_once('#').unwrap_or((&link.target, ""));
-                let paths = resolve(path, name, link.wiki, &files, roots);
+                let paths = resolve(path, name, link.wiki, &files, roots, paused);
                 let resolved = paths.first().filter(|_| paths.len() == 1);
                 let edit = match req {
                     Request::Backlinks(p) if resolved == Some(p) => None,
@@ -307,10 +313,11 @@ impl Violet {
     pub(super) fn navigate_notes(&mut self, req: Request, cx: &mut Context<Self>) {
         self.dismiss();
         self.review.clear();
+        let paused = self.navigation.paused.clone();
         let roots = self
             .roots
             .iter()
-            .filter(|p| p.is_absolute())
+            .filter(|p| p.is_absolute() && !paused.blocks(p))
             .cloned()
             .collect::<Vec<_>>();
         let open = self.search_snapshots();
@@ -327,7 +334,7 @@ impl Violet {
         let id = r.id;
         r.navigation = Some(req.clone());
         r.busy = self.jobs.submit(false, move |out| {
-            let result = scan(&req, &roots, &open, &token, |items| {
+            let result = scan(&req, &roots, &paused, &open, &token, |items| {
                 let _ = out.send_blocking(Event::Review(id, Reply::Batch(items)));
             })
             .map_err(|e| e.to_string());
@@ -382,7 +389,9 @@ impl Violet {
         let Some(root) = self
             .roots
             .iter()
-            .filter(|p| p.is_absolute() && path.starts_with(p))
+            .filter(|p| {
+                p.is_absolute() && path.starts_with(p) && !self.navigation.paused.intersects(p)
+            })
             .max_by_key(|p| p.components().count())
             .cloned()
         else {
@@ -470,6 +479,7 @@ mod tests {
             scan(
                 &r,
                 std::slice::from_ref(&dir),
+                &Default::default(),
                 &[],
                 &Cancel::default(),
                 |b| hits.extend(b),

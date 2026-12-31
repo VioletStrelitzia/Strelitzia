@@ -386,17 +386,19 @@ impl Violet {
         if !p
             .pdf
             .as_ref()
-            .is_some_and(|pdf| pdf.path == h.path && h.line <= pdf.pages)
+            .is_some_and(|pdf| pdf.path == h.path && (1..=pdf.pages).contains(&h.line))
         {
             return;
         }
-        p.page = h.line;
-        p.marker = None;
-        p.zoom = 1.;
-        if h.score != 0 {
-            p.text.enabled = true;
+        let need_text =
+            h.score != 0 && !p.text.enabled && p.page == h.line && (p.ready() || p.pending);
+        p.text.enabled |= h.score != 0;
+        // A search result, a note and a typed page number can reuse the same
+        // bitmap. Only a newly activated text layer needs another request.
+        self.visit_pdf_note(h.line, w);
+        if need_text {
+            self.load_text();
         }
-        self.request_page(w);
         if h.score != 0
             && let Some(p) = &mut self.tex.preview
         {

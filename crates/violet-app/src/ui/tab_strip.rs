@@ -95,6 +95,7 @@ impl Violet {
         let path = &self.tabs[ix];
         let active = !self.panes.is_empty() && self.pane().path == *path;
         let preview = self.preview.as_ref() == Some(path);
+        let paused = self.locked_tab(path);
         let pinned = self.navigation.pins.contains(path);
         let menu_path = path.clone();
         let middle = path.clone();
@@ -107,7 +108,12 @@ impl Violet {
             ws::display_path(path)
         };
         let dirty = self.docs.get(path).is_some_and(FileDoc::unsaved);
-        let tooltip = if preview {
+        let tooltip = if paused {
+            format!(
+                "{}\n{tooltip}",
+                self.tr("Resume the folder to open its files")
+            )
+        } else if preview {
             format!(
                 "{}\n{tooltip}",
                 self.tr("Preview · double-click to keep open")
@@ -148,12 +154,18 @@ impl Violet {
             )
             .when(
                 self.popup.is_none()
-                    && (preview || duplicate || bar.width.is_some() || label.chars().count() >= 22),
+                    && (paused
+                        || preview
+                        || duplicate
+                        || bar.width.is_some()
+                        || label.chars().count() >= 22),
                 |d| d.tooltip(move |_, cx| cx.new(|_| Tip(tooltip.clone(), t)).into()),
             )
             .child(
                 icon(
-                    if pinned {
+                    if paused {
+                        Icon::Lock
+                    } else if pinned {
                         Icon::Pin
                     } else if preview {
                         Icon::Eye

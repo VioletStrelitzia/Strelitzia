@@ -53,11 +53,15 @@ impl Violet {
         p.zoom = 1.;
         p.marker = None;
         p.scroll = Default::default();
-        if p.page != page {
-            p.page = page;
-            self.request_page(w);
-        } else {
+        if p.page == page && (p.ready() || p.pending) {
             self.clear_pdf_selection();
+            return;
         }
+        let previous = p.page;
+        if page.abs_diff(previous) == 1 && self.step_cached(page > previous, w) {
+            return;
+        }
+        self.tex.preview.as_mut().unwrap().page = page;
+        self.request_page(w);
     }
 }

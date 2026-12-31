@@ -382,8 +382,10 @@ impl Violet {
                     p.items = self
                         .recent
                         .iter()
+                        .filter(|p| !self.navigation.paused.blocks(p) || self.docs.contains_key(*p))
                         .chain(self.tabs.iter().filter(|p| {
                             !self.recent.contains(p)
+                                && (!self.navigation.paused.blocks(p) || self.docs.contains_key(*p))
                                 && !compare::virtual_file(p)
                                 && !log_view::is_log(p)
                         }))
@@ -424,10 +426,16 @@ impl Violet {
                     return;
                 }
                 if !self.recent.is_empty() {
-                    p.items = ws::quick_hits(&self.roots, self.recent.iter(), &q)
-                        .into_iter()
-                        .map(Choice::Open)
-                        .collect();
+                    p.items = ws::quick_hits(
+                        &self.roots,
+                        self.recent
+                            .iter()
+                            .filter(|p| !self.navigation.paused.blocks(p)),
+                        &q,
+                    )
+                    .into_iter()
+                    .map(Choice::Open)
+                    .collect();
                 }
                 let query = q.to_lowercase();
                 for path in self.tabs.iter().filter(|p| untitled(p)).take(256) {
@@ -449,10 +457,12 @@ impl Violet {
                     }
                 }
                 p.quick_prefix = p.items.len();
-                let roots = p
+                let paused = self.navigation.paused.clone();
+                let mut roots = p
                     .target
                     .as_ref()
                     .map_or_else(|| self.roots.clone(), |dir| vec![dir.clone()]);
+                roots.retain(|r| !paused.blocks(r));
                 self.search = Cancel::default();
                 let token = self.search.clone();
                 p.busy = true;
@@ -467,7 +477,13 @@ impl Violet {
                             roots.iter().any(|p| ws::remote(p)),
                             false,
                             move |files, s| {
-                                let result = cache.best(files, &roots, &q, &token, 10_000);
+                                let result = cache.best(
+                                    &mut files.excluding(paused),
+                                    &roots,
+                                    &q,
+                                    &token,
+                                    10_000,
+                                );
                                 if !token.stopped() {
                                     let hits = result.unwrap_or_else(|e| {
                                         let _ = s.send_blocking(Event::Message(e.to_string()));
@@ -534,6 +550,9 @@ impl Violet {
         }
     }
     pub(crate) fn open_recent_workspace(&mut self, path: PathBuf) {
+        if self.prompt_resume(&path) {
+            return;
+        }
         if path.is_dir() {
             let path = ws::canonicalize(&path).unwrap_or(path);
             self.dismiss();
@@ -630,7 +649,12 @@ impl Violet {
             Some(Choice::Command(id, _)) => self.command(id, w, cx),
             None if p.kind == Kind::Quick && !q.is_empty() && !q.starts_with('>') => {
                 let (file, n) = ws::split_line(&q);
-                let base = self.roots.first().cloned().unwrap_or_default();
+                let base = self
+                    .roots
+                    .iter()
+                    .find(|p| !self.navigation.paused.blocks(p))
+                    .cloned()
+                    .unwrap_or_default();
                 let Ok(path) = ws::resolve(&base, Path::new(file)) else {
                     return;
                 };

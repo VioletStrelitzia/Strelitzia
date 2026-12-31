@@ -22,6 +22,8 @@ pub(super) enum Item {
     Copy,
     Refresh,
     Remove,
+    Pause,
+    Resume,
     Delete,
 }
 
@@ -29,7 +31,13 @@ impl Violet {
     pub(super) fn menu_items(&self, menu: &Menu) -> &'static [Item] {
         use Item::*;
         if self.roots.contains(&menu.path) {
-            &[NewFile, NewFolder, Search, Copy, Refresh, Remove]
+            if self.navigation.paused.blocks(&menu.path) {
+                &[Resume, Copy, Remove]
+            } else if ws::remote(&menu.path) {
+                &[NewFile, NewFolder, Search, Copy, Refresh, Remove]
+            } else {
+                &[NewFile, NewFolder, Search, Copy, Refresh, Pause, Remove]
+            }
         } else if menu.dir {
             &[NewFile, NewFolder, Search, Rename, Copy, Refresh, Delete]
         } else {
@@ -58,7 +66,12 @@ impl Violet {
             Copy => cx.write_to_clipboard(ClipboardItem::new_string(ws::display_path(&path))),
             Search => self.search_folder(path, cx),
             Refresh => self.read_dir(path),
+            Pause => self.pause_folder(path),
+            Resume => self.resume_folder(path, cx),
             Remove => {
+                self.forget_pause(&path);
+                self.navigation.removed_root = true;
+                self.review.paths.invalidate();
                 self.recent.retain(|p| !p.starts_with(&path));
                 self.roots.retain(|root| root != &path);
                 self.detach_remote(&path);
@@ -123,6 +136,10 @@ impl Violet {
             return;
         };
 
+        if self.prompt_resume(&target) {
+            cx.notify();
+            return;
+        }
         self.docks.show(Side::Files);
         self.tree_focus = Some(target.clone());
         self.palette(Kind::Entry(action), cx);
@@ -131,6 +148,9 @@ impl Violet {
     }
 
     pub(super) fn apply_tree_action(&mut self, action: Action, path: PathBuf, name: &str) {
+        if self.prompt_resume(&path) {
+            return;
+        }
         let change = match Mutation::new(action, &path, name) {
             Ok(change) => change,
             Err(err) => {

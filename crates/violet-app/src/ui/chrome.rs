@@ -80,7 +80,7 @@ impl Chrome {
     pub(super) fn track(&self, cx: &Context<Violet>) {
         self.scroll.read(cx);
     }
-    pub(super) fn scrolled(&self, cx: &mut Context<Violet>) {
+    pub(crate) fn scrolled(&self, cx: &mut Context<Violet>) {
         self.scroll.update(cx, |_, cx| cx.notify());
     }
 

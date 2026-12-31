@@ -1,0 +1,144 @@
+//! A bounded return path for switching between open PDF books. Only CPU
+//! rasters that were on screen are retained. Never cache compiled TeX output.
+use super::*;
+
+const MAX_BYTES: usize = 8 << 20;
+const MAX_BOOKS: usize = 2;
+
+/// Unlike a raster, a view belongs to the open tab. A resize or a cache
+/// eviction must not reset a reader's zoom or place within a scanned page.
+#[derive(Clone, Copy)]
+pub(crate) struct PageView {
+    page: usize,
+    zoom: f32,
+    x: f32,
+    y: f32,
+    text: bool,
+}
+
+impl Preview {
+    fn place(&self) -> Option<PageView> {
+        let size = self.bounds.size;
+        if size.width <= px(0.) || size.height <= px(0.) {
+            return None;
+        }
+        Some(PageView {
+            page: self.page,
+            zoom: self.zoom,
+            x: self.scroll.x / size.width,
+            y: self.scroll.y / size.height,
+            text: self.text.enabled,
+        })
+    }
+
+    pub(super) fn read_place(&mut self, saved: Option<PageView>) {
+        self.restore = saved.filter(|v| v.page == self.page);
+        if let Some(v) = self.restore {
+            self.zoom = v.zoom;
+            self.text.enabled = v.text;
+        }
+    }
+
+    pub(super) fn position_page(&mut self, size: gpui::Size<Pixels>) {
+        if let Some(v) = self.restore.take() {
+            self.scroll = point(size.width * v.x, size.height * v.y);
+        }
+    }
+
+    pub(super) fn bytes(&self) -> usize {
+        self.flow.bytes()
+            + self.tiles.raster_bytes()
+            + self.bitmap.as_ref().map_or(0, |b| b.image.raster_bytes())
+    }
+}
+
+impl State {
+    pub(crate) fn forget_paused(&mut self, paused: &ws::PausedFolders) {
+        self.recent.retain(|p| !paused.blocks(&p.source));
+    }
+    pub(crate) fn changed_files(&mut self, paths: &HashSet<PathBuf>, all: bool) {
+        self.recent.retain(|p| !all && !paths.contains(&p.source));
+        // A replaced file must not be put back in the cache on the next switch.
+        if let Some(p) = &mut self.preview
+            && is_pdf(&p.source)
+            && (all || paths.contains(&p.source))
+        {
+            p.revision = None;
+        }
+    }
+}
+
+impl Violet {
+    pub(super) fn switch_pdf_preview(&mut self, path: &Path, w: &mut Window) -> bool {
+        // Take the destination before evicting the oldest item. Otherwise
+        // cycling through three tabs would miss on every single switch.
+        let saved = self
+            .tex
+            .recent
+            .iter()
+            .position(|p| p.source == path)
+            .map(|i| self.tex.recent.remove(i));
+        // Windows' document object may retain the original file handle.
+        // Linux stores only the filename and page count.
+        if let Some(p) = self.tex.preview.as_ref()
+            && is_pdf(&p.source)
+            && p.ready()
+            && let Some(doc) = self.docs.get_mut(&p.source)
+            && p.revision == Some((doc.generation, doc.buffer.revision()))
+            && let Some(reader) = doc.reading.as_mut()
+        {
+            reader.pdf_view = p.place().or(p.restore);
+            if !cfg!(windows) && !self.navigation.paused.blocks(&p.source) {
+                let mut p = self.tex.preview.take().unwrap();
+                p.trim_offscreen(w);
+                // When a spread exceeds the budget, retain the focused page.
+                // Its visible neighbor is first in line to be reloaded on return.
+                if p.bytes() > MAX_BYTES {
+                    p.flow.clear(w);
+                }
+                p.render_token.stop();
+                let enabled = p.text.enabled;
+                p.text = Default::default();
+                p.text.enabled = enabled;
+                p.region = Default::default();
+                p.flow.drop_textures(w);
+                if let Some(b) = &p.bitmap {
+                    let _ = w.drop_image(b.image.image.clone());
+                }
+                let bytes = p.bytes();
+                if bytes <= MAX_BYTES {
+                    let recent = &mut self.tex.recent;
+                    while recent.len() >= MAX_BOOKS
+                        || bytes + recent.iter().map(Preview::bytes).sum::<usize>() > MAX_BYTES
+                    {
+                        recent.remove(0);
+                    }
+                    recent.push(p);
+                }
+            }
+        }
+        self.close_preview(w);
+        let Some(mut p) = saved else { return false };
+        let continuous = self.config.pdf_continuous.unwrap_or(true);
+        if p.continuous != continuous {
+            p.continuous = continuous;
+            p.flow.clear(w);
+        }
+        p.read_place(
+            self.docs
+                .get_mut(path)
+                .and_then(|d| d.reading.as_mut())
+                .and_then(|r| r.pdf_view.take()),
+        );
+        p.hidden = false;
+        p.render_token = Cancel::default();
+        let text = p.text.enabled;
+        tracing::info!(page = p.page, bytes = p.bytes(), "PDF tab restored");
+        self.tex.preview = Some(p);
+        if text {
+            self.load_text()
+        }
+        self.prefetch_pdf();
+        true
+    }
+}

@@ -9,6 +9,13 @@ pub(crate) struct Launch {
     pub first: Option<PathBuf>,
 }
 
+#[derive(Clone, Copy)]
+enum Startup {
+    Normal,
+    Data(Template),
+    Pdf,
+}
+
 impl Launch {
     // A single explicit local document has no previous place, selection or
     // tab to evict. Reserve its ID before any other request can be queued.
@@ -16,8 +23,12 @@ impl Launch {
         let (jobs, events) = Jobs::new();
         let first = Self::candidate(open).filter(|path| {
             let request = OpenRequest::background(path.clone(), 1);
-            let template = Self::template(config, path).map(|t| (t, 1));
-            request.submit(&jobs, config, None, template, Cancel::default())
+            let startup = if tex::is_pdf(path) {
+                Startup::Pdf
+            } else {
+                Self::template(config, path).map_or(Startup::Normal, Startup::Data)
+            };
+            request.submit(&jobs, config, None, startup, Cancel::default())
         });
         Self {
             jobs,
@@ -50,9 +61,13 @@ impl OpenRequest {
         jobs: &Jobs,
         config: &Config,
         base_generation: Option<(u64, u64)>,
-        initial: Option<(Template, u64)>,
+        startup: Startup,
         token: Cancel,
     ) -> bool {
+        let initial = match startup {
+            Startup::Data(template) => Some((template, 1)),
+            _ => None,
+        };
         let select = config.trace_selector();
         let background = self.id == 0;
         let queued = tracing::enabled!(tracing::Level::INFO).then(Instant::now);
@@ -172,11 +187,26 @@ impl OpenRequest {
                 Some(job)
             });
             self.prepared = indexing.as_ref().map(initial::Index::ticket);
-            // Always send the editable buffer first. The index is optional
-            // and its ticket is cancelled if the request is no longer live.
-            if s.send_blocking(Event::Loaded(self, result)).is_ok()
-                && let Some(index) = indexing
-            {
+            // Start the PDF on this worker while the desktop initializes.
+            // Publish the tab first so even a slow page never shows Home.
+            #[cfg(not(windows))]
+            let first = self
+                .reading
+                .as_mut()
+                .filter(|_| matches!(startup, Startup::Pdf))
+                .map(|r| {
+                    r.waiting_for_pdf = true;
+                    (self.key.clone(), r.unit + 1)
+                });
+            if s.send_blocking(Event::Loaded(self, result)).is_err() {
+                return;
+            }
+            #[cfg(not(windows))]
+            if let Some((path, page)) = first {
+                let image = tex::first_page(&path, page);
+                let _ = s.send_blocking(Event::Typeset(tex::Update::First(path, image)));
+            }
+            if let Some(index) = indexing {
                 index.run(s);
             }
         })
@@ -258,6 +288,9 @@ impl Violet {
         id: u64,
     ) {
         if id != 0 {
+            if self.prompt_resume(&path) {
+                return;
+            }
             self.opening(&path);
         }
         let base_generation = self
@@ -288,7 +321,13 @@ impl Violet {
             prepared: None,
             reading: None,
         };
-        if !request.submit(&self.jobs, &self.config, base_generation, None, token) {
+        if !request.submit(
+            &self.jobs,
+            &self.config,
+            base_generation,
+            Startup::Normal,
+            token,
+        ) {
             self.message = "File queue busy".into()
         }
     }
@@ -352,6 +391,9 @@ impl Violet {
             }
         };
         let p = f.path.clone();
+        if id != 0 && !self.docs.contains_key(&p) && self.navigation.paused.blocks(&p) {
+            return;
+        }
         if resume_view.is_some() && p != key {
             self.message = "File location changed · reopen it from the file tree".into();
             return;
@@ -436,7 +478,7 @@ impl Violet {
                 self.message = "Recovered draft · original unchanged".into();
             }
             if let Some(parent) = p.parent().filter(|p| p.is_absolute()) {
-                self.refresh_git(parent.into());
+                self.discover_git(parent.into(), false);
             }
             tracing::info!(
                 elapsed_ms = self.start.elapsed().as_millis(),

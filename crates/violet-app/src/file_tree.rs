@@ -100,6 +100,12 @@ impl FileTree {
         self.push(parent, depth, first, folder.children.len() - first);
     }
 
+    pub fn root_row(&self, path: &Path) -> Option<usize> {
+        self.runs
+            .iter()
+            .find(|r| r.depth == 0 && r.parent == path)
+            .map(|r| r.row)
+    }
     pub fn locate(&self, path: &Path, folders: &HashMap<PathBuf, Folder>) -> Option<usize> {
         let parent = path.parent()?;
         let name = path.file_name()?;

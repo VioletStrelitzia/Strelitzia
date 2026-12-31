@@ -29,6 +29,11 @@ pub(super) fn dimensions(image: &Rendered, view: Bounds<Pixels>, zoom: f32) -> g
 }
 
 impl Flow {
+    pub(super) fn drop_textures(&self, w: &mut Window) {
+        for r in self.nearby.iter().flatten() {
+            let _ = w.drop_image(r.image.image.clone());
+        }
+    }
     pub(super) fn bytes(&self) -> usize {
         self.nearby
             .iter()
@@ -45,6 +50,22 @@ impl Flow {
 }
 
 impl Preview {
+    // Keep the exact visible spread for an instant return to this tab, but
+    // don't pin offscreen pages and high-resolution zoom tiles in the GPU.
+    pub(super) fn trim_offscreen(&mut self, w: &mut Window) {
+        self.tiles.clear(w);
+        self.flow.deferred = 0.;
+        for down in [false, true] {
+            if self
+                .adjacent_rect(down)
+                .is_some_and(|r| r.intersect(&self.flow.view).is_empty())
+                && let Some(old) = self.flow.nearby[side(down)].take()
+            {
+                let _ = w.drop_image(old.image.image);
+            }
+        }
+    }
+
     fn neighbor(&self, down: bool) -> Option<usize> {
         let n = if down { self.page + 1 } else { self.page - 1 };
         (1..=self.pdf.as_ref()?.pages).contains(&n).then_some(n)
@@ -108,7 +129,11 @@ impl Preview {
         // A click can focus a page away from the middle of the viewport.
         // Keep both pages stationary during selection.
         let extent = |down| {
-            if self.flow.nearby[side(down)].is_some() {
+            if self.flow.nearby[side(down)].is_some()
+                || (self.flow.failed[side(down)].is_none() && self.neighbor(down).is_some())
+            {
+                // Reopening at a page seam may need the neighbor later.
+                // Do not snap an already valid offset back to page center.
                 (view.size.height + height) * 0.5
             } else {
                 self.limit(down, height)
@@ -122,10 +147,14 @@ impl Violet {
     // At most one speculative job, even if navigation invalidates it.
     pub(super) fn prefetch_pdf(&mut self) {
         let Some(p) = &self.tex.preview else { return };
-        if !p.continuous || !p.ready() || self.tex.fetching {
+        if p.hidden || !p.continuous || !p.ready() || self.tex.fetching {
             return;
         }
-        let prefer = p.flow.deferred <= 0.;
+        let prefer = if p.flow.deferred == 0. {
+            p.scroll.y <= px(0.)
+        } else {
+            p.flow.deferred < 0.
+        };
         for down in [prefer, !prefer] {
             let Some(page) = p.neighbor(down) else {
                 continue;
@@ -135,8 +164,14 @@ impl Violet {
             }
             let pdf = p.pdf.clone().unwrap();
             let id = self.tex.request;
+            let token = p.render_token.clone();
             self.tex.fetching = self.jobs.submit(false, move |out| {
-                let result = pdf.render(page, 1200).map_err(|e| e.to_string());
+                // Still signal completion so the next page can prefetch.
+                let result = if token.stopped() {
+                    Err(String::new())
+                } else {
+                    pdf.render(page, BASE_EDGE).map_err(|e| e.to_string())
+                };
                 let _ = out.send_blocking(Event::Typeset(Update::Neighbor(id, page, result)));
             });
             break;
@@ -152,6 +187,7 @@ impl Violet {
     ) {
         self.tex.fetching = false;
         if let Some(p) = &mut self.tex.preview
+            && !p.hidden
             && p.continuous
             && p.ready()
             && self.tex.request == id
@@ -186,6 +222,8 @@ impl Violet {
         p.flow.failed = Default::default();
         p.flow.deferred = 0.;
         p.tiles.clear(w);
+        p.render_token.stop();
+        p.render_token = Cancel::default();
         p.page = p.neighbor(down).unwrap();
         p.bounds = rect;
         p.scroll = rect.center() - p.flow.view.center();
@@ -250,7 +288,7 @@ impl Violet {
             0.
         };
         let target = p.scroll.y + px(delta);
-        let limit = p.limit(down, height);
+        let limit = p.limit(down, height).max(p.scroll.y * -sign(down));
         p.flow.deferred = 0.;
         if target * -sign(down) <= limit {
             p.scroll.y = target;

@@ -2,6 +2,8 @@ mod annotations;
 #[cfg(not(windows))]
 mod engine;
 mod flow;
+mod recent;
+pub(crate) use recent::PageView;
 mod text;
 #[cfg(windows)]
 mod windows_pdf;
@@ -13,6 +15,17 @@ use gpui::{
 };
 #[cfg(windows)]
 use windows_pdf as engine;
+
+const BASE_EDGE: u32 = 1200;
+type InitialPage = Option<(usize, Result<Rendered, String>)>;
+pub(crate) type Build = Result<(Arc<Pdf>, InitialPage), String>;
+
+#[cfg(not(windows))]
+pub(crate) fn first_page(path: &Path, page: usize) -> Build {
+    Pdf::open_at(path.to_owned(), Some((page, BASE_EDGE)))
+        .map(|(pdf, first)| (Arc::new(pdf), first))
+        .map_err(|err| err.to_string())
+}
 
 pub(super) fn is_pdf(path: &Path) -> bool {
     path.extension()
@@ -26,6 +39,7 @@ pub(super) fn is_tex(path: &Path) -> bool {
 #[derive(Default)]
 pub(super) struct State {
     preview: Option<Preview>,
+    recent: Vec<Preview>,
     running: bool,
     fetching: bool,
     queued: Option<PathBuf>,
@@ -35,11 +49,11 @@ pub(super) struct State {
 
 impl State {
     pub(super) fn raster_bytes(&self) -> usize {
-        self.preview.as_ref().map_or(0, |p| {
-            p.flow.bytes()
-                + p.tiles.raster_bytes()
-                + p.bitmap.as_ref().map_or(0, |b| b.image.raster_bytes())
-        })
+        self.preview
+            .iter()
+            .chain(&self.recent)
+            .map(Preview::bytes)
+            .sum()
     }
 }
 struct Preview {
@@ -50,11 +64,14 @@ struct Preview {
     // While rendering, the last raster and its detail tiles are display-only.
     // The destination already owns the text layer and annotation coordinates.
     pending: bool,
+    render_token: Cancel,
     continuous: bool,
+    hidden: bool,
     flow: flow::Flow,
     tiles: tiles::Tiles,
     bounds: Bounds<Pixels>,
     zoom: f32,
+    restore: Option<PageView>,
     scroll: Point<Pixels>,
     marker: Option<(f32, f32)>,
     text: text::Layer,
@@ -66,7 +83,9 @@ struct Preview {
 pub(super) enum Update {
     Results(u64, Result<Vec<Hit>, String>),
     Text(u64, Result<Vec<text::Word>, String>),
-    Built(PathBuf, (u64, u64), Result<Arc<Pdf>, String>),
+    Built(PathBuf, (u64, u64), Build),
+    #[cfg(not(windows))]
+    First(PathBuf, Build),
     Neighbor(u64, usize, Result<Rendered, String>),
     Page(u64, Result<Rendered, String>),
     Tile(u64, tiles::Tile, Result<violet_editor::Bitmap, String>),
@@ -107,6 +126,11 @@ impl Violet {
         self.tex.preview.as_ref().is_some_and(|p| p.source == path)
     }
     pub(super) fn check_pdf(&mut self, w: &mut Window) {
+        self.tex.recent.retain(|p| {
+            self.docs
+                .get(&p.source)
+                .is_some_and(|d| p.revision == Some((d.generation, d.buffer.revision())))
+        });
         if let Some(p) = &self.tex.preview
             && !self.docs.contains_key(&p.source)
         {
@@ -118,9 +142,24 @@ impl Violet {
         {
             self.pdf_command("typeset", w);
         }
+        if let Some(p) = &mut self.tex.preview {
+            let hidden = self
+                .panes
+                .get(self.active)
+                .is_none_or(|pane| pane.path != p.source);
+            if hidden != p.hidden {
+                p.hidden = hidden;
+                if hidden {
+                    p.trim_offscreen(w);
+                } else {
+                    self.prefetch_pdf();
+                }
+            }
+        }
     }
     fn close_preview(&mut self, w: &mut Window) {
         if let Some(mut p) = self.tex.preview.take() {
+            p.render_token.stop();
             p.release(w)
         }
         self.tex.request += 1;
@@ -159,16 +198,32 @@ impl Violet {
             .tex_engine
             .clone()
             .unwrap_or_else(|| "pdflatex".into());
+        #[cfg(not(windows))]
+        let first = self
+            .tex
+            .preview
+            .as_ref()
+            .filter(|p| p.source == path && p.pdf.is_none())
+            .map(|p| (p.page, BASE_EDGE));
         self.tex.running = self.jobs.submit(false, move |events| {
             let result = if is_pdf(&path) {
-                Pdf::open(path.clone())
+                #[cfg(not(windows))]
+                {
+                    Pdf::open_at(path.clone(), first)
+                }
+                #[cfg(windows)]
+                {
+                    Pdf::open(path.clone()).map(|pdf| (pdf, None))
+                }
             } else {
-                Pdf::compile(&path, &text, &engine)
+                Pdf::compile(&path, &text, &engine).map(|pdf| (pdf, None))
             };
             let _ = events.send_blocking(Event::Typeset(Update::Built(
                 path,
                 version,
-                result.map(Arc::new).map_err(|e| e.to_string()),
+                result
+                    .map(|(pdf, first)| (Arc::new(pdf), first))
+                    .map_err(|e| e.to_string()),
             )));
         });
         if !self.tex.running {
@@ -176,17 +231,27 @@ impl Violet {
         }
     }
     fn request_page(&mut self, w: &mut Window) {
+        self.show_pdf_page(w, None)
+    }
+
+    fn show_pdf_page(&mut self, w: &mut Window, initial: InitialPage) {
         let Some(p) = &mut self.tex.preview else {
             return;
         };
         let Some(pdf) = p.pdf.clone() else { return };
         p.flow.clear(w);
+        p.render_token.stop();
+        p.render_token = Cancel::default();
         p.pending = true;
+        p.restore = None;
         if let Some(reader) = self
             .docs
             .get_mut(&p.source)
             .and_then(|d| d.reading.as_mut())
         {
+            if p.bitmap.is_none() {
+                p.read_place(reader.pdf_view.take());
+            }
             reader.unit = p.page.saturating_sub(1);
         }
         p.region = Default::default();
@@ -197,9 +262,18 @@ impl Violet {
         let page = p.page;
         self.tex.request += 1;
         let id = self.tex.request;
-        if !self.jobs.submit(false, move |out| {
-            let image = pdf.render(page, 1200).map_err(|e| e.to_string());
-            let _ = out.send_blocking(Event::Typeset(Update::Page(id, image)));
+        let token = p.render_token.clone();
+        if let Some((_, result)) = initial.filter(|(number, _)| *number == page) {
+            self.pdf_page_ready(result, w);
+        } else if !self.jobs.submit(false, move |out| {
+            // A burst of jumps must not render all the superseded pages.
+            if token.stopped() {
+                return;
+            }
+            let image = pdf.render(page, BASE_EDGE).map_err(|e| e.to_string());
+            if !token.stopped() {
+                let _ = out.send_blocking(Event::Typeset(Update::Page(id, image)));
+            }
         }) {
             p.release(w);
             p.error = Some("Page queue busy".into())
@@ -208,6 +282,17 @@ impl Violet {
             self.load_text()
         }
     }
+    fn pdf_page_ready(&mut self, result: Result<Rendered, String>, w: &mut Window) {
+        if let Some(p) = &mut self.tex.preview {
+            p.release(w);
+            match result {
+                Ok(image) => p.bitmap = Some(image),
+                Err(e) => p.error = Some(e),
+            }
+        }
+        self.prefetch_pdf();
+    }
+
     pub(super) fn typeset_result(&mut self, update: Update, w: &mut Window) {
         match update {
             Update::Results(id, result) if id == self.search_id => {
@@ -247,49 +332,31 @@ impl Violet {
                 }
             }
             Update::Text(id, result) if id == self.tex.request => self.set_text(result),
+            #[cfg(not(windows))]
+            Update::First(path, result) => {
+                // Loaded and First can arrive in the same event drain.
+                self.check_pdf(w);
+                let Some(d) = self.docs.get_mut(&path) else {
+                    return;
+                };
+                if d.reading
+                    .as_mut()
+                    .is_some_and(|r| std::mem::take(&mut r.waiting_for_pdf))
+                {
+                    let version = (d.generation, d.buffer.revision());
+                    self.install_pdf(path, version, result, w);
+                }
+            }
             Update::Built(path, version, result) => {
                 self.tex.running = false;
                 if let Some(next) = self.tex.queued.take() {
                     self.queue_build(next);
                     return;
                 }
-                if !self
-                    .docs
-                    .get(&path)
-                    .is_some_and(|d| (d.generation, d.buffer.revision()) == version)
-                {
-                    return;
-                }
-                #[cfg(windows)]
-                let result = result.map_err(|message| self.tr(&message).to_owned());
-                let Some(p) = self.tex.preview.as_mut().filter(|p| p.source == path) else {
-                    return;
-                };
-                match result {
-                    Ok(pdf) => {
-                        p.page = p.page.min(pdf.pages);
-                        p.revision = Some(version);
-                        p.pdf = Some(pdf);
-                        p.error = None;
-                        p.marker = None;
-                        self.request_page(w);
-                    }
-                    Err(e) => {
-                        let error = e.replacen("./main.tex:", &format!("{}:", filename(&path)), 1);
-                        p.error = Some(error.clone());
-                        self.message = error;
-                    }
-                }
+                self.install_pdf(path, version, result, w);
             }
             Update::Page(id, result) if id == self.tex.request => {
-                if let Some(p) = &mut self.tex.preview {
-                    p.release(w);
-                    match result {
-                        Ok(image) => p.bitmap = Some(image),
-                        Err(e) => p.error = Some(e),
-                    }
-                }
-                self.prefetch_pdf();
+                self.pdf_page_ready(result, w);
             }
             Update::Neighbor(id, page, result) => self.neighbor_ready(id, page, result, w),
             Update::Tile(id, key, result) if id == self.tex.request => {
@@ -323,6 +390,35 @@ impl Violet {
                 }
             }
             _ => {}
+        }
+    }
+    fn install_pdf(&mut self, path: PathBuf, version: (u64, u64), result: Build, w: &mut Window) {
+        if !self
+            .docs
+            .get(&path)
+            .is_some_and(|d| (d.generation, d.buffer.revision()) == version)
+        {
+            return;
+        }
+        #[cfg(windows)]
+        let result = result.map_err(|message| self.tr(&message).to_owned());
+        let Some(p) = self.tex.preview.as_mut().filter(|p| p.source == path) else {
+            return;
+        };
+        match result {
+            Ok((pdf, first)) => {
+                p.page = p.page.min(pdf.pages);
+                p.revision = Some(version);
+                p.pdf = Some(pdf);
+                p.error = None;
+                p.marker = None;
+                self.show_pdf_page(w, first);
+            }
+            Err(e) => {
+                let error = e.replacen("./main.tex:", &format!("{}:", filename(&path)), 1);
+                p.error = Some(error.clone());
+                self.message = error;
+            }
         }
     }
     fn sync_available(&self) -> bool {
@@ -388,7 +484,9 @@ impl Violet {
                 return;
             }
             if !self.showing_pdf(&path) {
-                self.close_preview(w);
+                if self.switch_pdf_preview(&path, w) {
+                    return;
+                }
                 self.tex.preview = Some(Preview {
                     source: path.clone(),
                     pdf: None,
@@ -396,11 +494,14 @@ impl Violet {
                     region: Default::default(),
                     bitmap: None,
                     pending: false,
+                    render_token: Cancel::default(),
                     continuous: is_pdf(&path) && self.config.pdf_continuous.unwrap_or(true),
+                    hidden: false,
                     flow: Default::default(),
                     tiles: Default::default(),
                     bounds: Default::default(),
                     zoom: 1.,
+                    restore: None,
                     scroll: Default::default(),
                     marker: None,
                     text: Default::default(),
@@ -409,6 +510,15 @@ impl Violet {
                 });
             }
             self.tex.delay = None;
+            #[cfg(not(windows))]
+            if self
+                .docs
+                .get(&path)
+                .and_then(|d| d.reading.as_ref())
+                .is_some_and(|r| r.waiting_for_pdf)
+            {
+                return;
+            }
             self.queue_build(path);
             return;
         }
@@ -479,6 +589,17 @@ impl Violet {
     fn pdf_toolbar(&self, preview: &Preview, standalone: bool, cx: &Context<Self>) -> Div {
         let t = self.theme;
         let width = self.docks.frame.center * if standalone { 1. } else { 0.5 };
+        let busy = if standalone {
+            preview.pdf.is_none() && preview.error.is_none()
+        } else {
+            self.tex.running
+        };
+        let progress = match (standalone, busy, preview.pending) {
+            (true, true, _) => self.tr("Opening PDF…"),
+            (false, true, _) => self.tr("Building…"),
+            (_, false, true) => self.tr("Loading page…"),
+            _ => "",
+        };
         let mut bar = div()
             .flex()
             .items_center()
@@ -512,13 +633,7 @@ impl Violet {
                     self.tool("pdf-flow", Icon::Layers, preview.continuous, cx)
                 })
             })
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .child(if self.tex.running { "Building…" } else { "" }),
-            );
+            .child(div().flex_1().min_w_0().truncate().child(progress));
         let width = width
             - if !standalone {
                 0.
@@ -609,6 +724,7 @@ impl Violet {
                         return;
                     }
                     let dims = flow::dimensions(rendered, bounds, p.zoom);
+                    p.position_page(dims);
                     let center = point(
                         (bounds.size.width - dims.width) * 0.5,
                         (bounds.size.height - dims.height) * 0.5,
@@ -658,9 +774,13 @@ impl Violet {
                                 };
                                 let Some(pdf) = p.pdf.clone() else { return };
                                 let page = p.page;
+                                let token = p.render_token.clone();
                                 p.tiles.submit(key, &v.jobs, move || {
-                                    let tile =
-                                        pdf.render_tile(page, key).map_err(|e| e.to_string());
+                                    let tile = if token.stopped() {
+                                        Err(String::new())
+                                    } else {
+                                        pdf.render_tile(page, key).map_err(|e| e.to_string())
+                                    };
                                     Event::Typeset(Update::Tile(request, key, tile))
                                 });
                             });
@@ -743,8 +863,15 @@ impl Violet {
                         let delta = e.delta.pixel_delta(px(30.));
                         if p.continuous && !e.modifiers.shift {
                             p.scroll.x += delta.x;
+                            let before = p.page;
                             v.scroll_pdf(delta.y.into(), w);
-                            cx.notify();
+                            if let Some(cache) = &v.chrome
+                                && v.tex.preview.as_ref().is_some_and(|p| p.page == before)
+                            {
+                                cache.scrolled(cx);
+                            } else {
+                                cx.notify();
+                            }
                             return;
                         }
                         if !e.modifiers.shift

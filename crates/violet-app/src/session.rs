@@ -43,6 +43,8 @@ impl MarkdownPreference {
 #[derive(Deserialize, Serialize)]
 pub(super) struct Session {
     roots: Vec<PathBuf>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    paused: Vec<PathBuf>,
     tabs: Vec<Tab>,
     active: Option<PathBuf>,
     #[serde(default)]
@@ -64,6 +66,9 @@ pub(super) struct Navigation {
     pub closed: Vec<PathBuf>,
     pub closing: std::collections::VecDeque<(PathBuf, Option<u64>)>,
     pub recent_roots: Vec<PathBuf>,
+    pub paused: ws::PausedFolders,
+    pub removed_root: bool,
+    pub resuming: HashSet<PathBuf>,
     pending: Option<(u64, Split)>,
 }
 impl Navigation {
@@ -125,25 +130,43 @@ impl Session {
         if session.tabs.len() > MAX_TABS || session.roots.len() > MAX_ROOTS {
             return None;
         }
-        session.roots.retain(|p| local(p) && p.is_dir());
+        // A sleeping mount may be offline. Keep its registered path and tab
+        // placeholders without probing the mount until an explicit resume.
+        session.paused.truncate(MAX_ROOTS);
+        session
+            .paused
+            .retain(|p| local(p) && session.roots.contains(p));
+        let paused = ws::PausedFolders::new(session.paused.clone());
+        session
+            .roots
+            .retain(|p| local(p) && (paused.blocks(p) || p.is_dir()));
         let mut seen = HashSet::new();
         session.tabs.retain(|t| {
             local(&t.path)
-                && t.path
-                    .metadata()
-                    .is_ok_and(|m| m.is_file() && !is_running_binary(&t.path, &m))
+                && (paused.blocks(&t.path)
+                    || t.path
+                        .metadata()
+                        .is_ok_and(|m| m.is_file() && !is_running_binary(&t.path, &m)))
                 && seen.insert(t.path.clone())
         });
         session.recent.truncate(MAX_ROOTS);
-        session.recent.retain(|p| local(p) && p.is_dir());
+        session
+            .recent
+            .retain(|p| local(p) && (paused.blocks(p) || p.is_dir()));
+        session.active = session.active.filter(|p| !paused.blocks(p));
         session.split = session.split.filter(|s| {
             s.focus <= 1
                 && s.ratio.is_finite()
                 && s.other.offset.is_finite()
+                && !paused.blocks(&s.other.path)
                 && seen.contains(&s.other.path)
                 && session.active.as_ref().is_some_and(|p| seen.contains(p))
         });
         Some(session)
+    }
+
+    pub(crate) fn paused_path(&self, path: &Path) -> bool {
+        self.paused.iter().any(|root| path.starts_with(root))
     }
 
     fn save(&self, dir: &Path) -> anyhow::Result<()> {
@@ -175,7 +198,12 @@ impl Violet {
         {
             tracing::warn!(%err, "Failed to save Markdown mode");
         }
-        if !self.config.restore_session || (self.roots.is_empty() && self.tabs.is_empty()) {
+        // Quitting before asynchronous restore finishes must not replace a
+        // valid session with an empty one. Explicitly removing the last root
+        // is different: its paused entry should not reappear on next launch.
+        if !self.config.restore_session
+            || (self.roots.is_empty() && self.tabs.is_empty() && !self.navigation.removed_root)
+        {
             return;
         }
         let roots = self
@@ -254,6 +282,7 @@ impl Violet {
             None
         };
         if let Err(err) = (Session {
+            paused: self.navigation.paused.paths().to_vec(),
             split,
             recent: self.navigation.recent_roots.clone(),
             roots,
@@ -282,9 +311,17 @@ impl Violet {
                 self.navigation.recent_roots = session.recent;
             }
             self.navigation.pending = session.split.map(|s| (self.open_id + 1, s));
+            self.navigation.paused = ws::PausedFolders::new(session.paused);
             for root in session.roots {
-                self.add_resolved_root(root);
+                if self.navigation.paused.blocks(&root) {
+                    if !self.roots.contains(&root) {
+                        self.roots.push(root);
+                    }
+                } else {
+                    self.add_resolved_root(root);
+                }
             }
+            self.tree.rebuild(&self.roots, &self.dirs);
             for tab in session.tabs {
                 if self.tabs.contains(&tab.path) {
                     continue;
@@ -327,7 +364,12 @@ impl Violet {
             self.docks.open = false;
         }
         if self.panes.is_empty()
-            && let Some(p) = active.or_else(|| self.tabs.first().cloned())
+            && let Some(p) = active.or_else(|| {
+                self.tabs
+                    .iter()
+                    .find(|p| !self.navigation.paused.blocks(p))
+                    .cloned()
+            })
         {
             self.open_resolved(p, None, false, false);
         }
@@ -350,6 +392,10 @@ impl Violet {
     pub(super) fn reopen_closed(&mut self) {
         while !self.navigation.closed.is_empty() {
             let path = self.navigation.closed.remove(0);
+            if self.prompt_resume(&path) {
+                self.navigation.closed.insert(0, path);
+                return;
+            }
             if !self.tabs.contains(&path) && path.is_file() {
                 self.open_resolved(path, None, false, false);
                 return;
@@ -449,6 +495,7 @@ mod tests {
         .collect();
         Session {
             roots: vec![dir.into()],
+            paused: vec![],
             tabs,
             active: Some(path.clone()),
             split: None,

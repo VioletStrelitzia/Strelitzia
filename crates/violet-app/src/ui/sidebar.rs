@@ -49,6 +49,9 @@ impl Violet {
                 r.map(|ix| {
                     let (path, dir, depth) = v.tree.row(ix, &v.dirs);
                     let root = depth == 0;
+                    let local_root = root && path.is_absolute() && !ws::remote(&path);
+                    let paused = dir && v.navigation.paused.blocks(&path);
+                    let pausing_path = path.clone();
                     let active = v.panes.get(v.active).is_some_and(|p| p.path == path);
                     let focused = v.docks.reveal.as_ref() == Some(&path)
                         || v.tree_focus.as_ref() == Some(&path) && !root;
@@ -57,7 +60,9 @@ impl Violet {
                         .repo(&path)
                         .and_then(|repo| repo.status(&path))
                         .map(str::to_owned);
-                    let sym = if root && ws::remote(&path) {
+                    let sym = if paused {
+                        Icon::Lock
+                    } else if root && ws::remote(&path) {
                         Icon::Server
                     } else if dir {
                         if expanded {
@@ -68,7 +73,9 @@ impl Violet {
                     } else {
                         file_icon(&path)
                     };
-                    let color = if dir {
+                    let color = if paused {
+                        t.faint
+                    } else if dir {
                         t.muted
                     } else if active || markdown(&path) {
                         t.link
@@ -104,7 +111,13 @@ impl Violet {
                             + 4.))
                         .gap(px(6.))
                         .cursor_pointer()
-                        .text_color(rgb(if active || root { t.text } else { t.muted }))
+                        .text_color(rgb(if paused {
+                            t.faint
+                        } else if active || root {
+                            t.text
+                        } else {
+                            t.muted
+                        }))
                         .when(root, |d| d.font_weight(FontWeight::SEMIBOLD))
                         .when(active, |d| d.bg(rgb(t.active)))
                         .when(focused && !active, |d| d.bg(rgb(t.selected)))
@@ -114,7 +127,7 @@ impl Violet {
                                 .w(px(10.))
                                 .flex_shrink_0()
                                 .text_color(rgb(t.faint))
-                                .when(dir, |d| {
+                                .when(dir && !paused, |d| {
                                     d.child(icon(
                                         if expanded {
                                             Icon::ChevronDown
@@ -127,6 +140,40 @@ impl Violet {
                         )
                         .child(icon(sym, 14.).text_color(rgb(color)))
                         .child(space().truncate().child(title))
+                        .when(local_root, |d| {
+                            let pending = v.navigation.resuming.contains(&path);
+                            let tip = v.tr(if paused {
+                                "Resume folder"
+                            } else {
+                                "Pause scanning, search and Git · keep open tabs"
+                            });
+                            d.child(
+                                row()
+                                    .id(("folder-activity", ix))
+                                    .h(px(23.))
+                                    .px_1()
+                                    .gap_1()
+                                    .rounded(px(4.))
+                                    .flex_shrink_0()
+                                    .text_size(px(12.))
+                                    .text_color(rgb(if paused { t.accent } else { t.faint }))
+                                    .hover(move |d| d.bg(rgb(t.raised)).text_color(rgb(t.text)))
+                                    .child(icon(if paused { Icon::Play } else { Icon::Pause }, 13.))
+                                    .when(paused, |d| {
+                                        d.child(if pending { "…" } else { v.tr("Resume") })
+                                    })
+                                    .tooltip(move |_, cx| cx.new(|_| Tip(tip.into(), t)).into())
+                                    .on_click(cx.listener(move |v, _, _, cx| {
+                                        cx.stop_propagation();
+                                        if paused {
+                                            v.resume_folder(pausing_path.clone(), cx)
+                                        } else {
+                                            v.pause_folder(pausing_path.clone())
+                                        }
+                                        cx.notify()
+                                    })),
+                            )
+                        })
                         .when_some(git, |d, state| {
                             d.child(
                                 div()
@@ -173,7 +220,9 @@ impl Violet {
                                     .unwrap_or(&path)
                                     .to_owned()
                             });
-                            if dir {
+                            if paused {
+                                v.prompt_resume(&path);
+                            } else if dir {
                                 v.toggle_dir(path.clone())
                             } else {
                                 v.docks.close_drawers();

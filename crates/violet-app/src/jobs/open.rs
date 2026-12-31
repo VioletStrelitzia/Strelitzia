@@ -7,7 +7,13 @@ impl Violet {
         let probe = self.config.trace_probe();
         self.jobs.submit(true, move |s| {
             let dir = ws::state_dir();
+            let session = resume.then(|| session::Session::read(&dir)).flatten();
             for path in ws::drafts(&dir) {
+                // The draft stays intact and will be offered on opening the
+                // file after resuming. Don't wake an offline filesystem.
+                if session.as_ref().is_some_and(|s| s.paused_path(&path)) {
+                    continue;
+                }
                 // Opening a draft must never silently reconnect to a remote host.
                 if ws::remote(&path) || path.metadata().is_ok_and(|m| is_running_binary(&path, &m))
                 {
@@ -54,11 +60,14 @@ impl Violet {
                 }
             }
             if resume {
-                let _ = s.send_blocking(Event::Session(session::Session::read(&dir)));
+                let _ = s.send_blocking(Event::Session(session));
             }
         });
     }
     pub fn open(&mut self, p: PathBuf, line: Option<usize>, split: bool, preview: bool) {
+        if !self.docs.contains_key(&p) && self.prompt_resume(&p) {
+            return;
+        }
         let (p, line) = if line.is_none()
             && !ws::remote(&p)
             && let Some((file, n)) = line_target(&p)

@@ -157,10 +157,10 @@ impl Violet {
             .map(Path::to_owned)
             .or_else(|| {
                 self.tree_focus.clone().filter(|focus| {
-                    focus.is_absolute() && self.roots.iter().any(|r| focus.starts_with(r))
+                    focus.is_absolute() && !self.navigation.paused.blocks(focus) && self.roots.iter().any(|r| focus.starts_with(r))
                 })
             })
-            .or_else(|| self.roots.iter().find(|r| r.is_absolute()).cloned())
+            .or_else(|| self.roots.iter().find(|r| r.is_absolute() && !self.navigation.paused.blocks(r)).cloned())
             .or_else(std::env::home_dir)
             .unwrap_or_else(root_dir);
         let name = if untitled(&path) {
@@ -678,11 +678,15 @@ impl Violet {
                     .iter()
                     .position(|p| *p == self.pane().path)
                     .unwrap_or_default();
-                let n = self.tabs.len();
-                let idx = (at + if id == "next" { 1 } else { n - 1 }) % n;
-                self.switch(self.tabs[idx].clone(), None, false, true);
-                if n > 2 && self.pane().path == self.tabs[idx] {
-                    self.prepare_neighbor((idx + if id == "next" { 1 } else { n - 1 }) % n, cx);
+                let forward = id == "next";
+                if let Some(idx) = self.adjacent_tab(at, forward) {
+                    self.switch(self.tabs[idx].clone(), None, false, true);
+                    if self.tabs.len() > 2 && self.pane().path == self.tabs[idx]
+                        && let Some(next) = self.adjacent_tab(idx, forward)
+                        && next != at
+                    {
+                        self.prepare_neighbor(next, cx);
+                    }
                 }
             }
             "split" => {

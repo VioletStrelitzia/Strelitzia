@@ -300,6 +300,25 @@ impl Bitmap {
         for p in data.pixels_mut() {
             p.0.swap(0, 2)
         }
+        Self::wrap_bgra(data, ratio)
+    }
+
+    /// Accept the final opaque PDF pixel buffer without a second full-page copy.
+    #[cfg(not(windows))]
+    pub fn from_bgra8(width: u32, height: u32, bytes: Vec<u8>) -> Result<Self> {
+        ensure!(
+            width > 0
+                && height > 0
+                && u64::from(width) * u64::from(height) <= PREVIEW_PIXELS
+                && bytes.len() == width as usize * height as usize * 4,
+            "Invalid PDF raster"
+        );
+        let data = image::RgbaImage::from_raw(width, height, bytes)
+            .ok_or_else(|| anyhow::anyhow!("Invalid PDF raster"))?;
+        Self::wrap_bgra(data, 1.)
+    }
+
+    fn wrap_bgra(data: image::RgbaImage, ratio: f32) -> Result<Self> {
         let (w, h) = data.dimensions();
         ensure!(
             (w as u64) * (h as u64) <= PREVIEW_PIXELS,

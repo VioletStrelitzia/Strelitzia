@@ -1,11 +1,12 @@
 //! Local TeX builds are isolated from the project, the network and the user's home.
+mod pixels;
 use crate::tiles::Tile;
 use anyhow::{Context, Result, bail, ensure};
 use std::{
     fs,
     io::{BufRead, BufReader, Read},
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::{Child, ChildStdout, Command, Stdio},
 };
 use tempfile::TempDir;
 use violet_core::Rope;
@@ -45,23 +46,116 @@ fn tool(name: &str) -> Command {
     command
 }
 
-fn output(command: &mut Command) -> Result<String> {
-    let mut child = command
+fn launch(command: &mut Command) -> Result<Child> {
+    Ok(command
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
-        .spawn()?;
+        .spawn()?)
+}
+
+fn pipe<T>(command: &mut Command, read: impl FnOnce(ChildStdout) -> Result<T>) -> Result<T> {
+    let mut child = launch(command)?;
+    let result = read(child.stdout.take().unwrap());
+    ensure!(child.wait()?.success(), "Cannot render PDF page");
+    result
+}
+
+fn collect(mut child: Child) -> Result<String> {
     let mut data = Vec::new();
-    child
+    let read = child
         .stdout
         .take()
         .unwrap()
         .take(65537)
-        .read_to_end(&mut data)?;
+        .read_to_end(&mut data);
+    let status = child.wait()?;
+    read?;
     ensure!(
-        child.wait()?.success() && data.len() <= 65536,
+        status.success() && data.len() <= 65536,
         "PDF or SyncTeX tool failed"
     );
     Ok(String::from_utf8_lossy(&data).into_owned())
+}
+
+fn output(command: &mut Command) -> Result<String> {
+    collect(launch(command)?)
+}
+
+#[derive(Clone, Copy)]
+enum Target {
+    Page(u32),
+    Crop(Tile),
+}
+
+fn raster(path: &Path, page: usize, target: Target) -> Result<Bitmap> {
+    // Both renderers use the media box, like pdftotext -bbox. Using -cropbox
+    // on just one would displace existing selections and annotations.
+    let command = |name: &str| {
+        let mut cmd = tool(name);
+        let n = page.to_string();
+        cmd.args(["-q", "-f", &n, "-l", &n, "-singlefile"]);
+        match target {
+            Target::Page(scale) => {
+                cmd.arg("-scale-to").arg(scale.to_string());
+            }
+            Target::Crop(tile) => {
+                // Tile extents refer to the displayed axes. Splash otherwise
+                // interchanges them on pages with /Rotate 90 or 270.
+                if name == "pdftoppm" {
+                    cmd.arg("-scale-dimension-before-rotation");
+                }
+                for (i, flags) in [["-scale-to-x", "-x", "-W"], ["-scale-to-y", "-y", "-H"]]
+                    .iter()
+                    .enumerate()
+                {
+                    for (flag, size) in
+                        flags
+                            .iter()
+                            .zip([tile.page_size[i], tile.origin[i], tile.size[i]])
+                    {
+                        cmd.arg(flag).arg(size.to_string());
+                    }
+                }
+            }
+        }
+        cmd
+    };
+    let expected = match target {
+        Target::Page(_) => None,
+        Target::Crop(tile) => Some(tile.size),
+    };
+    // Do not pass an output prefix: pdftoppm writes the single P6 frame to
+    // stdout. Reap the process even if the pipe or header is malformed.
+    if std::env::var_os("VIOLET_PDF_RENDERER").as_deref() != Some(std::ffi::OsStr::new("cairo"))
+        && let Ok(frame) = pipe(command("pdftoppm").arg(path), |out| {
+            Ok(pixels::decode(out, expected)?)
+        })
+    {
+        return Bitmap::from_bgra8(frame.width, frame.height, frame.pixels);
+    }
+    // Compatibility path for systems with just pdftocairo. The encoded
+    // image is bounded and does not create a temporary file.
+    let png = pipe(
+        command("pdftocairo").arg("-png").arg(path).arg("-"),
+        |out| {
+            let mut bytes = Vec::new();
+            out.take((32 << 20) + 1).read_to_end(&mut bytes)?;
+            ensure!(bytes.len() <= 32 << 20, "PDF raster too large");
+            Ok(bytes)
+        },
+    )?;
+    let image = Asset::new(
+        &violet_document::Media::Image("page.png".into()),
+        Path::new(""),
+        false,
+        0.,
+    )
+    .decode_bytes(&png)?;
+    ensure!(
+        expected.is_none_or(|size| size == [image.w as u32, image.h as u32]),
+        "Unexpected PDF crop size"
+    );
+    Ok(image)
 }
 
 fn field<'a>(text: &'a str, key: &str) -> Result<&'a str> {
@@ -82,15 +176,37 @@ pub(super) fn diagnostic(line: &str) -> Option<(usize, String)> {
 
 impl Pdf {
     pub fn open(path: PathBuf) -> Result<Self> {
+        Self::open_at(path, None).map(|(doc, _)| doc)
+    }
+
+    // The saved page is already known. Let the two bounded system tools
+    // overlap on the existing worker, with no extra Violet thread or daemon.
+    pub fn open_at(
+        path: PathBuf,
+        first: Option<(usize, u32)>,
+    ) -> Result<(Self, super::InitialPage)> {
         ensure!(path.is_absolute() && path.is_file(), "Expected a local PDF");
-        let info = output(tool("pdfinfo").arg(&path))?;
+        let info = launch(tool("pdfinfo").arg(&path))?;
+        let initial = first.filter(|(page, _)| *page > 0).map(|(page, scale)| {
+            let result = raster(&path, page, Target::Page(scale.clamp(640, 2048)))
+                .map(|image| Rendered {
+                    image,
+                    points: (1., 1.),
+                })
+                .map_err(|e| e.to_string());
+            (page, result)
+        });
+        let info = collect(info)?;
         let pages = field(&info, "Pages:")?.parse()?;
         ensure!(pages > 0, "Empty PDF");
-        Ok(Self {
-            path,
-            pages,
-            _build: None,
-        })
+        Ok((
+            Self {
+                path,
+                pages,
+                _build: None,
+            },
+            initial.filter(|(page, _)| (1..=pages).contains(page)),
+        ))
     }
 
     pub fn compile(source: &Path, text: &Rope, engine: &str) -> Result<Self> {
@@ -219,8 +335,7 @@ impl Pdf {
         Ok(pdf)
     }
 
-    pub fn render(&self, page: usize, scale: u32) -> Result<Rendered> {
-        ensure!((1..=self.pages).contains(&page), "Invalid page");
+    fn page_points(&self, page: usize) -> Result<(f32, f32)> {
         let number = page.to_string();
         let pages = ["-f", &number, "-l", &number];
         let info = output(tool("pdfinfo").args(pages).arg(&self.path))?;
@@ -241,62 +356,35 @@ impl Pdf {
             points.0.is_finite() && points.1.is_finite() && points.0 > 0. && points.1 > 0.,
             "Invalid PDF size"
         );
-        let mut command = tool("pdftocairo");
-        command
-            .arg("-scale-to")
-            .arg(scale.clamp(640, 2048).to_string());
+        Ok(points)
+    }
+
+    pub fn render(&self, page: usize, scale: u32) -> Result<Rendered> {
+        ensure!((1..=self.pages).contains(&page), "Invalid page");
+        // Standalone documents use normalized page coordinates throughout
+        // (including notes). Only SyncTeX consumes physical point units.
+        let points = if self._build.is_some() {
+            self.page_points(page)?
+        } else {
+            (1., 1.)
+        };
         Ok(Rendered {
-            image: self.raster(page, command)?,
+            image: raster(&self.path, page, Target::Page(scale.clamp(640, 2048)))?,
             points,
         })
     }
 
     pub fn render_tile(&self, page: usize, tile: Tile) -> Result<Bitmap> {
-        let mut command = tool("pdftocairo");
-        for (axis, flags) in [["-scale-to-x", "-x", "-W"], ["-scale-to-y", "-y", "-H"]]
-            .iter()
-            .enumerate()
-        {
-            let extent = tile.page_size[axis];
-            let origin = tile.origin[axis];
-            let size = tile.size[axis];
+        ensure!((1..=self.pages).contains(&page), "Invalid page");
+        for i in 0..2 {
             ensure!(
-                (1..=8192).contains(&extent)
-                    && (1..=2048).contains(&size)
-                    && origin <= extent.saturating_sub(size)
-                    && size <= extent,
+                (1..=8192).contains(&tile.page_size[i])
+                    && (1..=2048).contains(&tile.size[i])
+                    && tile.origin[i].saturating_add(tile.size[i]) <= tile.page_size[i],
                 "Invalid PDF crop"
             );
-            for (flag, v) in flags.iter().zip([extent, origin, size]) {
-                command.arg(flag).arg(v.to_string());
-            }
         }
-        let image = self.raster(page, command)?;
-        ensure!(
-            [image.w as u32, image.h as u32] == tile.size,
-            "Unexpected PDF crop size"
-        );
-        Ok(image)
-    }
-
-    fn raster(&self, page: usize, mut command: Command) -> Result<Bitmap> {
-        ensure!((1..=self.pages).contains(&page), "Invalid page");
-        let dir = tempfile::tempdir()?;
-        let page = page.to_string();
-        let status = command
-            .args(["-f", &page, "-l", &page, "-singlefile", "-png"])
-            .arg(&self.path)
-            .arg(dir.path().join("page"))
-            .stdout(Stdio::null())
-            .status()?;
-        ensure!(status.success(), "Cannot render PDF page");
-        let asset = Asset::new(
-            &violet_document::Media::Image("violet-current-image".into()),
-            &dir.path().join("page.png"),
-            false,
-            0.,
-        );
-        asset.decode()
+        raster(&self.path, page, Target::Crop(tile))
     }
 
     pub fn forward(&self, line: usize) -> Result<(usize, f32, f32)> {
@@ -329,6 +417,80 @@ impl Pdf {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    #[ignore = "requires Poppler tools"]
+    fn rotated_tiles_match_the_visible_page() -> Result<()> {
+        use std::fmt::Write;
+        // Four asymmetric quadrants expose a swapped target width/height
+        // even if Poppler returned the requested tile dimensions.
+        let paint = "1 0 0 rg 0 0 200 300 re f 0 1 0 rg 200 0 200 300 re f \
+                     0 0 1 rg 0 300 200 300 re f 1 1 0 rg 200 300 200 300 re f\n";
+        let mut data = String::from("%PDF-1.5\n");
+        let mut index = String::from("xref\n0 8\n0000000000 65535 f \n");
+        let mut object = |id, body: &str| -> std::fmt::Result {
+            writeln!(index, "{:010} 00000 n ", data.len())?;
+            writeln!(data, "{id} 0 obj\n{body}\nendobj")
+        };
+        object(1, "<< /Type /Catalog /Pages 2 0 R >>")?;
+        object(
+            2,
+            "<< /Type /Pages /Count 4 /Kids [3 0 R 4 0 R 5 0 R 6 0 R] >>",
+        )?;
+        for i in 0..4 {
+            object(
+                3 + i,
+                &format!(
+                    "<< /Type /Page /Parent 2 0 R /Contents 7 0 R /MediaBox [0 0 400 600] /Rotate {} /Resources <<>> >>",
+                    90 * i
+                ),
+            )?;
+        }
+        object(
+            7,
+            &format!("<< /Length {} >>\nstream\n{paint}endstream", paint.len()),
+        )?;
+        let offset = data.len();
+        writeln!(
+            data,
+            "{index}trailer << /Size 8 /Root 1 0 R >>\nstartxref\n{offset}\n%%EOF"
+        )?;
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("rotations.pdf");
+        fs::write(&path, data)?;
+        let (pdf, first) = Pdf::open_at(path, Some((2, 1200)))?;
+        let (number, frame) = first.unwrap();
+        assert_eq!(number, 2);
+        assert_eq!(frame.unwrap().image.w, 1200.);
+        for page in 1..=4 {
+            let base = pdf.render(page, 1200)?.image;
+            let (w, h) = (base.w as u32, base.h as u32);
+            let [left, top] = [w / 2 - 100, h / 2 - 100];
+            let tile = pdf.render_tile(
+                page,
+                Tile {
+                    page_size: [w, h],
+                    origin: [left, top],
+                    size: [200, 200],
+                },
+            )?;
+            let rgb = |image: &Bitmap, x: u32, y: u32| {
+                let i = 4 * (image.w as usize * y as usize + x as usize);
+                let bytes = image.image.as_bytes(0).unwrap();
+                [bytes[i], bytes[i + 1], bytes[i + 2]]
+            };
+            for x in [15, 185] {
+                for y in [15, 185] {
+                    assert_eq!(
+                        rgb(&base, left + x, top + y),
+                        rgb(&tile, x, y),
+                        "page {page}"
+                    );
+                }
+            }
+        }
+        Ok(())
+    }
+
     #[test]
     #[ignore = "requires Linux user namespaces, TeX Live, latexmk, Poppler and SyncTeX"]
     fn typeset_round_trip() -> Result<()> {

@@ -35,6 +35,8 @@ impl Violet {
                     Item::Duplicate => ("Duplicate…", Icon::CopyPlus),
                     Item::Copy => ("Copy path", Icon::Copy),
                     Item::Refresh => ("Refresh", Icon::RefreshCw),
+                    Item::Pause => ("Pause folder", Icon::Pause),
+                    Item::Resume => ("Resume folder", Icon::Play),
                     Item::Remove => ("Remove from workspace", Icon::FolderMinus),
                     Item::Delete => ("Delete…", Icon::Trash2),
                 };

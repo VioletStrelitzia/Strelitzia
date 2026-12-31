@@ -18,6 +18,23 @@ impl From<Option<usize>> for OpenAt {
     }
 }
 impl Violet {
+    /// Session placeholders belonging to paused roots remain visible. A tab
+    /// which is already loaded (possibly with a draft) is always accessible.
+    pub(super) fn locked_tab(&self, path: &Path) -> bool {
+        self.navigation.paused.blocks(path) && !self.docs.contains_key(path)
+    }
+
+    pub(super) fn adjacent_tab(&self, mut index: usize, forward: bool) -> Option<usize> {
+        let n = self.tabs.len();
+        for _ in 1..n {
+            index = (index + if forward { 1 } else { n - 1 }) % n;
+            if !self.locked_tab(&self.tabs[index]) {
+                return Some(index);
+            }
+        }
+        None
+    }
+
     pub(super) fn switch(&mut self, p: PathBuf, line: Option<usize>, split: bool, record: bool) {
         if !self.docs.contains_key(&p) {
             if self.tabs.contains(&p) {
@@ -239,6 +256,9 @@ impl Violet {
         }
     }
     pub(super) fn reveal_tab(&mut self, path: PathBuf) {
+        if self.prompt_resume(&path) {
+            return;
+        }
         let Some(parent) = path.parent() else { return };
         self.docks.show(Side::Files);
         self.tree_focus = Some(parent.to_owned());
@@ -383,8 +403,15 @@ impl Violet {
         self.tabs.retain(|p| p != path);
         self.panes.retain(|p| p.path != path);
         self.active = self.active.min(self.panes.len().saturating_sub(1));
-        if self.panes.is_empty() && !self.tabs.is_empty() {
-            let next = self.tabs[index.min(self.tabs.len() - 1)].clone();
+        if self.panes.is_empty()
+            && let Some(next) = self
+                .tabs
+                .iter()
+                .skip(index)
+                .chain(self.tabs.iter().take(index).rev())
+                .find(|p| !self.locked_tab(p))
+                .cloned()
+        {
             self.switch(next, None, false, false)
         }
         self.sync_watch();

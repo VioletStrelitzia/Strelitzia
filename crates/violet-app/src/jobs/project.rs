@@ -2,6 +2,9 @@
 use super::*;
 impl Violet {
     pub fn add_root(&mut self, p: PathBuf) {
+        if self.prompt_resume(&p) {
+            return;
+        }
         let p = if ws::remote(&p) {
             p
         } else {
@@ -10,6 +13,9 @@ impl Violet {
         self.add_resolved_root(p);
     }
     pub(crate) fn add_resolved_root(&mut self, p: PathBuf) {
+        if self.prompt_resume(&p) {
+            return;
+        }
         if ws::remote(&p) && !modules::available(violet_modules::Kind::Ssh) {
             self.open_modules();
             return;
@@ -31,6 +37,9 @@ impl Violet {
         self.list_folder(p, true);
     }
     fn list_folder(&mut self, p: PathBuf, indicate: bool) -> bool {
+        if self.navigation.paused.blocks(&p) {
+            return false;
+        }
         let refresh = self.dirs.contains_key(&p);
         let token = Cancel::default();
         let path = p.clone();
@@ -81,10 +90,13 @@ impl Violet {
             self.sync_watch();
             self.tree.rebuild(&self.roots, &self.dirs);
         }
-        self.refresh_git(p);
+        self.discover_git(p, refresh);
         true
     }
     pub fn toggle_dir(&mut self, p: PathBuf) {
+        if self.prompt_resume(&p) {
+            return;
+        }
         if self.dirs.contains_key(&p) {
             self.dirs.retain(|k, v| {
                 if k.starts_with(&p) {
@@ -154,13 +166,21 @@ impl Violet {
         }
     }
     pub fn refresh_git(&mut self, path: PathBuf) {
+        self.discover_git(path, true);
+    }
+    pub(super) fn discover_git(&mut self, path: PathBuf, force: bool) {
+        if self.navigation.paused.blocks(&path) {
+            return;
+        }
         let remote = ws::remote(&path);
         if remote && self.docks.side != Side::Git {
             return;
         }
-        if !self.git_refresh.discovering.insert(path.clone()) {
+        if let Some(existing) = self.git_refresh.discovering.get_mut(&path) {
+            *existing |= force;
             return;
         }
+        self.git_refresh.discovering.insert(path.clone(), force);
         let key = path.clone();
         if !self.jobs.submit(false, move |s| {
             let root = if remote {
@@ -211,22 +231,32 @@ impl Violet {
             return;
         }
         for root in std::mem::take(&mut self.git_refresh.queued) {
+            if self.navigation.paused.intersects(&root) {
+                continue;
+            }
             let remote = ws::remote(&root);
             if remote && self.docks.side != Side::Git {
                 continue;
             }
             // A change during a status command needs exactly one follow-up query.
-            if !self.git_refresh.running.insert(root.clone()) {
+            if self.git_refresh.running.contains_key(&root) {
                 self.git_refresh.queued.insert(root);
                 continue;
             }
             let path = root.clone();
+            let token = Cancel::default();
+            self.git_refresh.running.insert(root.clone(), token.clone());
             if !self.jobs.files(remote, false, move |fs, s| {
+                if token.stopped() {
+                    return;
+                }
                 let result = fs
                     .git_transport(&path)
-                    .and_then(|cmd| ws::git_status(&path, cmd))
+                    .and_then(|cmd| ws::git_status_in_background(&path, cmd, &token))
                     .ok();
-                let _ = s.send_blocking(Event::Git(path, result));
+                if !token.stopped() {
+                    let _ = s.send_blocking(Event::Git(path, token, result));
+                }
             }) {
                 self.git_refresh.running.remove(&root);
                 self.git_refresh.queued.insert(root);
@@ -291,6 +321,7 @@ impl Violet {
     }
     pub(super) fn flush_watch(&mut self, paths: HashSet<PathBuf>, cx: &mut Context<Self>) {
         let all = paths.contains(Path::new(""));
+        self.tex.changed_files(&paths, all);
         let mut dirs = BTreeSet::new();
         let mut git = BTreeSet::new();
         for p in &paths {

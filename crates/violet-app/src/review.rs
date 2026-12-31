@@ -184,11 +184,17 @@ impl Violet {
         let id = state.id;
         let token = state.token.clone();
         let mut query = q.clone();
-        let roots = state
+        let paused = self.navigation.paused.clone();
+        let mut roots = state
             .folder
             .as_ref()
             .map_or_else(|| self.roots.clone(), |p| vec![p.clone()]);
         query.only_open |= roots.is_empty();
+        roots.retain(|p| !paused.blocks(p));
+        if roots.is_empty() && !query.only_open {
+            state.note = "Resume a folder to search".into();
+            return;
+        }
         let target = if query.replacement.is_some() {
             SearchTarget::Contents
         } else {
@@ -206,10 +212,11 @@ impl Violet {
                     let open = v.search_snapshots();
                     let request = navigation::Request::Symbols(query.needle, false);
                     if !v.jobs.submit(false, move |out| {
-                        let result = navigation::scan(&request, &roots, &open, &token, |items| {
-                            let _ = out.send_blocking(Event::Review(id, Reply::Batch(items)));
-                        })
-                        .map_err(|e| e.to_string());
+                        let result =
+                            navigation::scan(&request, &roots, &paused, &open, &token, |items| {
+                                let _ = out.send_blocking(Event::Review(id, Reply::Batch(items)));
+                            })
+                            .map_err(|e| e.to_string());
                         if !token.stopped() {
                             let _ = out.send_blocking(Event::Review(id, Reply::Complete(result)));
                         }
@@ -232,13 +239,20 @@ impl Violet {
                             .compile()
                             .and_then(|q| {
                                 let open = inputs.iter().map(search::Input::borrow);
-                                q.search(fs, &roots, open, &token, target, |items| {
-                                    let reply = match items {
-                                        Batch::Names(names) => Reply::Names(names),
-                                        Batch::Contents(hits) => Reply::Batch(hits),
-                                    };
-                                    let _ = out.send_blocking(Event::Review(id, reply));
-                                })
+                                q.search(
+                                    &mut fs.excluding(paused),
+                                    &roots,
+                                    open,
+                                    &token,
+                                    target,
+                                    |items| {
+                                        let reply = match items {
+                                            Batch::Names(names) => Reply::Names(names),
+                                            Batch::Contents(hits) => Reply::Batch(hits),
+                                        };
+                                        let _ = out.send_blocking(Event::Review(id, reply));
+                                    },
+                                )
                             })
                             .map_err(|e| e.to_string());
                         if !token.stopped() {
@@ -259,7 +273,7 @@ impl Violet {
             .iter()
             .filter_map(|path| {
                 let doc = self.docs.get(path)?;
-                (!tex::is_pdf(path) && !image(path))
+                (!self.navigation.paused.blocks(path) && !tex::is_pdf(path) && !image(path))
                     .then(|| (path.clone(), doc.snapshot_for_search(path)))
             })
             .collect()

@@ -137,6 +137,22 @@ impl Tiles {
         if self.paint_cached(page, w) {
             return;
         }
+        // A snapped crop can change while scrolling within a zoomed page.
+        // Keep overlapping pixels at the same density sharp until the new
+        // crop arrives. A zoom change must never rescale an old tile.
+        if let Some((old, image)) = self.cached.iter().rev().find(|(old, _)| {
+            old.page_size == key.page_size && !old.bounds(page).intersect(&view).is_empty()
+        }) {
+            let rect = old.bounds(page);
+            let _ = w.paint_image(
+                rect,
+                rect,
+                Default::default(),
+                image.image.clone(),
+                0,
+                false,
+            );
+        }
         if self.running || self.delay.is_some() {
             return;
         }
