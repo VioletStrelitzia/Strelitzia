@@ -1,4 +1,4 @@
-"""Exercise all dense lookups and the real patched C lookahead iterator."""
+"""Exercise all dense and sparse lookups and the real patched C lookahead iterator."""
 
 import array
 import hashlib
@@ -37,6 +37,32 @@ int main(void) {
         }
         if (ts_lookahead_iterator__next(&cursor)) return 6;
     }
+    // The original sparse table remains the reference for hits, misses,
+    // exact group ordering and the final end-of-iteration sentinel.
+    unsigned sparse, n_old, n_new, shared;
+    if (scanf("%u %u %u %u", &sparse, &n_old, &n_new, &shared)!=4 || getchar()!='\n') return 7;
+    uint16_t *old=calloc(n_old,2), *next=calloc(n_new,2);
+    uint32_t *map=calloc(sparse,4), *index=calloc(sparse,4);
+    if (!old || !next || !map || !index ||
+        fread(old,2,n_old,stdin)!=n_old || fread(next,2,n_new,stdin)!=n_new ||
+        fread(map,4,sparse,stdin)!=sparse || fread(index,4,sparse,stdin)!=sparse) return 8;
+    TSLanguage ref = {.symbol_count=width, .large_state_count=rows,
+                      .small_parse_table=old, .small_parse_table_map=map};
+    lang.small_parse_table=next;
+    lang.small_parse_table_map=index;
+    if (shared) lang.large_state_count |= 0x40000000U;
+    for (unsigned i=rows;i<rows+sparse;i++) {
+        LookaheadIterator a=ts_language_lookaheads(&ref,i), b=ts_language_lookaheads(&lang,i);
+        while (ts_lookahead_iterator__next(&a)) {
+            if (!ts_lookahead_iterator__next(&b) || a.symbol!=b.symbol ||
+                a.table_value!=b.table_value || a.next_state!=b.next_state) return 9;
+        }
+        if (ts_lookahead_iterator__next(&b) || ts_lookahead_iterator__next(&b)) return 10;
+        for (unsigned j=0;j<width;j++) {
+            if (ts_language_lookup(&lang,i,j)!=ts_language_lookup(&ref,i,j)) return 11;
+        }
+    }
+    free(old); free(next); free(map); free(index);
     free(values);
     return 0;
 }
@@ -86,18 +112,36 @@ def main():
                 raise ValueError("Unexpected source data for " + name)
             packed = data["bytes"] != data["packed"]
             values = raw
+            code = (root / name / "src/parser.c").read_text()
             if packed:
-                code = (root / name / "src/parser.c").read_text()
                 table = code.split("static const uint16_t ts_parse_table[] = {", 1)[1].split("};", 1)[0]
                 values = array.array("H", map(int, re.findall(r"\d+", table))).tobytes()
             if len(values) != data["packed"]:
                 raise ValueError("Invalid packed size")
             header = f"{data['states']} {data['symbols']} {int(packed)} {len(values) // 2}\n"
-            subprocess.run([runner], input=header.encode() + values + raw, check=True)
+            _, _, offsets, old = grammar_tables.sparse_original(src, name)
+            shared = data["sparse_bytes"] != data["sparse_packed"]
+            new, indices = old, offsets
+            if shared:
+                def numbers(declaration, kind):
+                    body = code.split(declaration, 1)[1].split("};", 1)[0]
+                    return array.array(kind, map(int, re.findall(r"\d+", body)))
+
+                new = numbers(grammar_tables.SPARSE_TABLE, "H")
+                indices = numbers(grammar_tables.SPARSE_MAP, "I")
+            if len(indices) != len(offsets) or 2 * len(new) + 4 * len(indices) != data["sparse_packed"]:
+                raise ValueError("Invalid sparse size")
+            sparse = f"{len(offsets)} {len(old)} {len(new)} {int(shared)}\n".encode()
+            parts = [a.tobytes() for a in (old, new, offsets, indices)]
+            subprocess.run([runner], input=header.encode() + values + raw + sparse + b"".join(parts), check=True)
     print(
         json.dumps(
             {
                 "grammars": len(report),
+                "sparse_states": sum(d["sparse_states"] for d in report.values()),
+                "sparse_cells": sum(d["sparse_states"] * d["symbols"] for d in report.values()),
+                "sparse_input_bytes": sum(d["sparse_bytes"] for d in report.values()),
+                "sparse_packed_bytes": sum(d["sparse_packed"] for d in report.values()),
                 "states": sum(d["states"] for d in report.values()),
                 "cells": sum(d["bytes"] // 2 for d in report.values()),
                 "input_bytes": sum(d["bytes"] for d in report.values()),
