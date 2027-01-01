@@ -62,7 +62,7 @@ impl Semantics {
 #[test]
 fn heading_collection_reused_until_the_snapshot_changes() {
     let dir = tempfile::tempdir().unwrap();
-    let p = dir.path().join("a.md");
+    let p = ws::canonicalize(dir.path()).unwrap().join("a.md");
     std::fs::write(&p, "## 一个\n\n## 另一个\n").unwrap();
     let stop = Cancel::default();
     let cache = Semantics::default();
