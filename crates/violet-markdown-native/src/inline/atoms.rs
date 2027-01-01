@@ -64,7 +64,9 @@ impl<'a> Inline<'a, '_> {
             cursor: at,
             ..Default::default()
         });
-        scan.advance(b, at);
+        if !scan.advance(b, at, self.stop) {
+            return None;
+        }
         let goal = scan.key();
         let mut depth = *scan;
         let mut i = a;
@@ -169,8 +171,26 @@ impl MathScope {
             _ => (),
         }
     }
-    fn advance(&mut self, b: &[u8], end: usize) {
+    pub(super) fn advance(&mut self, b: &[u8], end: usize, stop: &dyn Fn() -> bool) -> bool {
+        let mut deadline = self.cursor + 8192;
         while self.cursor < end {
+            if self.cursor >= deadline {
+                if stop() {
+                    return false;
+                }
+                deadline = self.cursor + 8192;
+            }
+            // The intervening prose was already scanned for inline tokens.
+            // Only group changes and escapes can affect the next dollar.
+            let through = deadline.min(end);
+            if through - self.cursor >= 16 {
+                let Some(offset) = memchr::memchr3(b'\\', b'{', b'}', &b[self.cursor..through])
+                else {
+                    self.cursor = through;
+                    continue;
+                };
+                self.cursor += offset;
+            }
             if b[self.cursor] == b'\\' {
                 self.cursor += 1
             } else {
@@ -178,5 +198,6 @@ impl MathScope {
             }
             self.cursor += 1
         }
+        true
     }
 }

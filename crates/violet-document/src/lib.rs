@@ -380,7 +380,13 @@ impl Document {
                         && matches!(tag, Tag::Paragraph | Tag::Heading { .. } | Tag::BlockQuote))
                         || (depth == 1 && matches!(tag, Tag::TableRow | Tag::Item))
                     {
-                        inline.begin(&mut index.cursor, &source, range.clone(), depth);
+                        inline.begin(
+                            &mut index.cursor,
+                            &source,
+                            range.clone(),
+                            depth,
+                            top && matches!(tag, Tag::Paragraph),
+                        );
                     }
                     depth += 1;
                 }
@@ -399,6 +405,7 @@ impl Document {
                     }
                 }
                 Event::SoftBreak | Event::HardBreak => {
+                    inline.line_break(&mut d.rows, &source);
                     cjk = cjk::Strong::default();
                     continue;
                 }
@@ -447,6 +454,7 @@ impl Document {
                 continue;
             }
             let (line, base, next) = index.cursor.at(rope, &source, r.start);
+            inline.position(line, base, next);
             let last = if r.end <= next {
                 line
             } else {
@@ -656,10 +664,7 @@ impl Document {
                 }
                 Event::InlineMath(ref s) | Event::DisplayMath(ref s) => {
                     let mut m = mark(r.clone(), r.start..r.start, Ink::Code);
-                    m.media = Some(Media::Formula(
-                        s.trim().into(),
-                        matches!(ev, Event::DisplayMath(_)),
-                    ));
+                    m.media = Some(inline.formula(s.trim(), matches!(ev, Event::DisplayMath(_))));
                     inline.row(&mut d.rows, line).marks.push(m);
                     for n in line + 1..lines.end {
                         let row = inline.row(&mut d.rows, n);

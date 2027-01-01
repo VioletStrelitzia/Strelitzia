@@ -49,6 +49,9 @@ impl Rows {
 pub(crate) struct InlineRow {
     active: Option<Active>,
     row: Row,
+    formula: String,
+    // A multi-line paragraph may pack rows, but none is independently editable.
+    flow: bool,
 }
 
 struct Active {
@@ -65,11 +68,18 @@ impl InlineRow {
         source: &Input<'_>,
         range: Range<usize>,
         depth: usize,
+        paragraph: bool,
     ) {
         if range.is_empty() || self.active.is_some() {
             return;
         }
         let (line, base, next) = index.at(source.rope, source, range.start);
+        // Within a top-level paragraph, only a real break event can
+        // seal a physical row. A span consuming a newline emits no break.
+        if paragraph && range.end > next && index.physical.is_some() {
+            self.flow = true;
+            return;
+        }
         // A list item can own the following blank line. Never scan the
         // trailing whitespace of a large container to classify its opening.
         if range.end > next + 2 {
@@ -86,6 +96,39 @@ impl InlineRow {
         }
     }
 
+    /// Empty rows in an open scope do not probe the line table. Bind a
+    /// scratch row lazily, using the first marked event's known coordinates.
+    #[inline]
+    pub fn position(&mut self, line: usize, base: usize, end: usize) {
+        if self.flow && self.active.is_none() {
+            self.active = Some(Active {
+                line,
+                base,
+                depth: 0,
+                span: base..end,
+            });
+        }
+    }
+    #[inline]
+    pub fn line_break(&mut self, rows: &mut Rows, s: &Input<'_>) {
+        if self.flow
+            && let Some(a) = self.active.take()
+        {
+            self.write(rows, s, TagEnd::Paragraph, a);
+        }
+    }
+
+    pub fn formula(&mut self, value: &str, display: bool) -> Media {
+        // Non-flow rows may retain the string indefinitely, including
+        // tiny expressions in quotes. Keep their original exact capacity.
+        if !self.flow || value.len() > self.formula.capacity() {
+            return Media::Formula(value.to_owned(), display);
+        }
+        let mut v = std::mem::take(&mut self.formula);
+        v.push_str(value);
+        Media::Formula(v, display)
+    }
+
     #[inline]
     pub fn row<'a>(&'a mut self, rows: &'a mut Rows, line: usize) -> &'a mut Row {
         if self.active.as_ref().is_some_and(|a| a.line == line) {
@@ -97,13 +140,20 @@ impl InlineRow {
 
     #[inline]
     pub fn closes(&self, depth: usize) -> bool {
-        self.active.as_ref().is_some_and(|a| a.depth == depth)
+        (self.flow && depth == 0) || self.active.as_ref().is_some_and(|a| a.depth == depth)
     }
 
     pub fn commit(&mut self, rows: &mut Rows, s: &Input<'_>, end: TagEnd) {
-        let a = self.active.take().unwrap();
+        if let Some(a) = self.active.take() {
+            self.write(rows, s, end, a);
+        }
+        self.flow = false;
+    }
+
+    fn write(&mut self, rows: &mut Rows, s: &Input<'_>, end: TagEnd, a: Active) {
         let row = &mut self.row;
-        let isolated = if end == TagEnd::Paragraph && a.span.len() <= LONG_LINE_BYTES {
+        let isolated = if !self.flow && end == TagEnd::Paragraph && a.span.len() <= LONG_LINE_BYTES
+        {
             let raw = s.slice(a.span.clone());
             Rows::independent_paragraph(Some(row), &raw, a.span.start)
         } else {
@@ -125,7 +175,13 @@ impl InlineRow {
             return;
         }
         let p = Arc::make_mut(&mut page.rows);
-        if table && p.table_at(a.line).is_none() {
+        if self.flow
+            && (p.blocks.contains_key(&at) || row.marks.iter().any(|m| m.outer.end > a.span.end))
+        {
+            // A display formula owns the following separator rows. Do
+            // not replace structural metadata with a fresh inline row.
+            p.blocks.entry(at).or_default().marks.append(&mut row.marks);
+        } else if table && p.table_at(a.line).is_none() {
             // A second or unsupported table has no compact body. In the
             // former case begin_table already installed its own metadata.
             if !row.marks.is_empty() {
@@ -133,7 +189,17 @@ impl InlineRow {
             }
         } else if p.fits(at, a.base, row) && !p.blocks.contains_key(&at) {
             p.store(at, a.base, row);
-            row.marks.clear();
+            // Once copied into the page arena a short expression's
+            // allocation can be filled by the next physical row.
+            for mark in row.marks.drain(..) {
+                if self.flow
+                    && let Some(Media::Formula(mut v, _)) = mark.media
+                    && v.capacity() <= 512
+                {
+                    v.clear();
+                    self.formula = v;
+                }
+            }
             row.heading = 0;
             row.quote = false;
         } else {

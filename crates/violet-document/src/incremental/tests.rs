@@ -717,3 +717,44 @@ fn quoted_edits_cannot_isolate_a_table_definition_or_multiline_atom() {
         assert!(change.delta.changed.len() > 1, "{src:?}");
     }
 }
+
+#[test]
+fn open_scopes_pack_physical_rows_without_claiming_independent_edits() {
+    for newline in ["\n", "\r\n"] {
+        let row = "见 $\\alpha$ 和 `计算`，访问 [一](a.md)。";
+        let mut text = format!("首段 **开头{newline}");
+        text.push_str(&(row.to_owned() + newline).repeat(PAGE * 2 + 4));
+        text.push_str("末尾**");
+        let t = Rope::from_str(&text);
+        let doc = Document::markdown(&t, || false);
+        for n in [1, PAGE - 1, PAGE, PAGE + 1, 2 * PAGE] {
+            let (page, _) = doc.rows.page(n).unwrap();
+            let bit = 1u128 << (n % PAGE);
+            assert_ne!(page.rows.packed & bit, 0);
+            assert_eq!(page.isolated & bit, 0);
+            let marks = doc.rows.projected(n, t.line_to_byte(n), 0).unwrap().marks;
+            assert_eq!(marks.len(), 3);
+            assert!(
+                matches!(&marks[0].media,Some(Media::Formula(value,false)) if value=="\\alpha")
+            );
+            assert_eq!(marks[2].link.as_deref(), Some("a.md"));
+            assert_eq!(t.byte_slice(marks[1].inner.clone()), "计算");
+        }
+        let at = t.line_to_byte(PAGE) + "见 ".len();
+        let _ = changed(&t, &doc, at, "🎋");
+        let _ = changed(&t, &doc, at, "\n");
+        let _ = changed(&t, &doc, 0, "# 章节\n\n");
+    }
+}
+
+#[test]
+fn compact_flow_preserves_multiline_groups_and_quoted_breaks() {
+    let src = "文字 **未完\n跨页 $a+\nb$ 与 `x`\n[末行](a)**\n\n> 另一条\n> 继续\n";
+    let rope = Rope::from_str(src);
+    let doc = Document::markdown(&rope, || false);
+    let continuation = doc.rows.projected(2, rope.line_to_byte(2), 0).unwrap();
+    assert!(continuation.separator);
+    assert_eq!(rope.byte_slice(continuation.group.unwrap()), "$a+\nb$");
+    assert!(doc.line(&rope, 5, Mode::Reading, None, 0).row.quote);
+    let _ = changed(&rope, &doc, src.find("未完").unwrap(), "跨");
+}

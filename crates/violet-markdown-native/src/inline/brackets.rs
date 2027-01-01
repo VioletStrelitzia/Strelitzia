@@ -120,6 +120,19 @@ impl<'a> Inline<'a, '_> {
         }
         Some(z)
     }
+    pub(super) fn terminal_label(&self, close: usize) -> Option<(usize, usize, Tag<'a>)> {
+        let &[b] = self.brackets.as_slice() else {
+            return None;
+        };
+        if b.depth() != 0 || (!b.image && b.start() < self.link_cutoff) {
+            return None;
+        }
+        let target = links::direct(&self.text.value, close + 1)?;
+        if target.omit != 0 || close + 1 + target.extra != self.text.value.len() {
+            return None;
+        }
+        Some((b.event(), b.start(), link_tag(b.image, target)))
+    }
     pub(super) fn close(&mut self, at: usize) -> Option<usize> {
         if self.text.value.as_bytes().get(at + 1) == Some(&b']')
             && let Some((outer, inner, keep)) = self.wiki_pair.take()
@@ -159,28 +172,10 @@ impl<'a> Inline<'a, '_> {
             );
             return Some(at + 1);
         }
-        let links::Target {
-            kind: link_type,
-            dest,
-            title,
-            extra,
-            omit,
-        } = target?;
-        let z = at + 1 + extra;
-        let span = self.text.range(b.start()..z - omit);
-        let tag = if b.image {
-            Tag::Image {
-                link_type,
-                dest_url: dest,
-                title,
-            }
-        } else {
-            Tag::Link {
-                link_type,
-                dest_url: dest,
-                title,
-            }
-        };
+        let target = target?;
+        let z = at + 1 + target.extra;
+        let span = self.text.range(b.start()..z - target.omit);
+        let tag = link_tag(b.image, target);
         self.pair(b.depth());
         self.out.push((Event::End(tag.end()), span.clone()), false);
         self.out.set(b.event(), (Event::Start(tag), span));
@@ -194,5 +189,26 @@ impl<'a> Inline<'a, '_> {
             self.link_cutoff = z
         }
         Some(z)
+    }
+}
+fn link_tag(image: bool, target: links::Target<'_>) -> Tag<'_> {
+    let links::Target {
+        kind: link_type,
+        dest: dest_url,
+        title,
+        ..
+    } = target;
+    if image {
+        Tag::Image {
+            link_type,
+            dest_url,
+            title,
+        }
+    } else {
+        Tag::Link {
+            link_type,
+            dest_url,
+            title,
+        }
     }
 }

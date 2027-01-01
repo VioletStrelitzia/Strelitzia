@@ -265,3 +265,14 @@ python3 -B tools/dev.py reading-flow
 ~~~
 
 [Measurements](../measurements/2027-01-02-reader-raster.json) include the alternate timing orders and a failed cropping experiment. Identical page coordinates produced different pixels in overlapping Poppler crops of a synthetic one-bit stencil. The renderer keeps a complete crop until its replacement is ready.
+
+## Delivering a paragraph with a late delimiter
+
+The native scanner can commit an isolated opener if its unique matching end is proven. The pending close runs after scanning the interior. Ambiguous markup still uses the compact spool. The document builder now binds a scratch row lazily and only seals it at an actual break event or paragraph end. This keeps cross-line math and grouped rows intact and grants no new edit independence.
+
+~~~sh
+cargo run --release --locked -p violet-document --example markdown_cost -- --scopes --delivery
+cargo test --locked -p violet-markdown-native --lib inline::
+~~~
+
+[Paired evidence](../measurements/2027-01-02-scope-streaming.json) separates iterator setup, the next interval to the first inline event and remaining consumption. The 4,096-line terminal strong case went from 1.70 to 0.97 ms for the full build. Peak temporary plus retained output allocations dropped from 2.30 to 0.39 MB. A closer competing with markers inside code remains a conservative case. These times exclude window rendering.

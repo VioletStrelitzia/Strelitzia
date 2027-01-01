@@ -193,7 +193,50 @@ pub(super) fn sheet() {
 
 /// An unmatched opener, late closure and nested pairs exercise distinct
 /// proof obligations. Keep this extra run outside the routine kernel screen.
+// Three disjoint intervals. Iterator construction includes the block
+// prepass, first delivery may require lookahead, and the rest includes
+// both further tokenization and deferred event delivery.
+fn delivery(name: &str, text: &str) {
+    let rope = Rope::from_str(text);
+    let once = || {
+        let start = Instant::now();
+        let mut iter = violet_markdown_native::rope_events(black_box(&rope), &|| black_box(false));
+        let built = start.elapsed().as_nanos();
+        let mut count = 0;
+        for (e, span) in &mut iter {
+            count += 1;
+            let ready = matches!(
+                e,
+                Event::Start(Tag::Link { .. } | Tag::Image { .. } | Tag::Strong)
+                    | Event::InlineMath(_)
+                    | Event::SoftBreak
+            );
+            black_box((e, span));
+            if ready {
+                break;
+            }
+        }
+        let first = start.elapsed().as_nanos();
+        for next in iter {
+            count += 1;
+            black_box(next);
+        }
+        let end = start.elapsed().as_nanos();
+        (count, [built, first - built, end - first])
+    };
+    let count = once().0;
+    let samples: [[u128; 3]; 4] = std::array::from_fn(|_| {
+        let (n, t) = once();
+        assert_eq!(n, count);
+        t
+    });
+    println!(
+        "{}",
+        serde_json::json!({"name":name,"bytes":text.len(),"events":count,"samples_ns":samples})
+    );
+}
 pub(super) fn scopes() {
+    let inspect = std::env::args().nth(2).as_deref() == Some("--delivery");
     let body = "文字 | 内联 $x$，第二行有 `code`。 \n".repeat(4096);
     for (name, start, end) in [
         ("open-image", "前言 ![说明 ", "未完"),
@@ -201,7 +244,16 @@ pub(super) fn scopes() {
         ("late-link", "前言 [说明 ", "收尾](guide.md)"),
         ("late-strong", "前言 **说明 ", "收尾**"),
     ] {
-        markdown(name, &format!("{start}{body}{end}"));
+        let text = format!("{start}{body}{end}");
+        if inspect {
+            delivery(name, &text);
+        } else {
+            markdown(name, &text);
+        }
+    }
+    if inspect {
+        delivery("ambiguous", &format!("正文 **开头 {body} `x**` 结束**"));
+        return;
     }
     markdown(
         "nested",

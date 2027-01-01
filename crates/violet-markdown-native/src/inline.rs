@@ -6,6 +6,7 @@ mod atoms;
 mod brackets;
 mod emphasis;
 mod spool;
+mod terminal;
 pub(super) use spool::Spool;
 mod text;
 use source::spaces;
@@ -116,7 +117,7 @@ impl Future {
 enum Step {
     Done,
     Cancel,
-    More(usize),
+    More(usize, Option<(TagEnd, Range<usize>)>),
 }
 
 fn empty<'a>() -> Spanned<'a> {
@@ -299,7 +300,10 @@ impl<'a> Parser<'a, '_> {
         };
         match tokenizer.scan(first, start, limit) {
             Step::Cancel => self.cancelled = true,
-            Step::More(at) => {
+            Step::More(at, closing) => {
+                if let Some((tag, span)) = closing {
+                    self.tasks.push(Action::End(tag, span));
+                }
                 let next = Pending {
                     text: tokenizer.text,
                     at,
@@ -487,7 +491,7 @@ impl<'a> Inline<'a, '_> {
                     if i == a && self.out.len() >= threshold {
                         if self.checkpoint(i) {
                             self.pair(0);
-                            return Step::More(i);
+                            return Step::More(i, None);
                         }
                         threshold = self.out.len().saturating_mul(2);
                     }
@@ -511,7 +515,12 @@ impl<'a> Inline<'a, '_> {
                 if self.out.len() >= threshold && i < self.text.value.len() {
                     if self.checkpoint(i) {
                         self.pair(0);
-                        return Step::More(i);
+                        return Step::More(i, None);
+                    }
+                    if self.out.tail.is_none()
+                        && let Some(closing) = self.terminal(i)
+                    {
+                        return Step::More(i, Some(closing));
                     }
                     self.out.defer();
                     // An open span may consume the entire paragraph. Double the

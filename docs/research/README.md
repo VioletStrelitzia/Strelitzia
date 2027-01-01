@@ -47,6 +47,7 @@
 | [旋转过的纸和已经旋转过的字](document-reading.md#五旋转过的纸和已经旋转过的字) | E2 | 采用 | `cargo test --locked -p violet-app --bin violet rotated_tiles -- --ignored` |
 | [搜索词增长以后，还有哪些页必须再读](document-reading.md#六搜索词增长以后还有哪些页必须再读) | E3 | 采用 | `python3 -B tools/dev.py reading-flow` |
 | [两块重叠裁剪的采样反例](rendering.md#只补一条新露出的区域为什么有时拼不回来) | E2 | 否决 | `python3 -B benchmarks/pdf_pages.py --mask-overlap` |
+| [末行才闭合，何时能交付第一个标记](markdown-engine.md#末行才闭合何时能交付第一个标记) | E2 | 采用 | `cargo run --locked --release -p violet-document --example markdown_cost -- --scopes --delivery` |
 
 ## 从结论追到代码
 
@@ -283,6 +284,12 @@ X11 按需提前刷新。嵌套 Wayland 未见可信单次加速。两条路径�
 保留整块高清渲染。相同页、同一像素密度、不同裁剪原点的蒙版重叠区可能不同。 复查条件为后端能保证全页采样一致并通过蒙版、旋转和裁剪对照。
 
 [实现 · covers](../../crates/violet-app/src/tiles.rs) · [验证 · mask_overlap](../../benchmarks/pdf_pages.py) · [记录 · crop](../measurements/2027-01-02-reader-raster.json) · [来源 1](https://manpages.debian.org/unstable/poppler-utils/pdftoppm.1.en.html)
+
+### 末行才闭合，何时能交付第一个标记
+
+独立尾部闭符可提前交付，真实的换行事件允许紧凑存储物理行。跨界语法保留常规配对。 复查条件为扩大可提前闭合的语法范围或改变行内屏蔽与分隔符规则。
+
+[实现 · terminal](../../crates/violet-markdown-native/src/inline/terminal.rs) · [验证 · a_certified_terminal_delivers_without_spooling_and_keeps_ranges](../../crates/violet-markdown-native/src/inline/tests.rs) · [记录 · stages](../measurements/2027-01-02-scope-streaming.json) · [来源 1](https://spec.commonmark.org/0.31.2/#emphasis-and-strong-emphasis) · [来源 2](https://spec.commonmark.org/0.31.2/#links)
 
 ---
 

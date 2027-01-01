@@ -180,7 +180,7 @@ fn a_far_closer_drains_in_small_cancelable_batches() {
     let requested = std::cell::Cell::new(false);
     let stop = || requested.get();
     let src = format!(
-        "开始 **项目\n{}结束**",
+        "开始 **项目\n{}`x**` 结束**",
         "内联 `x`，文字 $y$。\n".repeat(4096)
     );
     let mut parser = Parser::new(Source::Str(&src), &stop);
@@ -226,5 +226,77 @@ fn wide_atx_quote_and_plain_rows_deliver_before_siblings() {
         }
         assert!(saw_next);
         assert_eq!(links, 1200);
+    }
+}
+
+#[test]
+fn a_certified_terminal_delivers_without_spooling_and_keeps_ranges() {
+    let rows = "公式 $x$ 和 `world`，a | b   \r\n".repeat(307);
+    for (open, end) in [
+        ("**", "**"),
+        ("*", "*"),
+        ("_", "_"),
+        ("__", "__"),
+        ("~~", "~~"),
+        ("~", "~"),
+        ("[", "](folder/abc.md)"),
+        ("![", "](img.png \"title\")"),
+    ] {
+        let body = format!("前文 {open}开头\n{rows}结束{end}");
+        check_paragraph(&body, false);
+        let quote = body
+            .lines()
+            .map(|s| format!("> {s}"))
+            .collect::<Vec<_>>()
+            .join("\r\n");
+        check_paragraph(&quote, true);
+        let mut parser = Parser::new(Source::Str(&body), &|| false);
+        parser.next().unwrap();
+        assert!(parser.replay.is_none(), "{open}");
+        assert!(matches!(parser.tasks.last(), Some(Action::Inline(_))));
+        let full = events(&body).collect::<Vec<_>>();
+        let rope = Rope::from_str(&body);
+        assert_eq!(full, rope_events(&rope, &|| false).collect::<Vec<_>>());
+        assert!(
+            matches!(&full[2],(Event::Start(_),span) if span.start=="前文 ".len() && span.end==body.len()),
+            "{open}"
+        );
+    }
+}
+
+#[test]
+fn oversized_probe_and_brace_walk_yield_to_cancellation() {
+    let src = format!("正文 **开头\n{}结束**", "长段 ".repeat(50000));
+    let mut scope = atoms::MathScope::default();
+    assert!(!scope.advance(src.as_bytes(), src.len(), &|| true));
+}
+
+#[test]
+fn ambiguous_terminal_never_changes_the_original_scan() {
+    let rows = "中英 mixed `code` $x+y$ | 单元   \n".repeat(301);
+    for (left, right) in [
+        ("[", "结尾\\](a)"),
+        ("[", "`末行](a`)"),
+        ("![", "$末行](a$)"),
+        ("[", "[内](a)结尾](b)"),
+        ("[", "末行](a)省略"),
+        ("[", "末行](b \"a)\")"),
+        ("[", "末行](a(abc))"),
+        ("[", "结尾](<t>)"),
+        ("**", "结尾 **"),
+        ("**", "结尾***"),
+        ("*", "末 *甲* 末*"),
+        ("__", "_ x __"),
+        ("_", "结尾\\_"),
+        ("**", "**x**尾**"),
+        ("**", "`**` 末**"),
+        ("~~", "a\\~~"),
+        ("***", "结尾***"),
+        ("[[路径|", "别名]]"),
+        ("[", "末尾](a]b)"),
+        ("[", "[a][x]词](b)"),
+    ] {
+        let body = format!("前文 {left}开始\n{rows}{right}");
+        check_paragraph(&body, false);
     }
 }

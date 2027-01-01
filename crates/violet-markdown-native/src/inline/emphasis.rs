@@ -25,6 +25,15 @@ impl Run {
             && !self.original.is_multiple_of(3))
     }
 }
+fn style(mark: u8, n: usize) -> Tag<'static> {
+    if mark == b'~' {
+        Tag::Strikethrough
+    } else if n == 2 {
+        Tag::Strong
+    } else {
+        Tag::Emphasis
+    }
+}
 fn flanking(left: Option<char>, right: Option<char>) -> bool {
     right.is_some_and(|r| {
         !r.is_whitespace()
@@ -196,15 +205,18 @@ impl<'a> Inline<'a, '_> {
         }
         self.runs.truncate(from)
     }
+    // Only the sole outstanding simple opener can own a unique EOF closer.
+    // Length one and two matching pairs always pass the rule of three.
+    pub(super) fn single_opener(&self) -> Option<(usize, u8, usize, Tag<'static>)> {
+        let [run] = self.runs.as_slice() else {
+            return None;
+        };
+        let n = usize::from(run.original);
+        (run.open && n <= 2).then(|| (run.slot, run.mark, n, style(run.mark, n)))
+    }
     fn bind(&mut self, a: usize, b: usize, n: usize, mark: u8) {
         let span = self.out.range(a).start..self.out.range(b + n - 1).end;
-        let tag = if mark == b'~' {
-            Tag::Strikethrough
-        } else if n == 2 {
-            Tag::Strong
-        } else {
-            Tag::Emphasis
-        };
+        let tag = style(mark, n);
         self.out.set(b, (Event::End(tag.end()), span.clone()));
         self.out.set(a, (Event::Start(tag), span));
         if n == 2 {

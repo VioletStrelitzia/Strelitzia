@@ -2,6 +2,7 @@
 schema = 1
 
 [commands]
+scope_delivery = "cargo run --locked --release -p violet-document --example markdown_cost -- --scopes --delivery"
 formula_pixels = "cargo run --locked --release -p violet-document --example markdown_cost -- --formula"
 clock_pressure = "cargo test --locked -p violet-core --lib clock::"
 page_packets = "cargo run --locked --release -p violet-reader --example pixel_cost"
@@ -581,3 +582,17 @@ code = "crates/violet-app/src/tiles.rs#covers"
 test = "benchmarks/pdf_pages.py#mask_overlap"
 command = "page_seam"
 evidence = "2027-01-02-reader-raster.json#crop"
+
+[[study]]
+id = "scope-delivery"
+name = "末行才闭合，何时能交付第一个标记"
+topic = "markdown-engine"
+status = "采用"
+level = 2
+finding = "独立尾部闭符可提前交付，真实的换行事件允许紧凑存储物理行。跨界语法保留常规配对。"
+revisit = "扩大可提前闭合的语法范围或改变行内屏蔽与分隔符规则。"
+sources = ["https://spec.commonmark.org/0.31.2/#emphasis-and-strong-emphasis","https://spec.commonmark.org/0.31.2/#links"]
+code = "crates/violet-markdown-native/src/inline/terminal.rs#terminal"
+test = "crates/violet-markdown-native/src/inline/tests.rs#a_certified_terminal_delivers_without_spooling_and_keeps_ranges"
+command = "scope_delivery"
+evidence = "2027-01-02-scope-streaming.json#stages"
