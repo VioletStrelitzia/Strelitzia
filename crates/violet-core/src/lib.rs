@@ -2,7 +2,9 @@
 pub mod find;
 mod history;
 use history::History;
-pub use ropey::{Rope, RopeBuilder, RopeSlice, iter::Chunks};
+pub use ropey::{
+    Rope, RopeBuilder, RopeSlice, iter::Chunks, str_utils::line_to_byte_idx as flat_line_start,
+};
 use std::{borrow::Cow, collections::VecDeque, ops::Range};
 use unicode_segmentation::{GraphemeCursor, GraphemeIncomplete};
 

@@ -22,6 +22,7 @@
 | [超长轨迹分段与偏移合并](search.md#轨迹为什么需要两种分段) | E2 | 采用 | `python3 -B tools/dev.py check trace` |
 | [语法表和启动页布局](binary-size.md) | E3 | 部分采用 | `python3 -B tools/dev.py doctor` |
 | [有限时间内的性能判定](evaluation.md) | E2 | 采用 | `python3 -B tools/dev.py replay --history` |
+| [Markdown 解析器和文档更新各花多少](text-editing.md#五重写-markdown-解析器能省多少) | E2 | 部分采用 | `cargo run --locked --release -p violet-document --example markdown_cost -- --heap` |
 
 ## 从结论追到代码
 
@@ -108,6 +109,12 @@ GPUI 已保留布局节点。应用只刷新变化的投影和视口，组合输
 两轮只作筛查。按噪声追加配对，保留不确定结论。 复查条件为换平台或构建配置后，先重放新环境的完整序列。
 
 [实现 · assess](../../tools/lab/desktop.py) · [验证 · test_frozen_statistics_and_short_pairs](../../benchmarks/test_replay.py) · [记录 · startup](../measurements/2026-12-31-replay.json) · [来源 1](https://kar.kent.ac.uk/33611/) · [来源 2](https://arxiv.org/abs/2501.12878) · [来源 3](https://arxiv.org/abs/2611.01255) · [来源 4](https://rustc-dev-guide.rust-lang.org/profiling/with-rustc-perf.html)
+
+### Markdown 解析器和文档更新各花多少
+
+保留 pulldown-cmark，复用连续文本定位相邻事件，扩大独立段落的局部重算范围。 复查条件为大文档第一遍解析、临时分配或跨段更新在真实负载中成为主要等待。
+
+[实现 · SourceLines](../../crates/violet-document/src/source_lines.rs) · [验证 · bold_initial_paragraphs_reparse_locally_until_structure_changes](../../crates/violet-document/src/incremental.rs) · [记录 · document](../measurements/2027-01-01-markdown.json) · [来源 1](https://docs.rs/crate/pulldown-cmark/0.13.6) · [来源 2](https://spec.commonmark.org/0.31.2/#right-flanking-delimiter-run) · [来源 3](https://docs.rs/ropey/1.6.1/ropey/str_utils/index.html)
 
 ---
 

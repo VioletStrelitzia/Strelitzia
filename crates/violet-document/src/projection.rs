@@ -67,7 +67,10 @@ impl Document {
         let raw: Cow<'_, str> = text.byte_slice(r.clone()).into();
         let mapped = pending.map(line);
         let (old, delta) = mapped.unwrap_or((line, 0));
-        let mut row = if mode == Mode::Source || r != orig {
+        // Long lines are projected through a moving window. The enclosing
+        // code block still owns the scroll position of that window.
+        let windowed = r != orig && !self.rows.block(&old).is_some_and(|row| row.code);
+        let mut row = if mode == Mode::Source || windowed {
             Row::default()
         } else if mapped.is_none() {
             self.pending_row(text, line, pending).unwrap_or_default()

@@ -1,0 +1,375 @@
+{
+  "method": {
+    "baseline": "c44affe8f4bddd9e7db6d442fa181d12d9169003",
+    "parser": "pulldown-cmark 0.13.6, no default features. ENABLE_TABLES, STRIKETHROUGH, TASKLISTS, FOOTNOTES, WIKILINKS, MATH.",
+    "platform": "Intel Core i9-13900HX, Linux x86-64, Rust 1.100.1, one pinned P-core. Local release rlibs, ThinLTO, no GUI, no IO in timer. glibc 128 KiB mmap threshold. Synthetic inputs and public repository files only.",
+    "timing": "Six warmed observations, ns per operation including result drop. Separate parser series traverses all offset events on an existing str. Host builds and drops a Document from an existing Rope. The before/after pair order reverses each round. Small cases average repeated calls per round. No compositor, shaping, disk, IME or edit debounce. Each round averaged 12 calls below 32 KiB, three below 200 KiB and one otherwise in the standalone parser series. For the paired host measurements the corresponding cut was four calls below 100000 bytes and one otherwise. The published example runs the same actions once per round on the current source, without a second binary.",
+    "heap": "Separate counting build. Rust allocation requests including Vec capacity, excluding input, allocator overhead, realloc overlap and C heaps. Result bytes still live before drop, zero delta after drop. No PSS inference.",
+    "fixtures": "Public files at baseline. Synthetic notes use the MIX, PROSE and CELL units in the example. MIX includes an unresolved Chinese delimiter per unit on the baseline. After adds a strong span to each. Sample sizes round up to complete units.",
+    "input_sha256": {
+      "README.md": "175f500117f90822f535613df3a5175764a98026a54e3300e8571bbf79edd21e",
+      "MANUAL.zh-CN.md": "59dcba5b3911e848a3c8c34d6a5129038ad19376c84f18bd6f0c10a8e4d8f184",
+      "docs/performance.md": "6c67a4d9bc16c0b69c93c2224efac399a1968aaf3ef79fa2b30b5e688f761429"
+    },
+    "implementation_sha256": {
+      "crates/violet-document/src/lib.rs": "124ba24d553c69457d96aa3ad50d615107dcd0f6e19a4479951ded2f9767e193",
+      "crates/violet-document/src/incremental.rs": "2b4df78d5665a2aa66fe5919028ae65fa3572e7a182034d3ce4b8d11db3bfc04",
+      "crates/violet-document/src/cjk.rs": "2f2b2d244fe9aa12d6ec405d9705393b69de07611ddb36d59333c10ac3bb8e6a",
+      "crates/violet-document/src/source_lines.rs": "45fc69700bcf5d02e8cd47fc40a6ccbff35f7b9ae254daa038a0818cc0ec0a6d"
+    },
+    "build": "Baseline VS candidate in one harness. Rust release artifacts from the local packed build. Candidate document library compiled with the same -C opt-level=3 and the identical Ropey function imported directly. ThinLTO harness at opt-level=s. Linked example independently matched heap counts on the final artifacts. Timings vary with code layout and warmup."
+  },
+  "document": [
+    {
+      "input": "MANUAL.zh-CN.md",
+      "bytes": 40869,
+      "parser": {
+        "median_ns": 167053.0,
+        "ns": [177259, 162832, 166830, 167276, 172037, 161193]
+      },
+      "before": {
+        "median_ns": 493740.0,
+        "ns": [527827, 496565, 493864, 483735, 493616, 484876]
+      },
+      "after": {
+        "median_ns": 434884.5,
+        "ns": [461470, 446404, 425668, 433750, 431058, 436019]
+      },
+      "heap": {
+        "parser": {
+          "peak": 145536,
+          "result": 0,
+          "alloc_calls": 23
+        },
+        "before": {
+          "peak": 256516,
+          "result": 68602,
+          "alloc_calls": 462
+        },
+        "after": {
+          "peak": 253588,
+          "result": 65886,
+          "alloc_calls": 467
+        }
+      }
+    },
+    {
+      "input": "docs/performance.md",
+      "bytes": 246110,
+      "parser": {
+        "median_ns": 892759.5,
+        "ns": [924192, 890457, 892537, 890266, 892982, 911768]
+      },
+      "before": {
+        "median_ns": 6476572.5,
+        "ns": [6474908, 6486689, 6478237, 6426496, 6408984, 6489198]
+      },
+      "after": {
+        "median_ns": 6050587.5,
+        "ns": [6068212, 6033423, 6067752, 6117340, 6006115, 6002685]
+      },
+      "heap": {
+        "parser": {
+          "peak": 774632,
+          "result": 0,
+          "alloc_calls": 115
+        },
+        "before": {
+          "peak": 1285454,
+          "result": 263611,
+          "alloc_calls": 1675
+        },
+        "after": {
+          "peak": 1272338,
+          "result": 250024,
+          "alloc_calls": 1688
+        }
+      }
+    },
+    {
+      "input": "README.md",
+      "bytes": 28031,
+      "parser": {
+        "median_ns": 140938.0,
+        "ns": [143606, 137034, 142636, 139240, 144829, 138670]
+      },
+      "before": {
+        "median_ns": 336289.5,
+        "ns": [344389, 331395, 340378, 332888, 339691, 326948]
+      },
+      "after": {
+        "median_ns": 300734.0,
+        "ns": [304178, 300449, 286927, 302776, 288587, 301019]
+      },
+      "heap": {
+        "parser": {
+          "peak": 108008,
+          "result": 0,
+          "alloc_calls": 22
+        },
+        "before": {
+          "peak": 201677,
+          "result": 60407,
+          "alloc_calls": 460
+        },
+        "after": {
+          "peak": 195757,
+          "result": 55561,
+          "alloc_calls": 458
+        }
+      }
+    },
+    {
+      "input": "mixed",
+      "bytes": 1048712,
+      "parser": {
+        "median_ns": 7970288.0,
+        "ns": [7900057, 8569307, 8086211, 8040519, 7784332, 7825791]
+      },
+      "before": {
+        "median_ns": 20378358.5,
+        "ns": [20538348, 20154015, 20739902, 20124649, 20545247, 20218369]
+      },
+      "after": {
+        "median_ns": 16459597.5,
+        "ns": [16449830, 17035886, 16338534, 16469365, 16287088, 17019929]
+      },
+      "heap": {
+        "parser": {
+          "peak": 7144480,
+          "result": 0,
+          "alloc_calls": 27
+        },
+        "before": {
+          "peak": 13249104,
+          "result": 5140008,
+          "alloc_calls": 29297
+        },
+        "after": {
+          "peak": 13289664,
+          "result": 5169480,
+          "alloc_calls": 32925
+        }
+      }
+    },
+    {
+      "input": "mixed",
+      "bytes": 102480,
+      "parser": {
+        "median_ns": 758782.0,
+        "ns": [781139, 764502, 754860, 746306, 742467, 762704]
+      },
+      "before": {
+        "median_ns": 1715418.5,
+        "ns": [1735695, 1698319, 1697216, 1726185, 1726540, 1704652]
+      },
+      "after": {
+        "median_ns": 1358018.0,
+        "ns": [1322843, 1388205, 1344475, 1371561, 1338671, 1395645]
+      },
+      "heap": {
+        "parser": {
+          "peak": 668320,
+          "result": 0,
+          "alloc_calls": 19
+        },
+        "before": {
+          "peak": 1261216,
+          "result": 498672,
+          "alloc_calls": 2893
+        },
+        "after": {
+          "peak": 1265152,
+          "result": 501552,
+          "alloc_calls": 3248
+        }
+      }
+    },
+    {
+      "input": "table",
+      "bytes": 262227,
+      "parser": {
+        "median_ns": 3946524.0,
+        "ns": [3934670, 3958378, 3987891, 3923770, 3909928, 4030638]
+      },
+      "before": {
+        "median_ns": 8539210.5,
+        "ns": [8569424, 8508997, 8450670, 8452158, 8727495, 8792647]
+      },
+      "after": {
+        "median_ns": 6541033.5,
+        "ns": [6589488, 6769925, 6637283, 6485960, 6430747, 6492579]
+      },
+      "heap": {
+        "parser": {
+          "peak": 6948672,
+          "result": 0,
+          "alloc_calls": 17
+        },
+        "before": {
+          "peak": 7475043,
+          "result": 169879,
+          "alloc_calls": 11418
+        },
+        "after": {
+          "peak": 7475043,
+          "result": 169879,
+          "alloc_calls": 11418
+        }
+      }
+    },
+    {
+      "input": "prose",
+      "bytes": 1048580,
+      "parser": {
+        "median_ns": 1080430.5,
+        "ns": [1087888, 1065202, 1099926, 1060366, 1080269, 1080592]
+      },
+      "before": {
+        "median_ns": 4399669.5,
+        "ns": [4341942, 4493418, 4352427, 4417621, 4381718, 4554159]
+      },
+      "after": {
+        "median_ns": 2722596.0,
+        "ns": [2722014, 2870586, 2728023, 2682852, 2695253, 2723178]
+      },
+      "heap": {
+        "parser": {
+          "peak": 1583136,
+          "result": 0,
+          "alloc_calls": 3
+        },
+        "before": {
+          "peak": 2649540,
+          "result": 17824,
+          "alloc_calls": 102
+        },
+        "after": {
+          "peak": 2649540,
+          "result": 17824,
+          "alloc_calls": 102
+        }
+      }
+    }
+  ],
+  "paragraph": {
+    "bytes": 1048712,
+    "lines": 27017,
+    "method": "One Han character inserted into a standalone paragraph beginning with two stars. Measure update_markdown after the edit. Timed baseline once, local 128 times per round. In both cases the candidate matched a fresh parse on all lines in reading mode. No save or GUI.",
+    "example": {
+      "before": {
+        "median_ns": 20828576.0,
+        "ns": [21051225, 20555020, 21019012, 20803028, 20614866, 20854124]
+      },
+      "after": {
+        "median_ns": 7090.5,
+        "ns": [7198, 7079, 6713, 7424, 6810, 7102]
+      },
+      "heap": {
+        "stock": {
+          "peak": 13249107,
+          "result": 5140008,
+          "alloc_calls": 29297
+        },
+        "local": {
+          "peak": 19784,
+          "result": 17424,
+          "alloc_calls": 96
+        }
+      }
+    },
+    "valid": {
+      "before": {
+        "median_ns": 20614204.0,
+        "ns": [20756162, 20580464, 21308244, 20513188, 20647944, 20094912]
+      },
+      "after": {
+        "median_ns": 7052.5,
+        "ns": [7087, 7165, 6596, 7034, 6692, 7071]
+      },
+      "heap": {
+        "stock": {
+          "peak": 14350947,
+          "result": 6241848,
+          "alloc_calls": 32079
+        },
+        "local": {
+          "peak": 19784,
+          "result": 17424,
+          "alloc_calls": 96
+        }
+      }
+    }
+  },
+  "experiments": {
+    "compact_index": {
+      "method": "Local experiment with checked 32-bit TreeIndex instead of NonZeroUsize. Diagnostic only. Standalone parser peak requested bytes. Compared event signatures on prefixes up to 32 KiB. Not conformance testing.",
+      "original": 7144480,
+      "compact": 6095664
+    },
+    "simd": {
+      "method": "x86_64 SIMD scanner versus a control rebuilt with the same compiler invocation, not enabled in app.",
+      "mix_control": {
+        "median_ns": 8122155.0,
+        "ns": [8151510, 8019120, 9504797, 8037029, 8211240, 8092800]
+      },
+      "mix_simd": {
+        "median_ns": 7867794.0,
+        "ns": [7731735, 7976139, 9991106, 7674236, 8005372, 7759449]
+      },
+      "table_control": {
+        "median_ns": 3981047.5,
+        "ns": [4033802, 3968633, 3961811, 3993462, 4038810, 3920988]
+      },
+      "table_simd": {
+        "median_ns": 4299287.0,
+        "ns": [4353970, 4239241, 4316396, 4314938, 4283636, 4256660]
+      },
+      "mix_bytes": 1048712,
+      "table_bytes": 262227
+    },
+    "partition": {
+      "method": "Independent parses at known safe boundaries of synthetic MIX units. Verified original events and adjusted byte intervals against one complete parse. Arbitrary cuts are unsafe.",
+      "chunk_bytes": 32452,
+      "events": 120344,
+      "mismatches": 0,
+      "counterexamples": [
+        "reference link",
+        "fenced code",
+        "list",
+        "footnote"
+      ],
+      "whole_peak": 7144480,
+      "partition_peak": 221600
+    },
+    "pss": {
+      "method": "Linux smaps_rollup on three fresh standalone probe processes after a tiny parser warmup. Existing 1 MiB mix. KiB columns: before, parser constructed, offset iterator consumed but retained, iterator dropped. Stage snapshots only.",
+      "samples_kib": [
+        [3183, 9059, 9567, 3195],
+        [3151, 9027, 9535, 3163],
+        [3167, 9043, 9551, 3179]
+      ]
+    },
+    "binary": {
+      "method": "Size in bytes. Matched Linux Full build ID, deduplicated .text symbol addresses containing the crate name. Separate stripped test executable before and after including an offset-iteration loop. Neither is removable application size.",
+      "linux_full_bytes": 50464672,
+      "elf_build_id": "f735068981f36951454557f7338422abe92814d6",
+      "named_code_bytes": 139569,
+      "probe_before": 302344,
+      "probe_after": 545792
+    }
+  },
+  "desktop": {
+    "platform": "Linux x86-64 Full local packed build, Xvfb software Vulkan. No release. Synthetic Chinese notebook, two code blocks, extra 80-line fence including a 21000+ character line. No private content.",
+    "binary_bytes": 50498848,
+    "sha256": "f283e00fea38e3406ede187ff2a09053480fbbd9f01243e43a5ad4ebfddb7662",
+    "checks": [
+      "Local drag and Shift+wheel moved the intended block only",
+      "Untouched second block matched pixel for pixel after dragging the first",
+      "Select and copy both right-edge sentinel words",
+      "Vertical scroll preserved visible track for the tall fence",
+      "Edit and undo a Chinese strong span and a code suffix; verify disk bytes",
+      "Copy all in reading and source modes; compare original bytes"
+    ]
+  }
+}

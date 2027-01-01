@@ -595,13 +595,16 @@ impl Violet {
             .border_t_1()
             .border_color(rgb(self.theme.line))
             .on_scroll(cx.listener(move |v, e: &ScrollEvent, _, cx| {
-                let delta = e.delta.pixel_delta(px(28.));
+                let mut delta = e.delta.pixel_delta(px(28.));
+                if e.modifiers.shift && delta.x == px(0.) {
+                    delta = point(delta.y, px(0.));
+                }
                 if let Some(i) = reading {
                     if let Some(r) = v.panes.get_mut(i).and_then(|p| p.reader.as_mut()) {
-                        r.body.view.scroll(delta)
+                        r.body.view.scroll_at(e.position, delta)
                     }
                 } else if let Some(body) = v.palette.as_mut().and_then(|p| p.message.as_mut()) {
-                    body.view.scroll(delta)
+                    body.view.scroll_at(e.position, delta)
                 }
                 cx.notify();
             }))

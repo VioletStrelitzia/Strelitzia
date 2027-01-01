@@ -1,6 +1,7 @@
 //! Source-backed document projections.
 pub mod archive;
 pub mod book;
+mod cjk;
 pub mod code;
 pub mod data;
 mod incremental;
@@ -8,6 +9,7 @@ mod math;
 pub mod notes;
 mod projection;
 pub mod sheets;
+mod source_lines;
 pub use math::{
     FormulaMetrics, FormulaStyle, InlineMetrics, RenderedFormula, formula, render_formula,
 };
@@ -292,12 +294,10 @@ impl Document {
         let source: Cow<'_, str> = rope.slice(..).into();
         let mut d = Self::default();
         let opts = notes::options();
+        let mut cjk = cjk::Strong::default();
         let mut depth = 0usize;
-        // Several adjacent marks usually refer to the same physical line.
-        let mut line = 0;
-        let mut base = 0;
-        let mut next = rope.line_to_byte(1);
-        for (i, (ev, range)) in Parser::new_ext(&source, opts)
+        let mut cursor = source_lines::SourceLines::default();
+        for (i, (mut ev, mut range)) in Parser::new_ext(&source, opts)
             .into_offset_iter()
             .enumerate()
         {
@@ -305,9 +305,30 @@ impl Document {
                 return Self::default();
             }
             let top = depth == 0;
+            let mut recovered = false;
             match ev {
                 Event::Start(_) => depth += 1,
-                Event::End(_) => depth -= 1,
+                Event::End(_) => {
+                    depth -= 1;
+                    cjk.leave(depth);
+                }
+                Event::SoftBreak | Event::HardBreak => {
+                    cjk = cjk::Strong::default();
+                    continue;
+                }
+                Event::Text(_) => {
+                    if range.len() != 1 || source.as_bytes()[range.start] != b'*' {
+                        continue;
+                    }
+                    let Some(outer) = cjk.star(&source, &range, depth) else {
+                        continue;
+                    };
+                    // The original events already accounted for nesting. Only
+                    // the source interval is added to the projection.
+                    ev = Event::Start(Tag::Strong);
+                    range = outer;
+                    recovered = true;
+                }
                 _ => {}
             }
             // Text, soft breaks and most container events never create rows.
@@ -339,11 +360,7 @@ impl Document {
             if r.is_empty() {
                 continue;
             }
-            if r.start < base || r.start >= next {
-                line = rope.byte_to_line(r.start);
-                base = rope.line_to_byte(line);
-                next = rope.line_to_byte(line + 1);
-            }
+            let (line, base, next) = cursor.at(rope, &source, r.start);
             let last = if r.end <= next {
                 line
             } else {
@@ -355,7 +372,7 @@ impl Document {
                 Event::End(TagEnd::Paragraph)
                     if depth == 0
                         && lines.len() == 1
-                        && (raw.starts_with(char::is_alphabetic) || raw.starts_with('['))
+                        && incremental::paragraph_start(raw)
                         && !raw.contains(['<', '|'])
                         && d.rows.local_links(line, raw, r.start) =>
                 {
@@ -525,7 +542,18 @@ impl Document {
                         }
                         _ => {}
                     }
-                    d.rows.row_mut(line).marks.push(m);
+                    let marks = &mut d.rows.row_mut(line).marks;
+                    if recovered
+                        && marks
+                            .last()
+                            .is_some_and(|prior| prior.outer.start > r.start)
+                    {
+                        // Emit the outer style before nested links and code.
+                        let at = marks.partition_point(|prior| prior.outer.start <= r.start);
+                        marks.insert(at, m);
+                    } else {
+                        marks.push(m);
+                    }
                 }
                 Event::InlineMath(ref s) | Event::DisplayMath(ref s) => {
                     let mut m = mark(r.clone(), r.start..r.start, Ink::Code);

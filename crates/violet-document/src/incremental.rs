@@ -5,6 +5,14 @@ use super::*;
 const PAGE: usize = 128;
 const GROUP_PAGES: usize = 32;
 
+// Apply the same conservative eligibility check before and after an edit.
+// Block syntax must also have been recognized as a standalone paragraph.
+pub(super) fn paragraph_start(raw: &str) -> bool {
+    raw.starts_with(char::is_alphabetic)
+        || raw.starts_with('[')
+        || (raw.starts_with("**") && !raw.starts_with("***"))
+}
+
 // Single-line edits copy one group of page descriptors. A suffix of whole
 // groups only needs a byte shift, even when it contains many expanded blocks.
 #[derive(Default, Clone)]
@@ -326,6 +334,15 @@ impl Rows {
 }
 
 impl Document {
+    /// A closed fence can be hidden in reading mode, or visible while editing.
+    /// The scroll track belongs below the last *visible* row of the block.
+    pub fn fence_at(&self, line: usize, pending: &Pending) -> bool {
+        pending
+            .map(line)
+            .and_then(|(n, _)| self.rows.block(&n))
+            .is_some_and(|row| row.fence)
+    }
+
     // During debounce or IME preedit, project unchanged marks on the dirty row.
     // The prefix and suffix refer to the parsed snapshot and the current text.
     pub(super) fn pending_row(&self, text: &Rope, line: usize, pending: &Pending) -> Option<Row> {
@@ -338,6 +355,13 @@ impl Document {
             delta += bytes;
         }
         let mut row = self.rows.projected(line, text.line_to_byte(line), 0)?;
+        // A single-line edit inside a code block keeps the surrounding group
+        // and its horizontal position until the new parse arrives.
+        if row.code && !row.fence && !row.quote {
+            let group = row.group.as_mut()?;
+            group.end = group.end.saturating_add_signed(delta);
+            return Some(row);
+        }
         if row.table.is_none() && (row.marks.is_empty() || row.group.is_some() || row.code) {
             return None;
         }
@@ -420,8 +444,7 @@ impl Document {
             sample.push_str(&raw);
             (Rope::from_str(&sample), 2)
         } else {
-            if !(raw.starts_with(char::is_alphabetic) || raw.starts_with('[')) || raw.contains('|')
-            {
+            if !paragraph_start(&raw) || raw.contains('|') {
                 return None;
             }
             (Rope::from_str(&raw), 0)
@@ -562,6 +585,52 @@ mod tests {
                 row.relocate(next.line_to_byte(n));
                 assert_eq!(row, full.line(&next, n, Mode::Live, None, 0));
             }
+        }
+    }
+
+    #[test]
+    fn bold_initial_paragraphs_reparse_locally_until_structure_changes() {
+        let prefix = "普通段落。\r\n\r\n".repeat(PAGE / 2);
+        let suffix = "\r\n\r\n## 其后\r\n\r\n[链接](note.md)\r\n";
+        let original = "**示例：还要确认？**这句话继续。";
+        let input = Rope::from_str(&format!("{prefix}{original}{suffix}"));
+        let doc = Document::markdown(&input, || false);
+        for (new, eligible) in [
+            ("**示例：还要重新确认？**这句话继续。", true),
+            ("**示例：还要确认**？这句话继续。", true),
+            ("**示例：还要确认？** 这句话继续。", true),
+            ("**不完整", true),
+            ("***", false),
+            ("**注释**\n下一行", false),
+            ("**说明** [id][ref]", false),
+            ("# 标题", false),
+        ] {
+            let text = Rope::from_str(&format!("{prefix}{new}{suffix}"));
+            let mut p = Pending::default();
+            p.record(
+                &text,
+                input.len_lines(),
+                &[Change {
+                    range: prefix.len()..prefix.len() + original.len(),
+                    inserted: new.len(),
+                }],
+            );
+            let local = doc.reparse_line(&text, &p, &|| false);
+            assert_eq!(local.is_some(), eligible, "{new}");
+            let update = local
+                .unwrap_or_else(|| doc.update_markdown(&text, &p, || false))
+                .document;
+            let full = Document::markdown(&text, || false);
+            for line in PAGE - 1..text.len_lines() {
+                for mode in [Mode::Source, Mode::Reading, Mode::Live] {
+                    assert_eq!(
+                        update.line(&text, line, mode, None, 0),
+                        full.line(&text, line, mode, None, 0),
+                        "{new}"
+                    );
+                }
+            }
+            assert_eq!(update.outline, full.outline);
         }
     }
 

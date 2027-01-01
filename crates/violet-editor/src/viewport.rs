@@ -180,6 +180,7 @@ pub struct Viewport {
     top_padding: f32,
     pub x: f64,
     max_x: f64,
+    blocks: scroll::Blocks,
     pub wrap: bool,
     pub follow: bool,
     pub folded: BTreeMap<usize, usize>,
@@ -188,22 +189,9 @@ pub struct Viewport {
     pub anchor: usize,
 }
 impl Viewport {
-    pub fn toggle_wrap(&mut self) {
-        self.wrap = !self.wrap;
-        self.offset = 0.;
-        self.x = 0.;
-        self.heights = Heights::default();
-        self.follow = self.caret.is_some_and(|c| self.bounds.contains(&c.origin));
-    }
-    pub fn jump(&mut self, line: usize) {
-        self.top = line.saturating_sub(3);
-        self.offset = 0.;
-        self.x = 0.;
-        self.follow = true;
-        self.folded.retain(|a, b| !(line > *a && line <= *b));
-    }
     pub fn invalidate(&mut self) {
         self.max_x = 0.;
+        self.blocks = Default::default();
         self.revealed = None;
         self.data = None;
         self.cache = Default::default();
@@ -386,7 +374,8 @@ impl Viewport {
     ) {
         self.shaped = 0;
         self.measured = 0;
-        if self.cache.begin(&page, w.scale_factor()) {
+        let metrics_changed = self.cache.begin(&page, w.scale_factor());
+        if metrics_changed {
             self.grids.clear();
         } else {
             // Only provisional column widths depend on pending media.
@@ -398,6 +387,7 @@ impl Viewport {
         let src = page.mode == Mode::Source;
         let width = f32::from(bounds.size.width);
         let height = f32::from(bounds.size.height);
+        self.blocks.begin(&page, width, metrics_changed);
         if width < 30. || height < 4. {
             return;
         }
@@ -474,9 +464,9 @@ impl Viewport {
                 let long = lr.len() > LONG_LINE_BYTES;
                 let follow = (n == cur && self.follow).then_some(cursor);
                 let window = long.then(|| scroll::LineWindow::new(t, &lr, fonts.code));
-                let col = window
-                    .as_ref()
-                    .map_or(0, |line| line.start(t, self.x, follow));
+                let col = window.as_ref().map_or(0, |line| {
+                    line.start(t, self.blocks.offset(n).unwrap_or(self.x), follow)
+                });
                 let next = self.folded.get(&n).map_or(n + 1, |end| end + 1);
                 if !src
                     && !long
@@ -589,6 +579,22 @@ impl Viewport {
                     0.
                 };
                 let row_h = content_h + margin + spacing;
+                if row.content.row.code {
+                    row.origin.y = px(y);
+                    let track = self.blocks.record(
+                        &page,
+                        (self.visible.len(), &row),
+                        (active, follow),
+                        rect(left + pad, y, available, row_h),
+                        window,
+                    );
+                    y += row_h + track;
+                    row.bottom = px(y);
+                    self.heights.put(n, row_h + track);
+                    self.visible.push(row);
+                    n = next;
+                    continue;
+                }
                 self.heights.put(n, row_h);
                 // The first row also owns the document's initial top padding.
                 if n == self.top && y + row_h <= top {
@@ -612,28 +618,6 @@ impl Viewport {
                         rect(left, active_y, width, lh),
                         rgba(if theme.dark { 0xffffff08 } else { 0x00000007 }),
                     ));
-                }
-                if row.content.row.code {
-                    let group = row.content.row.group.clone().unwrap_or_default();
-                    let first = n
-                        == t.byte_to_line(group.start)
-                            + usize::from(row.content.row.code && !row.content.row.fence);
-                    let last = n + usize::from(row.content.row.code && !row.content.row.fence)
-                        == t.byte_to_line(group.end.saturating_sub(1));
-                    let up = if first { 6. } else { 0. };
-                    let down = if last { 6. } else { 0. };
-                    w.paint_quad(
-                        fill(
-                            rect(left + pad, y - up, available, row_h + up + down),
-                            rgb(theme.raised),
-                        )
-                        .corner_radii(gpui::Corners {
-                            top_left: px(up),
-                            top_right: px(up),
-                            bottom_left: px(down),
-                            bottom_right: px(down),
-                        }),
-                    );
                 }
                 if row.content.row.quote {
                     w.paint_quad(fill(rect(left + pad, y, 6., row_h), rgb(theme.line)));
@@ -698,12 +682,18 @@ impl Viewport {
                 y += row_h;
                 n = next;
             }
+            let bottom = bounds.bottom() - px(if self.max_x > 0. { 12. } else { 0. });
+            self.caret = self
+                .blocks
+                .paint(&mut self.visible, &page, bottom, w, cx)
+                .or(self.caret);
             self.clamp_scroll(w);
             self.paint_scrollbars(theme, w);
         });
         if self.follow && page.focus && page.mode != Mode::Reading {
             if let Some(caret) = self.bounds_at(cursor) {
                 let bottom = bounds.bottom() - px(if self.max_x > 0. { 12. } else { 0. });
+                let bottom = self.blocks.caret_bottom(cur, bottom);
                 let dy = if caret.top() < bounds.top() {
                     caret.top() - bounds.top() - px(4.)
                 } else if caret.bottom() > bottom {

@@ -302,6 +302,7 @@ impl Viewport {
             }
         }
         self.caret = None;
+        self.blocks = Default::default();
         self.shaped = 0;
         self.measured = 0;
         self.bounds = rect(x, y + step, width, height - step);

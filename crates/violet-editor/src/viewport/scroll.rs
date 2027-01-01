@@ -1,6 +1,8 @@
 //! Thumb geometry is shared by painting, track clicks and dragging.
 use super::*;
 use violet_document::LINE_WINDOW_CHARS;
+mod code;
+pub(super) use code::Blocks;
 
 // The track uses character coordinates, but drawing and clicks use shaped pixels.
 // Keep some text on both sides of the anchor to reuse layouts while scrolling.
@@ -47,6 +49,7 @@ impl LineWindow {
 pub struct ScrollDrag {
     horizontal: bool,
     grab: f32,
+    block: Option<usize>,
 }
 
 struct Bar {
@@ -84,6 +87,7 @@ impl Bar {
         ScrollDrag {
             horizontal: self.horizontal,
             grab,
+            block: None,
         }
     }
 
@@ -92,7 +96,79 @@ impl Bar {
     }
 }
 
+struct Pan<'a> {
+    window: Option<&'a LineWindow>,
+    edge: f32,
+    overflow: f32,
+    limit: f64,
+}
+impl<'a> Pan<'a> {
+    fn new(row: &Visible, width: f32, window: Option<&'a LineWindow>) -> Self {
+        let end = f32::from(row.layout.width());
+        let edge = width - 6.;
+        let overflow = if end > width { end - edge } else { 0. };
+        let limit = window.map_or(f64::from(overflow), |line| line.len as f64 * line.unit);
+        Self {
+            window,
+            edge,
+            overflow,
+            limit,
+        }
+    }
+
+    fn place(&self, text: &Rope, row: &Visible, position: &mut f64, follow: Option<usize>) -> f32 {
+        let Self {
+            edge,
+            overflow,
+            window,
+            ..
+        } = *self;
+        let offset = |x: f64| {
+            window
+                .map_or(x as f32, |line| line.offset(text, row, x, edge))
+                .clamp(0., overflow)
+        };
+        let mut dx = offset(*position);
+        if let Some(cursor) = follow {
+            let x = f32::from(row.position(cursor).x);
+            if x < dx || x > dx + edge {
+                let goal = if x < dx { x - 16. } else { x - edge + 16. }.clamp(0., overflow);
+                *position = if let Some(line) = window {
+                    let ratio = (text.byte_to_char(cursor) - line.base) as f32 / line.len as f32;
+                    let at = row.hit(pt(goal + edge * ratio, 0.));
+                    (text.byte_to_char(at) - line.base) as f64 * line.unit
+                } else {
+                    f64::from(goal)
+                };
+                dx = offset(*position);
+                if let Some(line) = window
+                    && (x < dx || x > dx + edge)
+                {
+                    *position = (text.byte_to_char(cursor) - line.base) as f64 * line.unit;
+                    dx = offset(*position);
+                }
+            }
+        }
+        dx
+    }
+}
+
 impl Viewport {
+    pub fn toggle_wrap(&mut self) {
+        self.wrap = !self.wrap;
+        self.offset = 0.;
+        self.x = 0.;
+        self.heights = Heights::default();
+        self.follow = self.caret.is_some_and(|c| self.bounds.contains(&c.origin));
+    }
+    pub fn jump(&mut self, line: usize) {
+        self.top = line.saturating_sub(3);
+        self.offset = 0.;
+        self.x = 0.;
+        self.follow = true;
+        self.folded.retain(|a, b| !(line > *a && line <= *b));
+    }
+
     pub(super) fn horizontal_offset(
         &mut self,
         text: &Rope,
@@ -101,41 +177,9 @@ impl Viewport {
         window: Option<LineWindow>,
         follow: Option<usize>,
     ) -> f32 {
-        let end = f32::from(row.layout.width());
-        let edge = width - 6.;
-        let overflow = if end > width { end - edge } else { 0. };
-        let limit = window
-            .as_ref()
-            .map_or(f64::from(overflow), |line| line.len as f64 * line.unit);
-        self.max_x = self.max_x.max(limit);
-        let offset = |x: f64| {
-            window
-                .as_ref()
-                .map_or(x as f32, |line| line.offset(text, row, x, edge))
-                .clamp(0., overflow)
-        };
-        let mut dx = offset(self.x);
-        if let Some(cursor) = follow {
-            let x = f32::from(row.position(cursor).x);
-            if x < dx || x > dx + edge {
-                let goal = if x < dx { x - 16. } else { x - edge + 16. }.clamp(0., overflow);
-                self.x = if let Some(line) = &window {
-                    let ratio = (text.byte_to_char(cursor) - line.base) as f32 / line.len as f32;
-                    let at = row.hit(pt(goal + edge * ratio, 0.));
-                    (text.byte_to_char(at) - line.base) as f64 * line.unit
-                } else {
-                    f64::from(goal)
-                };
-                dx = offset(self.x);
-                if let Some(line) = &window
-                    && (x < dx || x > dx + edge)
-                {
-                    self.x = (text.byte_to_char(cursor) - line.base) as f64 * line.unit;
-                    dx = offset(self.x);
-                }
-            }
-        }
-        dx
+        let pan = Pan::new(row, width, window.as_ref());
+        self.max_x = self.max_x.max(pan.limit);
+        pan.place(text, row, &mut self.x, follow)
     }
 
     fn vertical_track(&self) -> f32 {
@@ -188,6 +232,13 @@ impl Viewport {
         }
     }
 
+    pub fn scroll_at(&mut self, position: Point<Pixels>, mut delta: Point<Pixels>) {
+        if delta.x != px(0.) && self.blocks.wheel(position, delta.x) {
+            delta.x = px(0.);
+        }
+        self.scroll(delta);
+    }
+
     fn bar(&self, horizontal: bool) -> Option<Bar> {
         let width = f32::from(self.bounds.size.width);
         if horizontal {
@@ -203,6 +254,10 @@ impl Viewport {
     }
 
     pub fn press_scrollbar(&mut self, pos: Point<Pixels>) -> Option<ScrollDrag> {
+        if let Some(drag) = self.blocks.press(pos) {
+            self.follow = false;
+            return Some(drag);
+        }
         let p = pos - self.bounds.origin;
         let (bar, at) = if pos.y >= self.bounds.bottom() - px(12.) && self.max_x > 0. {
             (self.bar(true)?, f32::from(p.x))
@@ -219,6 +274,11 @@ impl Viewport {
     }
 
     pub fn drag_scrollbar(&mut self, drag: ScrollDrag, pos: Point<Pixels>) {
+        if let Some(block) = drag.block {
+            self.follow = false;
+            self.blocks.drag(block, drag.grab, pos);
+            return;
+        }
         let Some(bar) = self.bar(drag.horizontal) else {
             return;
         };

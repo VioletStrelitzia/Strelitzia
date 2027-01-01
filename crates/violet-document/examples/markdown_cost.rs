@@ -1,0 +1,152 @@
+//! Synthetic Markdown work only. Run timing and heap accounting in separate processes.
+//! This example is never linked into the editor. No file input, font discovery or GPU.
+use pulldown_cmark::{Event, Parser};
+use std::{hint::black_box, time::Instant};
+use violet_core::{Change, Rope};
+use violet_document::{Document, Mode, Pending, notes};
+
+mod heap {
+    use std::{
+        alloc::{GlobalAlloc, Layout, System},
+        sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed},
+    };
+
+    struct Meter;
+    static ENABLED: AtomicBool = AtomicBool::new(false);
+    static LIVE: AtomicUsize = AtomicUsize::new(0);
+    static PEAK: AtomicUsize = AtomicUsize::new(0);
+
+    #[global_allocator]
+    static ALLOC: Meter = Meter;
+
+    fn record(n: usize) {
+        let total = LIVE.fetch_add(n, Relaxed) + n;
+        PEAK.fetch_max(total, Relaxed);
+    }
+
+    // SAFETY: forward the original pointer, alignment and size unchanged. Only
+    // nonallocating counters run inside the allocator. Count a resize once.
+    unsafe impl GlobalAlloc for Meter {
+        unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+            let ptr = unsafe { System.alloc(layout) };
+            if !ptr.is_null() && ENABLED.load(Relaxed) {
+                record(layout.size());
+            }
+            ptr
+        }
+
+        unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
+            let ptr = unsafe { System.alloc_zeroed(layout) };
+            if !ptr.is_null() && ENABLED.load(Relaxed) {
+                record(layout.size());
+            }
+            ptr
+        }
+
+        unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+            if ENABLED.load(Relaxed) {
+                LIVE.fetch_sub(layout.size(), Relaxed);
+            }
+            unsafe { System.dealloc(ptr, layout) }
+        }
+
+        unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, n: usize) -> *mut u8 {
+            let result = unsafe { System.realloc(ptr, layout, n) };
+            if !result.is_null() && ENABLED.load(Relaxed) {
+                LIVE.fetch_sub(layout.size(), Relaxed);
+                record(n);
+            }
+            result
+        }
+    }
+
+    // The one thread measures a single synchronous operation after warmup.
+    // None of the closures can consume objects allocated outside this scope.
+    pub fn sample<T>(f: impl Fn() -> T) -> (usize, usize) {
+        LIVE.store(0, Relaxed);
+        PEAK.store(0, Relaxed);
+        ENABLED.store(true, Relaxed);
+        let result = std::hint::black_box(f());
+        let retained = LIVE.load(Relaxed);
+        drop(result);
+        ENABLED.store(false, Relaxed);
+        assert_eq!(LIVE.load(Relaxed), 0, "Unexpected allocation lifetime");
+        (PEAK.load(Relaxed), retained)
+    }
+}
+
+const MIX: &str = "## 角度与生长 · Notes 2027\n\n这是研究笔记的一部分。可以对照 **测量数据**，也可以查看 [定义](notes.md) 和 `sample(i)` 的输出。使用 $f(x)=x^2+1$ 计算变化。\n\n**示例：如何读图？**这行保留中文标点紧邻汉字的真实写法。\n\n- [x] 核对样本与测量条件\n- [ ] 打开 [[观测#方法|说明]] 和 *附录*。\n\n> 更新时请保存原始数据，检查离群点。\n\n";
+const PROSE: &str = "这是研究笔记的一部分。秋季观测开始后，我们分别记录每一组的初始角度，并从三次复查中选择误差最小的一次。结果没有显著变化，下一步需要对照原始记录。\n\n";
+const CELL: &str = "| 叶片 7 | **有效** | 0.524 | [详情](book.md) |\n";
+
+fn measure<T>(name: &str, memory: bool, f: impl Fn() -> T) {
+    drop(black_box(f()));
+    if memory {
+        let (peak, keep) = heap::sample(f);
+        println!("{name} peak_bytes={peak} result_bytes={keep}");
+    } else {
+        let samples: [u128; 6] = std::array::from_fn(|_| {
+            let start = Instant::now();
+            drop(black_box(f()));
+            start.elapsed().as_nanos()
+        });
+        println!("{name} ns={samples:?}");
+    }
+}
+
+fn compare(name: &str, memory: bool, input: &str) {
+    let rope = Rope::from_str(input);
+    println!("{name} bytes={}", input.len());
+    measure("parser", memory, || {
+        let mut acc = 0usize;
+        for (ev, range) in Parser::new_ext(black_box(input), notes::options()).into_offset_iter() {
+            acc = acc
+                .wrapping_add(range.start ^ range.end)
+                .wrapping_add(usize::from(matches!(ev, Event::Start(_))));
+        }
+        acc
+    });
+    measure("document", memory, || {
+        Document::markdown(black_box(&rope), || black_box(false))
+    });
+}
+
+fn insert(memory: bool, original: &str) {
+    let text = Rope::from_str(original);
+    let at = original.len() / MIX.len() / 2 * MIX.len() + MIX.find("示例").unwrap() + "示例".len();
+    let mut next = text.clone();
+    next.insert(text.byte_to_char(at), "新");
+    let mut pending = Pending::default();
+    pending.record(
+        &next,
+        text.len_lines(),
+        &[Change {
+            range: at..at,
+            inserted: "新".len(),
+        }],
+    );
+    let doc = Document::markdown(&text, || false);
+    let update = || doc.update_markdown(black_box(&next), black_box(&pending), || black_box(false));
+    measure("edit", memory, update);
+    let incremental = update().document;
+    let full = Document::markdown(&next, || false);
+    for n in 0..next.len_lines() {
+        assert_eq!(
+            incremental.line(&next, n, Mode::Reading, None, 0),
+            full.line(&next, n, Mode::Reading, None, 0)
+        );
+    }
+}
+
+fn main() {
+    let memory = std::env::args().nth(1).is_some_and(|s| s == "--heap");
+    let repeated = |s: &str, kib: usize| s.repeat((kib * 1024).div_ceil(s.len()));
+    let sample = repeated(MIX, 1024);
+    compare("prose", memory, &repeated(PROSE, 1024));
+    compare("note", memory, &repeated(MIX, 100));
+    compare("mixed", memory, &sample);
+    insert(memory, &sample);
+    let grid =
+        String::from("| 位置 | 类型 | 数值 | 来源 |\n|---|---|---:|---|\n") + &repeated(CELL, 256);
+    compare("table", memory, &grid);
+}

@@ -45,6 +45,12 @@ A missing baseline produces a single observation. Short pairs screen for large c
 
 See the [developer workflow](development.md), [research protocol](research.md), [decision log](../decisions/README.md) and [Windows build notes](../windows.md).
 
+## Markdown and wide code blocks
+
+In Live or Reading mode, drag the scrollbar under a wide code block, use a horizontal trackpad gesture, or hold Shift while scrolling over it. Every line in the block moves together. Adjacent blocks keep their own offsets. In Chinese prose the editor also recognizes unpaired double asterisks around a phrase ending in Chinese punctuation immediately before a Han character. This display extension leaves the original bytes intact.
+
+The [parser study](../research/text-editing.md#五重写-markdown-解析器能省多少) separates parsing, projection construction and local edits. Use `cargo run --release --locked -p violet-document --example markdown_cost` for the synthetic timing probe. Run it again with `-- --heap` to measure requested Rust heap bytes separately.
+
 ## Native checks and their limits
 
 The [first successful run on both systems](https://github.com/VioletStrelitzia/Strelitzia/actions/runs/52992013891) covers Full and Lite, native module installation and document safety. Linux also exercised a desktop session, rotated PDF tiles and Vulkan sampling. Windows Server exercised D3D11 WARP, including a 256-value texture round trip and a PDF page drawn directly into a 400 × 483 surface. Those checks establish that the interfaces work on software adapters. Physical GPU performance, input methods and display scaling require separate tests. See the [measured inputs and observations](../measurements/2026-12-31-iteration.json).

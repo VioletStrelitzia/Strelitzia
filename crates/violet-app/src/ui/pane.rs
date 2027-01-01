@@ -543,7 +543,7 @@ impl Violet {
                         cx.notify();
                         return;
                     }
-                    v.panes[i].view.scroll(delta);
+                    v.panes[i].view.scroll_at(e.position, delta);
                     if delta.y != px(0.) {
                         v.page_scroll(i, delta.y < px(0.));
                     }

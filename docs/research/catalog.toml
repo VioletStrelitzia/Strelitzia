@@ -5,6 +5,7 @@ schema = 1
 fixture = "python3 -B benchmarks/pdf_pages.py"
 reader = "python3 -B tools/dev.py check reader"
 reading_flow = "python3 -B tools/dev.py reading-flow"
+markdown = "cargo run --locked --release -p violet-document --example markdown_cost -- --heap"
 search = "python3 -B tools/dev.py check search"
 edit = "python3 -B tools/dev.py check edit"
 trace = "python3 -B tools/dev.py check trace"
@@ -210,3 +211,17 @@ code = "tools/lab/desktop.py#assess"
 test = "benchmarks/test_replay.py#test_frozen_statistics_and_short_pairs"
 command = "history"
 evidence = "2026-12-31-replay.json#startup"
+
+[[study]]
+id = "markdown-cost"
+name = "Markdown 解析器和文档更新各花多少"
+topic = "text-editing"
+level = 2
+status = "部分采用"
+finding = "保留 pulldown-cmark，复用连续文本定位相邻事件，扩大独立段落的局部重算范围。"
+revisit = "大文档第一遍解析、临时分配或跨段更新在真实负载中成为主要等待。"
+sources = ["https://docs.rs/crate/pulldown-cmark/0.13.6","https://spec.commonmark.org/0.31.2/#right-flanking-delimiter-run","https://docs.rs/ropey/1.6.1/ropey/str_utils/index.html"]
+code = "crates/violet-document/src/source_lines.rs#SourceLines"
+test = "crates/violet-document/src/incremental.rs#bold_initial_paragraphs_reparse_locally_until_structure_changes"
+command = "markdown"
+evidence = "2027-01-01-markdown.json#document"
