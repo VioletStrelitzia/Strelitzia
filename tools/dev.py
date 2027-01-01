@@ -168,6 +168,10 @@ def main():
         )
         cmd.add_argument("--plan", action="store_true")
         cmd.add_argument("--seconds", type=int, default=420 if name == "prepare" else 120)
+    sub.add_parser("md-replay")
+    md = sub.add_parser("md-diff")
+    md.add_argument("--ci", action="store_true")
+    md.add_argument("--quick", action="store_true")
     sub.add_parser("space").add_argument("--trim", action="store_true")
     flow = sub.add_parser(
         "reading-flow", help="Verify PDF and EPUB round trips on a private desktop"
@@ -196,6 +200,13 @@ def main():
         if args.seconds <= 0:
             cli.error("Expected a positive budget")
         verification(args)
+    elif args.command in ("md-diff", "md-replay"):
+        from lab import markdown
+
+        if args.command == "md-replay":
+            markdown.replay(Run(), "reference")
+        else:
+            markdown.diff(Run(600 if args.ci else 120), args.quick, args.ci)
     elif args.command == "reading-flow":
         run = Run()
         if not args.binary and space()["status"] == "over":

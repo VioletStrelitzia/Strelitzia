@@ -103,7 +103,7 @@ impl Violet {
             }
             if doc.parsed != 0 && doc.cache_weight == 0 {
                 // Revisiting a tab changes its age, not the size of its projection.
-                doc.cache_weight = doc.doc.cache_weight(doc.buffer.text().len_bytes()).max(1);
+                doc.cache_weight = doc.doc.reclaimable(doc.buffer.text().len_bytes()).max(1);
             }
             used += doc.cache_weight;
         }

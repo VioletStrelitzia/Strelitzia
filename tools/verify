@@ -18,7 +18,7 @@ case "$edition" in
         sh tools/cargo-local build --release --locked --offline -p violet-trajectory-module -p violet-ssh-module
         VIOLET_MODULES=$(python3 -B tools/modules.py "$release_dir")
         export VIOLET_MODULES
-        features=--no-default-features ;;
+        features="--no-default-features --features md-reference" ;;
     *) echo 'VIOLET_EDITION must be full or lite' >&2; exit 2 ;;
 esac
 # XIM used to enable fresh compile-time randomness in two Linux codegen

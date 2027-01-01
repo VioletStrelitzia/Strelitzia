@@ -6196,7 +6196,6 @@ dependencies = [
  "half",
  "jiff 1.1.1",
  "percent-encoding",
- "pulldown-cmark",
  "quick-xml",
  "ratex-font",
  "ratex-layout",
@@ -6218,6 +6217,7 @@ dependencies = [
  "tree-sitter-toml-ng",
  "tree-sitter-yaml",
  "violet-core",
+ "violet-markdown",
  "violet-modules",
  "violet-records",
 ]
@@ -6237,6 +6237,14 @@ dependencies = [
  "unicode-segmentation",
  "violet-core",
  "violet-document",
+]
+
+[[package]]
+name = "violet-markdown"
+version = "0.2.7"
+dependencies = [
+ "pulldown-cmark",
+ "violet-core",
 ]
 
 [[package]]

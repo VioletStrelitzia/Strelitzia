@@ -1,9 +1,9 @@
 //! Synthetic Markdown work only. Run timing and heap accounting in separate processes.
 //! This example is never linked into the editor. No file input, font discovery or GPU.
-use pulldown_cmark::{Event, Parser};
 use std::{hint::black_box, time::Instant};
 use violet_core::{Change, Rope};
-use violet_document::{Document, Mode, Pending, notes};
+use violet_document::{Document, Mode, Pending, events};
+use violet_markdown::Event;
 
 mod heap {
     use std::{
@@ -99,7 +99,7 @@ fn compare(name: &str, memory: bool, input: &str) {
     println!("{name} bytes={}", input.len());
     measure("parser", memory, || {
         let mut acc = 0usize;
-        for (ev, range) in Parser::new_ext(black_box(input), notes::options()).into_offset_iter() {
+        for (ev, range) in events(black_box(input)) {
             acc = acc
                 .wrapping_add(range.start ^ range.end)
                 .wrapping_add(usize::from(matches!(ev, Event::Start(_))));
@@ -139,6 +139,9 @@ fn insert(memory: bool, original: &str) {
 }
 
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("--replay") {
+        return replay();
+    }
     let memory = std::env::args().nth(1).is_some_and(|s| s == "--heap");
     let repeated = |s: &str, kib: usize| s.repeat((kib * 1024).div_ceil(s.len()));
     let sample = repeated(MIX, 1024);
@@ -149,4 +152,105 @@ fn main() {
     let grid =
         String::from("| 位置 | 类型 | 数值 | 来源 |\n|---|---|---:|---|\n") + &repeated(CELL, 256);
     compare("table", memory, &grid);
+}
+
+fn replay() {
+    for (name, marker, value) in [
+        ("paragraph", "这是", "新"),
+        ("strong", "示例", "新"),
+        ("list", "样本", "新"),
+        ("quote", "更新", "新"),
+        ("heading", "角度", "新"),
+        ("newline", "这是", "\n"),
+        ("table", "叶片", "新"),
+    ] {
+        let table = name == "table";
+        let unit = if table { CELL } else { MIX };
+        let head = if table {
+            "| 位置 | 类型 | 数值 | 来源 |\n|---|---|---:|---|\n"
+        } else {
+            ""
+        };
+        let bytes: usize = if table { 256 << 10 } else { 1 << 20 };
+        let n = bytes.div_ceil(unit.len());
+        let s = format!("{head}{}", unit.repeat(n));
+        let mut t = Rope::from_str(&s);
+        let d = Document::markdown(&t, || false);
+        let at = head.len() + n / 2 * unit.len() + unit.find(marker).unwrap() + marker.len();
+        let old = t.len_lines();
+        t.insert(t.byte_to_char(at), value);
+        let mut edits = Pending::default();
+        edits.record(
+            &t,
+            old,
+            &[Change {
+                range: at..at,
+                inserted: value.len(),
+            }],
+        );
+        let run = || d.update_markdown(black_box(&t), black_box(&edits), || black_box(false));
+        let (peak, kept) = heap::sample(run);
+        let r = run();
+        let samples: [u128; 6] = std::array::from_fn(|_| {
+            let start = Instant::now();
+            drop(black_box(run()));
+            start.elapsed().as_nanos()
+        });
+        let stats = r.delta.stats;
+        let full = Document::markdown(&t, || false);
+        assert_eq!(r.document.outline, full.outline);
+        assert_eq!(r.document.folds, full.folds);
+        for n in 0..t.len_lines() {
+            assert_eq!(
+                r.document.line(&t, n, Mode::Reading, None, 0),
+                full.line(&t, n, Mode::Reading, None, 0)
+            );
+        }
+        println!(
+            "{}",
+            serde_json::json!({"case":name,"ns":samples,"peak_bytes":peak,"result_bytes":kept,
+            "parsed_bytes":stats.parsed_bytes,"invalidated_blocks":stats.invalidated_blocks,"reused_pages":stats.reused_pages,
+            "rebuilt_pages":stats.rebuilt_pages,"highlighted_bytes":stats.highlighted_bytes,
+            "fallback":format!("{:?}",stats.fallback_reason)})
+        );
+    }
+    let mut text = Rope::from_str(
+        &"这是观测笔记，含有 **文字** 和 [说明](note.md)，普通内容。\n\n".repeat(4096),
+    );
+    let mut d = Document::markdown(&text, || false);
+    for i in 0..2048 {
+        let at = text.line_to_byte(2 * i);
+        let c = text.byte_to_char(at);
+        text.remove(c..c + 1);
+        text.insert(c, "那");
+        let mut p = Pending::default();
+        p.record(
+            &text,
+            text.len_lines(),
+            &[Change {
+                range: at..at + 3,
+                inserted: 3,
+            }],
+        );
+        d = d.update_markdown(&text, &p, || false).document;
+    }
+    let before = d.reclaimable(text.len_bytes());
+    let mut ns = Vec::new();
+    while d.hot_pages() > 0 {
+        let now = Instant::now();
+        d = d.cold_slice(0..0, || false).unwrap();
+        ns.push(now.elapsed().as_nanos());
+    }
+    let full = Document::markdown(&text, || false);
+    for i in 0..text.len_lines() {
+        assert_eq!(
+            d.line(&text, i, Mode::Reading, None, 0),
+            full.line(&text, i, Mode::Reading, None, 0)
+        );
+    }
+    println!(
+        "{}",
+        serde_json::json!({"case":"cool","slices_ns":ns,"before_weight":before,
+        "after_weight":d.reclaimable(text.len_bytes()),"rebuilt_weight":full.reclaimable(text.len_bytes())})
+    );
 }

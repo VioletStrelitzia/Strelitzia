@@ -1,9 +1,9 @@
 //! Table structure is shared across rows. Only projected rows allocate cells.
 use super::{Ink, Projection, Row, mark};
-pub use pulldown_cmark::Alignment;
 use std::ops::Range;
+pub use violet_markdown::Alignment;
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Table {
     pub align: Vec<Alignment>,
     pub lines: Range<usize>,

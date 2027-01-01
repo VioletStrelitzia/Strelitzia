@@ -108,6 +108,7 @@ impl Violet {
                 ),
                 Analysis::Markdown => {
                     let update = previous.update_markdown(&text, &pending, || token.stopped());
+                    super::markdown::trace(generation, update.delta.stats);
                     projection_unchanged = update.projection_unchanged;
                     update.document
                 }
@@ -225,6 +226,9 @@ impl Violet {
         let f = self.docs.get_mut(&path).unwrap();
         let now = Instant::now();
         let generation = f.generation;
+        if let Some(stop) = f.cool.take() {
+            stop.stop();
+        }
         let needs_parse = f.can_parse();
         f.cache_weight = 0;
         if needs_parse {

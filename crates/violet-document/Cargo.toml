@@ -5,7 +5,8 @@ edition.workspace = true
 rust-version.workspace = true
 
 [features]
-default = ["trajectory"]
+default = ["trajectory", "md-reference"]
+md-reference = ["violet-markdown/reference"]
 trajectory = ["violet-records/trajectory"]
 
 [dependencies]
@@ -26,7 +27,7 @@ ratex-font = "0.1.16"
 ratex-parser = {version="0.1.16",default-features=false}
 ratex-layout = {version="0.1.16",default-features=false}
 ratex-types = "0.1.16"
-pulldown-cmark = { version = "0.13", default-features = false }
+violet-markdown.workspace = true
 ratex-render = { version = "0.1.16", default-features = false, features = ["embed-fonts"] }
 tree-sitter = "0.27"
 tree-sitter-rust = "0.24"

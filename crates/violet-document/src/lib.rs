@@ -5,7 +5,9 @@ mod cjk;
 pub mod code;
 pub mod data;
 mod incremental;
+mod markdown;
 mod math;
+pub use violet_markdown::{Fallback, ParseDelta, ParseStats};
 pub mod notes;
 mod projection;
 pub mod sheets;
@@ -18,11 +20,12 @@ mod syntax;
 pub use incremental::{MarkdownUpdate, Rows};
 mod table;
 pub mod writing;
-use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
 use std::{borrow::Cow, collections::BTreeMap, ops::Range, sync::Arc};
 pub use syntax::{declarations, supported};
 pub use table::{Alignment, Table};
 use violet_core::{Change, Rope, line_range};
+pub use violet_markdown::reference::events;
+use violet_markdown::{CodeBlockKind, Event, Tag, TagEnd};
 
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
 pub enum Mode {
@@ -109,6 +112,7 @@ pub struct Document {
     pub data: Option<Box<Result<data::Snapshot, data::Issue>>>,
     json: Option<Box<data::JsonSource>>,
     pub rows: Rows,
+    md: Option<Box<markdown::State>>,
     pub outline: Arc<Vec<(usize, String)>>,
     pub folds: Arc<BTreeMap<usize, usize>>,
     /// Absolute highlights for standalone source files.
@@ -134,6 +138,7 @@ impl Document {
                 .map_or(0, data::JsonSource::storage_bytes)
             + self.snapshot().map_or(0, |s| s.model.storage_bytes())
             + self.rows.storage_bytes()
+            + self.blocks().map_or(0, |b| b.storage_bytes())
             + self.colors.capacity() * size_of::<Span>()
             + self.fences.capacity() * size_of::<FenceHighlights>()
             + self
@@ -158,6 +163,7 @@ pub struct Pending {
     // Byte counts shared by every snapshot since the last successful parse.
     unchanged: Option<(usize, usize)>,
     fallback: bool,
+    batch: Option<Box<[Change]>>,
 }
 impl Pending {
     /// Only a single dirty line guarantees unchanged line identities on both sides.
@@ -180,6 +186,9 @@ impl Pending {
     }
     pub fn record(&mut self, text: &Rope, previous_lines: usize, changes: &[Change]) {
         if self.fallback || changes.len() != 1 {
+            self.batch =
+                (!self.fallback && self.edits.is_empty() && (2..=64).contains(&changes.len()))
+                    .then(|| changes.to_vec().into_boxed_slice());
             self.fallback = true;
             self.unchanged = None;
             return;
@@ -293,18 +302,20 @@ impl Document {
     pub fn markdown(rope: &Rope, cancelled: impl Fn() -> bool) -> Self {
         let source: Cow<'_, str> = rope.slice(..).into();
         let mut d = Self::default();
-        let opts = notes::options();
         let mut cjk = cjk::Strong::default();
+        let mut index = markdown::Indexer::default();
+        let mut stats = ParseStats {
+            parsed_bytes: source.len(),
+            ..Default::default()
+        };
         let mut depth = 0usize;
         let mut cursor = source_lines::SourceLines::default();
-        for (i, (mut ev, mut range)) in Parser::new_ext(&source, opts)
-            .into_offset_iter()
-            .enumerate()
-        {
+        for (i, (mut ev, mut range)) in events(&source).enumerate() {
             if i % 256 == 0 && cancelled() {
                 return Self::default();
             }
             let top = depth == 0;
+            index.see(rope, &source, &ev, &range, top);
             let mut recovered = false;
             match ev {
                 Event::Start(_) => depth += 1,
@@ -338,7 +349,7 @@ impl Document {
                 Event::Start(
                     Tag::Heading { .. }
                         | Tag::CodeBlock(_)
-                        | Tag::BlockQuote(_)
+                        | Tag::BlockQuote
                         | Tag::Table(_)
                         | Tag::Strong
                         | Tag::Emphasis
@@ -385,7 +396,7 @@ impl Document {
                     let body = raw.trim_start_matches('#').trim_start();
                     let start = r.end - body.len();
                     let row = d.rows.row_mut(line);
-                    row.heading = level as u8;
+                    row.heading = level;
                     row.marks.push(mark(r.clone(), start..r.end, Ink::Strong));
                     Arc::make_mut(&mut d.outline)
                         .push((line, body.trim_end_matches('#').trim_end().to_owned()));
@@ -441,6 +452,7 @@ impl Document {
                             }
                             continue;
                         }
+                        stats.highlighted_bytes += content.len();
                         if let Some((_, mut spans)) = syntax::highlight(
                             language,
                             (&source[content.clone()]).into(),
@@ -458,7 +470,7 @@ impl Document {
                         }
                     }
                 }
-                Event::Start(Tag::BlockQuote(_)) => {
+                Event::Start(Tag::BlockQuote) => {
                     for n in lines {
                         let row = d.rows.row_mut(n);
                         row.quote = true;
@@ -518,7 +530,7 @@ impl Document {
                             link_type,
                             ..
                         }) => {
-                            if let pulldown_cmark::LinkType::WikiLink { has_pothole } = link_type {
+                            if let violet_markdown::LinkType::WikiLink { has_pothole } = link_type {
                                 let skip = if has_pothole {
                                     raw.find('|').map_or(2, |i| i + 1)
                                 } else {
@@ -575,6 +587,12 @@ impl Document {
             }
         }
         d.rows.compact();
+        let mut state = markdown::State::new(rope);
+        state.blocks = index.finish(rope);
+        stats.invalidated_blocks = state.blocks.len();
+        stats.rebuilt_pages = d.rows.page_count();
+        state.stats = stats;
+        d.md = Some(Box::new(state));
         for i in 0..d.outline.len() {
             let n = d.outline[i].0;
             let depth = d.rows.heading(n);

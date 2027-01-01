@@ -20,6 +20,8 @@ pub(super) struct Grid {
     padding: f32,
     edges: Vec<f32>,
     waiting_at: Option<u64>,
+    version: u64,
+    metrics: Vec<[f32; 3]>,
 }
 
 // Match GPUI's line-break opportunities without reshaping individual words.
@@ -125,6 +127,7 @@ impl Grid {
 
     fn measure(
         table: Arc<Table>,
+        prior: Option<&Self>,
         mut samples: Vec<(usize, Arc<Projection>)>,
         width: f32,
         font: f32,
@@ -137,11 +140,30 @@ impl Grid {
         let mut labels = vec![minimum; cols];
         let mut preferred = labels.clone();
         let mut segments = labels.clone();
+        let mut changed = vec![true; cols];
+        if let Some(old) = prior.filter(|g| {
+            g.waiting_at.is_none() && !g.samples.is_empty() && g.samples.len() == samples.len()
+        }) {
+            changed.fill(false);
+            for ((a, x), (b, y)) in old.samples.iter().zip(&samples) {
+                if a != b || !x.same_runs(y) || x.objects().ne(y.objects()) {
+                    changed[*a] = true;
+                    changed[*b] = true;
+                }
+            }
+            for (i, [label, prefer, segment]) in old.metrics.iter().copied().enumerate() {
+                if !changed[i] {
+                    labels[i] = label;
+                    preferred[i] = prefer;
+                    segments[i] = segment;
+                }
+            }
+        }
         let mut waiting = false;
         let style = TextStyle::cell(font, font * 54., page);
         let mut objects = [false, true].map(|header| objects::Objects::new(page, style, header, w));
         for &(col, ref cell) in &samples {
-            if cell.text.is_empty() {
+            if !changed[col] || cell.text.is_empty() {
                 continue;
             }
             let length = if cell.text.len() > 384 {
@@ -205,6 +227,9 @@ impl Grid {
         {
             samples.clear();
         }
+        let metrics = (0..cols)
+            .map(|i| [labels[i], preferred[i], segments[i]])
+            .collect();
         // Spend spare space on padding only after keeping words and headers intact.
         let needed: f32 = labels.iter().zip(&segments).map(|(&a, &b)| a.max(b)).sum();
         let padding = (width / cols as f32 * 0.071)
@@ -229,6 +254,8 @@ impl Grid {
         }
         Self {
             waiting_at: waiting.then_some(cache.revision()),
+            version: page.doc.table_sample_version(),
+            metrics,
             table,
             samples,
             width,
@@ -255,7 +282,12 @@ impl Viewport {
         let index = self
             .grids
             .iter()
-            .position(|g| Arc::ptr_eq(&g.table, table) && g.width == width && g.font == font)
+            .position(|g| {
+                Arc::ptr_eq(&g.table, table)
+                    && g.width == width
+                    && g.font == font
+                    && g.version == page.doc.table_sample_version()
+            })
             .unwrap_or_else(|| {
                 let samples = Grid::sample(table, page);
                 if let Some(i) = self.grids.iter().position(|g| {
@@ -269,14 +301,26 @@ impl Viewport {
                         })
                 }) {
                     self.grids[i].table = table.clone();
+                    self.grids[i].version = page.doc.table_sample_version();
                     return i;
                 }
                 self.measured += 1;
+                let prior = self
+                    .grids
+                    .iter()
+                    .position(|g| {
+                        g.width == width
+                            && g.font == font
+                            && g.table.align == table.align
+                            && g.table.lines == table.lines
+                    })
+                    .map(|i| self.grids.swap_remove(i));
                 if self.grids.len() == 12 {
                     self.grids.remove(0);
                 }
                 self.grids.push(Grid::measure(
                     table.clone(),
+                    prior.as_ref(),
                     samples,
                     width,
                     font,

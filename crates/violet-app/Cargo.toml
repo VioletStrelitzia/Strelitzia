@@ -12,7 +12,8 @@ path = "src/main.rs"
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(violet_startup_plan)'] }
 
 [features]
-default = ["full"]
+default = ["full", "md-reference"]
+md-reference = ["violet-document/md-reference","violet-editor/md-reference"]
 full = ["violet-document/trajectory", "violet-workspace/ssh"]
 
 [dependencies]

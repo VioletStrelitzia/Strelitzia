@@ -725,6 +725,9 @@ impl Viewport {
         self.shaped = self.cache.shaped;
         self.follow = false;
     }
+    pub fn visible_lines(&self) -> Range<usize> {
+        self.top..self.visible.last().map_or(self.top + 1, |row| row.n + 1)
+    }
     pub fn row_at(&self, p: Point<Pixels>) -> Option<usize> {
         self.visible
             .iter()

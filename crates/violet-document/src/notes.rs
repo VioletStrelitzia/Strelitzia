@@ -1,8 +1,8 @@
 //! Source locations for note navigation. Use the same CommonMark extensions
 //! as the live projection so fenced code and escaped examples stay inert.
-use super::{Event, Options, Parser, Tag};
-use pulldown_cmark::LinkType;
+use super::{Event, Tag, events};
 use std::ops::Range;
+use violet_markdown::LinkType;
 
 #[derive(Debug)]
 pub struct Link {
@@ -12,53 +12,42 @@ pub struct Link {
     pub inline: bool,
 }
 
-pub fn options() -> Options {
-    Options::ENABLE_TABLES
-        | Options::ENABLE_STRIKETHROUGH
-        | Options::ENABLE_TASKLISTS
-        | Options::ENABLE_FOOTNOTES
-        | Options::ENABLE_WIKILINKS
-        | Options::ENABLE_MATH
-}
-
 pub fn links(text: &str) -> impl Iterator<Item = Link> + '_ {
-    Parser::new_ext(text, options())
-        .into_offset_iter()
-        .filter_map(move |(event, range)| {
-            let Event::Start(Tag::Link {
-                link_type,
-                dest_url,
-                ..
-            }) = event
-            else {
-                return None;
-            };
-            let raw = &text[range.clone()];
-            let wiki = matches!(link_type, LinkType::WikiLink { .. });
-            let inline = link_type == LinkType::Inline;
-            if !wiki && !inline {
-                return None;
-            }
-            let target = dest_url.to_string();
-            if target.contains("://")
-                || target.starts_with("mailto:")
-                || target.starts_with("data:")
-                || target.starts_with("tel:")
-            {
-                return None;
-            }
-            let dest = if wiki { 2 } else { raw.rfind("](")? + 2 };
-            let exact = raw[dest..]
-                .find(&target)
-                .map(|offset| range.start + dest + offset);
-            let position = exact.map_or(range.clone(), |p| p..p + target.len());
-            Some(Link {
-                target,
-                range: position,
-                wiki,
-                inline: exact.is_some(),
-            })
+    events(text).filter_map(move |(event, range)| {
+        let Event::Start(Tag::Link {
+            link_type,
+            dest_url,
+            ..
+        }) = event
+        else {
+            return None;
+        };
+        let raw = &text[range.clone()];
+        let wiki = matches!(link_type, LinkType::WikiLink { .. });
+        let inline = link_type == LinkType::Inline;
+        if !wiki && !inline {
+            return None;
+        }
+        let target = dest_url.to_string();
+        if target.contains("://")
+            || target.starts_with("mailto:")
+            || target.starts_with("data:")
+            || target.starts_with("tel:")
+        {
+            return None;
+        }
+        let dest = if wiki { 2 } else { raw.rfind("](")? + 2 };
+        let exact = raw[dest..]
+            .find(&target)
+            .map(|offset| range.start + dest + offset);
+        let position = exact.map_or(range.clone(), |p| p..p + target.len());
+        Some(Link {
+            target,
+            range: position,
+            wiki,
+            inline: exact.is_some(),
         })
+    })
 }
 fn anchor(s: &str) -> String {
     s.trim()
@@ -71,7 +60,7 @@ fn anchor(s: &str) -> String {
 pub fn heading(text: &str, wanted: &str) -> Option<Range<usize>> {
     let slug = anchor(wanted);
     let mut title = None;
-    for (event, range) in Parser::new_ext(text, options()).into_offset_iter() {
+    for (event, range) in events(text) {
         match event {
             Event::Start(Tag::Heading { .. }) => title = Some((range, String::new())),
             Event::Text(s) | Event::Code(s) | Event::InlineMath(s) => {

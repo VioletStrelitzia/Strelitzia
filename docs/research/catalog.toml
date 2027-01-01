@@ -222,6 +222,6 @@ finding = "保留 pulldown-cmark，复用连续文本定位相邻事件，扩大
 revisit = "大文档第一遍解析、临时分配或跨段更新在真实负载中成为主要等待。"
 sources = ["https://docs.rs/crate/pulldown-cmark/0.13.6","https://spec.commonmark.org/0.31.2/#right-flanking-delimiter-run","https://docs.rs/ropey/1.6.1/ropey/str_utils/index.html"]
 code = "crates/violet-document/src/source_lines.rs#SourceLines"
-test = "crates/violet-document/src/incremental.rs#bold_initial_paragraphs_reparse_locally_until_structure_changes"
+test = "crates/violet-document/src/incremental/tests.rs#bold_initial_paragraphs_reparse_locally_until_structure_changes"
 command = "markdown"
 evidence = "2027-01-01-markdown.json#document"

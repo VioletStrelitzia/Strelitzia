@@ -141,6 +141,7 @@ def editions(run, exe, windows):
             "--bin",
             "violet",
             "--no-default-features",
+            "--features", "md-reference",
             VIOLET_MODULES=tmp,
         )
         smoke(exe, Path(tmp))

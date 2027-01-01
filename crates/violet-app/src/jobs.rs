@@ -10,6 +10,7 @@ use ws::SaveOutcome;
 mod edits;
 mod initial;
 mod loading;
+mod markdown;
 mod open;
 mod pause;
 mod project;
@@ -106,6 +107,7 @@ pub enum Event {
         projection_unchanged: bool,
         rebuild_us: u64,
     },
+    Cooled(markdown::Cooled),
     Hits(u64, Vec<Hit>, bool),
     GitRoot(PathBuf, Option<PathBuf>),
     Git(PathBuf, Cancel, Option<Repo>),
@@ -329,6 +331,7 @@ impl Violet {
         if !matches!(
             event,
             Event::Parsed { .. }
+                | Event::Cooled(_)
                 | Event::Typeset(tex::Update::Tile(..) | tex::Update::Neighbor(..))
                 | Event::GitRoot(..)
                 | Event::Git(..)
@@ -512,6 +515,7 @@ impl Violet {
                     }
                 }
             }
+            Event::Cooled(c) => self.finish_cooling(c, cx),
             Event::Parsed {
                 path,
                 token,
@@ -532,7 +536,7 @@ impl Violet {
                     && revision == d.buffer.revision()
                 {
                     let weight = if let Some(free) = spare {
-                        let cost = document.cache_weight(d.buffer.text().len_bytes()).max(1);
+                        let cost = document.reclaimable(d.buffer.text().len_bytes()).max(1);
                         if cost > free || cost > 8 << 20 {
                             d.parse = ParseState::Deferred;
                             return;
@@ -549,6 +553,9 @@ impl Violet {
                         d.parsed += 1;
                     }
                     d.pending = Default::default();
+                    if d.doc.hot_pages() != 0 {
+                        self.queue_cooling(&path, cx);
+                    }
                     if visible && (!projection_unchanged || self.composing_in(&path)) {
                         cx.notify();
                     }

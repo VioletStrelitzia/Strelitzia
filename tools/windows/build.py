@@ -148,7 +148,7 @@ def main():
                         "-p","violet-ssh-module",*flags],check=True,env=module_env)
         module_dir = stage(target_dir / args.target / "release", True)
         os.environ["VIOLET_MODULES"] = str(module_dir)
-        edition = ["--no-default-features"]
+        edition = ["--no-default-features","--features","md-reference"]
     if args.tests:
         cmd = [*cargo, "test", "--workspace", "--release", *flags]
         if os.name == "nt":

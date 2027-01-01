@@ -1,0 +1,13 @@
+[package]
+name = "violet-markdown"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[features]
+default = []
+reference = ["dep:pulldown-cmark"]
+
+[dependencies]
+violet-core.workspace = true
+pulldown-cmark = { version = "=0.13.6", default-features = false, optional = true }
