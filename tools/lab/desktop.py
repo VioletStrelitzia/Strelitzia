@@ -34,7 +34,7 @@ def x(*args):
 
 
 class Window:
-    def __init__(self, exe, directory, files, cache):
+    def __init__(self, exe, directory, files, cache, scale=None):
         self.base = directory
         self.events = ""
         self.log = (directory / "trace").open("w+b", buffering=0)
@@ -53,6 +53,8 @@ class Window:
         env["XDG_CACHE_HOME"] = str(cache)
         env["VIOLET_TRACE"] = "1"
         env["VIOLET_WORK_EVENTS"] = "1"
+        if scale is not None:
+            env["GPUI_X11_SCALE_FACTOR"] = str(scale)
         env["LIBGL_ALWAYS_SOFTWARE"] = "1"
         icd = next(Path("/usr/share/vulkan/icd.d").glob("lvp_icd*.json"), None)
         if icd:

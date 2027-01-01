@@ -14,6 +14,14 @@ pub(super) struct Text<'a> {
     map: Vec<Segment>,
 }
 impl<'a> Text<'a> {
+    pub fn field(value: &'a str, origin: usize) -> Self {
+        Self {
+            value: Cow::Borrowed(value),
+            origin,
+            cell: true,
+            map: Vec::new(),
+        }
+    }
     pub fn new(src: &Source<'a>, lines: &[Line], cell: bool, heading: bool) -> Self {
         let first = lines[0].content(src).0;
         let origin = first.a as usize;
@@ -72,6 +80,9 @@ impl<'a> Text<'a> {
             origin,
             map,
         }
+    }
+    pub fn flat(&self) -> bool {
+        self.map.is_empty()
     }
     pub fn pieces(&self, a: usize, z: usize) -> impl Iterator<Item = usize> + '_ {
         self.map

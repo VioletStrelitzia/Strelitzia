@@ -23,7 +23,7 @@ def fixture(path, size):
         + "这是有中英文与 Emoji 的样本，供 **Marker** 定位。🌻\r\n\r\n" * 14
     ).encode()
     header = b"\xef\xbb\xbf# Front\r\n\r\n"
-    end = "\r\n\r\n# 尾章\r\n\r\nBack **末尾**".encode()
+    end = "\r\n\r\n# 尾章\r\n\r\nBack **末尾**.".encode()
     payload = size - len(header) - len(end)
     n, tail = divmod(payload, len(unit))
     with path.open("xb") as f:
@@ -67,22 +67,30 @@ def large(exe, size):
             complete()
             if last() != tail:
                 raise ValueError("Wrong content at end of viewport")
-            x("key", "End", "q", "ctrl+z", "ctrl+shift+z")
+            # Replace one ASCII byte so an exactly 100 MiB fixture remains editable on reopen.
+            x("key", "End", "shift+Left", "q", "ctrl+z", "ctrl+shift+z")
             x("key", "shift+Home", "ctrl+c")
             copied = subprocess.check_output(["xclip", "-selection", "clipboard", "-o"], timeout=3)
-            if copied != tail + b"q" or checksum(file) != original:
+            if copied != tail[:-1] + b"q" or checksum(file) != original:
                 raise ValueError("Edit history mismatch or unexpected automatic save")
+
+            def saved():
+                with file.open("rb") as f:
+                    f.seek(-1, 2)
+                    return f.read() == b"q" and file.stat().st_size == size
+
             x("key", "ctrl+s")
-            win.until(lambda: file.stat().st_size == size + 1, timeout=12)
+            win.until(saved, timeout=12)
             with file.open("rb") as f:
                 expected = hashlib.sha256()
-                remaining = size
+                remaining = size - 1
                 while remaining:
                     chunk = f.read(min(remaining, 1 << 20))
                     if not chunk:
                         raise ValueError("Missing saved body")
                     expected.update(chunk)
                     remaining -= len(chunk)
+                expected.update(tail[-1:])
                 if expected.digest() != original or f.read() != b"q":
                     raise ValueError("Saved bytes mismatch")
             win.sync()
@@ -96,7 +104,7 @@ def large(exe, size):
             win.focus()
             win.wait("editor ready")
             complete()
-            if last() != tail + b"q":
+            if last() != tail[:-1] + b"q":
                 raise ValueError("Reopened tail mismatch")
         finally:
             win.close()

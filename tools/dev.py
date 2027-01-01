@@ -183,7 +183,8 @@ def verification(args):
             if source_id() != state or digest(image) != info["sha256"]:
                 raise ValueError("Sources or program changed during check")
             print(json.dumps(observation, ensure_ascii=False))
-            if args.command != "probe" and observation.get("signal") not in (
+            signal = observation.get("paired", observation).get("signal", "unpaired")
+            if args.command != "probe" and signal not in (
                 "possible slowdown",
                 "inconclusive",
             ):
@@ -198,7 +199,7 @@ def verification(args):
         run.remaining()
         result["status"] = "passed"
         if desktop:
-            result["performance"] = observation.get("signal", "unpaired")
+            result["performance"] = signal
             if result["performance"] == "possible slowdown":
                 print("Review the paired signal before promoting a new baseline.")
     except TimeoutError:

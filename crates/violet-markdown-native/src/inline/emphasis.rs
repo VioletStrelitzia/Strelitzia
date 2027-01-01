@@ -90,6 +90,7 @@ impl<'a> Inline<'a, '_> {
         // If no match exists for a given flank and run length modulo 3,
         // later closers need not search the same stack prefix again.
         let mut floor = [from; 18];
+        let mut strikes = from;
         for i in from..self.runs.len() {
             let mut cur = self.runs[i];
             if cur.close {
@@ -100,14 +101,13 @@ impl<'a> Inline<'a, '_> {
                 };
                 let key = base + 3 * usize::from(cur.open) + cur.original % 3;
                 while cur.left > 0 && top > from {
-                    let low = floor[key].min(top);
+                    let mut low = floor[key].min(top);
+                    if cur.mark == b'~' {
+                        low = low.max(strikes)
+                    }
                     let Some(pos) = (low..top).rev().find(|&k| self.runs[k].accepts(cur)) else {
                         if cur.mark == b'~' {
-                            for unmatched in &mut self.runs[from..top] {
-                                if unmatched.mark == b'~' {
-                                    unmatched.mark = 0
-                                }
-                            }
+                            strikes = top;
                         }
                         floor[key] = top;
                         break;
@@ -133,6 +133,7 @@ impl<'a> Inline<'a, '_> {
                     left.left -= n;
                     cur.left -= n;
                     top = pos + usize::from(left.left > 0);
+                    strikes = strikes.min(top);
                     for f in &mut floor {
                         *f = (*f).min(top)
                     }

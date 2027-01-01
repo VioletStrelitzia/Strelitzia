@@ -78,6 +78,16 @@ impl Violet {
             let r = p.view.visible_lines();
             r.start..r.end.max(r.start + 64)
         });
+        let paint = if previous.paint_only(&text) {
+            self.panes
+                .iter()
+                .filter(|p| p.path == path)
+                .map(|p| p.view.visible_lines())
+                .filter(|r| previous.unpainted(r.clone()))
+                .collect::<Vec<_>>()
+        } else {
+            Vec::new()
+        };
         #[cfg(feature = "md-native")]
         let windows = file.windowed().then(|| {
             self.panes
@@ -96,6 +106,7 @@ impl Violet {
         };
         #[cfg(not(feature = "md-native"))]
         let foreground = !speculative;
+        let foreground = foreground && paint.is_empty();
         if !file.latest.submit(&self.jobs, foreground, move |events| {
             if token.stopped() {
                 return;
@@ -128,6 +139,14 @@ impl Violet {
                     structured,
                     || token.stopped(),
                 ),
+                Analysis::Markdown if !paint.is_empty() => {
+                    let Some(doc) = previous.highlight_visible(&text, &paint, || token.stopped())
+                    else {
+                        return;
+                    };
+                    super::markdown::trace(generation, doc.parse_stats());
+                    doc
+                }
                 #[cfg(feature = "md-native")]
                 Analysis::Markdown if windows.is_some() => {
                     let doc = previous.markdown_windows(

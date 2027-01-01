@@ -138,6 +138,7 @@ pub struct Document {
     /// Absolute highlights for standalone source files.
     pub colors: Vec<Span>,
     fences: Arc<Vec<FenceHighlights>>,
+    deferred: Option<Arc<Vec<progressive::Deferred>>>,
     syntax: Option<syntax::Syntax>,
     diagrams: Arc<BTreeMap<usize, (usize, Media)>>,
 }
@@ -161,6 +162,7 @@ impl Document {
             + self.region_cost()
             + self.blocks().map_or(0, |b| b.storage_bytes())
             + self.colors.capacity() * size_of::<Span>()
+            + self.deferred_weight()
             + self.fences.capacity() * size_of::<FenceHighlights>()
             + self
                 .fences
@@ -356,7 +358,6 @@ impl Document {
             ..Default::default()
         };
         let mut depth = 0usize;
-        let mut cursor = source_lines::SourceLines::default();
         let frontier = rope.line_to_byte(progress.visible.end.min(rope.len_lines()));
         #[cfg(feature = "md-native")]
         let (stream, definitions) =
@@ -434,7 +435,7 @@ impl Document {
             if r.is_empty() {
                 continue;
             }
-            let (line, base, next) = cursor.at(rope, &source, r.start);
+            let (line, base, next) = index.cursor.at(rope, &source, r.start);
             let last = if r.end <= next {
                 line
             } else {
@@ -482,6 +483,7 @@ impl Document {
                     let start = r.end - body.len();
                     let row = d.rows.row_mut(line);
                     row.heading = level;
+                    row.marks.reserve_exact(1);
                     row.marks.push(mark(r.clone(), start..r.end, Ink::Strong));
                     Arc::make_mut(&mut d.outline)
                         .push((line, body.trim_end_matches('#').trim_end().to_owned()));
@@ -555,10 +557,15 @@ impl Document {
                     for n in lines {
                         let row = d.rows.row_mut(n);
                         row.quote = true;
-                        let lr = line_range(rope, n);
+                        let lr = if n == line {
+                            source.trimmed(base..next)
+                        } else {
+                            line_range(rope, n)
+                        };
                         let s = source.slice(lr.clone());
                         if let Some(i) = s.find('>') {
                             let tail = s[i + 1..].trim_start();
+                            row.marks.reserve_exact(1);
                             row.marks.push(mark(
                                 lr.clone(),
                                 lr.end - tail.len()..lr.end,
@@ -572,17 +579,8 @@ impl Document {
                         align,
                         lines: lines.clone(),
                     });
-                    for n in lines {
-                        if n % 256 == 0 && cancelled() {
-                            return Self::default();
-                        }
-                        if top && n > line + 1 {
-                            d.rows.mark_isolated(n);
-                        }
-                        let row = d.rows.row_mut(n);
-                        row.table = Some(table.clone());
-                        row.header = n == line;
-                        row.separator = n == line + 1;
+                    if !d.rows.begin_table(table, top, &cancelled) {
+                        return Self::default();
                     }
                 }
                 Event::Rule => d.rows.row_mut(line).rule = true,

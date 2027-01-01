@@ -32,7 +32,7 @@ impl State {
 #[derive(Default)]
 pub(super) struct Indexer {
     blocks: Builder,
-    cursor: source_lines::SourceLines,
+    pub(super) cursor: source_lines::SourceLines,
 }
 impl Indexer {
     pub fn see(&mut self, t: &Rope, s: &Input<'_>, ev: &Event<'_>, r: &Range<usize>, top: bool) {
@@ -116,6 +116,7 @@ impl Document {
             outline: self.outline.clone(),
             folds: self.folds.clone(),
             fences: self.fences.clone(),
+            deferred: self.deferred.clone(),
             diagrams: self.diagrams.clone(),
             ..Default::default()
         }

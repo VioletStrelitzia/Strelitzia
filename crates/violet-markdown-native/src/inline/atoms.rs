@@ -1,11 +1,11 @@
 //! Verbatim spans shield their contents from emphasis and links.
 use super::*;
 use memchr::memchr;
-use std::collections::HashSet;
+use std::collections::BTreeSet;
 
 #[derive(Default)]
 pub(super) struct Ticks {
-    missing: HashSet<usize>,
+    missing: BTreeSet<usize>,
 }
 impl<'a> Inline<'a, '_> {
     pub(super) fn code(&mut self, at: usize) -> usize {

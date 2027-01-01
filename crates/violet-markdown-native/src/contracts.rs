@@ -183,3 +183,62 @@ fn explicit_limits_and_continuation_protect_the_source_snapshot() {
         violet_markdown::Fallback::Budget
     );
 }
+
+#[test]
+fn partial_edits_never_emit_unbalanced_or_out_of_bounds_tokens() {
+    let candidates = [
+        "# ",
+        "\r",
+        "\n",
+        "中",
+        "a",
+        "🐦",
+        "*",
+        "**",
+        "`",
+        "$",
+        "$$",
+        "_",
+        "> ",
+        "- ",
+        "~",
+        " [x] ",
+        "\\",
+        "![",
+        "(",
+        "]",
+        "[",
+        "]]",
+        "[[",
+        "](x)",
+        "]:",
+        "|",
+        "<i>",
+        "&amp;",
+        "◌",
+        "👩🏽‍🔬",
+        "::",
+        "\t",
+        "。",
+    ];
+    let mut seed = 713391u64;
+    for _ in 0..4096 {
+        let mut s = String::new();
+        for _ in 0..48 {
+            seed = seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            s.push_str(candidates[(seed >> 32) as usize % candidates.len()]);
+        }
+        let mut stack = Vec::new();
+        for (e, r) in events(&s) {
+            assert!(s.get(r.clone()).is_some(), "{s:?} {e:?} {r:?}");
+            match e {
+                Event::Start(tag) => stack.push((tag.end(), r)),
+                Event::End(tag) => assert_eq!(stack.pop(), Some((tag, r)), "{s:?}"),
+                _ => (),
+            }
+        }
+        assert!(stack.is_empty(), "{s:?}");
+    }
+}

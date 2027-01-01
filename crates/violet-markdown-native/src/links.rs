@@ -119,14 +119,30 @@ fn skip(s: &str) -> &str {
         tail
     }
 }
-pub(super) struct Target {
+pub(super) struct Target<'a> {
     pub kind: LinkType,
-    pub dest: String,
-    pub title: String,
+    pub dest: Cow<'a, str>,
+    pub title: Cow<'a, str>,
     pub extra: usize,
     pub omit: usize,
 }
-pub(super) fn direct(tail: &str) -> Option<Target> {
+/// A leaf-contained direct target is valid for the lifetime of the source.
+pub(super) fn direct<'a>(s: &Cow<'a, str>, at: usize) -> Option<Target<'a>> {
+    match s {
+        Cow::Borrowed(s) => parse_direct(&s[at..]),
+        Cow::Owned(s) => {
+            let t = parse_direct(&s[at..])?;
+            Some(Target {
+                kind: t.kind,
+                dest: t.dest.into_owned().into(),
+                title: t.title.into_owned().into(),
+                extra: t.extra,
+                omit: t.omit,
+            })
+        }
+    }
+}
+fn parse_direct(tail: &str) -> Option<Target<'_>> {
     let raw = skip(tail.strip_prefix('(')?);
     let (r, n) = url(raw)?;
     let mut rest = skip(&raw[n..]);
@@ -141,8 +157,8 @@ pub(super) fn direct(tail: &str) -> Option<Target> {
     }
     Some(Target {
         kind: LinkType::Inline,
-        dest: decoded(&raw[r]).into_owned(),
-        title: decoded(tooltip).into_owned(),
+        dest: decoded(&raw[r]),
+        title: decoded(tooltip),
         extra: tail.len() - rest.len() + 1,
         omit: 0,
     })
@@ -160,7 +176,7 @@ impl Definitions {
             .contains(&UniCase::new(name.clone()))
             .then_some(name)
     }
-    pub(super) fn lookup(&self, inner: &str, tail: &str) -> Option<Target> {
+    pub(super) fn lookup(&self, inner: &str, tail: &str) -> Option<Target<'static>> {
         if self.links.is_empty() {
             return None;
         }
@@ -183,8 +199,8 @@ impl Definitions {
         let (dest, title) = self.links.get(&UniCase::new(label(key)?))?;
         Some(Target {
             kind,
-            dest: dest.clone(),
-            title: title.clone(),
+            dest: dest.clone().into(),
+            title: title.clone().into(),
             extra: more,
             omit: if kind == LinkType::Collapsed { more } else { 0 },
         })

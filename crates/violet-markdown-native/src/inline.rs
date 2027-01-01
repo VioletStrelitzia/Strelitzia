@@ -73,12 +73,43 @@ impl<'a> Parser<'a, '_> {
             return;
         }
         let text = Text::new(&self.source, lines, cell, heading);
+        self.tokens(text);
+    }
+    pub(super) fn cell_content(&mut self, s: &Cow<'a, str>, base: usize, span: Range<usize>) {
+        if let Cow::Borrowed(value) = s {
+            let padded = &value[span.start - base..span.end - base];
+            let tail = padded.trim_start_matches(source::spaces);
+            let word = tail.trim_end_matches(source::spaces);
+            if word.is_empty() {
+                return;
+            }
+            let start = span.end - tail.len();
+            if !word.contains('\\') {
+                self.tokens(Text::field(word, start));
+                return;
+            }
+        }
+        self.inlines(&[Line::new(span.start, span.end, span.end)], true)
+    }
+    fn tokens(&mut self, text: Text<'a>) {
         let first = skip(&text.value.as_bytes()[..text.value.len().min(8192)]);
         if first == text.value.len() {
             if first > 0 {
                 let span = text.range(0..first);
                 self.emit(Event::Text(text.value), span)
             }
+            return;
+        }
+        if first == 0
+            && text.flat()
+            && text.value.len() < 8192
+            && let Some((tag, inside)) = leaf(&text.value)
+        {
+            let span = text.range(0..text.value.len());
+            let end = tag.end();
+            self.emit(Event::Start(tag), span.clone());
+            self.emit(Event::Text(text.part(inside.clone())), text.range(inside));
+            self.emit(Event::End(end), span);
             return;
         }
         let mut tokenizer = Inline {
@@ -128,6 +159,30 @@ impl<'a> Inline<'a, '_> {
         } else {
             self.emit(Event::Text(self.text.part(a..z)), a..z)
         }
+    }
+    fn direct_leaf(&mut self, at: usize) -> Option<usize> {
+        if !self.brackets.is_empty() || self.wiki_pair.is_some() {
+            return None;
+        }
+        let label = at + 1;
+        let b = self.text.value.as_bytes();
+        let end = label + skip(&b[label..(label + 512).min(b.len())]);
+        if b.get(end..end + 2) != Some(b"](") {
+            return None;
+        }
+        let target = links::direct(&self.text.value, end + 1)?;
+        let z = end + 1 + target.extra;
+        self.emit(
+            Event::Start(Tag::Link {
+                link_type: target.kind,
+                dest_url: target.dest,
+                title: target.title,
+            }),
+            at..z,
+        );
+        self.plain(label, end);
+        self.emit(Event::End(TagEnd::Link), at..z);
+        Some(z)
     }
     fn linebreak(&mut self, start: usize, i: usize, slash: bool) -> usize {
         let s = &self.text.value;
@@ -182,9 +237,6 @@ impl<'a> Inline<'a, '_> {
             self.plain(a, i);
             let done = match c {
                 b'\\' if next.is_some_and(|b| b.is_ascii_punctuation()) => {
-                    if next == Some(b'|') {
-                        self.pipe(i + 1)
-                    }
                     self.plain(i + 1, i + 2);
                     Some(i + 2)
                 }
@@ -195,11 +247,11 @@ impl<'a> Inline<'a, '_> {
                 b'`' => Some(self.code(i)),
                 b'$' => self.math(i),
                 b'*' | b'~' | b'_' => Some(self.run(i)),
-                b'[' | b'!' => Some(self.bracket(i, c == b'!')),
+                b'[' => self.direct_leaf(i).or_else(|| Some(self.bracket(i, false))),
+                b'!' => Some(self.bracket(i, true)),
                 b']' => self.close(i),
                 b'<' => self.angle(i),
                 b'|' => {
-                    self.pipe(i);
                     self.plain(i, i + 1);
                     Some(i + 1)
                 }
@@ -217,4 +269,26 @@ impl<'a> Inline<'a, '_> {
         self.pair(0);
         true
     }
+}
+
+// A complete, isolated, non-nested emphasis span has no ambiguous flanks.
+// Any other marker, escape, entity or whitespace edge uses the normal stack.
+fn leaf(s: &str) -> Option<(Tag<'static>, Range<usize>)> {
+    let bytes = s.as_bytes();
+    let &c @ (b'*' | b'_') = bytes.first()? else {
+        return None;
+    };
+    let cut = if bytes.get(1) == Some(&c) { 2 } else { 1 };
+    if bytes.len() <= 2 * cut || bytes[..cut] != bytes[bytes.len() - cut..] {
+        return None;
+    }
+    let r = cut..bytes.len() - cut;
+    let body = &s[r.clone()];
+    if body.starts_with(char::is_whitespace)
+        || body.ends_with(char::is_whitespace)
+        || skip(body.as_bytes()) != body.len()
+    {
+        return None;
+    }
+    Some((if cut == 1 { Tag::Emphasis } else { Tag::Strong }, r))
 }

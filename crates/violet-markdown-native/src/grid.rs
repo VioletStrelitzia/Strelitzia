@@ -114,7 +114,7 @@ impl<'a> Parser<'a, '_> {
             };
             self.emit(Event::Start(Tag::TableCell), span.clone());
             if !span.is_empty() {
-                self.inlines(&[Line::new(span.start, span.end, span.end)], true)
+                self.cell_content(&raw, base, span.clone())
             }
             self.emit(Event::End(TagEnd::TableCell), span)
         }

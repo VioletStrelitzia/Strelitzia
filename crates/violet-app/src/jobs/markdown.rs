@@ -155,7 +155,6 @@ pub(super) fn trace_windows(owner: u64, d: &Document) {
         );
     }
 }
-#[cfg(feature = "md-native")]
 impl Violet {
     /// Cached chrome can repaint one pane without rendering the root view.
     /// Inspect demand after paint so jumps and wheel scrolling use actual line bounds.
@@ -163,22 +162,33 @@ impl Violet {
         let pane = &self.panes[i];
         let path = &pane.path;
         let file = &self.docs[path];
-        if !file.windowed() || file.parse_due.is_some() || self.composing_in(path) {
-            return;
-        }
         let r = pane.view.visible_lines();
-        if file.doc.window_covers(r.clone()) && !matches!(file.parse, ParseState::Deferred) {
-            return;
-        }
-        if matches!(file.parse, ParseState::Running(_))
-            && file.requested.as_ref().is_some_and(|views| {
-                views.iter().any(|v| {
-                    v.start.saturating_sub(48) <= r.start && r.start < v.end.saturating_add(48)
-                })
-            })
+        if matches!(file.parse, ParseState::Ready)
+            && file.doc.unpainted(r.clone())
+            && file.parse_due.is_none()
+            && !self.composing_in(path)
         {
+            self.start_parse(&path.clone());
             return;
         }
-        self.start_parse(&path.clone());
+        #[cfg(feature = "md-native")]
+        {
+            if !file.windowed() || file.parse_due.is_some() || self.composing_in(path) {
+                return;
+            }
+            if file.doc.window_covers(r.clone()) && !matches!(file.parse, ParseState::Deferred) {
+                return;
+            }
+            if matches!(file.parse, ParseState::Running(_))
+                && file.requested.as_ref().is_some_and(|views| {
+                    views.iter().any(|v| {
+                        v.start.saturating_sub(48) <= r.start && r.start < v.end.saturating_add(48)
+                    })
+                })
+            {
+                return;
+            }
+            self.start_parse(&path.clone());
+        }
     }
 }

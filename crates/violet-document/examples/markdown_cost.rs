@@ -141,6 +141,9 @@ fn insert(memory: bool, original: &str) {
 }
 
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("--cancel") {
+        return cancelled();
+    }
     #[cfg(feature = "md-native")]
     if std::env::args().nth(1).as_deref() == Some("--large") {
         measure::large();
@@ -260,4 +263,45 @@ fn replay() {
         serde_json::json!({"case":"cool","slices_ns":ns,"before_weight":before,
         "after_weight":d.reclaimable(text.len_bytes()),"rebuilt_weight":full.reclaimable(text.len_bytes())})
     );
+}
+
+// A clock rather than a helper thread sets the deadline, avoiding wake-up
+// latency. A response includes the next cancellation check and cleanup.
+fn cancelled() {
+    use std::{cell::Cell, time::Duration};
+    for count in [1usize, 10] {
+        let mut builder = violet_core::RopeBuilder::new();
+        for _ in 0..(count << 20).div_ceil(MIX.len()) {
+            builder.append(MIX)
+        }
+        let t = builder.finish();
+        let mut observations = vec![];
+        for budget in [250u64, 1_000, 2_000] {
+            let start = Instant::now();
+            let limit = start + Duration::from_micros(budget);
+            let polled = Cell::new(None);
+            let d = Document::markdown(&t, || {
+                let now = Instant::now();
+                if now < limit {
+                    return false;
+                }
+                if polled.get().is_none() {
+                    polled.set(Some(now))
+                }
+                true
+            });
+            let end = Instant::now();
+            if let Some(when) = polled.get() {
+                assert!(d.rows.is_empty());
+                observations.push(serde_json::json!({"requested_us":budget,
+                    "first_poll_us":(when-limit).as_micros(),"response_us":(end-limit).as_micros()}))
+            } else {
+                observations.push(serde_json::json!({"requested_us":budget,"completed_us":(end-start).as_micros()}))
+            }
+        }
+        println!(
+            "{}",
+            serde_json::json!({"bytes":t.len_bytes(),"samples":observations})
+        )
+    }
 }

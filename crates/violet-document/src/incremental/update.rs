@@ -464,8 +464,8 @@ impl Document {
         };
         let a = self.outline.partition_point(|v| v.0 < cut.start);
         let b = self.outline.partition_point(|v| v.0 < cut.end);
-        let same_levels = lines == 0 && a == b && local.outline.is_empty();
-        if !same_levels {
+        let same_levels = a == b && local.outline.is_empty();
+        if !same_levels || lines != 0 {
             self.outline = Arc::new(
                 self.outline[..a]
                     .iter()
@@ -484,6 +484,7 @@ impl Document {
                     .collect(),
             );
         }
+        self.shift_unpainted(&cut, lines);
         if lines != 0
             || !local.fences.is_empty()
             || self.fences.iter().any(|f| cut.contains(&f.lines.start))
@@ -529,15 +530,28 @@ impl Document {
                     .collect(),
             );
         }
-        if same_levels && self.folds.range(cut.clone()).next().is_none() && local.folds.is_empty() {
+        if lines == 0
+            && same_levels
+            && self.folds.range(cut.clone()).next().is_none()
+            && local.folds.is_empty()
+        {
             return;
         }
-        let mut folds: BTreeMap<_, _> = self
-            .folds
-            .iter()
-            .filter(|(n, _)| !cut.contains(n))
-            .map(|(&a, &b)| (shift(a), shift(b)))
-            .collect();
+        // The source is ordered already. Insert directly, avoiding a
+        // temporary sorted vector and a second tree-wide heading walk.
+        let mut folds = BTreeMap::new();
+        for (&start, &end) in self.folds.iter() {
+            if !cut.contains(&start) {
+                let latter = if same_levels && end + 1 == cut.end {
+                    end.saturating_add_signed(lines)
+                } else {
+                    shift(end)
+                };
+                if latter > shift(start) {
+                    folds.insert(shift(start), latter);
+                }
+            }
+        }
         for (a, b) in local.folds.iter() {
             folds.insert(cut.start + a, cut.start + b);
         }

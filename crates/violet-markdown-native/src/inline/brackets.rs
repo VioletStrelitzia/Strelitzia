@@ -9,7 +9,6 @@ pub(super) struct Bracket {
     image: bool,
     slot: usize,
     floor: usize,
-    pipe: Option<(usize, usize, usize)>,
 }
 impl<'a> Inline<'a, '_> {
     pub(super) fn bracket(&mut self, at: usize, image: bool) -> usize {
@@ -20,7 +19,6 @@ impl<'a> Inline<'a, '_> {
             image,
             slot: self.out.len(),
             floor: self.runs.len(),
-            pipe: None,
         };
         if let Some(&outer) = self.brackets.last()
             && outer.body == at
@@ -31,16 +29,6 @@ impl<'a> Inline<'a, '_> {
         self.brackets.push(v);
         self.plain(at, body);
         body
-    }
-    pub(super) fn pipe(&mut self, i: usize) {
-        if let Some((_, ref mut open, _)) = self.wiki_pair {
-            open.pipe
-                .get_or_insert((i, self.out.len() + 1, self.runs.len()));
-        }
-        if let Some(last) = self.brackets.last_mut() {
-            last.pipe
-                .get_or_insert((i, self.out.len() + 1, self.runs.len()));
-        }
     }
     fn wiki(&mut self, outer: Bracket, inner: Bracket, at: usize) -> Option<usize> {
         if inner.image
@@ -92,20 +80,30 @@ impl<'a> Inline<'a, '_> {
         let stop = tag.end();
         self.out[outer.slot] = (Event::Start(tag), span.clone());
         if let Some(split) = pipe {
-            let (slot, floor) =
-                if let Some((_, slot, floor)) = inner.pipe.filter(|(at, ..)| *at == split) {
-                    (slot, floor)
-                } else {
-                    let a = self.text.locate(split + 1);
-                    let mut slot = inner.slot + 1;
-                    while slot < self.out.len() && self.out[slot].1.end <= a {
-                        slot += 1
+            // Resolve the alias *after* child spans have closed. A pipe
+            // inside a code/math span or an image is not a token boundary.
+            let first = self.text.locate(split + 1);
+            let mut slot = inner.slot + 1;
+            while slot < self.out.len() && self.out[slot].1.end <= first {
+                slot += 1
+            }
+            if let Some((event, range)) = self.out.get_mut(slot)
+                && range.start < first
+            {
+                let old = range.clone();
+                range.start = first;
+                if let Event::Start(tag) = event {
+                    let close = tag.end();
+                    if let Some((_, r)) = self
+                        .out
+                        .range_mut(slot + 1..)
+                        .find(|(e, r)| *r == old && *e == Event::End(close))
+                    {
+                        r.start = first
                     }
-                    if let Some((_, range)) = self.out.get_mut(slot) {
-                        range.start = range.start.max(a)
-                    }
-                    (slot, self.runs.partition_point(|v| v.slot < slot))
-                };
+                }
+            }
+            let floor = self.runs.partition_point(|v| v.slot < slot);
             self.pair(floor);
             for idx in outer.slot + 1..slot {
                 self.out[idx] = empty()
@@ -128,9 +126,6 @@ impl<'a> Inline<'a, '_> {
             && inner.at >= self.link_cutoff
             && outer.slot < self.out.len()
             && self.runs.len() >= inner.floor
-            && inner
-                .pipe
-                .is_none_or(|(_, slot, floor)| slot <= self.out.len() && floor <= self.runs.len())
             && let Some(z) = self.wiki(outer, inner, at)
         {
             self.brackets.truncate(keep);
@@ -143,7 +138,8 @@ impl<'a> Inline<'a, '_> {
 
         let body = &self.text.value[b.body..at];
         let tail = &self.text.value[at + 1..];
-        let target = links::direct(tail).or_else(|| self.refs.lookup(body, tail));
+        let target =
+            links::direct(&self.text.value, at + 1).or_else(|| self.refs.lookup(body, tail));
         let explicit = tail.starts_with('[')
             && !tail.starts_with("[]")
             && !tail.starts_with("[^")
@@ -172,14 +168,14 @@ impl<'a> Inline<'a, '_> {
         let tag = if b.image {
             Tag::Image {
                 link_type,
-                dest_url: dest.into(),
-                title: title.into(),
+                dest_url: dest,
+                title,
             }
         } else {
             Tag::Link {
                 link_type,
-                dest_url: dest.into(),
-                title: title.into(),
+                dest_url: dest,
+                title,
             }
         };
         self.pair(b.floor);

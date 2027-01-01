@@ -481,7 +481,6 @@ impl Violet {
                     }
                     if !structured {
                         v.submit_media();
-                        #[cfg(feature = "md-native")]
                         v.demand_markdown(i);
                     }
                     if v.first_paint {

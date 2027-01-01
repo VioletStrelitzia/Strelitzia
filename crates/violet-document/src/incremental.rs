@@ -292,14 +292,66 @@ impl Rows {
         page.isolated |= 1 << at;
         Arc::make_mut(&mut page.rows).pack(at, base);
     }
-    pub(super) fn finish_table_row(&mut self, line: usize, base: usize) {
-        if self.block(&line).is_some_and(|r| r.table.is_some()) {
-            let page = self.building_page(line);
-            Arc::make_mut(&mut page.rows).pack((line % PAGE) as u8, base);
+    /// A table usually spans many pages. Register its body with one
+    /// bit mask per page. Only exceptional rows and cell marks allocate.
+    pub(super) fn begin_table(
+        &mut self,
+        table: Arc<Table>,
+        top: bool,
+        cancelled: &impl Fn() -> bool,
+    ) -> bool {
+        let mut n = table.lines.start;
+        while n < table.lines.end {
+            if cancelled() {
+                return false;
+            }
+            let end = ((n / PAGE + 1) * PAGE).min(table.lines.end);
+            let page = self.building_page(n);
+            let rows = Arc::make_mut(&mut page.rows);
+            let compact = top && rows.table.is_none();
+            let body = (table.lines.start + 2).max(n);
+            if compact && body < end {
+                let from = body % PAGE;
+                let to = (end - 1) % PAGE;
+                page.isolated |= (u128::MAX << from) & (u128::MAX >> (PAGE - 1 - to));
+                rows.table = Some(table.clone())
+            }
+            for line in n..if compact { end.min(body) } else { end } {
+                let row = rows.blocks.entry((line % PAGE) as u8).or_default();
+                row.table = Some(table.clone());
+                row.header = line == table.lines.start;
+                row.separator = line == table.lines.start + 1;
+            }
+            if !compact && top {
+                for line in body..end {
+                    page.isolated |= 1 << (line % PAGE)
+                }
+            }
+            n = end;
         }
+        true
     }
-    pub(super) fn mark_isolated(&mut self, line: usize) {
-        self.building_page(line).isolated |= 1 << (line % PAGE);
+    pub(super) fn finish_table_row(&mut self, line: usize, base: usize) {
+        let id = line / PAGE;
+        let Some(g) = self.0.get_mut(&(id / GROUP_PAGES)) else {
+            return;
+        };
+        let Some(page) = Arc::make_mut(&mut g.pages).get_mut(&id) else {
+            return;
+        };
+        let at = (line % PAGE) as u8;
+        let rows = Arc::make_mut(&mut page.rows);
+        if let Some(table) = rows.table_at(line).cloned() {
+            if let Some(row) = rows.blocks.get_mut(&at) {
+                row.table = Some(table);
+            } else {
+                rows.paragraphs |= 1 << at;
+                return;
+            }
+        }
+        if rows.blocks.get(&at).is_some_and(|r| r.table.is_some()) {
+            rows.pack(at, base)
+        }
     }
     pub(super) fn row_mut(&mut self, line: usize) -> &mut Row {
         let page = self.building_page(line);

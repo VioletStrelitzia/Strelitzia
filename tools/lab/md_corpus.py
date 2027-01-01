@@ -39,6 +39,27 @@ CASES = [
 ]
 
 
+# Keep the edit seed templates unchanged when adding newly reduced regressions.
+GUARDS = [
+    "[[x![d|dog](p)]]\n",
+    "[[`foo|xx`*ok*]]\n",
+    "## 标题\n\n- [x] 任务\n  > 一行\n\n> - a\n> > b\n",
+    "甲\r\n\r\n|列|公式|\r\n|--|--|\r\n|正文|$P(x,y)$|\r\n",
+    "[^a]: * a\n    - b\n\n引用[^a]\n",
+    "\n".join(
+        [
+            "# 表格与引用",
+            "",
+            "|甲|乙|",
+            "|--|--|",
+            *(["|[例](x)|[甲][outside]|"] * 130),
+            "",
+            "[outside]: book.md",
+        ]
+    ),
+]
+
+
 def upstream():
     lock = tomllib.loads((ROOT / "Cargo.lock").read_text())
     (package,) = [p for p in lock["package"] if p["name"] == "pulldown-cmark"]
@@ -125,6 +146,8 @@ def public(seeds=16, steps=32, quick=False):
         yield from upstream()
     for n, s in enumerate(CASES):
         yield f"fixture-{n}", {"text": s}
+    for n, s in enumerate(GUARDS):
+        yield f"guard-{n}", {"text": s}
     if not quick:
         files = [
             *ROOT.glob("*.md"),
