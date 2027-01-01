@@ -59,6 +59,26 @@ impl Document {
         pending: &Pending,
         cancelled: impl Fn() -> bool,
     ) -> MarkdownUpdate {
+        #[cfg(feature = "md-native")]
+        if window_limit(text.len_bytes()) || self.window_stats().is_some() {
+            let top = pending.single_line().unwrap_or_default();
+            let next = if window_limit(text.len_bytes()) {
+                self.markdown_windows(text, pending, &[top..top + 64], &cancelled, |_| {})
+            } else {
+                Self::markdown(text, &cancelled)
+            };
+            let stats = next.parse_stats();
+            return MarkdownUpdate {
+                document: next,
+                projection_unchanged: false,
+                delta: ParseDelta {
+                    previous: 0..self.md.as_ref().map_or(0, |m| m.text.len_lines()),
+                    changed: 0..text.len_lines(),
+                    stats,
+                    ..Default::default()
+                },
+            };
+        }
         let mut reason = Fallback::Initial;
         if self.md.is_some() && !cancelled() {
             if let Some(batch) = &pending.batch {
@@ -71,7 +91,15 @@ impl Document {
             } else if pending.unchanged.is_some() {
                 match self.container_update(text, pending, &cancelled) {
                     Ok(out) => return out,
-                    Err(why) => reason = why,
+                    Err(why) => {
+                        reason = why;
+                        #[cfg(feature = "md-native")]
+                        if !cancelled()
+                            && let Ok(restart) = self.restart_update(text, pending, &cancelled)
+                        {
+                            return restart;
+                        }
+                    }
                 }
             } else {
                 reason = Fallback::Batch
@@ -297,7 +325,75 @@ impl Document {
         if extra > 0 {
             blocks = blocks.resized_lines(tail, 0, -(extra as isize));
         }
-        let updated = if count == 1 && blocks.len() == 1 {
+        self.install(text, first, last, portion, blocks, meta.stats)
+    }
+
+    #[cfg(feature = "md-native")]
+    fn restart_update(
+        &self,
+        text: &Rope,
+        pending: &Pending,
+        stop: &impl Fn() -> bool,
+    ) -> Result<MarkdownUpdate, Fallback> {
+        let state = self.md.as_ref().ok_or(Fallback::Initial)?;
+        let (prefix, suffix) = pending.unchanged.ok_or(Fallback::Batch)?;
+        let plan = violet_markdown_native::restart(
+            &state.text,
+            text,
+            &state.blocks,
+            prefix,
+            suffix,
+            stop,
+        )?;
+        let fragment = Rope::from(text.byte_slice(plan.current));
+        let mut part = Self::parse_document(
+            &fragment,
+            stop,
+            progressive::Progress {
+                visible: 0..0,
+                emit: None,
+                sent: false,
+                jobs: vec![],
+                references: state.defs.clone(),
+            },
+        );
+        let meta = part.md.take().ok_or(Fallback::Cancelled)?;
+        let mut blocks = meta.blocks;
+        if blocks.is_empty()
+            || blocks.len() > LOCAL_BLOCKS
+            || blocks.get(0).unwrap().kind == Kind::Blank
+        {
+            return Err(Fallback::Structure);
+        }
+        let extra = fragment.len_lines() - plan.new_lines.len();
+        if extra > 0 {
+            blocks = blocks.resized_lines(blocks.len() - 1, 0, -(extra as isize))
+        }
+        self.install(text, plan.first, plan.last, part, blocks, meta.stats)
+    }
+
+    fn install(
+        &self,
+        text: &Rope,
+        first: violet_markdown::Block,
+        last: violet_markdown::Block,
+        mut portion: Self,
+        blocks: violet_markdown::BlockIndex,
+        mut stats: ParseStats,
+    ) -> Result<MarkdownUpdate, Fallback> {
+        let state = self.md.as_ref().ok_or(Fallback::Initial)?;
+        let old = &state.text;
+        let cut = first.lines.start..last.lines.end;
+        let range = first.source.start..last.source.end;
+        let count = last.ordinal - first.ordinal + 1;
+        let diff = text.len_bytes() as isize - old.len_bytes() as isize;
+        let line_delta = text.len_lines() as isize - old.len_lines() as isize;
+        let n = cut
+            .end
+            .checked_add_signed(line_delta)
+            .ok_or(Fallback::Boundary)?;
+        let l = blocks.get(0).ok_or(Fallback::Structure)?;
+        let updated = if count == 1 && blocks.len() == 1 && l.kind == first.kind {
             state.blocks.revised(first.ordinal, diff, line_delta, &l)
         } else {
             state
@@ -333,7 +429,6 @@ impl Document {
         } else {
             out.splice_outline(&portion, cut.clone(), line_delta, text.len_lines());
         }
-        let mut stats = meta.stats;
         stats.invalidated_blocks = count;
         stats.reused_pages = self
             .rows

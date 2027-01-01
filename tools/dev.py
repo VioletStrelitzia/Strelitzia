@@ -224,9 +224,20 @@ def main():
         cmd.add_argument("--plan", action="store_true")
         cmd.add_argument("--seconds", type=int, default=420 if name == "prepare" else 120)
     sub.add_parser("md-replay")
+    trial = sub.add_parser("md-build")
+    trial.add_argument(
+        "--output", type=Path, help="Parent for the two trial programs on the current host"
+    )
+    trial.add_argument("--verify", action="store_true")
+    sub.add_parser("md-large").add_argument(
+        "--desktop",
+        type=Path,
+        help="Also open a 100 MiB fixture in this native trial on Linux/Xvfb",
+    )
     md = sub.add_parser("md-diff")
     md.add_argument("--ci", action="store_true")
     md.add_argument("--quick", action="store_true")
+    md.add_argument("--optimized", action="store_true")
     md.add_argument("--local-vault", action="store_true")
     md.add_argument("--minimize", metavar="PUBLIC_CASE")
     sub.add_parser("space").add_argument("--trim", action="store_true")
@@ -267,7 +278,22 @@ def main():
         elif args.minimize:
             markdown.shrink(Run(), args.minimize)
         else:
-            markdown.diff(Run(600 if args.ci else 120), args.quick, args.ci, args.local_vault)
+            markdown.diff(
+                Run(600 if args.ci else 120), args.quick, args.ci, args.local_vault, args.optimized
+            )
+    elif args.command == "md-build":
+        from lab.md_trials import TRIAL, check_host, stage_host
+
+        directory = (args.output or TRIAL).resolve()
+        host = "windows-x64" if os.name == "nt" else "linux-x64"
+        if args.verify:
+            print(check_host(directory / host, host)["source_sha256"])
+        else:
+            stage_host(directory, host)
+    elif args.command == "md-large":
+        from lab.md_large import large
+
+        large(Run(240), args.desktop)
     elif args.command == "reading-flow":
         run = Run()
         if not args.binary and space()["status"] == "over":

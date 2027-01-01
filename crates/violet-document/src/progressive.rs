@@ -17,6 +17,8 @@ pub(super) struct Progress<'a> {
     pub emit: Option<&'a mut dyn FnMut(Stage, Document)>,
     pub sent: bool,
     pub jobs: Vec<FenceJob>,
+    #[cfg(feature = "md-native")]
+    pub references: Option<Arc<violet_markdown_native::Definitions>>,
 }
 impl Progress<'_> {
     pub fn publish(&mut self, d: &Document, stage: Stage) {
@@ -77,6 +79,16 @@ impl Document {
         stop: impl Fn() -> bool,
         mut emit: impl FnMut(Stage, Self),
     ) -> Self {
+        #[cfg(feature = "md-native")]
+        if window_limit(rope.len_bytes()) {
+            return Self::default().markdown_windows(
+                rope,
+                &Pending::default(),
+                &[visible],
+                &stop,
+                |d| emit(Stage::Visible, d),
+            );
+        }
         Self::parse_document(
             rope,
             stop,
@@ -85,6 +97,8 @@ impl Document {
                 emit: Some(&mut emit),
                 sent: false,
                 jobs: vec![],
+                #[cfg(feature = "md-native")]
+                references: None,
             },
         )
     }
@@ -116,4 +130,37 @@ fn first_blocks_and_visible_fences_match_final_positions() {
     let cold = Document::markdown(&t, || false);
     assert_eq!(cold.parse_stats().highlighted_bytes, 0);
     assert_eq!(result.fences, cold.fences);
+}
+
+#[test]
+fn unconfirmed_tail_is_source_and_cannot_trigger_structure_actions() {
+    let text = Rope::from_str("## 标题\n\n首屏\n\n- [ ] 任务\n\n# 下一节\n");
+    let mut checked = false;
+    let _ = Document::progressive(
+        &text,
+        0..2,
+        || false,
+        |stage, d| {
+            if stage != Stage::Visible {
+                return;
+            }
+            let at = text.line_to_byte(4);
+            assert!(!d.trusted_line(4));
+            assert_eq!(d.line(&text, 4, Mode::Reading, None, 0).text, "- [ ] 任务");
+            assert!(!d.task_at(&text, at + 2));
+            let mut b = violet_core::Buffer::new(text.clone());
+            assert!(
+                d.write_markdown(
+                    &mut b,
+                    &mut vec![violet_core::Selection::at(at + 2)],
+                    writing::Action::Task
+                )
+                .unwrap()
+                .is_none()
+            );
+            assert!(!b.dirty());
+            checked = true;
+        },
+    );
+    assert!(checked)
 }

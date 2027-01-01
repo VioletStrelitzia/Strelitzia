@@ -7,15 +7,32 @@ pub(super) struct Input<'t> {
     pub rope: &'t Rope,
     #[cfg(feature = "md-native")]
     cursor: violet_markdown::Cursor<'t>,
+    #[cfg(feature = "md-native")]
+    pub refs: Option<Arc<violet_markdown_native::Definitions>>,
     #[cfg(feature = "md-reference")]
     text: Cow<'t, str>,
 }
 impl<'t> Input<'t> {
+    pub fn for_document(rope: &'t Rope, _progress: &progressive::Progress<'_>) -> Self {
+        #[cfg(feature = "md-native")]
+        {
+            Self {
+                refs: _progress.references.clone(),
+                ..Self::new(rope)
+            }
+        }
+        #[cfg(not(feature = "md-native"))]
+        {
+            Self::new(rope)
+        }
+    }
     pub fn new(rope: &'t Rope) -> Self {
         Self {
             rope,
             #[cfg(feature = "md-native")]
             cursor: violet_markdown::Cursor::new(rope),
+            #[cfg(feature = "md-native")]
+            refs: None,
             #[cfg(feature = "md-reference")]
             text: rope.slice(..).into(),
         }
@@ -26,7 +43,7 @@ impl<'t> Input<'t> {
     }
     #[cfg(all(feature = "md-native", not(feature = "md-reference")))]
     pub fn events<'a>(&'a self, stop: &'a dyn Fn() -> bool) -> impl Iterator<Item = Spanned<'a>> {
-        violet_markdown_native::rope_events(self.rope, stop)
+        violet_markdown_native::region_events(self.rope, stop, self.refs.clone())
     }
     pub fn len(&self) -> usize {
         self.rope.len_bytes()

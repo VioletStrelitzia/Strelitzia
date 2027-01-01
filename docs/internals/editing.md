@@ -59,3 +59,18 @@ python3 -B tools/dev.py md-diff --ci
 ```
 
 最后一条是阶段验收。日常快速检查使用 16 个种子，每个种子 32 步。两套探针共用启动和通信协议，不共享结果。用 `md-diff --minimize seed-3` 可缩减公开样本的语法或全量投影差异。本机笔记需显式设置 `STRELITZIA_VAULT`，运行 `python3 -B tools/dev.py md-diff --local-vault`。此路径不会从最近工作区推断，CI 也不读取它。抽样上限为 64 份及 32 MiB。每份只打开只读文件句柄，插入和逆操作在独立内存缓冲区执行，结束前逐份复查摘要。
+
+### 大文件试验的边界
+
+自研试用版只扩大本地 Markdown 的富文本分析范围。输入大于 20 MiB、文件大小不超过 100 MiB 时，编辑器保留完整 Rope，解析器按视口投影。参考版沿用原有的源码编辑。超过 100 MiB 的本地 Markdown 由原有分块只读通道接收。图片、SSH、压缩轨迹、电子书和结构化数据不借用此上限。
+
+[检查点扫描](../../crates/violet-markdown-native/src/atlas.rs)保留语法容器边界。段落、围栏和列表不能仅凭固定长度截断。扫描尚未完成时，先显示可信区域，跨区引用保持原文。遇到巨大容器、极密表格、超长行或不确定的上下文，相关区域保留源码。文档变化后，从旧索引往前回退到一个可用入口，再检验新出口与旧后缀。 [窗口投影](../../crates/violet-document/src/windowed.rs) 只对两窗格可见区域及其相邻内容建立语义页。
+
+```sh
+python3 -B tools/dev.py md-diff --ci --optimized
+python3 -B tools/dev.py md-large
+python3 -B tools/dev.py md-build
+python3 -B tools/dev.py md-build --verify
+```
+
+`md-build` 在当前平台生成一对独立的 Full 试用程序，要求构建输入已提交。输出位于 `dist/0.3-dev/markdown-engine`。Windows 的手动工作流只上传这对试用程序和校验材料，不创建 Release。Linux 可以在 `md-large` 后面追加 `--desktop dist/0.3-dev/markdown-engine/linux-x64/native/violet`，在隔离的 Xvfb 上检验带 BOM 和 CRLF 的 100 MiB 临时试样。这个步骤需要约 200 MiB 的临时磁盘空间用于原件和原子保存副本。

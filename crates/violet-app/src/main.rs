@@ -208,6 +208,10 @@ struct FileDoc {
     comparison: Option<Box<compare::Comparison>>,
     schema: Option<Arc<violet_document::data::trajectory::Schema>>,
     pages: Option<Box<paging::Pages>>,
+    #[cfg(feature = "md-native")]
+    local_note: bool,
+    #[cfg(feature = "md-native")]
+    requested: Option<Box<[Range<usize>]>>,
     log: Option<Box<log_view::Follow>>,
     pending_external_check: bool,
     buffer: Buffer,
@@ -255,6 +259,10 @@ impl FileDoc {
             comparison: None,
             suggestion: None,
             pages: f.paged.then(|| Box::new(paging::Pages::new(&f))),
+            #[cfg(feature = "md-native")]
+            local_note: markdown(&f.path) && !ws::remote(&f.path) && !f.paged,
+            #[cfg(feature = "md-native")]
+            requested: None,
             log: None,
             pending_external_check: false,
             analysis,
@@ -289,7 +297,23 @@ impl FileDoc {
         (matches!(self.analysis, Analysis::Mermaid | Analysis::Data(_)) || markdown(path))
             && self.can_parse()
     }
+    #[cfg(feature = "md-native")]
+    fn windowed(&self) -> bool {
+        self.allows_window(self.buffer.text().len_bytes())
+    }
+    #[cfg(feature = "md-native")]
+    fn allows_window(&self, bytes: usize) -> bool {
+        self.local_note
+            && self.pages.is_none()
+            && matches!(self.analysis, Analysis::Markdown)
+            && violet_document::window_limit(bytes)
+            && bytes <= ws::EDIT_LIMIT as usize
+    }
     fn can_parse(&self) -> bool {
+        #[cfg(feature = "md-native")]
+        if self.windowed() {
+            return true;
+        }
         !matches!(self.analysis, Analysis::Plain)
             && self.buffer.text().len_bytes()
                 <= if self.schema.is_some() {

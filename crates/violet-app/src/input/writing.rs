@@ -23,7 +23,7 @@ impl Violet {
         };
         let p = &mut self.panes[self.active];
         let doc = self.docs.get_mut(&p.path).unwrap();
-        if !doc.can_parse() {
+        if !doc.can_parse() || doc.parsed == 0 {
             return false;
         }
         if !matches!(

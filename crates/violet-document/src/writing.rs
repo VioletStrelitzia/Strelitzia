@@ -134,7 +134,10 @@ impl Document {
     pub fn writing_targets(&self, t: &Rope, pos: usize) -> (bool, bool) {
         let line = t.byte_to_line(pos);
         let range = line_range(t, line);
-        if range.len() > LONG_LINE_BYTES || self.rows.block(&line).is_some_and(|r| r.code) {
+        if !self.trusted_line(line)
+            || range.len() > LONG_LINE_BYTES
+            || self.rows.block(&line).is_some_and(|r| r.code)
+        {
             return (false, false);
         }
         let table = self
@@ -146,7 +149,10 @@ impl Document {
     pub fn task_at(&self, t: &Rope, pos: usize) -> bool {
         let line = t.byte_to_line(pos);
         let r = line_range(t, line);
-        if r.len() > LONG_LINE_BYTES || self.rows.block(&line).is_some_and(|r| r.code) {
+        if !self.trusted_line(line)
+            || r.len() > LONG_LINE_BYTES
+            || self.rows.block(&line).is_some_and(|r| r.code)
+        {
             return false;
         }
         let raw = t.byte_slice(r.clone()).to_string();
@@ -162,6 +168,12 @@ impl Document {
         action: Action,
     ) -> Result<Option<Vec<Change>>, &'static str> {
         let t = buf.text();
+        if sel
+            .iter()
+            .any(|s| !self.trusted_line(t.byte_to_line(s.range().start)))
+        {
+            return Ok(None);
+        }
         if matches!(
             action,
             Action::InsertRow | Action::DeleteRow | Action::InsertColumn | Action::DeleteColumn
@@ -214,7 +226,10 @@ impl Document {
         } else {
             for line in active_lines(t, sel)? {
                 let r = line_range(t, line);
-                if r.len() > LONG_LINE_BYTES || self.rows.block(&line).is_some_and(|r| r.code) {
+                if !self.trusted_line(line)
+                    || r.len() > LONG_LINE_BYTES
+                    || self.rows.block(&line).is_some_and(|r| r.code)
+                {
                     return Ok(None);
                 }
                 let raw = t.byte_slice(r.clone()).to_string();

@@ -133,3 +133,53 @@ fn stop_before_first_event_and_at_consumer_boundary() {
     assert!(!scan(&live, &mut consumer));
     assert_eq!(count, 1)
 }
+
+#[test]
+fn explicit_limits_and_continuation_protect_the_source_snapshot() {
+    let t = Rope::from_str(&"# A\n\n普通段落 [label][id]\n\n".repeat(1100));
+    let mut prefix = None;
+    let index = atlas::Atlas::build(&t, 2, &|| false, |p| prefix = Some(p.clone())).unwrap();
+    let prefix = prefix.unwrap();
+    assert!(prefix.through() > 2 && !prefix.is_complete());
+    let resumed = prefix.continued(&t, 2400, &|| false, |_| {}).unwrap();
+    assert!(resumed.work.reused > 0 && resumed.work.scanned_bytes < t.len_bytes());
+    assert_eq!(
+        resumed.select(0..t.len_lines()),
+        index.select(0..t.len_lines())
+    );
+    assert_eq!(resumed.titles(), index.titles());
+    let snap = TextSnapshot {
+        version: DocumentVersion {
+            generation: 4,
+            revision: 7,
+        },
+        text: t,
+    };
+    let req = ParseRequest {
+        snapshot: &snap,
+        changed: 0..0,
+        visible: 0..5,
+        ticket: 1,
+        cancel: &|| false,
+        scratch_limit: 10,
+        derived_limit: 32 << 20,
+    };
+    let mut consume = |_: Event<'_>, _: Range<usize>| true;
+    assert_eq!(
+        scan_checked(&req, &mut consume)
+            .unwrap_err()
+            .fallback_reason,
+        violet_markdown::Fallback::Budget
+    );
+    let small = ParseRequest {
+        scratch_limit: 16 << 20,
+        derived_limit: 0,
+        ..req
+    };
+    assert_eq!(
+        scan_checked(&small, &mut consume)
+            .unwrap_err()
+            .fallback_reason,
+        violet_markdown::Fallback::Budget
+    );
+}

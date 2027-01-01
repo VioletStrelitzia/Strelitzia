@@ -24,7 +24,7 @@ impl Rows {
     pub(super) fn slice_count(&self) -> usize {
         self.1.as_deref().map_or(0, |v| v.len())
     }
-    pub(super) fn splice(
+    pub(crate) fn splice(
         &self,
         old: Range<usize>,
         orig_len: usize,

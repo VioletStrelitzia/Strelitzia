@@ -430,7 +430,7 @@ impl Document {
         Some(row)
     }
 
-    fn reparse_line(
+    pub(super) fn reparse_line(
         &self,
         text: &Rope,
         pending: &Pending,
@@ -488,7 +488,7 @@ impl Document {
             }
             (Rope::from_str(&raw), 0)
         };
-        let parsed = Self::markdown(&sample, cancelled);
+        let parsed = Self::full_markdown(&sample, cancelled);
         let mask = parsed.rows.page(local)?.0.isolated;
         if mask & (1 << local) == 0 {
             return None;

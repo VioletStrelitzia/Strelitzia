@@ -385,7 +385,11 @@ impl Violet {
                         text,
                         doc: &doc.doc,
                         pending: composed.as_ref().unwrap_or(&doc.pending),
-                        mode: pane.mode,
+                        mode: if doc.parsed == 0 && matches!(doc.analysis, Analysis::Markdown) {
+                            Mode::Source
+                        } else {
+                            pane.mode
+                        },
                         path: &pane.path,
                         selections,
                         selecting: matches!(v.drag, Some(Drag::Select(index)) if index == i),
@@ -477,6 +481,8 @@ impl Violet {
                     }
                     if !structured {
                         v.submit_media();
+                        #[cfg(feature = "md-native")]
+                        v.demand_markdown(i);
                     }
                     if v.first_paint {
                         tracing::info!(

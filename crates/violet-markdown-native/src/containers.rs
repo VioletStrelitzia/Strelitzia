@@ -150,7 +150,7 @@ impl<'a> Parser<'a, '_> {
     ) {
         let a = first.a as usize;
         if self.collect {
-            self.refs.add_note(&name)
+            Arc::make_mut(&mut self.refs).add_note(&name)
         }
         first.advance(prefix);
         first = first.content(&self.source).0;

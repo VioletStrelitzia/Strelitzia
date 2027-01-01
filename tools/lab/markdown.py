@@ -205,11 +205,19 @@ def graph(run):
         raise RuntimeError("Native trial is missing or has an external Markdown dependency")
 
 
-def diff(run, quick=False, ci=False, local=False):
+def diff(run, quick=False, ci=False, local=False, optimized=False):
     if local and (quick or ci or os.getenv("GITHUB_ACTIONS")):
         raise ValueError("Private sampling is a separate explicit local action")
     graph(run)
-    bins = {k: example(run, "md_probe", k) for k in ("reference", "native")}
+    if optimized:
+        from .md_large import optimized as driver
+
+        bins = {k: driver(run, k, "md_probe") for k in ("reference", "native")}
+        for kind, program in bins.items():
+            if run.run("check " + kind, program, "--engine", capture=True).strip() != kind.encode():
+                raise ValueError("Mismatched optimized probe")
+    else:
+        bins = {k: example(run, "md_probe", k) for k in ("reference", "native")}
     sha = {k: digest(f) for k, f in bins.items()}
     if len(set(sha.values())) != 2:
         raise ValueError("Comparison requires independent builds")
@@ -248,7 +256,11 @@ def diff(run, quick=False, ci=False, local=False):
                 for k in ("cases", "edits", "failures"):
                     result[k] += part[k]
         name = "quick" if quick else "ci" if ci else "public"
-    result.update(profile="dev", programs=sha, seconds=round(time.monotonic() - stamp, 3))
+    result.update(
+        profile="optimized" if optimized else "dev",
+        programs=sha,
+        seconds=round(time.monotonic() - stamp, 3),
+    )
     save_report(RESULTS / (name + ".json"), result)
     print({k: v if k != "failures" else len(v) for k, v in result.items() if k != "programs"})
     if result["failures"]:

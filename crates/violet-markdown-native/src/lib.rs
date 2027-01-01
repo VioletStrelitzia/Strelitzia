@@ -17,7 +17,10 @@ mod html;
 mod inline;
 mod links;
 
-use links::Definitions;
+pub use links::Definitions;
+pub mod atlas;
+mod resume;
+pub use resume::{Resume, restart};
 use std::{collections::VecDeque, sync::Arc};
 
 pub fn events(s: &str) -> impl Iterator<Item = Spanned<'_>> {
@@ -30,19 +33,28 @@ pub fn rope_events<'a, 'c>(
 ) -> impl Iterator<Item = Spanned<'a>> + use<'a, 'c> {
     Parser::new(Source::Rope(violet_markdown::Cursor::new(text)), stop)
 }
-/// Deliver directly to a consumer. Returns false if either side stopped early.
-pub fn scan(
-    request: &violet_markdown::ParseRequest<'_>,
-    out: &mut impl violet_markdown::Consumer,
-) -> bool {
-    for (e, r) in rope_events(&request.snapshot.text, request.cancel) {
-        if !out.event(e, r) {
-            return false;
-        }
-    }
-    !(request.cancel)()
+/// Parse a certified region using only references from the same snapshot.
+pub fn region_events<'a, 'c>(
+    text: &'a Rope,
+    stop: &'c dyn Fn() -> bool,
+    refs: Option<Arc<Definitions>>,
+) -> impl Iterator<Item = Spanned<'a>> + use<'a, 'c> {
+    Parser::seed(Source::Rope(violet_markdown::Cursor::new(text)), stop, refs)
 }
-
+pub fn region_with_references<'a, 'c>(
+    text: &'a Rope,
+    stop: &'c dyn Fn() -> bool,
+    refs: Option<Arc<Definitions>>,
+) -> (
+    impl Iterator<Item = Spanned<'a>> + use<'a, 'c>,
+    Arc<Definitions>,
+) {
+    let stream = Parser::seed(Source::Rope(violet_markdown::Cursor::new(text)), stop, refs);
+    let refs = stream.refs.clone();
+    (stream, refs)
+}
+mod request;
+pub use request::{scan, scan_checked};
 // Jobs carry relative slices, so taking a subrange never moves following rows.
 // The stack, including all nested quotes and list items, lives on the heap.
 #[derive(Clone)]
@@ -99,20 +111,28 @@ struct Parser<'a, 'c> {
     stop: &'c dyn Fn() -> bool,
     tasks: Vec<Action>,
     out: VecDeque<Spanned<'a>>,
-    refs: Definitions,
+    refs: Arc<Definitions>,
     scratch: inline::Scratch,
     collect: bool,
     cancelled: bool,
 }
 impl<'a, 'c> Parser<'a, 'c> {
     fn new(source: Source<'a>, stop: &'c dyn Fn() -> bool) -> Self {
+        Self::seed(source, stop, None)
+    }
+    fn seed(
+        source: Source<'a>,
+        stop: &'c dyn Fn() -> bool,
+        global: Option<Arc<Definitions>>,
+    ) -> Self {
         let lines = Rows::from(source.lines(stop));
+        let local = global.is_none();
         let mut parser = Self {
             source,
             stop,
             tasks: vec![],
             out: VecDeque::new(),
-            refs: Definitions::default(),
+            refs: global.unwrap_or_default(),
             scratch: Default::default(),
             collect: false,
             cancelled: false,
@@ -120,7 +140,7 @@ impl<'a, 'c> Parser<'a, 'c> {
         if lines.is_empty() {
             return parser;
         }
-        if parser.source.possible_definitions(stop) {
+        if local && parser.source.possible_definitions(stop) {
             parser.collect = true;
             parser
                 .tasks

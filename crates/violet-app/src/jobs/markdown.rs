@@ -125,9 +125,60 @@ impl Violet {
             && matches!(d.parse, ParseState::Running(_))
         {
             d.doc = p.doc;
+            // This snapshot already has coordinates in the current revision.
+            d.pending = Default::default();
             d.parsed += 1;
             tracing::info!(owner=p.generation,stage=?p.stage,"Markdown foreground ready");
             cx.notify();
         }
+    }
+}
+
+#[cfg(feature = "md-native")]
+pub(super) fn trace_windows(owner: u64, d: &Document) {
+    if tracing::enabled!(tracing::Level::INFO)
+        && std::env::var_os("VIOLET_WORK_EVENTS").is_some()
+        && let Some(s) = d.window_stats()
+    {
+        tracing::info!(
+            owner,
+            indexed = s.indexed,
+            checkpoints = s.checkpoints,
+            projected = s.projected,
+            work_window_scan = s.scanned_bytes,
+            work_reference_scan = s.reference_bytes,
+            raw_regions = s.source_regions,
+            complete = s.complete,
+            reused = s.reused,
+            truncated = s.truncated,
+            "Markdown window"
+        );
+    }
+}
+#[cfg(feature = "md-native")]
+impl Violet {
+    /// Cached chrome can repaint one pane without rendering the root view.
+    /// Inspect demand after paint so jumps and wheel scrolling use actual line bounds.
+    pub(crate) fn demand_markdown(&mut self, i: usize) {
+        let pane = &self.panes[i];
+        let path = &pane.path;
+        let file = &self.docs[path];
+        if !file.windowed() || file.parse_due.is_some() || self.composing_in(path) {
+            return;
+        }
+        let r = pane.view.visible_lines();
+        if file.doc.window_covers(r.clone()) && !matches!(file.parse, ParseState::Deferred) {
+            return;
+        }
+        if matches!(file.parse, ParseState::Running(_))
+            && file.requested.as_ref().is_some_and(|views| {
+                views.iter().any(|v| {
+                    v.start.saturating_sub(48) <= r.start && r.start < v.end.saturating_add(48)
+                })
+            })
+        {
+            return;
+        }
+        self.start_parse(&path.clone());
     }
 }

@@ -67,6 +67,11 @@ impl Document {
         let raw: Cow<'_, str> = text.byte_slice(r.clone()).into();
         let mapped = pending.map(line);
         let (old, delta) = mapped.unwrap_or((line, 0));
+        let mode = if !self.trusted_line(old) {
+            Mode::Source
+        } else {
+            mode
+        };
         // Long lines are projected through a moving window. The enclosing
         // code block still owns the scroll position of that window.
         let windowed = r != orig && !self.rows.block(&old).is_some_and(|row| row.code);

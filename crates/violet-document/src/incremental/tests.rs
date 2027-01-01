@@ -527,3 +527,44 @@ fn deleting_last_inline_dependency_refreshes_the_index() {
         );
     }
 }
+
+#[cfg(feature = "md-native")]
+#[test]
+fn checkpoint_restart_and_dependency_lookup_reuse_suffix() {
+    let src = format!(
+        "before\n\n正文 [关联][target]\n\n## Heading\n\n{}[target]: destination\n",
+        "后续 **文**\n\n".repeat(120)
+    );
+    let old = Rope::from_str(&src);
+    let doc = Document::markdown(&old, || false);
+    let saved = doc.blocks().unwrap().line(10).unwrap();
+    for (pos, insert) in [
+        (src.find("关联").unwrap(), "新"),
+        (src.find("正文").unwrap(), "## "),
+        (src.find("正文").unwrap(), "```text\n\n```\n\n"),
+    ] {
+        let (_, update) = changed(&old, &doc, pos, insert);
+        let edited = &update.document;
+        assert_eq!(update.delta.stats.fallback_reason, Fallback::None);
+        assert!(update.delta.stats.parsed_bytes < 200);
+        let lines = insert.matches('\n').count();
+        assert_eq!(
+            edited.blocks().unwrap().line(10 + lines).unwrap().id,
+            saved.id
+        );
+        assert!(
+            edited
+                .line(
+                    edited.md.as_ref().map(|s| &s.text).unwrap(),
+                    2 + lines,
+                    Mode::Reading,
+                    None,
+                    0
+                )
+                .row
+                .marks
+                .iter()
+                .any(|m| m.link.as_deref() == Some("destination"))
+        );
+    }
+}

@@ -78,7 +78,25 @@ impl Violet {
             let r = p.view.visible_lines();
             r.start..r.end.max(r.start + 64)
         });
-        if !file.latest.submit(&self.jobs, !speculative, move |events| {
+        #[cfg(feature = "md-native")]
+        let windows = file.windowed().then(|| {
+            self.panes
+                .iter()
+                .filter(|p| p.path == path)
+                .map(|p| {
+                    let r = p.view.visible_lines();
+                    r.start..r.end.max(r.start + 64)
+                })
+                .collect::<Box<[_]>>()
+        });
+        #[cfg(feature = "md-native")]
+        let foreground = {
+            file.requested = windows.clone();
+            !speculative && windows.is_none()
+        };
+        #[cfg(not(feature = "md-native"))]
+        let foreground = !speculative;
+        if !file.latest.submit(&self.jobs, foreground, move |events| {
             if token.stopped() {
                 return;
             }
@@ -110,6 +128,31 @@ impl Violet {
                     structured,
                     || token.stopped(),
                 ),
+                #[cfg(feature = "md-native")]
+                Analysis::Markdown if windows.is_some() => {
+                    let doc = previous.markdown_windows(
+                        &text,
+                        &pending,
+                        windows.as_deref().unwrap(),
+                        &|| token.stopped(),
+                        |part| {
+                            if !token.stopped() {
+                                super::markdown::trace_windows(generation, &part);
+                                let _ = events.try_send(Event::Preview(super::markdown::Preview {
+                                    path: path.clone(),
+                                    token: token.clone(),
+                                    generation,
+                                    revision,
+                                    stage: violet_document::Stage::Visible,
+                                    doc: Arc::new(part),
+                                }));
+                            }
+                        },
+                    );
+                    super::markdown::trace_windows(generation, &doc);
+                    super::markdown::trace(generation, doc.parse_stats());
+                    doc
+                }
                 Analysis::Markdown
                     if previous.blocks().is_none()
                         && visible.is_some()

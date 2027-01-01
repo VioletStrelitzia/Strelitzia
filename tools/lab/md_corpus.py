@@ -126,7 +126,14 @@ def public(seeds=16, steps=32, quick=False):
     for n, s in enumerate(CASES):
         yield f"fixture-{n}", {"text": s}
     if not quick:
-        for f in sorted([*ROOT.glob("*.md"), *(ROOT / "docs").rglob("*.md")]):
+        files = [
+            *ROOT.glob("*.md"),
+            *(ROOT / "docs").rglob("*.md"),
+            *(ROOT / "crates").rglob("*.md"),
+        ]
+        # WindowsPath orders names without case. Normalize the sort key as
+        # well as the reported name so the two hosts see the same stream.
+        for f in sorted(files, key=lambda file: file.relative_to(ROOT).as_posix()):
             yield (
                 "repo/" + str(f.relative_to(ROOT)).replace(os.sep, "/"),
                 {"text": f.read_bytes().decode()},

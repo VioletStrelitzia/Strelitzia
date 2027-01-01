@@ -10,6 +10,10 @@ pub(super) struct State {
     pub blocks: BlockIndex,
     pub stats: ParseStats,
     pub samples: u64,
+    #[cfg(feature = "md-native")]
+    pub windows: Option<Arc<windowed::Windows>>,
+    #[cfg(feature = "md-native")]
+    pub defs: Option<Arc<violet_markdown_native::Definitions>>,
 }
 impl State {
     pub fn new(text: &Rope) -> Self {
@@ -18,6 +22,10 @@ impl State {
             blocks: Default::default(),
             stats: ParseStats::default(),
             samples: 0,
+            #[cfg(feature = "md-native")]
+            windows: None,
+            #[cfg(feature = "md-native")]
+            defs: None,
         }
     }
 }
@@ -66,9 +74,30 @@ impl Indexer {
     }
 }
 impl Document {
+    pub(super) fn region_cost(&self) -> usize {
+        #[cfg(feature = "md-native")]
+        if let Some(views) = self.md.as_ref().and_then(|m| m.windows.as_ref()) {
+            return views.extra_bytes();
+        }
+        #[cfg(feature = "md-native")]
+        if let Some(defs) = self.md.as_ref().and_then(|m| m.defs.as_deref()) {
+            return defs.storage_bytes();
+        }
+        0
+    }
     pub fn reclaimable(&self, source_bytes: usize) -> usize {
         self.cache_weight(source_bytes)
             .saturating_sub(if self.md.is_some() { source_bytes } else { 0 })
+    }
+    pub fn trusted_line(&self, n: usize) -> bool {
+        if let Some(limit) = self.trusted_until {
+            return n < limit;
+        }
+        #[cfg(feature = "md-native")]
+        if self.md.as_ref().is_some_and(|s| s.windows.is_some()) {
+            return self.projected_region(n);
+        }
+        true
     }
     pub fn blocks(&self) -> Option<&BlockIndex> {
         self.md.as_ref().map(|m| &m.blocks)
@@ -83,6 +112,7 @@ impl Document {
         Self {
             rows: self.rows.clone(),
             md: self.md.clone(),
+            trusted_until: self.trusted_until,
             outline: self.outline.clone(),
             folds: self.folds.clone(),
             fences: self.fences.clone(),

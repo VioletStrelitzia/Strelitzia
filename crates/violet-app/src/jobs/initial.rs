@@ -139,6 +139,39 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "md-native")]
+    #[test]
+    fn only_editable_size_local_markdown_extends_the_analysis_limit() {
+        let config = Config::default();
+        let create = |path: &str| FileDoc::new(loaded(path, "note"), 1, &config);
+        let local = create("sample.md");
+        assert!(!local.allows_window(ANALYSIS_LIMIT));
+        assert!(local.allows_window(ANALYSIS_LIMIT + 1));
+        assert!(local.allows_window(ws::EDIT_LIMIT as usize));
+        assert!(!local.allows_window(ws::EDIT_LIMIT as usize + 1));
+        let mut remote = loaded("test.md", "note");
+        remote.path = ws::remote_root("ssh://sample-server/notes/example.md").unwrap();
+        assert!(!FileDoc::new(remote, 2, &config).allows_window(ANALYSIS_LIMIT + 1));
+        for path in [
+            "sample.csv",
+            "sample.jsonl",
+            "note.py",
+            "test.png",
+            "sample.mmd",
+            "sample.txt",
+        ] {
+            assert!(!create(path).allows_window(ANALYSIS_LIMIT + 1));
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("paged.md");
+        std::fs::File::create(&path)
+            .unwrap()
+            .set_len(ws::EDIT_LIMIT + 1)
+            .unwrap();
+        let paged = FileDoc::new(ws::load(&path, 0).unwrap(), 3, &config);
+        assert!(paged.pages.is_some() && paged.readonly && !paged.can_parse());
+    }
+
     #[test]
     fn index_matches_the_received_buffer_and_cancels_with_the_tab() {
         let config = Config::default();

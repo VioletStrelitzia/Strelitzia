@@ -324,6 +324,11 @@ impl Violet {
         let mut reparse = false;
         if let Some(mut d) = self.docs.remove(old) {
             d.suggestion = None;
+            #[cfg(feature = "md-native")]
+            {
+                d.local_note = markdown(new) && !ws::remote(new) && d.pages.is_none();
+                d.requested = None;
+            }
             if let Some(pages) = &mut d.pages {
                 pages.cancel_request();
             }

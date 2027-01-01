@@ -5,6 +5,8 @@ use violet_core::{Change, Rope};
 use violet_document::{Document, Mode, Pending, events};
 use violet_markdown::Event;
 
+#[cfg(feature = "md-native")]
+mod measure;
 mod heap {
     use std::{
         alloc::{GlobalAlloc, Layout, System},
@@ -139,6 +141,11 @@ fn insert(memory: bool, original: &str) {
 }
 
 fn main() {
+    #[cfg(feature = "md-native")]
+    if std::env::args().nth(1).as_deref() == Some("--large") {
+        measure::large();
+        return;
+    }
     if std::env::args().nth(1).as_deref() == Some("--replay") {
         return replay();
     }

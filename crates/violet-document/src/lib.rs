@@ -14,6 +14,10 @@ compile_error!(
 #[cfg(not(any(feature = "md-native", feature = "md-reference")))]
 compile_error!("Select md-reference or md-native.");
 mod markdown;
+#[cfg(feature = "md-native")]
+mod windowed;
+#[cfg(feature = "md-native")]
+pub use windowed::{WindowStats, window_limit};
 mod math;
 pub use violet_markdown::{Fallback, ParseDelta, ParseStats};
 pub mod notes;
@@ -127,6 +131,8 @@ pub struct Document {
     json: Option<Box<data::JsonSource>>,
     pub rows: Rows,
     md: Option<Box<markdown::State>>,
+    /// Exclusive end of the certified prefix for a partial first paint.
+    trusted_until: Option<usize>,
     pub outline: Arc<Vec<(usize, String)>>,
     pub folds: Arc<BTreeMap<usize, usize>>,
     /// Absolute highlights for standalone source files.
@@ -152,6 +158,7 @@ impl Document {
                 .map_or(0, data::JsonSource::storage_bytes)
             + self.snapshot().map_or(0, |s| s.model.storage_bytes())
             + self.rows.storage_bytes()
+            + self.region_cost()
             + self.blocks().map_or(0, |b| b.storage_bytes())
             + self.colors.capacity() * size_of::<Span>()
             + self.fences.capacity() * size_of::<FenceHighlights>()
@@ -308,6 +315,19 @@ impl Document {
             .is_some_and(|r| r.group.is_some())
     }
     pub fn markdown(rope: &Rope, cancelled: impl Fn() -> bool) -> Self {
+        #[cfg(feature = "md-native")]
+        if window_limit(rope.len_bytes()) {
+            return Self::default().markdown_windows(
+                rope,
+                &Pending::default(),
+                &[0..64],
+                &cancelled,
+                |_| {},
+            );
+        }
+        Self::full_markdown(rope, cancelled)
+    }
+    fn full_markdown(rope: &Rope, cancelled: impl Fn() -> bool) -> Self {
         Self::parse_document(
             rope,
             cancelled,
@@ -316,6 +336,8 @@ impl Document {
                 emit: None,
                 sent: false,
                 jobs: vec![],
+                #[cfg(feature = "md-native")]
+                references: None,
             },
         )
     }
@@ -325,7 +347,7 @@ impl Document {
         cancelled: impl Fn() -> bool,
         mut progress: progressive::Progress<'_>,
     ) -> Self {
-        let source = Input::new(rope);
+        let source = Input::for_document(rope, &progress);
         let mut d = Self::default();
         let mut cjk = cjk::Strong::default();
         let mut index = markdown::Indexer::default();
@@ -336,7 +358,12 @@ impl Document {
         let mut depth = 0usize;
         let mut cursor = source_lines::SourceLines::default();
         let frontier = rope.line_to_byte(progress.visible.end.min(rope.len_lines()));
-        for (i, (mut ev, mut range)) in source.events(&cancelled).enumerate() {
+        #[cfg(feature = "md-native")]
+        let (stream, definitions) =
+            violet_markdown_native::region_with_references(rope, &cancelled, source.refs.clone());
+        #[cfg(not(feature = "md-native"))]
+        let stream = source.events(&cancelled);
+        for (i, (mut ev, mut range)) in stream.enumerate() {
             if i % 256 == 0 && cancelled() {
                 return Self::default();
             }
@@ -347,7 +374,9 @@ impl Document {
                 && range.start > 0
                 && range.start >= frontier
             {
+                d.trusted_until = Some(rope.byte_to_line(range.start));
                 progress.publish(&d, Stage::Visible);
+                d.trusted_until = None;
             }
             index.see(rope, &source, &ev, &range, top);
             let mut recovered = false;
@@ -645,6 +674,10 @@ impl Document {
         d.rows.compact();
         let mut state = markdown::State::new(rope);
         state.blocks = index.finish(rope);
+        #[cfg(feature = "md-native")]
+        if source.refs.is_none() && definitions.storage_bytes() != 0 {
+            state.defs = Some(definitions)
+        }
         stats.invalidated_blocks = state.blocks.len();
         stats.rebuilt_pages = d.rows.page_count();
         state.stats = stats;

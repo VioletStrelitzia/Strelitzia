@@ -6,8 +6,8 @@ use std::collections::{HashMap, HashSet};
 use unicase::UniCase;
 use unicode::decoded;
 
-#[derive(Default)]
-pub(super) struct Definitions {
+#[derive(Default, Clone)]
+pub struct Definitions {
     links: HashMap<UniCase<String>, (String, String)>,
     notes: HashSet<UniCase<String>>,
 }
@@ -148,10 +148,10 @@ pub(super) fn direct(tail: &str) -> Option<Target> {
     })
 }
 impl Definitions {
-    pub fn add_note(&mut self, name: &str) {
+    pub(super) fn add_note(&mut self, name: &str) {
         self.notes.insert(UniCase::new(name.to_owned()));
     }
-    pub fn note(&self, text: &str) -> Option<String> {
+    pub(super) fn note(&self, text: &str) -> Option<String> {
         if self.notes.is_empty() || text.contains('\n') {
             return None;
         }
@@ -160,7 +160,7 @@ impl Definitions {
             .contains(&UniCase::new(name.clone()))
             .then_some(name)
     }
-    pub fn lookup(&self, inner: &str, tail: &str) -> Option<Target> {
+    pub(super) fn lookup(&self, inner: &str, tail: &str) -> Option<Target> {
         if self.links.is_empty() {
             return None;
         }
@@ -249,13 +249,55 @@ impl<'a> Parser<'a, '_> {
             return None;
         }
         if self.collect {
-            self.refs.links.entry(UniCase::new(key)).or_insert_with(|| {
-                (
-                    decoded(&rest[r]).into_owned(),
-                    decoded(title_text).into_owned(),
-                )
-            });
+            Arc::make_mut(&mut self.refs)
+                .links
+                .entry(UniCase::new(key))
+                .or_insert_with(|| {
+                    (
+                        decoded(&rest[r]).into_owned(),
+                        decoded(title_text).into_owned(),
+                    )
+                });
         }
         Some(memchr::memchr_iter(b'\n', &buf.as_bytes()[..buf.len() - after.len()]).count() + 1)
+    }
+}
+
+// Only the large-file index uses these bounds. Excess definitions disable
+// resolution for the snapshot, so a partial map can never pick a wrong target.
+impl Definitions {
+    pub fn storage_bytes(&self) -> usize {
+        self.links.capacity() * size_of::<(UniCase<String>, (String, String))>()
+            + self.notes.capacity() * size_of::<UniCase<String>>()
+            + self
+                .links
+                .iter()
+                .map(|(k, (v, t))| k.capacity() + v.capacity() + t.capacity())
+                .sum::<usize>()
+            + self.notes.iter().map(|v| v.capacity()).sum::<usize>()
+    }
+    pub(crate) fn merge(&mut self, other: Self, bytes: &mut usize) -> bool {
+        const LIMIT: usize = 1 << 20;
+        for (key, (dest, title)) in other.links {
+            if self.links.contains_key(&key) {
+                continue;
+            }
+            *bytes += key.len() + dest.len() + title.len() + 224;
+            if *bytes > LIMIT || dest.len() + title.len() > 1024 {
+                return false;
+            }
+            self.links.insert(key, (dest, title));
+        }
+        for note in other.notes {
+            if self.notes.contains(&note) {
+                continue;
+            }
+            *bytes += note.len() + 144;
+            if *bytes > LIMIT {
+                return false;
+            }
+            self.notes.insert(note);
+        }
+        true
     }
 }
