@@ -66,7 +66,7 @@ def contracts(run, areas, full):
         )
     base = ["cargo", "test", "--locked", "--offline", "-q"]
     for pkg, required, case in [
-        ("core", {"edit", "app"}, ""),
+        ("core", {"edit", "app", "markdown"}, ""),
         ("workbench", {"reader", "workbench", "app"}, ""),
         ("reader", {"reader", "app"}, ""),
         ("workspace", {"search"}, "review::"),
@@ -217,6 +217,17 @@ def verification(args):
 
 def markdown_commands(sub):
     sub.add_parser("md-replay")
+    kernel = sub.add_parser(
+        "text-kernel", help="Two short synthetic profiles for text and worksheets"
+    )
+    kernel.add_argument(
+        "--extended",
+        action="store_true",
+        help="Also compare long Markdown with the frozen native outputs",
+    )
+    kernel.add_argument(
+        "--cpu", type=int, help="Pin the probe to an available Linux CPU"
+    )
     latency = sub.add_parser(
         "md-latency",
         help="Measure synthetic Linux input to external pixels in isolated Xvfb",
@@ -402,6 +413,10 @@ def main():
                 args.optimized,
                 boundaries=args.boundaries,
             )
+    elif args.command == "text-kernel":
+        from lab.text_kernel import measure
+
+        measure(Run(), args.cpu, args.extended)
     elif args.command == "md-latency":
         frame_check(cli, args)
     elif args.command == "md-vault":

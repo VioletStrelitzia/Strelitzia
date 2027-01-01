@@ -5971,12 +5971,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "unicase"
-version = "2.10.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "357cc3acc6a036009fd6c973ed009037c732d60d0b4f6c673e9041497482a28f"
-
-[[package]]
 name = "unicode-bidi"
 version = "0.3.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6224,7 +6218,6 @@ dependencies = [
  "serde",
  "tempfile",
  "toml 0.9.12+spec-1.1.0",
- "unicode-segmentation",
  "violet-core",
  "violet-document",
 ]
@@ -6242,7 +6235,6 @@ version = "0.2.7"
 dependencies = [
  "memchr",
  "serde_json",
- "unicase",
  "violet-core",
  "violet-markdown",
 ]

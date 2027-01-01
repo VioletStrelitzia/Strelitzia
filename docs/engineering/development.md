@@ -42,7 +42,9 @@ python3 -B tools/dev.py check markdown
 python3 -B tools/dev.py md-diff --quick
 ~~~
 
-`quick markdown` 编译并测试自研解析器、块索引与冻结投影，再运行短差分。`check markdown` 增加一次默认宿主构建和隔离窗口操作，存在同配置基线时再做小规模交替比较。结果不稳定时不推进性能基线。体积、取消、四档缩放和 100 MiB 的独立入口见[专项检查](testing.md#markdown-原生内核)。
+`quick markdown` 编译并测试字素边界、自研解析器、块索引与冻结投影，再运行短差分。`check markdown` 增加一次默认宿主构建和隔离窗口操作，存在同配置基线时再做小规模交替比较。结果不稳定时不推进性能基线。体积、取消、四档缩放和 100 MiB 的独立入口见[专项检查](testing.md#markdown-原生内核)。
+
+[专用内核检查](testing.md#专用内核检查)用合成数据估算分配量、连续长段落的峰值和引用成本。它按需运行，不会自动访问私人工作区。
 
 ## 构建配置
 

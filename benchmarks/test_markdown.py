@@ -148,6 +148,54 @@ violet-present timestamp=119000 refresh=16666666 frame=8
         with self.assertRaisesRegex(ValueError, "coalesced"):
             stages(log + log, events)
 
+    def test_extended_history_has_distinct_keys_and_closes_every_edit(self):
+        from lab.text_cases import cases
+
+        seen = set()
+        edits = 0
+        for name, data in cases():
+            self.assertNotIn(name, seen)
+            seen.add(name)
+            original = state = data["text"].encode()
+            for batch in data.get("edits", []):
+                for a, b, replacement in reversed(batch):
+                    state = state[:a] + replacement.encode() + state[b:]
+                edits += 1
+                state.decode()
+            self.assertEqual(state, original)
+        self.assertEqual((len(seen), edits), (1000, 512))
+
+    def test_kernel_probe_rejects_missing_samples_and_output_changes(self):
+        from lab.text_kernel import EXPECTED, SHEET, decode
+
+        entries = [
+            {
+                "name": name,
+                "unit": unit,
+                "time_ns": [1] * 4,
+                "bytes": 80,
+                "check": [2, 3, 4],
+                "allocations": 0,
+                "peak": 0,
+            }
+            for name, unit in sorted(EXPECTED)
+        ]
+        page = next(x for x in entries if x["name"] == "xlsx")
+        entries.remove(page)
+
+        def load(digest=SHEET):
+            return decode(
+                "\n".join(map(json.dumps, [*entries, {"owned_in_multiline": 0}])),
+                "\n".join(map(json.dumps, [{"sheet_blake3": digest}, page])),
+            )
+
+        self.assertEqual(len(load()), len(EXPECTED))
+        with self.assertRaises(ValueError):
+            load("different")
+        next(v for v in entries if v["unit"] == "motion")["peak"] = 128
+        with self.assertRaises(ValueError):
+            load()
+
     def test_no_trial_extraction_without_matching_archive_and_inventory(self):
         with tempfile.TemporaryDirectory() as d:
             base = Path(d)

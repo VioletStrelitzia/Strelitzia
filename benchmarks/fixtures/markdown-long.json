@@ -1,0 +1,10 @@
+{
+  "cases": 1000,
+  "edits": 512,
+  "groups": {
+    "lines": "5588f6827e1452b0f9f7c188804a134953bb886c08cee343e26072f376dfd1da",
+    "mix": "4f238987073ac0994d34f658ae2b0722f2d8af5c2ac3a96faf277d39fad20ce5",
+    "grid": "67c7686d2ca490ba6e90367d4350f8beebc671be52ba7be4b8428cf21f0ce38f",
+    "ref": "efbd256d6217f775badb130da7d536bee0b6afec091340dcb23816929e74f5e7"
+  }
+}

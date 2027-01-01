@@ -16,6 +16,21 @@ impl<'a> Source<'a> {
             Self::Rope(s) => s.get(a..b),
         }
     }
+    pub fn append(&self, out: &mut String, r: Range<usize>) {
+        match self {
+            Self::Str(s) => out.push_str(&s[r]),
+            Self::Rope(c) => {
+                let mut start = r.start;
+                while start < r.end {
+                    let leaf = c.tail(start);
+                    let count = leaf.len().min(r.end - start);
+                    out.push_str(&leaf[..count]);
+                    start += count;
+                }
+            }
+        }
+    }
+
     #[inline]
     pub fn byte(&self, at: usize) -> u8 {
         match self {

@@ -109,3 +109,21 @@ python3 -B tools/lab/md_surface.py target/packed/release/violet --output target/
 ~~~sh
 python3 -B tools/lab/md_ime.py "$BIN" --rime "$HOME/.local/share/fcitx5/rime"
 ~~~
+
+## 专用内核检查
+
+普通 `quick markdown` 运行字素与按词移动、原生大小写折叠、Markdown 容器、投影和 512 次短编辑检查。开发者无需下载 Unicode 源数据。`text-kernel` 在已有依赖缓存的机器上采用 120 秒预算。它只准备合成数据和一个自动清理的临时工作簿。
+
+~~~sh
+python3 -B tools/dev.py quick markdown
+python3 -B tools/dev.py text-kernel
+python3 -B tools/dev.py text-kernel --extended
+cargo test --locked -p violet-document --lib exhaust_calendar_against_previous_date_arithmetic -- --ignored
+~~~
+
+1. 两轮各四次热观察，堆计量与计时分开。`motion` 是遍历给定字符串的全部前进和后退动作，`layout_breaks` 只枚举可安全切分的字素起点。`document` 含释放。`xlsx` 复用打开的工作簿，每轮重新读取、投影和释放工作表。
+2. Linux 可用 `--cpu 2` 绑定可用逻辑核。观察文件写入 `target/lab/markdown/text/results.json`，没有自动更新公开基线的功能。时间只能用于筛查。结果内容、输入量、分配和峰值另行验证。
+3. `--extended` 使用[长语料](../../tools/lab/text_cases.py)，按换行长度、容器前缀和批次边界生成 480 例，再加 256 例带逆操作的混排、96 例转义表格和 168 例定义延续。1,000 个输入和 512 次编辑的分组签名来自 `ca57627` 旧原生程序。每一步仍核对 Rope 和连续输入以及增量与完整文档。改动期望值须单独审阅。
+4. 维护者显式执行 `python3 -B tools/text_tables.py --fetch` 才会在缺文件时下载 Unicode 18 数据。校验后可离线执行 `python3 -B tools/text_tables.py` 逐字节验证。`--write` 仅供人工审查过的数据升级。
+
+[短测原始记录](../measurements/2027-01-02-text-kernel.json) · [源码与数据来源](../../crates/violet-markdown-native/tables/README.md)

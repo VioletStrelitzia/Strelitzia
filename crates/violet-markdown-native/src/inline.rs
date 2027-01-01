@@ -10,6 +10,7 @@ use text::Text;
 
 #[derive(Default)]
 pub(super) struct Scratch {
+    pub(super) key: String,
     runs: Vec<emphasis::Run>,
     brackets: Vec<brackets::Bracket>,
 }
@@ -53,6 +54,8 @@ struct Inline<'a, 'p> {
     source: &'p Source<'a>,
     out: &'p mut VecDeque<Spanned<'a>>,
     refs: &'p links::Definitions,
+    key: &'p mut String,
+    projecting: bool,
     stop: &'p dyn Fn() -> bool,
     runs: Vec<emphasis::Run>,
     brackets: Vec<brackets::Bracket>,
@@ -62,10 +65,69 @@ struct Inline<'a, 'p> {
     wiki_pair: Option<(brackets::Bracket, brackets::Bracket, usize)>,
     math_scope: Option<atoms::MathScope>,
 }
+// Keep the original paragraph for lookahead (including code and math).
+// Only irrevocable output is drained. One box per resumable paragraph.
+pub(super) struct Pending<'a> {
+    text: Text<'a>,
+    at: usize,
+    ticks: atoms::Ticks,
+    math: Option<atoms::MathScope>,
+}
+enum Step {
+    Done,
+    Cancel,
+    More(usize),
+}
+
 fn empty<'a>() -> Spanned<'a> {
     (Event::Text(Cow::Borrowed("")), 0..0)
 }
 impl<'a> Parser<'a, '_> {
+    // The block parser has already identified the complete paragraph. This
+    // fast path may split output only after excluding every inline marker.
+    pub(super) fn plain_lines(&mut self, lines: &[Line]) -> bool {
+        for (n, line) in lines.iter().enumerate() {
+            if self.check(n) {
+                return false;
+            }
+            let raw = line.raw(&self.source);
+            if skip(raw.as_bytes()) != raw.len() {
+                return false;
+            }
+        }
+        true
+    }
+    pub(super) fn prose(&mut self, mut rows: Rows) {
+        // Keep at most 32 physical lines in the queue without changing
+        // paragraph, heading or task boundaries.
+        let count = rows.len().min(32);
+        for (i, row) in rows[..count].iter().enumerate() {
+            let raw = row.raw(&self.source);
+            let s = raw.trim_start_matches(spaces);
+            let start = row.z as usize - s.len();
+            let end = start + s.trim_end_matches(spaces).len();
+            if start < end && !self.projecting {
+                let content = if s.len() == raw.len() && end == row.z as usize {
+                    raw
+                } else {
+                    self.source.get(start, end)
+                };
+                self.emit(Event::Text(content), start..end)
+            }
+            if i + 1 < rows.len() {
+                let z = row.z as usize;
+                if z - end >= 2 {
+                    self.emit(Event::HardBreak, end..row.after as usize)
+                } else {
+                    self.emit(Event::SoftBreak, z..row.after as usize)
+                }
+            }
+        }
+        if count < rows.len() {
+            rows.range.start += count;
+            self.tasks.push(Action::Prose(rows));
+        }
+    }
     pub(super) fn single_text(&mut self, raw: Cow<'a, str>, span: Range<usize>, base: usize) {
         if self.collect || span.is_empty() {
             return;
@@ -80,7 +142,7 @@ impl<'a> Parser<'a, '_> {
                 Cow::Owned(s)
             }
         };
-        self.tokens(Text::flat_text(value, span.start, false));
+        self.flat_tokens(value, span.start, false);
     }
     pub(super) fn inlines(&mut self, lines: &[Line], cell: bool) {
         if self.collect {
@@ -90,46 +152,88 @@ impl<'a> Parser<'a, '_> {
         self.tokens(text);
     }
     pub(super) fn cell_content(&mut self, s: &Cow<'a, str>, base: usize, span: Range<usize>) {
-        if let Cow::Borrowed(value) = s {
-            let padded = &value[span.start - base..span.end - base];
-            let tail = padded.trim_start_matches(source::spaces);
-            let word = tail.trim_end_matches(source::spaces);
-            if word.is_empty() {
-                return;
-            }
-            let start = span.end - tail.len();
-            if !word.contains('\\') {
-                self.tokens(Text::flat_text(Cow::Borrowed(word), start, true));
-                return;
-            }
+        let padded = &s[span.start - base..span.end - base];
+        let tail = padded.trim_start_matches(source::spaces);
+        let word = tail.trim_end_matches(source::spaces);
+        if word.is_empty() {
+            return;
         }
-        self.inlines(&[Line::new(span.start, span.end, span.end)], true)
+        if word.as_bytes().contains(&b'\\') {
+            self.inlines(&[Line::new(span.start, span.end, span.end)], true);
+            return;
+        }
+        let start = span.end - tail.len();
+        let end = start + word.len();
+        let value = match s {
+            Cow::Borrowed(line) => Cow::Borrowed(&line[start - base..end - base]),
+            // A row crossing a Rope seam can still lend individual cells.
+            Cow::Owned(_) => self.source.get(start, end),
+        };
+        self.flat_tokens(value, start, true)
     }
     fn tokens(&mut self, text: Text<'a>) {
-        let first = skip(&text.value.as_bytes()[..text.value.len().min(8192)]);
-        if first == text.value.len() {
-            if first > 0 {
-                let span = text.range(0..first);
-                self.emit(Event::Text(text.value), span)
+        if text.flat() {
+            let span = text.range(0..text.value.len());
+            self.flat_tokens(text.value, span.start, text.cell)
+        } else {
+            self.batch(text, 0, usize::MAX, None)
+        }
+    }
+
+    // Most cells and headings are plain or have a single inline span.
+    // Construct the mapped tokenizer only after ruling out both cases.
+    fn flat_tokens(&mut self, value: Cow<'a, str>, start: usize, cell: bool) {
+        let first = skip(&value.as_bytes()[..value.len().min(8192)]);
+        let end = start + value.len();
+        if first == value.len() {
+            if first > 0 && !self.projecting {
+                self.emit(Event::Text(value), start..end)
             }
             return;
         }
         if first == 0
-            && text.flat()
-            && text.value.len() < 8192
-            && let Some((tag, inside)) = leaf(&text.value)
+            && value.len() < 8192
+            && let Some((tag, inside)) = leaf(&value)
         {
-            let span = text.range(0..text.value.len());
-            let end = tag.end();
-            self.emit(Event::Start(tag), span.clone());
-            self.emit(Event::Text(text.part(inside.clone())), text.range(inside));
-            self.emit(Event::End(end), span);
+            let close = tag.end();
+            self.emit(Event::Start(tag), start..end);
+            if !self.projecting {
+                let range = start + inside.start..start + inside.end;
+                let content = match value {
+                    Cow::Borrowed(s) => Cow::Borrowed(&s[inside]),
+                    Cow::Owned(_) => self.source.get(range.start, range.end),
+                };
+                self.emit(Event::Text(content), range);
+            }
+            self.emit(Event::End(close), start..end);
             return;
         }
+        self.batch(Text::flat_text(value, start, cell), first, usize::MAX, None)
+    }
+
+    pub(super) fn rich_lines(&mut self, rows: &[Line]) {
+        let text = Text::new(&self.source, rows, false);
+        self.batch(text, 0, 128, None);
+    }
+
+    pub(super) fn continue_inlines(&mut self, mut state: Box<Pending<'a>>) {
+        let text = std::mem::take(&mut state.text);
+        self.batch(text, state.at, 128, Some(state));
+    }
+
+    fn batch(
+        &mut self,
+        text: Text<'a>,
+        first: usize,
+        limit: usize,
+        mut prior: Option<Box<Pending<'a>>>,
+    ) {
         let mut tokenizer = Inline {
             text,
             source: &self.source,
             refs: &self.refs,
+            key: &mut self.scratch.key,
+            projecting: self.projecting,
             out: &mut self.out,
             stop: self.stop,
             runs: std::mem::take(&mut self.scratch.runs),
@@ -140,8 +244,31 @@ impl<'a> Parser<'a, '_> {
             wiki_pair: None,
             math_scope: None,
         };
-        if !tokenizer.scan(first) {
-            self.cancelled = true
+        let start = if let Some(state) = prior.as_mut() {
+            tokenizer.math_scope = state.math;
+            tokenizer.ticks = std::mem::take(&mut state.ticks);
+            state.at
+        } else {
+            0
+        };
+        match tokenizer.scan(first, start, limit) {
+            Step::Cancel => self.cancelled = true,
+            Step::More(at) => {
+                let next = Pending {
+                    text: tokenizer.text,
+                    at,
+                    ticks: tokenizer.ticks,
+                    math: tokenizer.math_scope,
+                };
+                let state = if let Some(mut state) = prior {
+                    *state = next;
+                    state
+                } else {
+                    Box::new(next)
+                };
+                self.tasks.push(Action::Inline(state));
+            }
+            Step::Done => (),
         }
         if tokenizer.runs.capacity() <= 1024 {
             tokenizer.runs.clear();
@@ -155,14 +282,16 @@ impl<'a> Parser<'a, '_> {
 }
 impl<'a> Inline<'a, '_> {
     // A token in a stitched line often fits one of the original leaves.
-    // Never re-slice verbatim bytes after prefix or table escape removal.
+    // Crossings over removed prefixes or escapes use the logical string.
     #[inline]
     fn part(&self, r: Range<usize>) -> Cow<'a, str> {
         if let Cow::Borrowed(s) = &self.text.value {
             return Cow::Borrowed(&s[r]);
         }
-        if self.text.flat() {
-            let span = self.text.range(r);
+        let span = self.text.range(r.clone());
+        // Edits to the inline source only remove bytes. Equal lengths
+        // prove that the span didn't cross a removed prefix or escape.
+        if span.len() == r.len() {
             self.source.get(span.start, span.end)
         } else {
             self.text.part(r)
@@ -177,26 +306,35 @@ impl<'a> Inline<'a, '_> {
         if a >= z {
             return;
         }
-        if self.text.flat() {
-            let r = self.text.range(a..z);
-            self.out.push_back((Event::Text(self.part(a..z)), r));
-        } else {
-            self.mapped_text(a, z)
+        // Unresolved brackets may still need these slots when a WikiLink
+        // alias closes. Outside them the projector reads ordinary bytes
+        // through the source range and only examines single stars.
+        if self.projecting
+            && self.brackets.is_empty()
+            && self.wiki_pair.is_none()
+            && (z - a != 1 || self.text.value.as_bytes()[a] != b'*')
+        {
+            return;
         }
-    }
-    fn mapped_text(&mut self, a: usize, z: usize) {
-        if self.text.cell {
+        if self.text.cell && !self.text.flat() {
             let mut left = a;
-            for next in self.text.pieces(a, z) {
-                self.out.push_back((
-                    Event::Text(self.part(left..next)),
-                    self.text.range(left..next),
-                ));
-                left = next;
+            for right in self.text.pieces(a, z) {
+                self.out.push_back(self.literal(left, right));
+                left = right;
             }
         } else {
-            self.emit(Event::Text(self.part(a..z)), a..z)
+            self.out.push_back(self.literal(a, z));
         }
+    }
+    #[inline]
+    fn literal(&self, a: usize, z: usize) -> Spanned<'a> {
+        let span = self.text.range(a..z);
+        let text = match &self.text.value {
+            Cow::Borrowed(s) => Cow::Borrowed(&s[a..z]),
+            Cow::Owned(_) if span.len() == z - a => self.source.get(span.start, span.end),
+            _ => self.text.part(a..z),
+        };
+        (Event::Text(text), span)
     }
     fn direct_leaf(&mut self, at: usize) -> Option<usize> {
         if !self.brackets.is_empty() || self.wiki_pair.is_some() {
@@ -263,14 +401,13 @@ impl<'a> Inline<'a, '_> {
         }
         next
     }
-    fn scan(&mut self, mut i: usize) -> bool {
-        let mut a = 0;
-        let mut budget = 8192;
+    fn scan(&mut self, mut i: usize, mut a: usize, mut threshold: usize) -> Step {
+        let mut budget = a + 8192;
         while i < self.text.value.len() {
             if i >= budget {
                 budget = i + 8192;
                 if (self.stop)() {
-                    return false;
+                    return Step::Cancel;
                 }
             }
             let bytes = self.text.value.as_bytes();
@@ -280,14 +417,19 @@ impl<'a> Inline<'a, '_> {
             }
             let c = bytes[i];
             let next = self.text.value.as_bytes().get(i + 1).copied();
-            if c == b'\r' || c == b'\n' {
-                i = self.linebreak(a, i, false);
+            let slash = c == b'\\' && matches!(next, Some(b'\r' | b'\n'));
+            if slash || c == b'\r' || c == b'\n' {
+                i = self.linebreak(a, i + usize::from(slash), slash);
                 a = i;
-                continue;
-            }
-            if c == b'\\' && matches!(next, Some(b'\r' | b'\n')) {
-                i = self.linebreak(a, i + 1, true);
-                a = i;
+                if self.out.len() >= threshold && i < self.text.value.len() {
+                    if self.brackets.is_empty() && self.wiki_pair.is_none() && self.sealed() {
+                        self.pair(0);
+                        return Step::More(i);
+                    }
+                    // An open span may consume the entire paragraph. Double the
+                    // interval so failed checks cannot turn into quadratic work.
+                    threshold = self.out.len().saturating_mul(2);
+                }
                 continue;
             }
             if c == b'!' && next != Some(b'[')
@@ -329,7 +471,7 @@ impl<'a> Inline<'a, '_> {
         }
         self.plain(a, i);
         self.pair(0);
-        true
+        Step::Done
     }
 }
 
@@ -377,3 +519,6 @@ fn leaf<'a>(s: &Cow<'a, str>) -> Option<(Tag<'a>, Range<usize>)> {
     }
     Some((if cut == 1 { Tag::Emphasis } else { Tag::Strong }, r))
 }
+
+#[cfg(test)]
+mod tests;

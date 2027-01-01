@@ -1,12 +1,13 @@
 //! Shared text, selection and undo state.
 pub mod find;
+mod grapheme;
+pub use grapheme::{boundary, grapheme, grapheme_starts, word_range, word_step};
 mod history;
 use history::History;
 pub use ropey::{
     Rope, RopeBuilder, RopeSlice, iter::Chunks, str_utils::line_to_byte_idx as flat_line_start,
 };
 use std::{borrow::Cow, collections::VecDeque, ops::Range};
-use unicode_segmentation::{GraphemeCursor, GraphemeIncomplete};
 
 /// Instance IDs survive a rename, never a close and reopen. The revision tracks
 /// in-memory edits. A save acknowledgement instead uses Buffer::serial().
@@ -56,9 +57,6 @@ pub fn translate(byte: usize, changes: &[Change]) -> usize {
     byte.saturating_add_signed(delta)
 }
 
-pub fn boundary(text: &Rope, b: usize) -> usize {
-    text.char_to_byte(text.byte_to_char(b.min(text.len_bytes())))
-}
 pub fn to_utf16(text: &Rope, b: usize) -> usize {
     text.char_to_utf16_cu(text.byte_to_char(b.min(text.len_bytes())))
 }
@@ -132,36 +130,6 @@ pub fn line_range(text: &Rope, line: usize) -> Range<usize> {
     }
     start..end
 }
-pub fn grapheme(text: &Rope, byte: usize, forward: bool) -> usize {
-    let b = boundary(text, byte);
-    let end = if forward { text.len_bytes() } else { 0 };
-    if b == end {
-        return b;
-    }
-    let mut cur = GraphemeCursor::new(b, text.len_bytes(), true);
-    let (mut chunk, mut start, ..) = text.chunk_at_byte(if forward { b } else { b - 1 });
-    loop {
-        match if forward {
-            cur.next_boundary(chunk, start)
-        } else {
-            cur.prev_boundary(chunk, start)
-        } {
-            Ok(found) => return found.unwrap_or(end),
-            Err(GraphemeIncomplete::PreContext(at)) if at > 0 => {
-                let (pre, base, ..) = text.chunk_at_byte(at - 1);
-                cur.provide_context(&pre[..at - base], base);
-            }
-            Err(GraphemeIncomplete::NextChunk) if start + chunk.len() < text.len_bytes() => {
-                (chunk, start, ..) = text.chunk_at_byte(start + chunk.len());
-            }
-            Err(GraphemeIncomplete::PrevChunk) if start > 0 => {
-                (chunk, start, ..) = text.chunk_at_byte(start - 1);
-            }
-            _ => return end,
-        }
-    }
-}
-
 #[derive(Clone, Debug)]
 pub struct Edit<'a> {
     pub range: Range<usize>,

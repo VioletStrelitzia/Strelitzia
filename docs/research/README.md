@@ -32,6 +32,11 @@
 | [一次回车如何改变默认选择](markdown-validation.md#一次回车如何改变默认选择) | E3 | 已替代 | `python3 -B tools/dev.py quick markdown` |
 | [冻结历史语义，保留单一原生内核](markdown-validation.md#从活的第二套程序到冻结的逐例基线) | E3 | 采用 | `python3 -B tools/dev.py md-diff --ci --optimized` |
 | [解析、绘制、提交和外部像素](text-editing.md#六解析只用-01-ms为什么敲字还要等一帧) | E3 | 采用 | `python3 -B tools/dev.py md-latency` |
+| [两千行只有一个段落时，解析器在等什么](markdown-engine.md#两千行只有一个段落时解析器在等什么) | E3 | 采用 | `python3 -B tools/dev.py text-kernel --extended` |
+| [一份定义，几千次引用](markdown-engine.md#一份定义几千次引用) | E2 | 采用 | `python3 -B tools/dev.py quick markdown` |
+| [一次退格应该删掉几个字节](text-editing.md#七一次退格应该删掉几个字节) | E3 | 采用 | `python3 -B tools/dev.py text-kernel --extended` |
+| [收拢被反复编译的循环](binary-size.md#收拢被反复编译的循环) | E3 | 采用 | `cargo test --locked -p violet-workspace --lib shared_runtime_preserves_borrowed_results_timeout_and_cancellation` |
+| [一列日期需要一个完整的历法库吗](binary-size.md#一列日期需要一个完整的历法库吗) | E2 | 采用 | `cargo test --locked -p violet-document --lib exhaust_calendar_against_previous_date_arithmetic -- --ignored` |
 
 ## 从结论追到代码
 
@@ -178,6 +183,36 @@ GPUI 已保留布局节点。应用只刷新变化的投影和视口，组合输
 X11 按需提前刷新。嵌套 Wayland 未见可信单次加速。两条路径都消除了停滚后仅由高输入频率触发的重复提交。 复查条件为物理桌面能提供稳定呈现反馈，或高刷新率、热限制与窗口恢复出现漏画。
 
 [实现 · InputGate](../../tools/frame_input.rs) · [验证 · test_presentation_is_not_assigned_to_a_discarded_or_superseded_frame](../../benchmarks/test_markdown.py) · [记录 · synthetic](../measurements/2027-01-02-markdown-latency.json) · [来源 1](https://docs.rs/crate/gpui/0.3.0/source/src/window.rs) · [来源 2](https://docs.rs/crate/gpui_platform_linux/0.3.0/source/src/linux/x11/client.rs) · [来源 3](https://wayland.app/protocols/presentation-time)
+
+### 两千行只有一个段落时，解析器在等什么
+
+只在可信行边界交付已确定的事件。视图从原文借用普通文字，完整语义接口仍保留所有文字。 复查条件为开放作用域、持续引用或超长单行再次造成不可接受的队列峰值。
+
+[实现 · rich_lines](../../crates/violet-markdown-native/src/inline.rs) · [验证 · batching_matches_one_pass_between_and_across_inline_scopes](../../crates/violet-markdown-native/src/inline/tests.rs) · [记录 · kernel](../measurements/2027-01-02-text-kernel.json) · [来源 1](https://spec.commonmark.org/0.31.2/#inlines) · [来源 2](https://docs.rs/ropey/1.6.1/ropey/struct.Rope.html)
+
+### 一份定义，几千次引用
+
+引用定义提前结束，比较键只做必要转换。新表与原有 1,606 个非恒等映射相同。 复查条件为Unicode 标准升级或长标签中残留的目标复制成为瓶颈。
+
+[实现 · key](../../crates/violet-markdown-native/src/fold.rs) · [验证 · default_case_folding_matches_every_scalar](../../crates/violet-markdown-native/src/fold.rs) · [记录 · validation](../measurements/2027-01-02-text-kernel.json) · [来源 1](https://www.unicode.org/Public/18.0.0/ucd/CaseFolding.txt) · [来源 2](https://spec.commonmark.org/0.31.2/#link-label) · [来源 3](https://docs.rs/unicase/2.10.0/unicase/struct.UniCase.html)
+
+### 一次退格应该删掉几个字节
+
+光标、选词和排版共用扩展字素规则。上游作为测试对照，图形依赖保持独立。 复查条件为出现区域指示符、组合字、跨叶片位置或缩放下的错误。
+
+[实现 · grapheme_starts](../../crates/violet-core/src/grapheme.rs) · [验证 · unicode_18_official_breaks_match_layout_and_cursor_in_both_directions](../../crates/violet-core/src/grapheme/tests.rs) · [记录 · desktop](../measurements/2027-01-02-text-kernel.json) · [来源 1](https://www.unicode.org/reports/tr29/tr29-49.html) · [来源 2](https://www.unicode.org/Public/18.0.0/ucd/auxiliary/GraphemeBreakTest.txt)
+
+### 收拢被反复编译的循环
+
+把变化收束在回调入口，Linux Full 减少 624 KiB。检查了目录、代码构建和 SFTP 请求的结果与生命周期。 复查条件为新平台、热点调用或调用次数变化使间接分派的成本增加。
+
+[实现 · complete](../../crates/violet-workspace/src/sftp/native.rs) · [验证 · shared_runtime_preserves_borrowed_results_timeout_and_cancellation](../../crates/violet-workspace/src/sftp/native.rs) · [记录 · programs](../measurements/2027-01-02-text-kernel.json) · [来源 1](https://rustc-dev-guide.rust-lang.org/backend/monomorph.html) · [来源 2](https://docs.rs/tokio/latest/tokio/runtime/struct.Runtime.html)
+
+### 一列日期需要一个完整的历法库吗
+
+在固定的 19 字节缓冲区内完成 Excel 序号显示，两套起算日逐日对照 Jiff。 复查条件为需要负日期、通用日历或自定义格式时重新判断显示边界。
+
+[实现 · display](../../crates/violet-document/src/sheets/office/serial.rs) · [验证 · exhaust_calendar_against_previous_date_arithmetic](../../crates/violet-document/src/sheets/office/serial.rs) · [记录 · kernel](../measurements/2027-01-02-text-kernel.json) · [来源 1](https://support.microsoft.com/en-us/office/date-systems-in-excel-e7fe7167-48a9-4b96-bb53-5612a800b487) · [来源 2](https://learn.microsoft.com/en-us/troubleshoot/microsoft-365-apps/excel/wrongly-assumes-1900-is-leap-year)
 
 ---
 

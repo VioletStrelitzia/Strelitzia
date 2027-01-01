@@ -3,19 +3,28 @@
 use super::*;
 use source::spaces;
 use std::collections::{HashMap, HashSet};
-use unicase::UniCase;
 use unicode::decoded;
 
 #[derive(Default, Clone)]
 pub struct Definitions {
-    links: HashMap<UniCase<String>, (String, String)>,
-    notes: HashSet<UniCase<String>>,
+    links: HashMap<Box<str>, (Box<str>, Box<str>)>,
+    notes: HashSet<Box<str>>,
 }
 
-fn label(s: &str) -> Option<String> {
+fn label(s: &str) -> Option<Cow<'_, str>> {
     let s = s.trim_matches([' ', '\t', '\n', '\r']);
-    if s.is_empty() || s.len() > 3996 || s.chars().count() > 999 {
+    if s.is_empty() || s.len() > 3996 || (s.len() > 999 && s.chars().count() > 999) {
         return None;
+    }
+    // A single space is already canonical. Keep the original UTF-8 bytes
+    // until a run actually needs to be collapsed.
+    let mut space = false;
+    if !s.bytes().any(|c| {
+        let changed = c.is_ascii_whitespace() && (space || c != b' ');
+        space = c == b' ';
+        changed
+    }) {
+        return Some(Cow::Borrowed(s));
     }
     let mut out = String::with_capacity(s.len());
     for part in s.split_ascii_whitespace() {
@@ -24,7 +33,7 @@ fn label(s: &str) -> Option<String> {
         }
         out.push_str(part)
     }
-    Some(out)
+    Some(Cow::Owned(out))
 }
 fn right(s: &str) -> Option<usize> {
     let mut quote = false;
@@ -48,7 +57,7 @@ pub(super) fn footnote(s: &str) -> Option<(String, usize)> {
     if sample.as_bytes().get(end + 1) != Some(&b':') {
         return None;
     }
-    Some((label(&sample[..end])?, end + 4))
+    Some((label(&sample[..end])?.into_owned(), end + 4))
 }
 
 fn url(s: &str) -> Option<(Range<usize>, usize)> {
@@ -164,19 +173,24 @@ fn parse_direct(tail: &str) -> Option<Target<'_>> {
     })
 }
 impl Definitions {
-    pub(super) fn add_note(&mut self, name: &str) {
-        self.notes.insert(UniCase::new(name.to_owned()));
+    pub(super) fn add_note(&mut self, name: &str, scratch: &mut String) {
+        self.notes.insert(fold::key(name, scratch).into());
     }
-    pub(super) fn note(&self, text: &str) -> Option<String> {
+    pub(super) fn note(&self, text: &str, scratch: &mut String) -> Option<String> {
         if self.notes.is_empty() || text.contains('\n') {
             return None;
         }
         let name = label(text.strip_prefix('^')?)?;
         self.notes
-            .contains(&UniCase::new(name.clone()))
-            .then_some(name)
+            .contains(fold::key(&name, scratch))
+            .then(|| name.into_owned())
     }
-    pub(super) fn lookup(&self, inner: &str, tail: &str) -> Option<Target<'static>> {
+    pub(super) fn lookup(
+        &self,
+        inner: &str,
+        tail: &str,
+        scratch: &mut String,
+    ) -> Option<Target<'static>> {
         if self.links.is_empty() {
             return None;
         }
@@ -196,22 +210,90 @@ impl Definitions {
                 more = 0
             }
         }
-        let (dest, title) = self.links.get(&UniCase::new(label(key)?))?;
+        let (dest, title) = self.links.get(fold::key(&label(key)?, scratch))?;
         Some(Target {
             kind,
-            dest: dest.clone().into(),
-            title: title.clone().into(),
+            dest: Cow::Owned(dest.to_string()),
+            title: Cow::Owned(title.to_string()),
             extra: more,
             omit: if kind == LinkType::Collapsed { more } else { 0 },
         })
     }
 }
+struct Definition<'a> {
+    label: &'a str,
+    url: &'a str,
+    title: Option<&'a str>,
+    used: usize,
+}
+
+fn definition_line(buf: &str, end: usize) -> Option<Definition<'_>> {
+    let s = &buf[1..];
+    let key = &s[..end];
+    let rest = skip(s[end + 1..].strip_prefix(':')?);
+    let (r, k) = url(rest)?;
+    if k == 0 {
+        return None;
+    }
+    let mut after = rest[k..].trim_start_matches(spaces);
+    let start = skip(&rest[k..]);
+    let mut caption = None;
+    if start.len() < rest.len() - k
+        && let Some((cap, n)) = title(start)
+    {
+        let tail = start[n..].trim_start_matches(spaces);
+        if tail.is_empty() || tail.starts_with('\n') {
+            caption = Some(cap);
+            after = tail;
+        }
+    }
+    if !after.is_empty() && !after.starts_with('\n') {
+        return None;
+    }
+    Some(Definition {
+        label: key,
+        url: &rest[r],
+        title: caption,
+        used: buf.len() - after.len(),
+    })
+}
+
 impl<'a> Parser<'a, '_> {
+    fn record(&mut self, d: Definition<'_>) -> Option<()> {
+        let key = label(d.label)?;
+        if self.collect {
+            Arc::make_mut(&mut self.refs)
+                .links
+                .entry(fold::key(&key, &mut self.scratch.key).into())
+                .or_insert_with(|| {
+                    (
+                        decoded(d.url).into_owned().into_boxed_str(),
+                        decoded(d.title.unwrap_or_default())
+                            .into_owned()
+                            .into_boxed_str(),
+                    )
+                });
+        }
+        Some(())
+    }
     pub(super) fn definition(&mut self, rows: &[Line], first: Line) -> Option<usize> {
         let raw = first.raw(&self.source);
         if let Some(i) = right(&raw[1..]) {
             if raw.as_bytes().get(i + 2) != Some(&b':') {
                 return None;
+            }
+            // A completed title cannot absorb another line. With a bare
+            // destination, only a title opener on the next line can extend it.
+            if let Some(d) = definition_line(&raw, i)
+                && (d.title.is_some()
+                    || rows.get(1).is_none_or(|line| {
+                        let next = line.content(&self.source).0;
+                        next.a == next.z
+                            || !matches!(self.source.byte(next.a as usize), b'"' | b'\'' | b'(')
+                    }))
+            {
+                self.record(d)?;
+                return Some(1);
             }
         } else if raw.contains('[') && raw[1..].contains('[') {
             return None;
@@ -241,41 +323,10 @@ impl<'a> Parser<'a, '_> {
             buf.push('\n');
             buf.push_str(&next)
         }
-        let s = &buf[1..];
-        let end = right(s)?;
-        let key = label(&s[..end])?;
-        let rest = skip(s[end + 1..].strip_prefix(':')?);
-        let (r, k) = url(rest)?;
-        if k == 0 {
-            return None;
-        }
-        let mut after = rest[k..].trim_start_matches(spaces);
-        let start = skip(&rest[k..]);
-        let mut title_text = "";
-        if start.len() < rest.len() - k
-            && let Some((cap, n)) = title(start)
-        {
-            let tail = start[n..].trim_start_matches(spaces);
-            if tail.is_empty() || tail.starts_with('\n') {
-                title_text = cap;
-                after = tail
-            }
-        }
-        if !after.is_empty() && !after.starts_with('\n') {
-            return None;
-        }
-        if self.collect {
-            Arc::make_mut(&mut self.refs)
-                .links
-                .entry(UniCase::new(key))
-                .or_insert_with(|| {
-                    (
-                        decoded(&rest[r]).into_owned(),
-                        decoded(title_text).into_owned(),
-                    )
-                });
-        }
-        Some(memchr::memchr_iter(b'\n', &buf.as_bytes()[..buf.len() - after.len()]).count() + 1)
+        let d = definition_line(&buf, right(&buf[1..])?)?;
+        let count = memchr::memchr_iter(b'\n', &buf.as_bytes()[..d.used]).count() + 1;
+        self.record(d)?;
+        Some(count)
     }
 }
 
@@ -283,14 +334,14 @@ impl<'a> Parser<'a, '_> {
 // resolution for the snapshot, so a partial map can never pick a wrong target.
 impl Definitions {
     pub fn storage_bytes(&self) -> usize {
-        self.links.capacity() * size_of::<(UniCase<String>, (String, String))>()
-            + self.notes.capacity() * size_of::<UniCase<String>>()
+        self.links.capacity() * size_of::<(Box<str>, (Box<str>, Box<str>))>()
+            + self.notes.capacity() * size_of::<Box<str>>()
             + self
                 .links
                 .iter()
-                .map(|(k, (v, t))| k.capacity() + v.capacity() + t.capacity())
+                .map(|(k, (v, t))| k.len() + v.len() + t.len())
                 .sum::<usize>()
-            + self.notes.iter().map(|v| v.capacity()).sum::<usize>()
+            + self.notes.iter().map(|v| v.len()).sum::<usize>()
     }
     pub(crate) fn merge(&mut self, other: Self, bytes: &mut usize) -> bool {
         const LIMIT: usize = 1 << 20;

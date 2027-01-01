@@ -181,3 +181,32 @@ Use the [isolated recipes](testing.md#隔离的帧延迟短测) after staging a 
 BIN="$PWD/dist/0.3-dev/markdown-native/linux-x64/native/violet"
 xvfb-run -a -s "-screen 0 1440x1000x24 -noreset -nolisten tcp" python3 -B tools/lab/md_latency.py "$BIN" --platform x11
 ~~~
+
+### Specialized native kernels
+
+The editor uses a shared extended-grapheme boundary for cursor movement, word selection and emergency wrapping. ICU still supplies line-break opportunities. The old segmentation library remains a development oracle in the core and an indirect dependency of the graphics stack. The Markdown parser folds reference keys with a 2,973-byte Unicode 18 table. Excel serial dates are formatted into a caller-owned 19-byte buffer.
+
+~~~mermaid
+flowchart LR
+    Input["Immutable source"] --> Full["Complete semantic stream"]
+    Input --> Narrow["Source-backed projection events"]
+    Full --> Checks["Frozen examples and differential checks"]
+    Narrow --> Rows["Document pages"]
+    Rows --> View["Projected rows"]
+    View --> Breaks["Grapheme starts and ICU opportunities"]
+    Input --> Motion["Cursor and word navigation"]
+    Data["3,840 B boundary data"] --> Breaks
+    Data --> Motion
+~~~
+
+The projector can skip ordinary text already held by the Rope. Structural events and literal single stars needed for Chinese emphasis remain visible. Batching requires a known paragraph and resolved inline scopes. Unclosed syntax can still accumulate a large queue. See the [Markdown study](../research/markdown-engine.md) and [Unicode provenance](../../crates/violet-markdown-native/tables/README.md).
+
+~~~sh
+python3 -B tools/dev.py quick markdown
+python3 -B tools/dev.py text-kernel --extended
+cargo test --locked -p violet-document --lib exhaust_calendar_against_previous_date_arithmetic -- --ignored
+~~~
+
+[Raw measurements](../measurements/2027-01-02-text-kernel.json) include two paired rounds for the new fixtures, the earlier unsuccessful variants, four rounds on the familiar input groups and aggregate timings on disposable copies. Full construction of the 1 MiB mixed fixture moved from 8.21 to 7.53 ms. Parsing alone remained close to 3.8 ms. After a warm scrolling pass with the application pinned to the same four cores, the median dispatch-to-paint callback went from 0.918 to 0.978 ms. Both runs reused all shaped rows. There is no demonstrated scrolling speedup.
+
+The Linux Full image went from 50,754,208 to 50,115,232 bytes. The main size saving came from sharing expensive traversal, syntax and scheduler routines across callers. The image size excludes the debug link and does not measure process residency.

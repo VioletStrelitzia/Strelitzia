@@ -9,7 +9,6 @@ violet-core.workspace = true
 violet-document.workspace = true
 gpui.workspace = true
 icu_segmenter = { version = "2.3", default-features = false, features = ["compiled_data"] }
-unicode-segmentation.workspace = true
 serde.workspace = true
 toml.workspace = true
 resvg.workspace = true

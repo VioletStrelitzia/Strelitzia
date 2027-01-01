@@ -258,6 +258,19 @@ impl<'a> Parser<'a, '_> {
             if let Some((done, a)) = scope.task {
                 self.emit(Event::TaskListMarker(done), a..a + 3)
             }
+            if n >= 16 {
+                let lines = rows.sub(0..n);
+                self.resume(rows, count, scope);
+                if let Some(t) = tag {
+                    self.tasks.push(Action::End(t.end(), r));
+                }
+                if self.plain_lines(&lines) {
+                    self.prose(lines);
+                } else if !self.cancelled {
+                    self.rich_lines(&lines);
+                }
+                return;
+            }
             if n == 1 {
                 self.inlines(&[first], false)
             } else {

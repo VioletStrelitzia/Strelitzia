@@ -339,3 +339,66 @@ fn nested_tables_stop_at_the_first_missing_container_prefix() {
         assert_eq!(opening.1.end, s.len());
     }
 }
+
+#[test]
+fn labels_preserve_display_and_first_definition_without_lowercasing_the_source() {
+    let raw = "[点击][MASSE] [ί][FFI] [页][a\t b] [中文][] [^Straße]\n\n[Maße]: first \"本行\"\n[masse]: later\n[ﬃ]: ligature\n[a b]: next\n  \"下一行\"\n[中文]: <书.md>\n\n[^STRASSE]: 脚注\n";
+    let mut seen = Vec::new();
+    let mut display = None;
+    for (e, range) in events(raw) {
+        match e {
+            Event::Start(Tag::Link {
+                dest_url, title, ..
+            }) => seen.push((dest_url.into_owned(), title.into_owned())),
+            Event::FootnoteReference(name) => {
+                assert_eq!(&raw[range], "[^Straße]");
+                display = Some(name)
+            }
+            _ => (),
+        }
+    }
+    assert_eq!(
+        seen,
+        [
+            ("first", "本行"),
+            ("ligature", ""),
+            ("next", "下一行"),
+            ("书.md", "")
+        ]
+        .map(|(s, t)| (s.to_owned(), t.to_owned()))
+    );
+    assert_eq!(display.as_deref(), Some("Straße"));
+    compare_source(raw)
+}
+
+#[test]
+fn label_length_limit_is_counted_before_case_expansion() {
+    for n in [998, 999, 1000] {
+        let label = "ß".repeat(n);
+        let input = format!("[x][{label}]\n\n[{label}]: first\n");
+        assert_eq!(
+            events(&input).any(|(e, _)| matches!(e, Event::Start(Tag::Link { .. }))),
+            n <= 999
+        );
+    }
+}
+
+#[test]
+fn projection_preserves_structural_events_and_single_stars() {
+    let unit = "段 **示例？**后来 \\* *[链接](a)* [[图|**标记**]] `*` $x$。  \r\n";
+    let s = format!(
+        "## 标题\n\n{}\n|a|b|\n|---|---|\n|***甲***|\\|乙|\n\n> **问。**答\n\n{}",
+        unit.repeat(64),
+        "普通文本\n".repeat(56)
+    );
+    let t = Rope::from_str(&s);
+    let relevant = |(e, r): &Spanned<'_>| !matches!(e, Event::Text(_)) || &s[r.clone()] == "*";
+    let all = rope_events(&t, &|| false).collect::<Vec<_>>();
+    let projected = projection_events(&t, &|| false, None).0.collect::<Vec<_>>();
+    assert!(projected.len() < all.len());
+    assert!(
+        all.into_iter()
+            .filter(relevant)
+            .eq(projected.into_iter().filter(relevant))
+    );
+}

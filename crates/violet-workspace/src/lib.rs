@@ -326,6 +326,16 @@ impl Workspace {
         token: &Cancel,
         mut visit: impl FnMut(&mut Self, &Path) -> Result<bool>,
     ) -> Result<bool> {
+        self.walk_files(root, token, &mut visit)
+    }
+    // Search, navigation and path caching share one walker. Only the
+    // per-file callback varies, never the filesystem and SFTP state machines.
+    fn walk_files(
+        &mut self,
+        root: &Path,
+        token: &Cancel,
+        visit: &mut dyn FnMut(&mut Self, &Path) -> Result<bool>,
+    ) -> Result<bool> {
         if !remote(root) {
             if self.paused.blocks(root) {
                 return Ok(true);

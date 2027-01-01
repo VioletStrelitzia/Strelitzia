@@ -354,7 +354,7 @@ impl Document {
         let mut depth = 0usize;
         let frontier = rope.line_to_byte(progress.visible.end.min(rope.len_lines()));
         let (stream, definitions, physical) =
-            violet_markdown_native::document_events(rope, cancelled, source.refs.clone());
+            violet_markdown_native::projection_events(rope, cancelled, source.refs.clone());
         index.cursor.physical = physical;
         for (i, (mut ev, mut range)) in stream.enumerate() {
             if i % 256 == 0 && cancelled() {

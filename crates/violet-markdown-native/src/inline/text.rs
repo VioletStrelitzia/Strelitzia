@@ -4,9 +4,10 @@ use super::*;
 
 #[derive(Clone, Copy)]
 struct Segment {
-    start: usize,
-    origin: usize,
+    start: u32,
+    origin: u32,
 }
+#[derive(Default)]
 pub(super) struct Text<'a> {
     pub value: Cow<'a, str>,
     pub cell: bool,
@@ -26,44 +27,55 @@ impl<'a> Text<'a> {
         let first = lines[0].content(src).0;
         let origin = first.a as usize;
         let mut map = Vec::new();
-        let mut value = if lines.len() == 1 {
-            let raw = first.raw(src);
-            let z = raw.trim_end_matches(source::spaces).len();
-            if z == raw.len() {
-                raw
-            } else {
-                source::subset(&raw, 0..z)
+        let last = lines.last().unwrap().z as usize;
+        // A newline is verbatim text. Only deleted container prefixes need
+        // a coordinate jump. The original bytes are borrowable between jumps.
+        let mut cursor = origin;
+        let mut stitched = String::new();
+        for pair in lines.windows(2) {
+            let next = pair[1].a;
+            if next == pair[0].after {
+                continue;
             }
-        } else {
-            let mut text =
-                String::with_capacity((lines.last().unwrap().z as usize - origin).min(32_768));
-            for (n, line) in lines.iter().enumerate() {
-                let line = if n == 0 { first } else { *line };
-                let s = line.raw(src);
+            if map.is_empty() {
                 map.push(Segment {
-                    start: text.len(),
-                    origin: line.a as usize,
+                    start: 0,
+                    origin: first.a,
                 });
-                if n == lines.len() - 1 {
-                    text.push_str(s.trim_end_matches(source::spaces))
-                } else {
-                    text.push_str(&s);
-                    text.push_str(&src.get(line.z as usize, line.after as usize));
-                }
+                stitched.reserve((last - origin).min(32768));
             }
-            Cow::Owned(text)
+            src.append(&mut stitched, cursor..pair[0].after as usize);
+            cursor = next as usize;
+            map.push(Segment {
+                start: stitched.len() as u32,
+                origin: next,
+            });
+        }
+        let mut value = if map.is_empty() {
+            src.get(origin, last)
+        } else {
+            src.append(&mut stitched, cursor..last);
+            Cow::Owned(stitched)
         };
+        let z = value.trim_end_matches(source::spaces).len();
+        match &mut value {
+            Cow::Borrowed(raw) => *raw = &raw[..z],
+            Cow::Owned(raw) => raw.truncate(z),
+        }
         // A backslash immediately before a table pipe belongs to the grid,
         // including in code spans and link destinations.
         if cell && value.contains("\\|") {
             let mut literal = String::with_capacity(value.len());
-            map.push(Segment { start: 0, origin });
+            map.push(Segment {
+                start: 0,
+                origin: first.a,
+            });
             let mut a = 0;
             for (i, _) in value.match_indices("\\|") {
                 literal.push_str(&value[a..i]);
                 map.push(Segment {
-                    start: literal.len(),
-                    origin: origin + i + 1,
+                    start: literal.len() as u32,
+                    origin: first.a + i as u32 + 1,
                 });
                 a = i + 1;
             }
@@ -81,33 +93,35 @@ impl<'a> Text<'a> {
         self.map.is_empty()
     }
     pub fn pieces(&self, a: usize, z: usize) -> impl Iterator<Item = usize> + '_ {
-        self.map
+        let first = self.map.partition_point(|s| s.start as usize <= a);
+        self.map[first..]
             .iter()
-            .filter_map(move |p| (p.start > a && p.start < z).then_some(p.start))
+            .map(|s| s.start as usize)
+            .take_while(move |&start| start < z)
             .chain(std::iter::once(z))
     }
     pub fn locate(&self, at: usize) -> usize {
         if self.map.is_empty() {
             return self.origin + at;
         }
-        let p = self.map.partition_point(|v| v.start <= at);
+        let p = self.map.partition_point(|v| v.start as usize <= at);
         let seg = self.map[p - 1];
-        seg.origin + at - seg.start
+        seg.origin as usize + at - seg.start as usize
     }
     #[inline]
     pub fn range(&self, r: Range<usize>) -> Range<usize> {
         if self.map.is_empty() {
             return self.origin + r.start..self.origin + r.end;
         }
-        let a = self.locate(r.start);
-        let z = if r.is_empty() {
-            a
-        } else {
-            let idx = self.map.partition_point(|v| v.start < r.end) - 1;
-            let seg = self.map[idx];
-            seg.origin + r.end - seg.start
-        };
-        a..z
+        let next = self.map.partition_point(|s| s.start as usize <= r.start);
+        let seg = self.map[next - 1];
+        let a = seg.origin as usize + r.start - seg.start as usize;
+        if self.map.get(next).is_none_or(|s| s.start as usize >= r.end) {
+            return a..a + r.len();
+        }
+        let crossed = self.map[next..].partition_point(|s| (s.start as usize) < r.end);
+        let final_seg = self.map[next + crossed - 1];
+        a..final_seg.origin as usize + r.end - final_seg.start as usize
     }
     pub fn part(&self, r: Range<usize>) -> Cow<'a, str> {
         source::subset(&self.value, r)

@@ -30,3 +30,16 @@ The runner reads test inputs from a checksum-pinned archive without compiling it
 The probe compares flat and Rope event streams, incremental and rebuilt projections,
 and [frozen expectations](../../benchmarks/fixtures/markdown.sha256). Chinese punctuation
 compatibility stays in the projection layer.
+
+### Long paragraphs and source-backed rendering
+
+`events`, `rope_events` and `document_events` retain the complete event stream.
+`projection_events` is a narrower interface for the editor. It can omit ordinary
+text. The editor reads those bytes from its own Rope. Structural events,
+literal single-star tokens, range ends and hard or soft line breaks survive.
+
+Long prose is classified as a whole before emitting up to 32 lines per batch.
+Mixed paragraphs can yield after a line break when brackets and delimiter
+pairs are resolved. Uncertain scopes stay live. This is a bound on eligible
+output queues, not a promise that every Markdown paragraph uses constant
+space. See [the design and experiments](../../docs/research/markdown-engine.md).

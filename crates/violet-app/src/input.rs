@@ -91,8 +91,6 @@ fn move_one(
     view: Option<&Viewport>,
 ) -> Selection {
     let b = sel.head;
-    let line = t.byte_to_line(b);
-    let lr = line_range(t, line);
     let right = key == "right";
     let head = match key {
         "left" | "right" if !shift && sel.anchor != b => {
@@ -102,37 +100,20 @@ fn move_one(
                 sel.range().start
             }
         }
-        "left" | "right" => {
-            let mut to = grapheme(t, b, right);
-            if ctrl {
-                let next = |pos: usize| {
-                    let pos = if right { pos } else { grapheme(t, pos, false) };
-                    t.get_char(t.byte_to_char(pos))
-                        .map(|c| c.is_alphanumeric() || c == '_')
-                };
-                let class = next(b);
-                while next(to) == class {
-                    let new = grapheme(t, to, right);
-                    if new == to {
-                        break;
-                    }
-                    to = new;
-                }
-            }
-            to
-        }
+        "left" | "right" if ctrl => violet_core::word_step(t, b, right),
+        "left" | "right" => grapheme(t, b, right),
         "home" => {
             if ctrl {
                 0
             } else {
-                lr.start
+                t.line_to_byte(t.byte_to_line(b))
             }
         }
         "end" => {
             if ctrl {
                 t.len_bytes()
             } else {
-                lr.end
+                line_range(t, t.byte_to_line(b)).end
             }
         }
         "up" | "down" | "pageup" | "pagedown" => {
@@ -147,13 +128,14 @@ fn move_one(
                 } else {
                     1
                 };
+                let line = t.byte_to_line(b);
                 let target = if down {
                     (line + dist).min(t.len_lines() - 1)
                 } else {
                     line.saturating_sub(dist)
                 };
                 let row = line_range(t, target);
-                let col = t.byte_to_char(b) - t.byte_to_char(lr.start);
+                let col = t.byte_to_char(b) - t.line_to_char(line);
                 t.char_to_byte((t.byte_to_char(row.start) + col).min(t.byte_to_char(row.end)))
             })
         }
@@ -165,23 +147,7 @@ fn move_one(
     }
 }
 pub(crate) fn word(t: &Rope, pos: usize) -> Selection {
-    let is_word = |b: usize| {
-        t.get_char(t.byte_to_char(b))
-            .is_some_and(|c| c.is_alphanumeric() || c == '_')
-    };
-    let mut a = pos;
-    let mut b = pos;
-    while a > 0 {
-        let prev = grapheme(t, a, false);
-        if !is_word(prev) {
-            break;
-        }
-        a = prev;
-    }
-    while b < t.len_bytes() && is_word(b) {
-        b = grapheme(t, b, true)
-    }
-    select(a..b)
+    select(violet_core::word_range(t, pos))
 }
 impl Violet {
     fn input_base(&self) -> Option<(&Rope, Selection)> {

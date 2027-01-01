@@ -118,12 +118,16 @@ def validate_catalog(catalog):
                         "md-diff",
                         "md-replay",
                         "md-latency",
+                        "text-kernel",
                         "md-profile",
                         "md-large",
                         "md-report",
                     ),
                     f"Unknown action: {key}",
                 )
+                if argv[3]=="text-kernel":
+                    require(argv[4:]==["--extended"],"Use the full public text kernel fixtures")
+                    source_symbol("tools/lab/text_kernel.py#measure")
                 if argv[3].startswith("md-"):
                     valid = {
                         "md-diff": (["--ci", "--optimized"], "markdown.py#diff"),
@@ -391,14 +395,14 @@ def verify(write=False):
     reports = approved()
     data = tomllib.loads(INDEX.read_text("utf-8"))
     studies = validate_catalog(data)
-    payload = json.dumps(model(data), ensure_ascii=False, indent=2).replace("<", r"\u003c")
+    from .md_report import ARCHIVED, html, script_data
+
+    payload = script_data(model(data))
     template = (Path(__file__).parent / "dashboard.html").read_text("utf-8")
     require(template.count("@@LAB@@") == template.count("@@MD@@") == 1, "Missing dashboard slot")
     profile = markdown_profile()
     metrics = ",\n".join(f" {json.dumps(k)}: {json.dumps(v)}" for k, v in profile.items())
     template = template.replace("@@MD@@", metrics.replace("<", r"\u003c"))
-    from .md_report import ARCHIVED, html
-
     kernel = html(json.loads(ARCHIVED.read_bytes()))
     outputs = {
         TOPICS / "README.md": render_index(data),

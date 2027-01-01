@@ -8,9 +8,11 @@ rust-version.workspace = true
 memchr = "2"
 regex = "1"
 ropey = "1.6"
-unicode-segmentation.workspace = true
 
 criterion = { version = "0.7", optional = true }
+
+[dev-dependencies]
+unicode-segmentation.workspace = true
 
 [features]
 benchmarks = ["dep:criterion"]

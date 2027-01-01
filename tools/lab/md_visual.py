@@ -3,15 +3,14 @@
 import hashlib
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import time
-
-from PIL import Image, ImageChops
+from pathlib import Path
 
 from desktop import Window, x
+from PIL import Image, ImageChops
 
 SOURCE = (
     "# 观测笔记\n\n**示例：均值可信度有多高？**这次先核对目录右边的注释。\n\n"
@@ -36,7 +35,9 @@ def key(*keys):
 
 def clipboard():
     key("ctrl+c")
-    return subprocess.check_output(["xclip", "-selection", "clipboard", "-o"], timeout=2)
+    return subprocess.check_output(
+        ["xclip", "-selection", "clipboard", "-o"], timeout=2
+    )
 
 
 def tracks(image):
@@ -57,7 +58,9 @@ def tracks(image):
         group = [ys.pop(0)]
         while ys and ys[0] - group[-1] < 3:
             group.append(ys.pop(0))
-        groups.append((min(candidates[k] for k in group), round(sum(group) / len(group))))
+        groups.append(
+            (min(candidates[k] for k in group), round(sum(group) / len(group)))
+        )
     return groups
 
 
@@ -143,12 +146,15 @@ def interact(first, take, handle, note, w):
 def images(exe, scale, run_actions, keep=None):
     with tempfile.TemporaryDirectory(prefix="strelitzia-geometry-") as root:
         d = Path(root)
-        profile = subprocess.check_output([exe, "--profile-name"], text=True, timeout=3).strip()
+        profile = subprocess.check_output(
+            [exe, "--profile-name"], text=True, timeout=3
+        ).strip()
         if profile not in ("violet", "violet-md-native"):
             raise ValueError("Wrong profile")
         (d / profile).mkdir()
         (d / profile / "settings.toml").write_text(
-            'theme="dark"\nlanguage="zh-CN"\nwidth="focus"\nsource_wrap=true\n', encoding="utf8"
+            'theme="dark"\nlanguage="zh-CN"\nwidth="focus"\nsource_wrap=true\n',
+            encoding="utf8",
         )
         note = d / "观察记录.md"
         note.write_bytes(SOURCE.encode())
@@ -196,8 +202,61 @@ def images(exe, scale, run_actions, keep=None):
             )
             return {
                 name: img.crop(area)
-                for name, img in [("reading", reading), ("live", live), ("source", source)]
+                for name, img in [
+                    ("reading", reading),
+                    ("live", live),
+                    ("source", source),
+                ]
             }
+        finally:
+            w.close()
+
+
+def cursor_walk(exe):
+    """Exercise logical byte movement through GPUI, the clipboard and persistence."""
+    if "xvfb-run" not in os.environ.get("XAUTHORITY", ""):
+        raise ValueError("Use an isolated Xvfb display")
+    with tempfile.TemporaryDirectory(prefix="strelitzia-graphemes-") as tmp:
+        d = Path(tmp)
+        profile = subprocess.check_output(
+            [exe, "--profile-name"], text=True, timeout=3
+        ).strip()
+        if profile not in ("violet", "violet-md-native"):
+            raise ValueError("Unexpected profile")
+        (d / profile).mkdir()
+        (d / "cache").mkdir()
+        (d / profile / "settings.toml").write_text(
+            'theme="dark"\nlanguage="zh-CN"\nrestore_session=false\n'
+        )
+        file = d / "text.md"
+        atoms = ["中", "👩🏻‍🔬", "e\u0301", "🇨🇳", "क्षि", "𠀀\U000e0100", "각"]
+        body = "".join(atoms) + "\r\n中文_word42 结束\r\n"
+        file.write_bytes(body.encode())
+        w = Window(exe, d, [file], d / "cache")
+        try:
+            w.focus()
+            w.wait("editor ready")
+            key("ctrl+Home")
+            for atom in atoms:
+                key("shift+Right")
+                if clipboard() != atom.encode():
+                    raise ValueError("An extended grapheme was split during selection")
+                key("Right")
+            key("ctrl+Home", "Right", "Delete")
+            if file.read_bytes() != body.encode():
+                raise ValueError("Delete bypassed manual saving")
+            key("ctrl+s")
+            w.until(lambda: file.read_bytes() == body.replace(atoms[1], "", 1).encode())
+            key("ctrl+z", "ctrl+s")
+            w.until(lambda: file.read_bytes() == body.encode())
+            key("ctrl+Home", "Right", "Right", "BackSpace", "ctrl+s")
+            w.until(lambda: file.read_bytes() == body.replace(atoms[1], "", 1).encode())
+            key("ctrl+z", "ctrl+s")
+            w.until(lambda: file.read_bytes() == body.encode())
+            key("ctrl+Home", "Down", "Home", "ctrl+shift+Right")
+            if clipboard() != "中文_word42".encode():
+                raise ValueError("Word navigation lost a mixed identifier")
+            return len(atoms)
         finally:
             w.close()
 
@@ -205,6 +264,8 @@ def images(exe, scale, run_actions, keep=None):
 def check(executables, keep=None):
     if not os.getenv("DISPLAY") or "xvfb-run" not in os.environ.get("XAUTHORITY", ""):
         raise ValueError("Use an isolated Xvfb display")
+    for path in executables:
+        cursor_walk(path)
     results = []
     for scale in (1, 1.25, 1.5, 2):
         pairs = [images(path, scale, scale == 1, keep) for path in executables]
@@ -235,7 +296,11 @@ if __name__ == "__main__":
     paths = [Path(p).resolve(strict=True) for p in sys.argv[1:]]
     if not paths:
         raise SystemExit("Specify at least one native program")
-    keep = Path(os.environ["STRELITZIA_PIXEL_DIR"]) if os.getenv("STRELITZIA_PIXEL_DIR") else None
+    keep = (
+        Path(os.environ["STRELITZIA_PIXEL_DIR"])
+        if os.getenv("STRELITZIA_PIXEL_DIR")
+        else None
+    )
     report = check(paths, keep)
     print(json.dumps(report))
     if any(r["mismatches"] for r in report):

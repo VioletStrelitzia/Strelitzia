@@ -1,4 +1,4 @@
-//! Independent Markdown parser for the Strelitzia trial engine.
+//! Native Markdown parser for Strelitzia.
 //! Events carry original UTF-8 byte offsets even in indented containers.
 #![forbid(unsafe_code)]
 
@@ -6,6 +6,7 @@ use std::{borrow::Cow, ops::Range};
 use violet_core::Rope;
 use violet_markdown::{Alignment, CodeBlockKind, Event, LinkType, Spanned, Tag, TagEnd};
 
+mod fold;
 mod source;
 mod unicode;
 use source::{Line, Source};
@@ -90,6 +91,34 @@ pub fn document_events<'a, 'c>(
     Arc<Definitions>,
     Option<PhysicalLines>,
 ) {
+    let (stream, physical) = prepare_document(text, stop, refs);
+    let refs = stream.refs.clone();
+    (stream, refs, physical)
+}
+
+/// For the source-backed document projector only. May omit ordinary Text
+/// whose bytes are already in the Rope. Never omit literal single-star
+/// markers used for CJK recovery, line breaks or any structural event.
+pub fn projection_events<'a, 'c>(
+    text: &'a Rope,
+    stop: &'c dyn Fn() -> bool,
+    refs: Option<Arc<Definitions>>,
+) -> (
+    impl Iterator<Item = Spanned<'a>> + use<'a, 'c>,
+    Arc<Definitions>,
+    Option<PhysicalLines>,
+) {
+    let (mut stream, physical) = prepare_document(text, stop, refs);
+    stream.projecting = true;
+    let refs = stream.refs.clone();
+    (stream, refs, physical)
+}
+
+fn prepare_document<'a, 'c>(
+    text: &'a Rope,
+    stop: &'c dyn Fn() -> bool,
+    refs: Option<Arc<Definitions>>,
+) -> (Parser<'a, 'c>, Option<PhysicalLines>) {
     let source = Source::Rope(violet_markdown::Cursor::new(text));
     let lines = Rows::from(source.lines(stop));
     // A trailing newline adds one empty Rope line, with no parser event.
@@ -97,8 +126,7 @@ pub fn document_events<'a, 'c>(
     let physical =
         (lines.len() + extra == text.len_lines()).then(|| PhysicalLines(lines.data.clone()));
     let stream = Parser::from_lines(source, stop, refs, lines);
-    let refs = stream.refs.clone();
-    (stream, refs, physical)
+    (stream, physical)
 }
 mod request;
 pub use request::{scan, scan_checked};
@@ -146,22 +174,25 @@ impl Scope {
         }
     }
 }
-enum Action {
+enum Action<'a> {
     Blocks(Rows, Scope),
     End(TagEnd, Range<usize>),
     Items(containers::Items),
     Table(Rows, usize, bool),
     Literal(Rows, usize, bool),
+    Prose(Rows),
+    Inline(Box<inline::Pending<'a>>),
 }
 struct Parser<'a, 'c> {
     source: Source<'a>,
     stop: &'c dyn Fn() -> bool,
-    tasks: Vec<Action>,
+    tasks: Vec<Action<'a>>,
     out: VecDeque<Spanned<'a>>,
     refs: Arc<Definitions>,
     scratch: inline::Scratch,
     list_scratch: containers::Scratch,
     collect: bool,
+    projecting: bool,
     cancelled: bool,
 }
 impl<'a, 'c> Parser<'a, 'c> {
@@ -192,6 +223,7 @@ impl<'a, 'c> Parser<'a, 'c> {
             scratch: Default::default(),
             list_scratch: Default::default(),
             collect: false,
+            projecting: false,
             cancelled: false,
         };
         if lines.is_empty() {
@@ -257,6 +289,8 @@ impl<'a, 'c> Parser<'a, 'c> {
                 Action::Items(list) => self.item(list),
                 Action::Table(rows, cols, first) => self.grid_row(rows, cols, first),
                 Action::Literal(rows, indent, html) => self.literal(rows, indent, html),
+                Action::Prose(rows) => self.prose(rows),
+                Action::Inline(part) => self.continue_inlines(part),
             }
             if self.cancelled {
                 return false;

@@ -10,3 +10,4 @@
 *.zip binary
 *.vmod binary
 crates/violet-markdown-native/tables/*.bin binary
+crates/violet-core/tables/*.bin binary

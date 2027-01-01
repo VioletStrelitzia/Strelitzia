@@ -80,7 +80,7 @@ impl Assembly {
         self.blocks = self.blocks.splice(end..end, blocks);
     }
 
-    fn push(&mut self, text: &Rope, w: &Window, index: &Atlas, stop: &impl Fn() -> bool) -> bool {
+    fn push(&mut self, text: &Rope, w: &Window, index: &Atlas, stop: &dyn Fn() -> bool) -> bool {
         let range = w.lines.clone();
         let first = range.start;
         let base = text.line_to_byte(first);
@@ -189,7 +189,7 @@ impl Document {
         views: &[Range<usize>],
         index: Arc<Atlas>,
         work: Work,
-        stop: &impl Fn() -> bool,
+        stop: &dyn Fn() -> bool,
     ) -> Self {
         let mut regions = extend(&index, views, text.len_lines());
         let mut stage = Assembly::default();

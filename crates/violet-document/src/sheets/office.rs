@@ -8,6 +8,7 @@ use quick_xml::{
 };
 use std::{borrow::Cow, collections::HashMap};
 mod ods;
+mod serial;
 mod values;
 
 const MAX_XML: u64 = 96 << 20;
@@ -327,7 +328,10 @@ impl Office {
                         } else {
                             "FALSE"
                         }),
-                        Some("n") | None => self.styles.format(style, &raw),
+                        Some("n") | None => {
+                            return grid
+                                .push(column, self.styles.format(style, &raw, &mut [0; 19]));
+                        }
                         _ => Cow::Borrowed(raw.as_str()),
                     };
                     return grid.push(column, &value);

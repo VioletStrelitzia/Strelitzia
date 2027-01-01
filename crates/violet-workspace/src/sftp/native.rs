@@ -62,8 +62,20 @@ pub(crate) struct Session {
 impl Drop for Session {
     fn drop(&mut self) {
         let _ = self.child.start_kill();
-        let _ = self.runtime.block_on(self.child.wait());
+        let _ = complete(&self.runtime, self.child.wait());
     }
+}
+
+// SFTP requests borrow session state and may be !Send. Poll them in the
+// same current-thread runtime, preserving the output on the caller's stack.
+// Only one copy of Tokio's scheduler is needed across all operation types.
+fn complete<T>(runtime: &Runtime, work: impl Future<Output = T>) -> T {
+    fn drive(runtime: &Runtime, task: std::pin::Pin<&mut dyn Future<Output = ()>>) {
+        runtime.block_on(task)
+    }
+    let mut output = None;
+    drive(runtime, std::pin::pin!(async { output = Some(work.await) }));
+    output.expect("completed SFTP future has an output")
 }
 
 fn run<T>(runtime: &Runtime, token: &dyn Stop, work: impl Future<Output = Result<T>>) -> Result<T> {
@@ -76,7 +88,7 @@ fn run_with_limit<T>(
     work: impl Future<Output = Result<T>>,
 ) -> Result<T> {
     ensure!(!token.stopped(), "Cancelled");
-    runtime.block_on(async {
+    complete(runtime, async {
         tokio::select! {
             result = tokio::time::timeout(Duration::from_secs(secs),work) => result.context("SSH timeout")?,
             _ = async {while !token.stopped(){tokio::time::sleep(Duration::from_millis(80)).await}} => bail!("Cancelled"),
@@ -221,6 +233,10 @@ impl Session {
         token: &dyn Stop,
         mut send: impl FnMut(Vec<Entry>),
     ) -> Result<()> {
+        self.list(path, token, &mut send)
+    }
+
+    fn list(&self, path: &Path, token: &dyn Stop, send: &mut dyn FnMut(Vec<Entry>)) -> Result<()> {
         let c = &self.client;
         let handle = run(&self.runtime, token, async {
             Ok(c.opendir(wire(path)).await.map_err(directory_error)?.handle)
@@ -595,4 +611,43 @@ impl<F: FnMut() -> io::Result<Vec<u8>>> Read for Reader<F> {
         }
         self.data.read(output)
     }
+}
+
+#[test]
+fn shared_runtime_preserves_borrowed_results_timeout_and_cancellation() {
+    use std::{cell::Cell, future::pending, rc::Rc};
+    let runtime = Builder::new_current_thread().enable_time().build().unwrap();
+    let stop = Cancel::default();
+    let name = String::from("data");
+    let calls = Rc::new(Cell::new(0));
+    let result = run(&runtime, &stop, async {
+        tokio::task::yield_now().await;
+        calls.set(calls.get() + 1);
+        Ok(name.as_str())
+    })
+    .unwrap();
+    assert_eq!(result, "data");
+    assert_eq!(calls.get(), 1);
+    let failure = run::<()>(&runtime, &stop, async { bail!("transfer error") }).unwrap_err();
+    assert_eq!(failure.to_string(), "transfer error");
+    struct OnDrop<'a>(&'a Cell<bool>);
+    impl Drop for OnDrop<'_> {
+        fn drop(&mut self) {
+            assert!(tokio::runtime::Handle::try_current().is_ok());
+            self.0.set(true);
+        }
+    }
+    let freed = Cell::new(false);
+    let timeout = run_with_limit::<()>(&runtime, &stop, 0, async {
+        let _lease = OnDrop(&freed);
+        pending().await
+    })
+    .unwrap_err();
+    assert_eq!(timeout.to_string(), "SSH timeout");
+    assert!(freed.get());
+    stop.stop();
+    let cancelled =
+        run::<()>(&runtime, &stop, async { panic!("cancelled work polled") }).unwrap_err();
+    assert_eq!(cancelled.to_string(), "Cancelled");
+    assert_eq!(complete(&runtime, async { 42 }), 42);
 }

@@ -1,10 +1,12 @@
 //! Synthetic fixtures, or an explicit, anonymous, length-prefixed stdin batch.
-//! The editor does not link this example. No path handling, fonts or GPU.
+//! The sheet test owns one temporary XLSX file. No external document paths, fonts or GPU.
 use std::{hint::black_box, time::Instant};
 use violet_core::{Change, Rope};
 use violet_document::{Document, Mode, Pending, events};
 use violet_markdown::Event;
 
+#[path = "measure/kernel.rs"]
+mod kernel;
 mod measure;
 #[path = "measure/stages.rs"]
 mod stages;
@@ -149,6 +151,12 @@ fn insert(memory: bool, original: &str) {
 }
 
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("--sheet") {
+        return kernel::sheet();
+    }
+    if std::env::args().nth(1).as_deref() == Some("--kernel") {
+        return kernel::run();
+    }
     if std::env::args().nth(1).as_deref() == Some("--batch") {
         if stages::batch().is_err() {
             eprintln!("Invalid or incomplete Markdown batch");

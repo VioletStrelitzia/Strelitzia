@@ -145,7 +145,7 @@ impl Syntax {
 pub(super) fn highlight(
     lang: &str,
     text: RopeSlice<'_>,
-    cancelled: &impl Fn() -> bool,
+    cancelled: &dyn Fn() -> bool,
 ) -> Option<(Tree, Vec<Span>)> {
     let grammar = grammar(lang)?;
     let tree = parse(grammar, text, None, cancelled)?;
@@ -157,7 +157,7 @@ fn parse(
     g: &Grammar,
     text: RopeSlice<'_>,
     prior: Option<&Tree>,
-    cancelled: &impl Fn() -> bool,
+    cancelled: &dyn Fn() -> bool,
 ) -> Option<Tree> {
     if cancelled() {
         return None;
@@ -188,7 +188,7 @@ fn query(
     g: &Grammar,
     text: RopeSlice<'_>,
     root: Node<'_>,
-    cancelled: &impl Fn() -> bool,
+    cancelled: &dyn Fn() -> bool,
 ) -> Option<Vec<Span>> {
     let mut colors = vec![];
     let mut cursor = QueryCursor::new();
@@ -353,6 +353,17 @@ impl Document {
         previous: Option<(&Self, &Pending)>,
         cancelled: impl Fn() -> bool,
     ) -> Self {
+        Self::build_code(lang, text, previous, &cancelled)
+    }
+
+    // The callers use several distinct closure types. Keep one parser,
+    // capture iterator and incremental merge for all of them.
+    fn build_code(
+        lang: &str,
+        text: &Rope,
+        previous: Option<(&Self, &Pending)>,
+        cancelled: &dyn Fn() -> bool,
+    ) -> Self {
         let Some(grammar) = grammar(lang) else {
             return Self::default();
         };
@@ -363,7 +374,7 @@ impl Document {
             }
             syntax.edited_tree(text, pending)
         });
-        let Some(tree) = parse(grammar, text.slice(..), prior.as_ref(), &cancelled) else {
+        let Some(tree) = parse(grammar, text.slice(..), prior.as_ref(), cancelled) else {
             return Self::default();
         };
         let local = previous
@@ -375,7 +386,7 @@ impl Document {
                 Some((root, doc, delta))
             });
         let root = local.map_or(tree.root_node(), |v| v.0);
-        let Some(mut colors) = query(grammar, text.slice(..), root, &cancelled) else {
+        let Some(mut colors) = query(grammar, text.slice(..), root, cancelled) else {
             return Self::default();
         };
         let mut folds = std::collections::BTreeMap::new();
@@ -478,7 +489,7 @@ impl Document {
                 doc.outline = before.outline.clone();
             } else if before.outline.len() == MAX_SYMBOLS && end - start > doc.outline.len() {
                 // A removed symbol can expose a formerly truncated declaration.
-                return Self::code(lang, text, None, cancelled);
+                return Self::build_code(lang, text, None, cancelled);
             } else {
                 doc.outline = Arc::new(
                     before.outline[..start]

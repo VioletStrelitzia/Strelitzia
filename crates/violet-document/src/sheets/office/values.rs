@@ -86,51 +86,18 @@ impl Styles {
     pub(super) fn bytes(&self) -> usize {
         self.types.capacity() * size_of::<Style>()
     }
-    pub(super) fn format<'a>(&self, i: usize, raw: &'a str) -> Cow<'a, str> {
+    pub(super) fn format<'a>(&self, i: usize, raw: &'a str, buf: &'a mut [u8; 19]) -> &'a str {
         let style = self.types.get(i).copied().unwrap_or_default();
         if matches!(style, Style::Raw) {
-            return Cow::Borrowed(raw);
+            return raw;
         }
-        let Some(n) = raw
-            .parse::<f64>()
-            .ok()
-            .filter(|n| (0.0..2_958_466.0).contains(n))
-        else {
-            return Cow::Borrowed(raw);
-        };
-        let seconds = ((n.fract() * 86400.).round() as u32) % 86400;
-        let time = || {
-            format!(
-                "{:02}:{:02}:{:02}",
-                seconds / 3600,
-                seconds / 60 % 60,
-                seconds % 60
-            )
-        };
-        if matches!(style, Style::Time) {
-            return time().into();
-        }
-        let days = n.floor() as i32;
-        let date = if !self.epoch1904 && days == 60 {
-            "1900-02-29".into()
-        } else {
-            let serial = if self.epoch1904 {
-                days + 1462
-            } else {
-                days + i32::from(days < 60)
-            };
-            let Ok(date) =
-                jiff::civil::date(1899, 12, 30).checked_add(jiff::Span::new().days(serial))
-            else {
-                return Cow::Borrowed(raw);
-            };
-            date.to_string()
-        };
-        if matches!(style, Style::DateTime) {
-            format!("{} {}", date, time()).into()
-        } else {
-            date.into()
-        }
+        serial::display(
+            raw,
+            self.epoch1904,
+            !matches!(style, Style::Time),
+            !matches!(style, Style::Date),
+            buf,
+        )
     }
 }
 
@@ -140,10 +107,11 @@ fn excel_date_epochs_and_fractional_days() {
         types: vec![Style::DateTime, Style::Date],
         epoch1904: false,
     };
-    assert_eq!(values.format(0, "1.5"), "1900-01-01 12:00:00");
-    assert_eq!(values.format(1, "60"), "1900-02-29");
-    assert_eq!(values.format(1, "61"), "1900-03-01");
+    let mut buf = [0; 19];
+    assert_eq!(values.format(0, "1.5", &mut buf), "1900-01-01 12:00:00");
+    assert_eq!(values.format(1, "60", &mut buf), "1900-02-29");
+    assert_eq!(values.format(1, "61", &mut buf), "1900-03-01");
     values.epoch1904 = true;
-    assert_eq!(values.format(1, "0"), "1904-01-01");
-    assert_eq!(values.format(1, "NaN"), "NaN");
+    assert_eq!(values.format(1, "0", &mut buf), "1904-01-01");
+    assert_eq!(values.format(1, "NaN", &mut buf), "NaN");
 }

@@ -3,6 +3,9 @@ schema = 1
 
 [commands]
 md_quick = "python3 -B tools/dev.py quick markdown"
+text_kernel = "python3 -B tools/dev.py text-kernel --extended"
+sftp_runtime = "cargo test --locked -p violet-workspace --lib shared_runtime_preserves_borrowed_results_timeout_and_cancellation"
+excel_serials = "cargo test --locked -p violet-document --lib exhaust_calendar_against_previous_date_arithmetic -- --ignored"
 md_latency = "python3 -B tools/dev.py md-latency"
 md_replay = "python3 -B tools/dev.py md-replay"
 md_profile = "python3 -B tools/dev.py md-profile"
@@ -359,3 +362,73 @@ code = "tools/frame_input.rs#InputGate"
 test = "benchmarks/test_markdown.py#test_presentation_is_not_assigned_to_a_discarded_or_superseded_frame"
 command = "md_latency"
 evidence = "2027-01-02-markdown-latency.json#synthetic"
+
+[[study]]
+id = "kernel-batches"
+name = "两千行只有一个段落时，解析器在等什么"
+topic = "markdown-engine"
+level = 3
+status = "采用"
+finding = "只在可信行边界交付已确定的事件。视图从原文借用普通文字，完整语义接口仍保留所有文字。"
+revisit = "开放作用域、持续引用或超长单行再次造成不可接受的队列峰值。"
+sources = ["https://spec.commonmark.org/0.31.2/#inlines","https://docs.rs/ropey/1.6.1/ropey/struct.Rope.html"]
+code = "crates/violet-markdown-native/src/inline.rs#rich_lines"
+test = "crates/violet-markdown-native/src/inline/tests.rs#batching_matches_one_pass_between_and_across_inline_scopes"
+command = "text_kernel"
+evidence = "2027-01-02-text-kernel.json#kernel"
+
+[[study]]
+id = "label-folding"
+name = "一份定义，几千次引用"
+topic = "markdown-engine"
+level = 2
+status = "采用"
+finding = "引用定义提前结束，比较键只做必要转换。新表与原有 1,606 个非恒等映射相同。"
+revisit = "Unicode 标准升级或长标签中残留的目标复制成为瓶颈。"
+sources = ["https://www.unicode.org/Public/18.0.0/ucd/CaseFolding.txt","https://spec.commonmark.org/0.31.2/#link-label","https://docs.rs/unicase/2.10.0/unicase/struct.UniCase.html"]
+code = "crates/violet-markdown-native/src/fold.rs#key"
+test = "crates/violet-markdown-native/src/fold.rs#default_case_folding_matches_every_scalar"
+command = "md_quick"
+evidence = "2027-01-02-text-kernel.json#validation"
+
+[[study]]
+id = "native-graphemes"
+name = "一次退格应该删掉几个字节"
+topic = "text-editing"
+level = 3
+status = "采用"
+finding = "光标、选词和排版共用扩展字素规则。上游作为测试对照，图形依赖保持独立。"
+revisit = "出现区域指示符、组合字、跨叶片位置或缩放下的错误。"
+sources = ["https://www.unicode.org/reports/tr29/tr29-49.html","https://www.unicode.org/Public/18.0.0/ucd/auxiliary/GraphemeBreakTest.txt"]
+code = "crates/violet-core/src/grapheme.rs#grapheme_starts"
+test = "crates/violet-core/src/grapheme/tests.rs#unicode_18_official_breaks_match_layout_and_cursor_in_both_directions"
+command = "text_kernel"
+evidence = "2027-01-02-text-kernel.json#desktop"
+
+[[study]]
+id = "kernel-footprint"
+name = "收拢被反复编译的循环"
+topic = "binary-size"
+level = 3
+status = "采用"
+finding = "把变化收束在回调入口，Linux Full 减少 624 KiB。检查了目录、代码构建和 SFTP 请求的结果与生命周期。"
+revisit = "新平台、热点调用或调用次数变化使间接分派的成本增加。"
+sources = ["https://rustc-dev-guide.rust-lang.org/backend/monomorph.html","https://docs.rs/tokio/latest/tokio/runtime/struct.Runtime.html"]
+code = "crates/violet-workspace/src/sftp/native.rs#complete"
+test = "crates/violet-workspace/src/sftp/native.rs#shared_runtime_preserves_borrowed_results_timeout_and_cancellation"
+command = "sftp_runtime"
+evidence = "2027-01-02-text-kernel.json#programs"
+
+[[study]]
+id = "sheet-serial"
+name = "一列日期需要一个完整的历法库吗"
+topic = "binary-size"
+level = 2
+status = "采用"
+finding = "在固定的 19 字节缓冲区内完成 Excel 序号显示，两套起算日逐日对照 Jiff。"
+revisit = "需要负日期、通用日历或自定义格式时重新判断显示边界。"
+sources = ["https://support.microsoft.com/en-us/office/date-systems-in-excel-e7fe7167-48a9-4b96-bb53-5612a800b487","https://learn.microsoft.com/en-us/troubleshoot/microsoft-365-apps/excel/wrongly-assumes-1900-is-leap-year"]
+code = "crates/violet-document/src/sheets/office/serial.rs#display"
+test = "crates/violet-document/src/sheets/office/serial.rs#exhaust_calendar_against_previous_date_arithmetic"
+command = "excel_serials"
+evidence = "2027-01-02-text-kernel.json#kernel"

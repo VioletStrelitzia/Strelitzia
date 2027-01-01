@@ -5,7 +5,7 @@ use super::*;
 mod stable;
 use gpui::{Hsla, LineLayout, ShapedGlyphs, ShapedRun, TextRun, WrapBoundary, WrappedLineLayout};
 use icu_segmenter::LineSegmenter;
-use unicode_segmentation::UnicodeSegmentation;
+use violet_core::grapheme_starts;
 
 pub(super) enum Shaping {
     Native(WrappedLine),
@@ -397,7 +397,7 @@ fn wrap(
     let line = &layout.unwrapped_layout;
     let segmenter = LineSegmenter::new_for_non_complex_scripts(Default::default());
     let mut breaks = segmenter.segment_str(text).peekable();
-    let mut clusters = text.grapheme_indices(true).peekable();
+    let mut clusters = grapheme_starts(text).peekable();
     let mut glyphs = line
         .runs
         .iter()
@@ -415,8 +415,8 @@ fn wrap(
     let mut cluster = None;
     while let Some((at, glyph)) = glyphs.next() {
         let x = glyph.position.x;
-        while clusters.next_if(|(i, _)| *i < glyph.index).is_some() {}
-        if clusters.next_if(|(i, _)| *i == glyph.index).is_some() && x > start {
+        while clusters.next_if(|i| *i < glyph.index).is_some() {}
+        if clusters.next_if_eq(&glyph.index).is_some() && x > start {
             cluster = Some((at, x));
             while breaks.next_if(|i| *i < glyph.index).is_some() {}
             if breaks.next_if_eq(&glyph.index).is_some() {

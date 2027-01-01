@@ -82,6 +82,21 @@ impl<'a> Inline<'a, '_> {
         }
         z
     }
+    // Sufficient, deliberately conservative proof of an empty delimiter
+    // stack. Each isolated pair consumes both runs in full, so the next
+    // pair starts with an empty stack and zero search floors.
+    pub(super) fn sealed(&self) -> bool {
+        let (pairs, tail) = self.runs.as_chunks::<2>();
+        tail.is_empty()
+            && pairs.iter().all(|&[left, right]| {
+                left.open
+                    && right.close
+                    && left.left <= 2
+                    && left.left == right.left
+                    && left.accepts(right)
+            })
+    }
+
     pub(super) fn pair(&mut self, from: usize) {
         // A lone opener has no possible partner. An isolated matching
         // pair does not need the search floors used by the nested case.

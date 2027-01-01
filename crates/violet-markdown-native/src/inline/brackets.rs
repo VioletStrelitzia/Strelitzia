@@ -138,15 +138,15 @@ impl<'a> Inline<'a, '_> {
 
         let body = &self.text.value[b.body..at];
         let tail = &self.text.value[at + 1..];
-        let target =
-            links::direct(&self.text.value, at + 1).or_else(|| self.refs.lookup(body, tail));
+        let target = links::direct(&self.text.value, at + 1)
+            .or_else(|| self.refs.lookup(body, tail, self.key));
         let explicit = tail.starts_with('[')
             && !tail.starts_with("[]")
             && !tail.starts_with("[^")
             && tail.contains(']');
         if target.is_none()
             && !explicit
-            && let Some(name) = self.refs.note(body)
+            && let Some(name) = self.refs.note(body, self.key)
         {
             self.runs.truncate(b.floor);
             self.out.truncate(b.slot);

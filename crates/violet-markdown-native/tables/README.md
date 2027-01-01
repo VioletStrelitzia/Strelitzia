@@ -25,3 +25,34 @@ By default the script generates both tables in memory and checks every byte. Pas
 
 Both files are data only. The native parser uses no generated Markdown grammar,
 HTML renderer, test output or external runtime.
+
+## Label folding and grapheme boundaries
+
+These tables use the Unicode 18.0.0 inputs of the preceding label and cursor
+implementations. The punctuation classifier above keeps its own reviewed
+version. Copyright © 1991–2027 Unicode, Inc. Distributed under the
+[Unicode License v3](UNICODE-LICENSE.txt).
+
+- `fold.bin` packs default full mappings C and F from
+  [CaseFolding.txt](https://www.unicode.org/Public/18.0.0/ucd/CaseFolding.txt).
+  Single-scalar rows store a start, length, stride and mapped base. Expansions
+  point into a contiguous UTF-8 pool. The [test fixture](../tests/data/fold.txt)
+  stores all changed scalars expanded in hexadecimal.
+- [`grapheme.bin`](../../violet-core/tables/grapheme.bin) combines
+  [GraphemeBreakProperty](https://www.unicode.org/Public/18.0.0/ucd/auxiliary/GraphemeBreakProperty.txt),
+  [Extended_Pictographic](https://www.unicode.org/Public/18.0.0/ucd/emoji/emoji-data.txt)
+  and [Indic_Conjunct_Break](https://www.unicode.org/Public/18.0.0/ucd/DerivedCoreProperties.txt).
+  Hangul LV/LVT syllables use arithmetic. A two-byte offset per page of
+  256 scalars points to pairs of low byte and new properties.
+  [Unicode test cases](../../violet-core/tests/data/grapheme.txt) retain the
+  break flags and input scalars from [GraphemeBreakTest](https://www.unicode.org/Public/18.0.0/ucd/auxiliary/GraphemeBreakTest.txt).
+
+[The generator](../../../tools/text_tables.py) checks the five input digests
+before use. Only the explicit fetch command needs a connection. Test data
+is excluded from the application. To review an update, inspect the changes
+to the rule set, digests and test oracle before using `--write`.
+
+~~~sh
+python3 -B tools/text_tables.py --fetch
+python3 -B tools/text_tables.py
+~~~
