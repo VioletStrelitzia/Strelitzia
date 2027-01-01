@@ -189,6 +189,9 @@ pub struct Pending {
     batch: Option<Box<[Change]>>,
 }
 impl Pending {
+    pub fn is_empty(&self) -> bool {
+        !self.fallback && self.edits.is_empty()
+    }
     /// Only a single dirty line guarantees unchanged line identities on both sides.
     pub fn single_line(&self) -> Option<usize> {
         match self.edits.as_slice() {
@@ -407,6 +410,9 @@ impl Document {
                         continue;
                     }
                     if depth != 0 && end == TagEnd::Paragraph {
+                        if depth == 1 && !inline.closes(0) {
+                            d.rows.finish_quoted_text(&source, &mut index.cursor, range);
+                        }
                         continue;
                     }
                 }

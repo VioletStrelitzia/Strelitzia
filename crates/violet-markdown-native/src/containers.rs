@@ -76,8 +76,17 @@ struct Tail {
     paragraph: bool,
     fence: Option<(u8, usize)>,
     inside_list: bool,
+    // A table stays a table even when a row happens to contain no pipe.
+    // Keep the nested quote depth, and only the possible previous header.
+    table: Option<usize>,
+    header: Option<(Line, usize)>,
 }
 impl Tail {
+    fn blank(&mut self) {
+        self.paragraph = false;
+        self.header = None;
+        self.table = None;
+    }
     fn track(&mut self, src: &Source<'_>, row: Line) {
         let (start, n) = row.content(src);
         let text = start.raw(src);
@@ -89,14 +98,31 @@ impl Tail {
             return;
         }
         if t.is_empty() {
-            self.paragraph = false;
+            self.blank();
             return;
         }
+        let header = self.header.take();
+        let mut depth = 0;
+        while let Some(rest) = t.strip_prefix('>') {
+            depth += 1;
+            t = rest.trim_start_matches(spaces)
+        }
+        if self.table == Some(depth) && grid::body(t, n) {
+            return;
+        }
+        self.table = None;
         if n >= 4 {
             return;
         }
-        while let Some(rest) = t.strip_prefix('>') {
-            t = rest.trim_start_matches(spaces)
+        if let Some((candidate, level)) = header
+            && depth == level
+            && !row.is_lazy()
+            && t.starts_with(['-', ':', '|'])
+            && grid::check_separator(&candidate.raw(src), t).is_some()
+        {
+            self.table = Some(depth);
+            self.paragraph = false;
+            return;
         }
         if let Some(m) = marker(t)
             && !block::rule(t)
@@ -111,10 +137,20 @@ impl Tail {
             || block::rule(t)
             || (self.paragraph && block::underline(t).is_some())
             || (t.starts_with('<') && html::block(t, self.paragraph).is_some()));
+        if self.paragraph && grid::possible_header(t) {
+            let mut candidate = start;
+            candidate.advance(text.len() - t.len());
+            self.header = Some((candidate, depth));
+        }
     }
-    fn permits(&self, src: &Source<'_>, row: Line, list: bool) -> bool {
+    fn permits(&mut self, src: &Source<'_>, row: Line, list: bool) -> bool {
+        if !self.paragraph {
+            return false;
+        }
         let (line, n) = row.content(src);
-        self.paragraph && (n >= 4 || !block::breaks(&line.raw(src), list))
+        // A lazy continuation cannot be a table header or its separator.
+        self.header = None;
+        n >= 4 || !block::breaks(&line.raw(src), list)
     }
 }
 impl<'a> Parser<'a, '_> {
@@ -167,12 +203,6 @@ impl<'a> Parser<'a, '_> {
                 head.advance(1);
                 let inside = head.dedent(&self.source, 1);
                 tail.track(&self.source, inside);
-                if let Some(header) = body.last()
-                    && !inside.blank(&self.source)
-                    && grid::alignment(&self.source, inside, &header.raw(&self.source)).is_some()
-                {
-                    tail.paragraph = false
-                }
                 body.push(inside)
             } else if !row.blank(&self.source) && tail.permits(&self.source, row, true) {
                 body.push(row.lazy())
@@ -305,7 +335,7 @@ impl<'a> Parser<'a, '_> {
                         break;
                     }
                     body.push(row.dedent(&self.source, indent));
-                    tail.paragraph = false;
+                    tail.blank();
                 } else if row.content(&self.source).1 >= indent {
                     let inside = row.dedent(&self.source, indent);
                     if separated && tail.fence.is_none() {

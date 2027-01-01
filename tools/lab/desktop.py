@@ -105,10 +105,17 @@ class Window:
         self.log.close()
 
 
+def storage_profile(exe):
+    name = subprocess.check_output([exe, "--profile-name"], timeout=3, text=True).strip()
+    if name not in ("violet", "violet-md-native", "violet-md-reference"):
+        raise ValueError("Unknown storage profile")
+    return name
+
+
 def interaction(exe, area, private, cache):
     with tempfile.TemporaryDirectory(dir=private) as folder:
         d = Path(folder)
-        settings = d / "violet"
+        settings = d / storage_profile(exe)
         settings.mkdir()
         (settings / "settings.toml").write_text('theme = "dark"\npdf_continuous = true\n')
         workspace = d / "workspace"

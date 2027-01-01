@@ -12,7 +12,11 @@ case "$mode" in
     ;;
 esac
 edition=${VIOLET_EDITION:-full}
-engine=${VIOLET_MARKDOWN:-reference}
+# Development trials follow the native default. Publication keeps the established
+# reference host and session namespace until a separate release decision.
+default_engine=reference
+if [ "${VIOLET_MD_TRIAL:-0}" = 1 ]; then default_engine=native; fi
+engine=${VIOLET_MARKDOWN:-$default_engine}
 case "$engine" in
     reference|native) ;;
     *) echo "VIOLET_MARKDOWN must be reference or native" >&2; exit 2 ;;
@@ -48,10 +52,8 @@ fi
 # Training may link the same code three times. A publish always tests the
 # workspace, including native backends, even after a local link-only run.
 if [ "${VIOLET_LINK_ONLY:-0}" != 1 ] || [ "${VIOLET_PUBLISH:-1}" = 1 ]; then
-    sh tools/cargo-local test --release --workspace --locked --offline -q
-    if [ "$engine" = native ]; then
-        sh tools/cargo-local test --release --locked --offline -p violet-document --no-default-features --features trajectory,md-native --lib --test frozen -q
-    fi
+    sh tools/cargo-local test --release --workspace --locked --offline -q \
+        --no-default-features --features "violet-app/full,violet-app/md-$engine"
 fi
 case "$mode" in
   packed|profiled)

@@ -1,8 +1,10 @@
 //! Column measurements are shared by all visible rows of a table in this pane.
 use super::*;
 use icu_segmenter::LineSegmenter;
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 use violet_document::{Alignment, Table};
+
+const GRID_LIMIT: usize = 12;
 
 #[derive(Clone, Copy)]
 pub(super) struct CellBox {
@@ -22,6 +24,41 @@ pub(super) struct Grid {
     waiting_at: Option<u64>,
     version: u64,
     metrics: Vec<[f32; 3]>,
+    stable: bool,
+}
+
+/// An identity-only handle. A tab revisit can reuse widths without holding
+/// a table, its sample strings, relative URLs or any original byte offsets.
+pub(super) struct Widths {
+    owner: Weak<Table>,
+    version: u64,
+    width: f32,
+    font: f32,
+    padding: f32,
+    edges: Vec<f32>,
+}
+
+impl Widths {
+    fn fits(&self, table: &Arc<Table>, version: u64, width: f32, font: f32) -> bool {
+        self.owner.as_ptr() == Arc::as_ptr(table)
+            && self.version == version
+            && self.width == width
+            && self.font == font
+    }
+    fn restore(self, table: Arc<Table>) -> Grid {
+        Grid {
+            table,
+            version: self.version,
+            width: self.width,
+            font: self.font,
+            padding: self.padding,
+            edges: self.edges,
+            samples: Vec::new(),
+            waiting_at: None,
+            metrics: Vec::new(),
+            stable: true,
+        }
+    }
 }
 
 // Match GPUI's line-break opportunities without reshaping individual words.
@@ -219,6 +256,15 @@ impl Grid {
                 labels[col] = labels[col].max(natural.min(font * 12.));
             }
         }
+        // A change to an external image may change a column width without
+        // editing the table. Do not carry that measurement across tabs.
+        let stable = !waiting
+            && page.marked.is_none()
+            && page.pending.is_empty()
+            && samples.iter().all(|(_, p)| {
+                p.objects()
+                    .all(|(_, media)| matches!(media, Media::Formula(..)))
+            });
         if samples
             .iter()
             .map(|(_, c)| c.estimated_bytes())
@@ -253,6 +299,7 @@ impl Grid {
             edges = fit(full, minimum, &labels, &preferred);
         }
         Self {
+            stable,
             waiting_at: waiting.then_some(cache.revision()),
             version: page.doc.table_sample_version(),
             metrics,
@@ -267,6 +314,125 @@ impl Grid {
 }
 
 impl Viewport {
+    pub(super) fn grid_bytes(&self) -> usize {
+        self.previous_widths.capacity() * size_of::<Widths>()
+            + self
+                .previous_widths
+                .iter()
+                .map(|w| w.edges.capacity() * size_of::<f32>())
+                .sum::<usize>()
+            + self.grids.capacity() * size_of::<Grid>()
+            + self
+                .grids
+                .iter()
+                .map(|g| {
+                    g.edges.capacity() * size_of::<f32>()
+                        + g.metrics.capacity() * size_of::<[f32; 3]>()
+                        + g.samples.capacity() * size_of::<(usize, Arc<Projection>)>()
+                        + g.samples
+                            .iter()
+                            .map(|(_, p)| p.estimated_bytes())
+                            .sum::<usize>()
+                })
+                .sum::<usize>()
+    }
+
+    pub(super) fn reuse_widths(&mut self, previous: &mut Self) {
+        let mut stash = std::mem::take(&mut previous.previous_widths);
+        stash.retain(|w| w.owner.strong_count() != 0);
+        for g in previous.grids.drain(..).filter(|g| g.stable) {
+            if stash.len() == GRID_LIMIT {
+                stash.remove(0);
+            }
+            stash.push(Widths {
+                owner: Arc::downgrade(&g.table),
+                width: g.width,
+                font: g.font,
+                padding: g.padding,
+                edges: g.edges,
+                version: g.version,
+            });
+        }
+        self.previous_widths = stash;
+    }
+
+    fn push_grid(&mut self, grid: Grid) -> usize {
+        if self.grids.len() == GRID_LIMIT {
+            self.grids.remove(0);
+        }
+        self.grids.push(grid);
+        self.grids.len() - 1
+    }
+
+    fn grid_index(
+        &mut self,
+        table: &Arc<Table>,
+        page: &Page<'_>,
+        width: f32,
+        font: f32,
+        cache: &MediaCache,
+        w: &Window,
+    ) -> usize {
+        let version = page.doc.table_sample_version();
+        if let Some(i) = self.grids.iter().position(|g| {
+            Arc::ptr_eq(&g.table, table)
+                && g.width == width
+                && g.font == font
+                && g.version == version
+        }) {
+            return i;
+        }
+        let settled = page.marked.is_none() && page.pending.is_empty();
+        if settled
+            && let Some(i) = self
+                .previous_widths
+                .iter()
+                .rposition(|w| w.fits(table, version, width, font))
+        {
+            let widths = self.previous_widths.remove(i);
+            return self.push_grid(widths.restore(table.clone()));
+        }
+        let samples = Grid::sample(table, page);
+        if let Some(i) = self.grids.iter().position(|g| {
+            g.width == width
+                && g.font == font
+                && g.table.align == table.align
+                && !g.samples.is_empty()
+                && g.samples.len() == samples.len()
+                && g.samples
+                    .iter()
+                    .zip(&samples)
+                    .all(|((a, x), (b, y))| a == b && x.same_runs(y) && x.objects().eq(y.objects()))
+        }) {
+            self.grids[i].table = table.clone();
+            self.grids[i].version = version;
+            self.grids[i].stable &= settled;
+            return i;
+        }
+        self.measured += 1;
+        let prior = self
+            .grids
+            .iter()
+            .position(|g| {
+                !g.samples.is_empty()
+                    && g.width == width
+                    && g.font == font
+                    && g.table.align == table.align
+                    && g.table.lines == table.lines
+            })
+            .map(|i| self.grids.swap_remove(i));
+        self.push_grid(Grid::measure(
+            table.clone(),
+            prior.as_ref(),
+            samples,
+            width,
+            font,
+            page,
+            cache,
+            w,
+        ))
+    }
+
     pub(super) fn paint_table_row(
         &mut self,
         (n, p): (usize, Arc<Projection>),
@@ -279,57 +445,7 @@ impl Viewport {
         let table = p.row.table.as_ref().unwrap();
         let width = f32::from(space.size.width);
         let font = (page.fonts.body * 0.85).max(12.).round();
-        let index = self
-            .grids
-            .iter()
-            .position(|g| {
-                Arc::ptr_eq(&g.table, table)
-                    && g.width == width
-                    && g.font == font
-                    && g.version == page.doc.table_sample_version()
-            })
-            .unwrap_or_else(|| {
-                let samples = Grid::sample(table, page);
-                if let Some(i) = self.grids.iter().position(|g| {
-                    g.width == width
-                        && g.font == font
-                        && g.table.align == table.align
-                        && !g.samples.is_empty()
-                        && g.samples.len() == samples.len()
-                        && g.samples.iter().zip(&samples).all(|((a, x), (b, y))| {
-                            a == b && x.same_runs(y) && x.objects().eq(y.objects())
-                        })
-                }) {
-                    self.grids[i].table = table.clone();
-                    self.grids[i].version = page.doc.table_sample_version();
-                    return i;
-                }
-                self.measured += 1;
-                let prior = self
-                    .grids
-                    .iter()
-                    .position(|g| {
-                        g.width == width
-                            && g.font == font
-                            && g.table.align == table.align
-                            && g.table.lines == table.lines
-                    })
-                    .map(|i| self.grids.swap_remove(i));
-                if self.grids.len() == 12 {
-                    self.grids.remove(0);
-                }
-                self.grids.push(Grid::measure(
-                    table.clone(),
-                    prior.as_ref(),
-                    samples,
-                    width,
-                    font,
-                    page,
-                    cache,
-                    w,
-                ));
-                self.grids.len() - 1
-            });
+        let index = self.grid_index(table, page, width, font, cache, w);
         let grid = &self.grids[index];
         let full = grid.edges[table.align.len()];
         self.max_x = self.max_x.max(f64::from(full - width));
@@ -426,4 +542,49 @@ mod tests {
             }
         }
     }
+}
+
+#[test]
+fn tab_widths_need_the_same_live_owner_revision_and_geometry() {
+    let mut page = Viewport::default();
+    let owner = Arc::new(Table {
+        align: vec![Alignment::None],
+        lines: 0..5,
+    });
+    let other = Arc::new((*owner).clone());
+    let sample = Arc::new(Projection::default());
+    let grid = |version, stable| Grid {
+        table: owner.clone(),
+        samples: vec![(0, sample.clone())],
+        width: 600.,
+        font: 16.,
+        padding: 12.,
+        edges: vec![0., 600.],
+        waiting_at: None,
+        version,
+        metrics: vec![[1., 2., 3.]],
+        stable,
+    };
+    page.grids.push(grid(5, true));
+    page.grids.push(grid(6, false));
+    let mut next = Viewport::default();
+    next.reuse_layouts(&mut page);
+    assert_eq!(next.previous_widths.len(), 1);
+    assert_eq!(Arc::strong_count(&owner), 1);
+    assert_eq!(Arc::strong_count(&sample), 1);
+    let w = &next.previous_widths[0];
+    assert!(w.fits(&owner, 5, 600., 16.));
+    assert!(!w.fits(&owner, 6, 600., 16.));
+    assert!(!w.fits(&owner, 5, 610., 16.));
+    assert!(!w.fits(&owner, 5, 600., 17.));
+    assert!(!w.fits(&other, 5, 600., 16.));
+    for i in 0..2 * GRID_LIMIT {
+        next.push_grid(grid(i as u64, true));
+    }
+    let mut last = Viewport::default();
+    last.reuse_layouts(&mut next);
+    assert_eq!(last.previous_widths.len(), GRID_LIMIT);
+    drop(owner);
+    next.reuse_layouts(&mut last);
+    assert!(next.previous_widths.is_empty());
 }

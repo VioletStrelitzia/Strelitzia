@@ -26,7 +26,10 @@ impl Violet {
                     format!("Run {} locally · {name}", self.tab_title(path))
                 }
             }
-            Dialog::About => format!("{}  ·  {}", env!("CARGO_PKG_VERSION"), modules::edition()),
+            Dialog::About => format!(
+                "{APP_VERSION}  ·  {}  ·  Markdown {MARKDOWN_ENGINE}",
+                modules::edition()
+            ),
             Dialog::Saving => {
                 let Some(batch) = self.save_all.as_ref() else {
                     return self.tr("Saving…").into();

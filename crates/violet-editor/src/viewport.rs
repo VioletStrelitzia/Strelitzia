@@ -174,6 +174,7 @@ pub struct Viewport {
     heights: Heights,
     visible: Vec<Visible>,
     grids: Vec<Grid>,
+    previous_widths: Vec<table::Widths>,
     pub bounds: Bounds<Pixels>,
     pub top: usize,
     pub offset: f32,
@@ -198,6 +199,7 @@ impl Viewport {
         self.heights = Default::default();
         self.visible.clear();
         self.grids.clear();
+        self.previous_widths.clear();
         self.folded.clear();
     }
     fn at(&self, p: Point<Pixels>) -> Option<&Visible> {
@@ -377,6 +379,7 @@ impl Viewport {
         let metrics_changed = self.cache.begin(&page, w.scale_factor());
         if metrics_changed {
             self.grids.clear();
+            self.previous_widths.clear();
         } else {
             // Only provisional column widths depend on pending media.
             self.grids.retain(|grid| grid.current(cache.revision()));

@@ -90,7 +90,7 @@ def main():
     parser.add_argument("--target", choices=(GNU, MSVC), default=MSVC if os.name == "nt" else GNU)
     parser.add_argument("--offline", action="store_true")
     parser.add_argument("--edition", choices=("full","lite"),default="full")
-    parser.add_argument("--markdown",choices=("reference","native"),default="reference")
+    parser.add_argument("--markdown",choices=("reference","native"))
     parser.add_argument("--trial",action="store_true",help="Isolate settings, sessions and recovery data")
     parser.add_argument("--tests", action="store_true", help="Run native tests or cross-build test binaries")
     parser.add_argument("--certificate", help="Windows certificate-store thumbprint for SignTool")
@@ -98,6 +98,8 @@ def main():
     parser.add_argument("--package", action="store_true", help="Build the ZIP and per-user installer")
     parser.add_argument("--out", type=Path, default=ROOT / "dist")
     args = parser.parse_args()
+    if args.markdown is None:
+        args.markdown = "native" if args.trial else "reference"
     if args.markdown=="native":
         args.trial=True
     if args.trial and args.package:
@@ -157,7 +159,8 @@ def main():
         os.environ["VIOLET_MODULES"] = str(module_dir)
 
     if args.tests:
-        cmd = [*cargo, "test", "--workspace", "--release", *flags]
+        cmd = [*cargo, "test", "--workspace", "--release", "--no-default-features",
+               "--features", "violet-app/full,violet-app/md-" + args.markdown, *flags]
         if args.trial:
             cmd=[*cargo,"test","-p","violet-app","--bin","violet","--release",*edition,*flags]
         if os.name == "nt":

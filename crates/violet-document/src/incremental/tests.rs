@@ -647,3 +647,74 @@ fn compact_rows_keep_table_identity_and_nonlocal_references() {
         );
     }
 }
+
+#[test]
+fn quoted_paragraph_reuses_a_large_container_only_between_proven_breaks() {
+    for eol in ["\n", "\r\n"] {
+        let text = format!(
+            "{}> 注记 **说明。**请参考 [原文](book.md)\n> \n> 末行\n\n# 下一节\n",
+            "> 前文\n> \n".repeat(141)
+        )
+        .replace('\n', eol);
+        let initial = Rope::from_str(&text);
+        let old = Document::markdown(&initial, || false);
+        let mut d = old.share_markdown();
+        let mut t = initial.clone();
+        let mut at = text.find("说明").unwrap();
+        let title = t.byte_to_line(text.find("下一节").unwrap());
+        for ch in ["注", "🪶", "a", "b", "c"] {
+            let (new, change) = changed(&t, &d, at, ch);
+            assert_eq!(change.delta.changed.len(), 1);
+            assert!(change.delta.stats.parsed_bytes < 100);
+            let row = change
+                .document
+                .rows
+                .projected(282, new.line_to_byte(282), 0)
+                .unwrap();
+            assert!(
+                row.quote
+                    && row
+                        .marks
+                        .iter()
+                        .any(|m| m.link.as_deref() == Some("book.md"))
+            );
+            assert_eq!(change.document.rows.heading(title), 1);
+            let block = change.document.blocks().unwrap().line(282).unwrap();
+            assert_eq!(block.kind, violet_markdown::BlockKind::Quote);
+            assert_eq!(block.inline_links, 1);
+            (t, d) = (new, change.document);
+            at += ch.len();
+        }
+        let cooled = d.cold_slice(0..0, || false).unwrap();
+        assert_eq!(
+            cooled.line(&t, 282, Mode::Reading, None, 0),
+            d.line(&t, 282, Mode::Reading, None, 0)
+        );
+        let (_, joined) = changed(&t, &cooled, at, eol);
+        assert!(joined.delta.changed.len() > 1);
+        let before = old.line(&initial, 282, Mode::Reading, None, 0);
+        assert!(before.row.quote && !before.text.contains('🪶'));
+    }
+}
+
+#[test]
+fn quoted_edits_cannot_isolate_a_table_definition_or_multiline_atom() {
+    for (src, needle, insert) in [
+        ("> 甲\n> 连续\n> 丙\n", "连续", "新"),
+        ("> 前言\n> \n> 原文\n> \n> 后文\n", "原文", "# "),
+        ("> \n> 原文\n> \n> 后文\n", "原文", "[x]: "),
+        (
+            "> \n> 参见 [甲][x]\n> \n> 后文\n\n[x]: x.md\n",
+            "参见",
+            "新",
+        ),
+        ("> | A | B |\n> |---|---|\n> | 乙 | 1 |\n", "乙", "新"),
+        ("> 甲\n> $$\n> x+1\n> $$\n> 末\n", "x", "新"),
+        ("> `a\n> 代码\n> b`\n", "代码", "x"),
+    ] {
+        let text = Rope::from_str(src);
+        let doc = Document::markdown(&text, || false);
+        let (_, change) = changed(&text, &doc, src.find(needle).unwrap(), insert);
+        assert!(change.delta.changed.len() > 1, "{src:?}");
+    }
+}

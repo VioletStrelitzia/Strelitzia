@@ -41,6 +41,14 @@ CASES = [
 
 # Keep the edit seed templates unchanged when adding newly reduced regressions.
 GUARDS = [
+    # Leaving a table requires a container prefix, including between keystrokes.
+    "> A|B\n> -|-\n> 左|右\n正文 [[位置|回跳]]\n",
+    "> > A|B\n> > -|-\n> > 甲\n> 外层\n",
+    "- A|B\n  -|-\n  甲|乙\n段落\n",
+    "1. A|B\n   -|-\n   单格\n[返回](note.md)\n",
+    "> - A|B\n>   -|-\n>   单格\n随后\n",
+    "- > A|B\n  > -|-\n  > 甲\n随后\n",
+    "> 段落\r\n> \r\n> **说明。**正文 [原文](note.md)\r\n> \r\n> 末行\r\n",
     "[[x![d|dog](p)]]\n",
     "[[`foo|xx`*ok*]]\n",
     "## 标题\n\n- [x] 任务\n  > 一行\n\n> - a\n> > b\n",

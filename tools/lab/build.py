@@ -173,6 +173,9 @@ def tool_id(env):
         digest(ROOT / "Cargo.lock"),
         tomllib.loads((ROOT / "Cargo.toml").read_text("utf-8"))["profile"]["dev"],
         "dev-full",
+        tomllib.loads((ROOT / "crates/violet-app/Cargo.toml").read_text("utf-8"))["features"][
+            "default"
+        ],
     ]
     return hashlib.sha256(json.dumps(key, sort_keys=True).encode()).hexdigest()
 

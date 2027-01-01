@@ -316,11 +316,7 @@ impl Violet {
                                     .pr_2()
                                     .text_size(px(12.))
                                     .text_color(rgb(t.faint))
-                                    .child(format!(
-                                        "{} · {}",
-                                        modules::edition(),
-                                        env!("CARGO_PKG_VERSION")
-                                    )),
+                                    .child(format!("{} · {}", modules::edition(), APP_VERSION)),
                             )
                         })
                         .when(self.docks.side == Side::Memory, |s| {

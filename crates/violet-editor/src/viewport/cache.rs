@@ -147,13 +147,18 @@ impl Viewport {
             + self.heights.known.capacity() * size_of::<(usize, f32)>()
             + self.heights.delta.capacity() * size_of::<(usize, f64)>()
             + self.visible.capacity() * size_of::<Visible>()
+            + self.grid_bytes()
             + self.data.as_ref().map_or(0, |v| v.layout_bytes())
     }
-    /// Only shaped glyphs may be shared across ordinary tab switches. The
-    /// projection, link targets, offsets, selections and hit map are rebuilt
-    /// for the incoming document even when its revision numbers coincide.
+    /// Transfer only shaped glyphs and verified numeric column widths.
+    /// Never transfer a projection, link target, source anchor or hit map.
     pub fn reuse_layouts(&mut self, previous: &mut Self) {
-        if previous.cache.layout_bytes > BUDGET / 16 || previous.data.is_some() {
+        if previous.data.is_some() {
+            return;
+        }
+        self.reuse_widths(previous);
+        if previous.cache.layout_bytes > BUDGET / 16 {
+            self.cache.metrics = previous.cache.metrics.take();
             return;
         }
         let mut recent = previous.cache.recent.take().unwrap_or_default();

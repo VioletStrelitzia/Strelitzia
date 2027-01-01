@@ -26,7 +26,7 @@ def local_vault():
     return base
 
 
-def sample(root):
+def sample(root, *, focused=False):
     """Interleave log-sized strata. Avoid following links and cap the input budget."""
     strata = {}
     for folder, dirs, files in os.walk(root, followlinks=False):
@@ -42,29 +42,37 @@ def sample(root):
                 key = hashlib.sha256(os.fsencode(path.relative_to(root))).digest()
                 strata.setdefault(n.bit_length() // 2, []).append((key, path, n))
     total = count = 0
-    for group in itertools.zip_longest(*(sorted(strata[k]) for k in sorted(strata, reverse=True))):
-        for entry in group:
-            if not entry or total + entry[-1] > MAX_BYTES:
-                continue
-            _, path, n = entry
-            if count >= MAX_FILES:
-                return
-            total += n
-            count += 1
-            yield path, n
+    if focused:
+        # Choose by metadata alone. Never read the entire vault to rank the sample.
+        items = sorted(itertools.chain.from_iterable(strata.values()), key=lambda a: (-a[2], a[0]))
+        halves = MAX_FILES // 2
+        order = itertools.chain(items[:halves], sorted(items[halves:]))
+    else:
+        groups = itertools.zip_longest(*(sorted(strata[k]) for k in sorted(strata, reverse=True)))
+        order = itertools.chain.from_iterable(groups)
+    for entry in order:
+        if not entry or total + entry[-1] > MAX_BYTES:
+            continue
+        _, path, n = entry
+        if count >= MAX_FILES:
+            return
+        total += n
+        count += 1
+        yield path, n
 
 
 class PrivateCopies:
     """Only decoded bytes enter the test processes. No path or filename crosses stdin."""
 
-    def __init__(self, root):
+    def __init__(self, root, *, focused=False):
         self.root = root
+        self.focused = focused
         self.before = {}
         self.bytes = 0
         self.checked = 0
 
-    def __iter__(self):
-        for path, size in sample(self.root):
+    def copies(self):
+        for path, size in sample(self.root, focused=self.focused):
             try:
                 if path.is_symlink() or not path.resolve().is_relative_to(self.root.resolve()):
                     raise RuntimeError("Vault membership changed")
@@ -79,17 +87,21 @@ class PrivateCopies:
                 raise RuntimeError("Cannot read a selected vault sample") from None
             self.bytes += size
             self.before[path] = hashlib.sha256(raw).digest()
+            yield len(self.before), raw, text
+        if not self.before:
+            raise ValueError("No UTF-8 Markdown samples")
+
+    def __iter__(self):
+        for ordinal, _, text in self.copies():
             # The edit and its inverse affect only a disposable in-memory Rope.
             at = len(text[: len(text) // 2].encode("utf-8"))
             yield (
-                len(self.before),
+                ordinal,
                 {
                     "text": text,
                     "edits": [[[at, at, "甲"]], [[at, at + 3, ""]]],
                 },
             )
-        if not self.before:
-            raise ValueError("No UTF-8 Markdown samples")
 
     def verify(self):
         for path, before in self.before.items():

@@ -106,6 +106,18 @@ fn extension(p: &Path) -> String {
             .to_ascii_lowercase()
     }
 }
+const MARKDOWN_ENGINE: &str = if cfg!(feature = "md-native") {
+    "native"
+} else {
+    "reference"
+};
+const DEVELOPMENT: bool = cfg!(any(feature = "md-native", feature = "md-trial"));
+const APP_VERSION: &str = if DEVELOPMENT {
+    "0.3-dev"
+} else {
+    env!("CARGO_PKG_VERSION")
+};
+
 fn markdown(p: &Path) -> bool {
     matches!(extension(p).as_str(), "md" | "markdown" | "mdown")
 }
@@ -348,12 +360,17 @@ struct Pane {
     highlight: Option<Range<usize>>,
 }
 impl Pane {
-    fn probe(&mut self, kind: &'static str) {
+    fn probe_start() -> Option<Instant> {
         static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        if *ENABLED.get_or_init(|| std::env::var_os("VIOLET_WORK_EVENTS").is_some())
-            && self.probes.len() < 512
+        ENABLED
+            .get_or_init(|| std::env::var_os("VIOLET_WORK_EVENTS").is_some())
+            .then(Instant::now)
+    }
+    fn probe(&mut self, kind: &'static str) {
+        if self.probes.len() < 512
+            && let Some(t) = Self::probe_start()
         {
-            self.probes.push((kind, Instant::now()));
+            self.probes.push((kind, t));
         }
     }
     fn place(&self) -> Place {
@@ -765,7 +782,7 @@ fn main() {
     if args.iter().any(|s| s == "--help" || s == "-h") {
         println!(
             "Strelitzia {} {}\nUsage: violet [DIRECTORY | FILE[:LINE] | ssh://[user@]host[:port]/path]…\n  --markdown-engine  Show Markdown engine\n  --profile-name     Show storage profile\n  --font-license  Show the embedded Chinese font license\n  --modules       Check installed offline modules",
-            env!("CARGO_PKG_VERSION"),
+            APP_VERSION,
             modules::edition()
         );
         #[cfg(not(feature = "full"))]
@@ -777,11 +794,7 @@ fn main() {
         );
         return;
     }
-    let engine = if cfg!(feature = "md-native") {
-        "native"
-    } else {
-        "reference"
-    };
+    let engine = MARKDOWN_ENGINE;
     if args.iter().any(|s| s == "--markdown-engine") {
         println!("{engine}");
         return;
@@ -791,18 +804,14 @@ fn main() {
         return;
     }
     if args.iter().any(|s| s == "--version") {
-        if cfg!(any(feature = "md-trial", feature = "md-native")) {
+        if DEVELOPMENT {
             println!(
-                "Strelitzia 0.3-dev (Markdown {engine}) {}",
+                "Strelitzia {APP_VERSION} (Markdown {engine}) {}",
                 modules::edition()
             );
             return;
         }
-        println!(
-            "Strelitzia {} {}",
-            env!("CARGO_PKG_VERSION"),
-            modules::edition()
-        );
+        println!("Strelitzia {} {}", APP_VERSION, modules::edition());
         return;
     }
     if modules::configure(&args) {

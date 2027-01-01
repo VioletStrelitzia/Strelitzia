@@ -21,20 +21,28 @@ fn cells(s: &str) -> impl Iterator<Item = Range<usize>> + '_ {
         (i != s.len() || !s[range.clone()].trim_matches(spaces).is_empty()).then_some(range)
     })
 }
+pub(super) fn possible_header(head: &str) -> bool {
+    head.contains('|') && head.bytes().rev().take_while(|v| *v == b'\\').count() % 2 == 0
+}
 pub(super) fn alignment(src: &Source<'_>, separator: Line, head: &str) -> Option<Vec<Alignment>> {
-    if !head.contains('|') || head.bytes().rev().take_while(|v| *v == b'\\').count() % 2 == 1 {
+    if !possible_header(head) {
         return None;
     }
     let (line, columns) = separator.content(src);
     if columns > 3 || separator.is_lazy() {
         return None;
     }
-    let s = line.raw(src);
+    check_separator(head, &line.raw(src))
+}
+
+/// The container scanner and the row emitter must agree when a table
+/// starts and stops. Nested prefixes are already stripped by each caller.
+pub(super) fn check_separator(head: &str, s: &str) -> Option<Vec<Alignment>> {
     if !s.contains('|') {
         return None;
     }
     let mut result = vec![];
-    for r in cells(&s) {
+    for r in cells(s) {
         let c = s[r.clone()].trim_matches(spaces);
         if c == ":" && r.end == s.len() {
             result.push(Alignment::Left);
@@ -60,6 +68,10 @@ pub(super) fn alignment(src: &Source<'_>, separator: Line, head: &str) -> Option
     }
     (!result.is_empty() && result.len() == cells(head).count()).then_some(result)
 }
+pub(super) fn body(raw: &str, pad: usize) -> bool {
+    !raw.is_empty() && raw.trim_end_matches(spaces) != "|" && (pad > 3 || !block::breaks(raw, true))
+}
+
 impl<'a> Parser<'a, '_> {
     pub(super) fn table(&mut self, rows: Rows, scope: Scope, head: Line, align: Vec<Alignment>) {
         let mut end = 2;
@@ -71,10 +83,7 @@ impl<'a> Parser<'a, '_> {
             }
             let (line, pad) = rows[end].content(&self.source);
             let raw = line.raw(&self.source);
-            if raw.is_empty()
-                || raw.trim_end_matches(spaces) == "|"
-                || (pad <= 3 && block::breaks(&raw, true))
-            {
+            if !body(&raw, pad) {
                 break;
             }
             if cols > 16 {

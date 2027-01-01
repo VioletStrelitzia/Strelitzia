@@ -566,6 +566,8 @@ impl Document {
         }
         let prior = self.rows.projected(n, state.text.line_to_byte(n), 0);
         let table = prior.as_ref().and_then(|row| row.table.as_ref());
+        let quoted = prior.as_ref().is_some_and(|row| row.quote);
+        let mut body = range.start;
         let mut sampled = false;
         let (sample, local) = if let Some(table) = table {
             // Sampled cells determine the column widths; refresh the table identity
@@ -589,6 +591,28 @@ impl Document {
             let mut sample = text.byte_slice(header).to_string();
             sample.push_str(&raw);
             (Rope::from_str(&sample), 2)
+        } else if quoted {
+            // The separators belong to the same quote and must survive the
+            // edit. A new marker, a lazy continuation or a definition forces
+            // a normal container update. No independent offset is guessed.
+            let old = &state.text;
+            if block.kind != violet_markdown::BlockKind::Quote
+                || n == 0
+                || n + 1 >= old.len_lines()
+                || old.line_to_byte(n) != range.start
+                || ![n - 1, n + 1].into_iter().all(|at| {
+                    let lr = line_range(old, at);
+                    lr.len() <= 8 && matches!(old.byte_slice(lr).as_str(), Some(">" | "> "))
+                })
+            {
+                return None;
+            }
+            let content = raw.strip_prefix("> ")?;
+            body += 2;
+            if !paragraph_start(content) || content.contains('|') {
+                return None;
+            }
+            (Rope::from_str(content), 0)
         } else {
             if !paragraph_start(&raw) || raw.contains('|') {
                 return None;
@@ -602,9 +626,15 @@ impl Document {
         }
         let mut replacement = parsed.rows.projected(
             local,
-            range.start,
-            range.start as isize - sample.line_to_byte(local) as isize,
+            body,
+            body as isize - sample.line_to_byte(local) as isize,
         );
+        if quoted {
+            let row = replacement.get_or_insert_with(Row::default);
+            row.quote = true;
+            row.marks
+                .insert(0, mark(range.clone(), body..range.end, Ink::Normal));
+        }
         if let Some(table) = table {
             let row = replacement.as_mut()?;
             if !Rows::inline_set(Some(row), &raw, range.start) {
@@ -618,7 +648,7 @@ impl Document {
         }
         // Other rows only move by the byte delta, already applied by Pending::map.
         let mut metadata = parsed.blocks()?.line(local)?;
-        if table.is_some() {
+        if table.is_some() || quoted {
             let links = |r: Option<&Row>| {
                 r.map_or(0, |v| v.marks.iter().filter(|m| m.link.is_some()).count()) as u16
             };

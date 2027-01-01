@@ -10,10 +10,12 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
+from lab import md_boundaries as boundaries
 from lab import md_profile as profile
 from lab import md_report as report
 from lab import md_samples as samples
 from lab import md_trials as trials
+from lab import md_vault as vault
 from lab.md_corpus import edits
 
 
@@ -145,6 +147,58 @@ class MarkdownEvidence(unittest.TestCase):
             next(iter(source.before)).write_bytes(b"changed")
             with self.assertRaisesRegex(RuntimeError, "changed"):
                 source.verify()
+
+    def test_boundary_edits_restore_every_sample_and_keep_notes_private(self):
+        template = (
+            "# 标题\r\n\r\n> 甲乙丙丁\r\n> 后文\r\n> \r\n> 测试正文\r\n> \r\n"
+            "- 一级\r\n  - 二级\r\n- [x] 任务\r\n"
+            "```text\r\nx\r\n```\r\n"
+            "$$\r\nx+y\r\n$$\r\n\\[\r\nX\r\n\\]\r\n"
+            "参见 [[引用]]，**问题？**例如\r\n第二行的说明文字\r\n"
+            "| 甲 | 乙 |\r\n|---|---|\r\n|值|名|\r\n"
+        ).encode()
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for i in range(69):
+                (root / f"secret-{i}.md").write_bytes(template * 10 + str(i).encode())
+            (root / "largest.md").write_bytes(template * 60)
+            (root / ".hidden.md").write_bytes(b"hidden")
+            (root / "ignored.md").write_bytes(b"\xff")
+            source = samples.PrivateCopies(root, focused=True)
+            coverage = {}
+            cases = list(boundaries.stress(source, coverage))
+            self.assertTrue(boundaries.BOUNDARIES.keys() <= coverage.keys())
+            self.assertIn("delete_fence", coverage)
+            self.assertIn("delete_alignment", coverage)
+            self.assertTrue(all(n <= 2 for n in coverage.values()))
+            self.assertEqual(next(iter(source.before)).name, "largest.md")
+            self.assertLessEqual(len(source.before), samples.MAX_FILES)
+            self.assertNotIn(root / ".hidden.md", source.before)
+            self.assertNotIn(root / "ignored.md", source.before)
+            for _, case in cases:
+                raw = case["text"].encode()
+                for ((a, b, value),) in case["edits"]:
+                    self.assertNotEqual(raw[a - 1 : a + 1], b"\r\n")
+                    raw = raw[:a] + value.encode() + raw[b:]
+                    raw.decode()
+                self.assertEqual(raw, case["text"].encode())
+            source.verify()
+            self.assertEqual(len(cases), source.checked + sum(coverage.values()))
+            desktop = samples.PrivateCopies(root, focused=True)
+            raw, line, notes = vault.fixtures(desktop)
+            desktop.verify()
+            self.assertTrue(raw.splitlines()[line].startswith(b"> "))
+            self.assertEqual(len({vault.signature(b) for b in notes}), 10)
+            self.assertEqual(source.before, desktop.before)
+            with self.assertRaisesRegex(ValueError, "ten distinct"):
+                vault.fixtures(samples.PrivateCopies(self._only_one(root, template)))
+
+    @staticmethod
+    def _only_one(root, template):
+        one = root / "one"
+        one.mkdir()
+        (one / "a.md").write_bytes(template * 10)
+        return one
 
     def test_reduction_and_multibyte_histories_are_reproducible(self):
         self.assertEqual(samples.minimize("一\nabc\nxyz", lambda s: "bc" in s), "bc")

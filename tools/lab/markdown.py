@@ -2,15 +2,15 @@
 
 import hashlib
 import json
-import shutil
-import tempfile
-import time
-import threading
-from concurrent.futures import ThreadPoolExecutor
-from itertools import islice
 import os
+import shutil
 import subprocess
+import tempfile
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
+from itertools import islice
 from pathlib import Path
 
 from .build import DEV, ROOT, TARGET, digest, save_report, space
@@ -158,7 +158,8 @@ def compare(stream, binaries, deadline=None, private=False):
                     value = values[step]
                     if (
                         private
-                        and step == 2
+                        and step > 0
+                        and step == n - 1
                         and any(value[k] != values[0][k] for k in ("full", "syntax", "nav"))
                     ):
                         diff.append(name + "-inverse")
@@ -176,16 +177,13 @@ def compare(stream, binaries, deadline=None, private=False):
 
 def graph(run):
     raw = run.run(
-        "native dependency graph",
+        "development host dependency graph",
         "cargo",
         "tree",
         "--locked",
         "--offline",
         "-p",
         "violet-app",
-        "--no-default-features",
-        "--features",
-        "full,md-native",
         "--edges",
         "normal",
         "--prefix",
@@ -202,17 +200,23 @@ def graph(run):
         "cmark",
     }
     if "violet-markdown-native" not in names or names.intersection(forbidden):
-        raise RuntimeError("Native trial is missing or has an external Markdown dependency")
+        raise RuntimeError(
+            "Default host is missing the native parser or has an external Markdown dependency"
+        )
 
 
-def diff(run, quick=False, ci=False, local=False, optimized=False):
+def diff(run, quick=False, ci=False, local=False, optimized=False, *, boundaries=False):
+    if boundaries and not local:
+        raise ValueError("--boundaries requires explicit --local-vault")
     if local and (quick or ci or os.getenv("GITHUB_ACTIONS")):
         raise ValueError("Private sampling is a separate explicit local action")
     graph(run)
+    optimized = optimized or boundaries
     if optimized:
         from .md_large import optimized as driver
 
-        bins = {k: driver(run, k, "md_probe") for k in ("reference", "native")}
+        directory = RESULTS / "local-drivers" if local else None
+        bins = {k: driver(run, k, "md_probe", directory=directory) for k in ("reference", "native")}
         for kind, program in bins.items():
             if run.run("check " + kind, program, "--engine", capture=True).strip() != kind.encode():
                 raise ValueError("Mismatched optimized probe")
@@ -223,13 +227,19 @@ def diff(run, quick=False, ci=False, local=False, optimized=False):
         raise ValueError("Comparison requires independent builds")
     stamp = time.monotonic()
     if local:
-        source = PrivateCopies(local_vault())
+        from .md_boundaries import stress
+
+        source = PrivateCopies(local_vault(), focused=boundaries)
+        coverage = {}
+        stream = stress(source, coverage) if boundaries else source
         try:
-            result = compare(source, bins, run.remaining, True)
+            result = compare(stream, bins, run.remaining, True)
         finally:
             source.verify()
         result.update(unchanged=source.checked, bytes=source.bytes)
-        name = "vault"
+        if boundaries:
+            result.update(boundaries=coverage)
+        name = "boundaries" if boundaries else "vault"
     else:
         seeds, steps = (128, 128) if ci else (16, 32)
         cases = list(public(seeds, steps, quick))

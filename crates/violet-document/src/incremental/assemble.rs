@@ -3,6 +3,48 @@
 //! can be packed even when references prevent an isolated incremental edit.
 use super::*;
 
+impl Rows {
+    // Only the real closing paragraph event can certify an inner line.
+    // The outer quote already owns its prefix mark. Nested blocks, loose
+    // continuations, tables, and multiline paragraphs retain their context.
+    pub(crate) fn finish_quoted_text(
+        &mut self,
+        s: &Input<'_>,
+        cursor: &mut source_lines::SourceLines,
+        span: Range<usize>,
+    ) {
+        if span.start < 2
+            || span.len() > LONG_LINE_BYTES
+            || span.is_empty()
+            || s.byte(span.start - 2) != b'>'
+            || s.byte(span.start - 1) != b' '
+        {
+            return;
+        }
+        let r = s.trimmed(span);
+        if r.is_empty() {
+            return;
+        }
+        let (line, base, next) = cursor.at(s.rope, s, r.start);
+        if base + 2 != r.start || r.end > next {
+            return;
+        }
+        let Some(row) = self.block(&line) else { return };
+        if row.quote
+            && !row.code
+            && !row.fence
+            && row.table.is_none()
+            && row.heading == 0
+            && row.group.is_none()
+            && !row.separator
+            && !row.rule
+            && Self::independent_paragraph(Some(row), &s.slice(r.clone()), r.start)
+        {
+            self.finish_paragraph(line, base);
+        }
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct InlineRow {
     active: Option<Active>,

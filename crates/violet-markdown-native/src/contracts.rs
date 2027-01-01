@@ -292,3 +292,50 @@ fn inline_seams_and_flat_containers_keep_spans() {
         assert_eq!(Some(event), b.next());
     }
 }
+
+#[test]
+fn nested_tables_stop_at_the_first_missing_container_prefix() {
+    for (open, next) in [
+        ("> ", "> "),
+        ("> > ", "> > "),
+        ("- ", "  "),
+        ("1. ", "   "),
+        ("> - ", ">   "),
+        ("- > ", "  > "),
+    ] {
+        for last in ["", "一", "| 甲 | 乙 |", "一\n{next}二"] {
+            let mut text = format!("{open}列|值\n{next}-|-\n");
+            if !last.is_empty() {
+                text += next;
+                text += &last.replace("{next}", next);
+                text.push('\n');
+            }
+            let boundary = text.len();
+            text += "正文 [[资料|链接]]\n";
+            let mut table = false;
+            let mut outside = false;
+            for (ev, span) in events(&text) {
+                match ev {
+                    Event::Start(Tag::Table(_)) => {
+                        assert_eq!(span.end, boundary);
+                        table = true;
+                    }
+                    Event::Start(Tag::List(_) | Tag::BlockQuote | Tag::Item) => {
+                        assert!(span.end <= boundary)
+                    }
+                    Event::Start(Tag::Paragraph) if span.start == boundary => outside = true,
+                    _ => {}
+                }
+            }
+            assert!(table && outside);
+            compare_source(&text);
+        }
+    }
+    for s in [
+        "> 前文\n普通续行\n",
+        "> 甲|乙\n> -|-\n> 1|2\n> \n> 文字\n继续\n",
+    ] {
+        let opening = events(s).next().unwrap();
+        assert_eq!(opening.1.end, s.len());
+    }
+}

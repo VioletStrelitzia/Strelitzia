@@ -215,6 +215,16 @@ def verification(args):
 
 def markdown_commands(sub):
     sub.add_parser("md-replay")
+    vault = sub.add_parser(
+        "md-vault", help="Isolated desktop check of real Markdown copies on Linux"
+    )
+    vault.add_argument("--current", type=Path, required=True)
+    vault.add_argument("--baseline", type=Path)
+    vault.add_argument(
+        "--fixed-intervals",
+        action="store_true",
+        help="Use fixed event delays instead of cycling through a set of delays",
+    )
     profile = sub.add_parser("md-profile", help="Bounded Markdown phase and allocation probe")
     profile.add_argument("--cpu", type=int, help="Linux logical CPU for the probes")
     profile.add_argument("--pairs", type=int, choices=(2, 4), default=2)
@@ -261,6 +271,11 @@ def markdown_commands(sub):
     md.add_argument("--quick", action="store_true")
     md.add_argument("--optimized", action="store_true")
     md.add_argument("--local-vault", action="store_true")
+    md.add_argument(
+        "--boundaries",
+        action="store_true",
+        help="Include multi-step edits at real Markdown boundaries with optimized probes",
+    )
     md.add_argument("--minimize", metavar="PUBLIC_CASE")
 
 
@@ -315,8 +330,17 @@ def main():
             markdown.shrink(Run(), args.minimize)
         else:
             markdown.diff(
-                Run(600 if args.ci else 120), args.quick, args.ci, args.local_vault, args.optimized
+                Run(600 if args.ci else 120),
+                args.quick,
+                args.ci,
+                args.local_vault,
+                args.optimized,
+                boundaries=args.boundaries,
             )
+    elif args.command == "md-vault":
+        from lab.md_vault import compare
+
+        compare(Run(90), args.current, args.baseline, fixed=args.fixed_intervals)
     elif args.command == "md-profile":
         from lab.md_profile import profile
 

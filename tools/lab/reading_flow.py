@@ -14,7 +14,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from desktop import SAMPLE, Window, work_counts, x
+from desktop import SAMPLE, Window, storage_profile, work_counts, x
 
 
 def require(ok, reason):
@@ -147,7 +147,7 @@ def annotate(exe, private, roots, pdf, note):
 
 
 def verify(exe, private):
-    settings = private / "violet"
+    settings = private / storage_profile(exe)
     settings.mkdir()
     (settings / "settings.toml").write_text(
         'theme="dark"' + '\nlanguage="zh-CN"\npdf_continuous=true\n', encoding="utf-8"

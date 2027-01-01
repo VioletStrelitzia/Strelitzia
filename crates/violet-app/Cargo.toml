@@ -12,7 +12,8 @@ path = "src/main.rs"
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(violet_startup_plan)'] }
 
 [features]
-default = ["full", "md-reference"]
+# The development host is isolated from the installed release.
+default = ["full", "md-native", "md-trial"]
 md-native = ["violet-document/md-native","violet-editor/md-native","violet-workspace/native-profile"]
 md-trial = ["violet-workspace/trial-profile"]
 md-reference = ["violet-document/md-reference","violet-editor/md-reference"]

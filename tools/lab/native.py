@@ -156,8 +156,8 @@ def editions(run, exe, windows):
         for engine in ("reference", "native"):
             run(*build, "md-" + engine, VIOLET_MODULES=tmp)
             smoke(exe, Path(tmp), engine)
-        run(*build, "full,md-native,md-trial")
-        smoke(exe, engine="native", trial=True)
+        run(*build, "full,md-reference")
+        smoke(exe, engine="reference")
     run(
         "cargo",
         "test",
@@ -170,7 +170,7 @@ def editions(run, exe, windows):
         "frozen",
         "--no-default-features",
         "--features",
-        "trajectory,md-native",
+        "trajectory,md-reference",
     )
     run(
         "cargo",
@@ -183,10 +183,10 @@ def editions(run, exe, windows):
         "violet",
         "--no-default-features",
         "--features",
-        "full,md-native,md-trial",
+        "full,md-reference",
     )
     run("cargo", "build", "--locked", "-p", "violet-app", "--bin", "violet")
-    smoke(exe)
+    smoke(exe, engine="native", trial=True)
 
 
 if __name__ == "__main__":

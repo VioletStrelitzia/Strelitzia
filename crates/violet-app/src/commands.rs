@@ -519,7 +519,14 @@ impl Violet {
                     .unwrap_or_default();
                 let forward = id == "next";
                 if let Some(idx) = self.adjacent_tab(at, forward) {
+                    let probe = Pane::probe_start();
                     self.switch(self.tabs[idx].clone(), None, false, true);
+                    if let Some(t) = probe
+                        && self.pane().path == self.tabs[idx]
+                        && self.pane().probes.len() < 512
+                    {
+                        self.pane_mut().probes.push(("tab", t));
+                    }
                     if self.tabs.len() > 2
                         && self.pane().path == self.tabs[idx]
                         && let Some(next) = self.adjacent_tab(idx, forward)

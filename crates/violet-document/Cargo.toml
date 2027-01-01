@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 
 [features]
-default = ["trajectory", "md-reference"]
+default = ["trajectory", "md-native"]
 md-native = ["dep:violet-markdown-native"]
 md-reference = ["violet-markdown/reference"]
 trajectory = ["violet-records/trajectory"]
