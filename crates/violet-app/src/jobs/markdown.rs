@@ -134,7 +134,6 @@ impl Violet {
     }
 }
 
-#[cfg(feature = "md-native")]
 pub(super) fn trace_windows(owner: u64, d: &Document) {
     if tracing::enabled!(tracing::Level::INFO)
         && std::env::var_os("VIOLET_WORK_EVENTS").is_some()
@@ -171,7 +170,6 @@ impl Violet {
             self.start_parse(&path.clone());
             return;
         }
-        #[cfg(feature = "md-native")]
         {
             if !file.windowed() || file.parse_due.is_some() || self.composing_in(path) {
                 return;

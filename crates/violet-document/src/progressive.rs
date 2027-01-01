@@ -23,7 +23,6 @@ pub(super) struct Progress<'a> {
     pub emit: Option<&'a mut dyn FnMut(Stage, Document)>,
     pub sent: bool,
     pub jobs: Vec<FenceJob>,
-    #[cfg(feature = "md-native")]
     pub references: Option<Arc<violet_markdown_native::Definitions>>,
 }
 impl Progress<'_> {
@@ -99,7 +98,6 @@ impl Document {
         stop: impl Fn() -> bool,
         mut emit: impl FnMut(Stage, Self),
     ) -> Self {
-        #[cfg(feature = "md-native")]
         if window_limit(rope.len_bytes()) {
             return Self::default().markdown_windows(
                 rope,
@@ -117,7 +115,6 @@ impl Document {
                 emit: Some(&mut emit),
                 sent: false,
                 jobs: vec![],
-                #[cfg(feature = "md-native")]
                 references: None,
             },
         )
@@ -270,7 +267,6 @@ impl Document {
             visible: 0..text.len_lines(),
             emit: None,
             sent: false,
-            #[cfg(feature = "md-native")]
             references: None,
         };
         stage.highlight(&mut d, text, &stop, &mut stats);

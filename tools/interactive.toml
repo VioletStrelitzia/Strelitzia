@@ -25,12 +25,9 @@ opt-level = 3
 [profile.release.package.unicode-linebreak]
 opt-level = 3
 
-# The block index and both parser front ends run on the same editing path.
+# The block index and native parser run on the same editing path.
 [profile.release.package.violet-markdown]
 opt-level = 3
 
 [profile.release.package.violet-markdown-native]
-opt-level = 3
-
-[profile.release.package.pulldown-cmark]
 opt-level = 3

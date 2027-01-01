@@ -95,19 +95,15 @@ def contracts(run, areas, full):
             "violet-markdown-native",
             "--lib",
         )
-        for engine in ("reference", "native"):
-            run.run(
-                "document " + engine,
-                *base,
-                "-p",
-                "violet-document",
-                "--no-default-features",
-                "--features",
-                "trajectory,md-" + engine,
-                "--lib",
-                "--test",
-                "frozen",
-            )
+        run.run(
+            "document native",
+            *base,
+            "-p",
+            "violet-document",
+            "--lib",
+            "--test",
+            "frozen",
+        )
         markdown.diff(run, quick=True)
     if full and areas & {
         "reader",
@@ -139,7 +135,9 @@ def verification(args):
         case = "markdown"
     print("Checks for", ", ".join(sorted(areas)), "·", len(files), "changed files")
     if args.plan:
-        print("Desktop:", case if desktop else "none", "· budget", args.seconds, "seconds")
+        print(
+            "Desktop:", case if desktop else "none", "· budget", args.seconds, "seconds"
+        )
         return
     result = {
         "areas": sorted(areas),
@@ -167,7 +165,11 @@ def verification(args):
             image = run.build()
             info = {"source": state, "profile": run.profile, "sha256": digest(image)}
             result["image"] = info
-            prev = baseline(info["sha256"], run.profile) if args.command != "prepare" else None
+            prev = (
+                baseline(info["sha256"], run.profile)
+                if args.command != "prepare"
+                else None
+            )
             if prev:
                 result["baseline_sha256"] = digest(prev)
             observation = run.desktop(image, case, prev)
@@ -215,6 +217,18 @@ def verification(args):
 
 def markdown_commands(sub):
     sub.add_parser("md-replay")
+    latency = sub.add_parser(
+        "md-latency",
+        help="Measure synthetic Linux input to external pixels in isolated Xvfb",
+    )
+    latency.add_argument("--binary", type=Path)
+    latency.add_argument("--events", type=int, choices=(6, 12, 18, 24), default=12)
+    latency.add_argument(
+        "--wayland",
+        action="store_true",
+        help="Use nested Weston and the system Vulkan adapter",
+    )
+    latency.add_argument("--reverse", action="store_true")
     vault = sub.add_parser(
         "md-vault", help="Isolated desktop check of real Markdown copies on Linux"
     )
@@ -225,18 +239,15 @@ def markdown_commands(sub):
         action="store_true",
         help="Use fixed event delays instead of cycling through a set of delays",
     )
-    profile = sub.add_parser("md-profile", help="Bounded Markdown phase and allocation probe")
+    profile = sub.add_parser(
+        "md-profile", help="Bounded Markdown phase and allocation probe"
+    )
     profile.add_argument("--cpu", type=int, help="Linux logical CPU for the probes")
     profile.add_argument("--pairs", type=int, choices=(2, 4), default=2)
     profile.add_argument(
         "--local-vault",
         action="store_true",
         help="Measure ready private copies with aggregate counters only",
-    )
-    profile.add_argument(
-        "--with-archived",
-        action="store_true",
-        help="Also time the two local probes matching the archived January baseline SHA-256s",
     )
     report = sub.add_parser("md-report")
     report.add_argument(
@@ -248,24 +259,24 @@ def markdown_commands(sub):
         "--cpu", type=int, help="Pin time samples to an available Linux logical CPU"
     )
     report.add_argument(
-        "--desktop", action="store_true", help="Test the two staged Linux programs under Xvfb"
-    )
-    report.add_argument("--render", action="store_true", help="Render after measurement")
-    report.add_argument(
-        "--include-local-counts",
+        "--desktop",
         action="store_true",
-        help="Include only audited counters from explicit local sampling",
+        help="Test the staged native Linux program under Xvfb",
     )
     report.add_argument(
         "--archived", action="store_true", help="Render the reviewed public evidence"
     )
     trial = sub.add_parser("md-build")
     trial.add_argument(
-        "--output", type=Path, help="Parent for the two trial programs on the current host"
+        "--output",
+        type=Path,
+        help="Parent for the isolated trial program on the current host",
     )
     trial.add_argument("--verify", action="store_true")
     trial.add_argument("--import-windows", type=Path, metavar="ACTIONS_ZIP")
-    trial.add_argument("--sha256", help="External digest from the Windows Actions artifact")
+    trial.add_argument(
+        "--sha256", help="External digest from the Windows Actions artifact"
+    )
     sub.add_parser("md-large").add_argument(
         "--desktop",
         type=Path,
@@ -273,6 +284,11 @@ def markdown_commands(sub):
     )
     md = sub.add_parser("md-diff")
     md.add_argument("--ci", action="store_true")
+    md.add_argument(
+        "--fetch-inputs",
+        action="store_true",
+        help="Cache pinned upstream test data if missing",
+    )
     md.add_argument("--quick", action="store_true")
     md.add_argument("--optimized", action="store_true")
     md.add_argument("--local-vault", action="store_true")
@@ -282,6 +298,39 @@ def markdown_commands(sub):
         help="Include multi-step edits at real Markdown boundaries with optimized probes",
     )
     md.add_argument("--minimize", metavar="PUBLIC_CASE")
+
+
+def frame_check(cli, args):
+    from lab.md_trials import TRIAL
+
+    if not sys.platform.startswith("linux"):
+        cli.error("Requires an isolated Linux display")
+    program = args.binary or TRIAL / "linux-x64/native/violet"
+    if not program.is_file():
+        cli.error("Stage a tuned build with md-build or specify --binary")
+    variant = "wayland" if args.wayland else "x11"
+    order = "-reverse" if args.reverse else ""
+    out = TARGET / "lab/markdown" / f"latency-{variant}{order}.json"
+    Run(60).run(
+        "synthetic pixels",
+        "xvfb-run",
+        "-a",
+        "-s",
+        "-screen 0 1440x1000x24 -noreset -nolisten tcp",
+        sys.executable,
+        "-B",
+        "tools/lab/md_latency.py",
+        program.resolve(),
+        "--platform",
+        variant,
+        "--output",
+        out,
+        "--events",
+        str(args.events),
+        *(["--system-gpu"] if args.wayland else []),
+        *(["--reverse"] if args.reverse else []),
+    )
+    print(out.relative_to(ROOT))
 
 
 def main():
@@ -294,7 +343,9 @@ def main():
             "area", nargs="?", choices=AREAS + (("startup",) if name == "probe" else ())
         )
         cmd.add_argument("--plan", action="store_true")
-        cmd.add_argument("--seconds", type=int, default=420 if name == "prepare" else 120)
+        cmd.add_argument(
+            "--seconds", type=int, default=420 if name == "prepare" else 120
+        )
     markdown_commands(sub)
     sub.add_parser("space").add_argument("--trim", action="store_true")
     flow = sub.add_parser(
@@ -329,8 +380,17 @@ def main():
 
         if args.command == "md-replay":
             run = Run()
-            for engine in ("reference", "native"):
-                markdown.replay(run, engine)
+            markdown.replay(run)
+        elif args.fetch_inputs:
+            from lab.md_corpus import locked_archive
+
+            if args.local_vault or args.minimize or args.quick or args.boundaries:
+                cli.error(
+                    "Fetch public inputs separately from private, quick and reduction checks"
+                )
+            locked_archive(fetch=True)
+            if args.ci:
+                markdown.diff(Run(600), ci=True, optimized=args.optimized)
         elif args.minimize:
             markdown.shrink(Run(), args.minimize)
         else:
@@ -342,6 +402,8 @@ def main():
                 args.optimized,
                 boundaries=args.boundaries,
             )
+    elif args.command == "md-latency":
+        frame_check(cli, args)
     elif args.command == "md-vault":
         from lab.md_vault import compare
 
@@ -350,13 +412,11 @@ def main():
         from lab.md_profile import profile
 
         if args.local_vault:
-            if args.with_archived:
-                cli.error("Archived probes use synthetic input only")
             from lab.md_profile import local_profile
 
             local_profile(args.cpu, args.pairs)
         else:
-            profile(args.cpu, args.pairs, args.with_archived)
+            profile(args.cpu, args.pairs)
     elif args.command == "md-report":
         from lab.md_report import report
 
@@ -381,7 +441,9 @@ def main():
     elif args.command == "reading-flow":
         run = Run()
         if not args.binary and space()["status"] == "over":
-            raise RuntimeError("Developer caches exceed 8 GiB. Inspect tools/dev.py space first.")
+            raise RuntimeError(
+                "Developer caches exceed 8 GiB. Inspect tools/dev.py space first."
+            )
         image = args.binary.resolve(strict=True) if args.binary else run.build()
         checksum = digest(image)
         flow = run.desktop(image, "reading-flow")

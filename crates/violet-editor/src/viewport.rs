@@ -728,6 +728,11 @@ impl Viewport {
         self.shaped = self.cache.shaped;
         self.follow = false;
     }
+    /// Wall time spent rebuilding shaped row layouts on cache misses.
+    /// Excludes projection, cache hits, table sampling, painting and presentation.
+    pub fn layout_time(&self) -> std::time::Duration {
+        self.cache.layout_time
+    }
     pub fn visible_lines(&self) -> Range<usize> {
         self.top..self.visible.last().map_or(self.top + 1, |row| row.n + 1)
     }

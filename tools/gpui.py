@@ -15,8 +15,10 @@ def prepare():
     lock = Path('Cargo.lock').read_bytes()
     patch = b''.join(Path('tools', p).read_bytes()
                      for p in ('gpui.patch', 'first-frame.patch', 'surface.patch', 'glyph-variants.patch',
-                               'xim.patch'))
+                               'xim.patch', 'interaction.patch'))
     extra = {
+        'gpui/src/frame_trace.rs': Path('tools/frame_trace.rs').read_bytes(),
+        'gpui_platform_linux/src/linux/x11/frame_input.rs': Path('tools/frame_input.rs').read_bytes(),
         'gpui/src/glyph_variants.rs': Path('tools/glyph_variants.rs').read_bytes(),
         'gpui_renderer_wgpu/src/glyph_masks.rs': Path('tools/glyph_masks.rs').read_bytes(),
         'gpui_renderer_wgpu/build.rs': Path('tools/vulkan_shaders.rs').read_bytes(),

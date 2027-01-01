@@ -184,10 +184,8 @@ pub(crate) fn os_name(bytes: Vec<u8>) -> anyhow::Result<OsString> {
 /// Compiled into trials, so double-clicks, helper processes and CLI launches
 /// agree on the session, module, settings and recovery namespace.
 pub const fn profile_dir() -> &'static str {
-    if cfg!(feature = "native-profile") {
+    if cfg!(feature = "trial-profile") {
         "violet-md-native"
-    } else if cfg!(feature = "trial-profile") {
-        "violet-md-reference"
     } else if cfg!(windows) {
         "Violet"
     } else {

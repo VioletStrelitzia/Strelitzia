@@ -5,31 +5,22 @@ import platform
 import statistics
 
 from .build import Run, digest, save_report, source_id
-from .markdown import EXE, RESULTS, ensure_budget
+from .markdown import RESULTS, ensure_budget
 from .md_large import optimized
 from .md_metrics import parse, pin_cpu
-from .md_report import ARCHIVED, stats
+from .md_report import stats
 from .md_trials import ENGINES
 
 DIRECTORY = RESULTS / "profile"
 GOALS = (("mixed", "parser", 5), ("mixed", "document", 11), ("table", "document", 4.5))
 
 
-def baseline():
-    # Opt-in only. Never discover executables by scanning a working directory.
-    expected = json.loads(ARCHIVED.read_bytes())["cost"]["programs"]
-    old = {}
-    for k in ENGINES:
-        f = RESULTS / ("markdown_cost-" + k + EXE)
-        if not f.is_file() or f.is_symlink() or digest(f) != expected[k]:
-            raise ValueError("Missing reviewed " + k + " probe. Omit --with-archived.")
-        old["old_" + k] = f
-    return old
-
-
 def decode(raw, fixture):
     header, *rows = map(json.loads, raw.splitlines())
-    if header["scene"] != fixture or min(header[k] for k in ("bytes", "events", "leaves")) < 1:
+    if (
+        header["scene"] != fixture
+        or min(header[k] for k in ("bytes", "events", "leaves")) < 1
+    ):
         raise ValueError("Unidentified Markdown scene")
     if [r["stage"] for r in rows] != ["flat", "rope", "document"]:
         raise ValueError("Incomplete phase sequence")
@@ -76,39 +67,30 @@ def summarize(pairs):
     return outputs
 
 
-def profile(cpu, count, with_archived):
+def profile(cpu, count):
     run = Run()
     prefix = pin_cpu(cpu)
     stamp = source_id()
-    old = baseline() if with_archived else {}
-    tools = {k: optimized(run, k, directory=DIRECTORY) for k in ENGINES}
-    tools.update(old)
+    tools = {"native": optimized(run, directory=DIRECTORY)}
     identifiers = {k: digest(f) for k, f in tools.items()}
 
     def capture(k, *args):
         return run.run(" ".join((k, *args)), *prefix, tools[k], *args, capture=True)
 
-    # Reverse each pair. Swap the two pairs on the second pass so each
-    # executable occupies every position once when using the archived pair.
-    order = ["old_native", "native", "reference", "old_reference"] if old else list(ENGINES)
-    pairs = []
-    for i in range(count):
-        if i == 2:
-            order = order[2:] + order[:2]
-        pairs.append({k: parse(capture(k), "time") for k in order})
-        order.reverse()
+    pairs = [{"native": parse(capture("native"), "time")} for _ in range(count)]
     summary = summarize(pairs)
     heap = {k: parse(capture(k, "--heap"), "heap") for k in tools}
     phases = {}
     for scene in ("prose", "mixed", "table"):
-        group = phases[scene] = {k: decode(capture(k, "--stages", scene), scene) for k in ENGINES}
-        for key in ("bytes", "check", "events", "leaves"):
-            if group["native"][key] != group["reference"][key]:
-                raise ValueError("Different phase inputs or event summaries")
+        group = phases[scene] = {
+            k: decode(capture(k, "--stages", scene), scene) for k in ENGINES
+        }
         for k in ENGINES:
             if group[k]["bytes"] != pairs[0][k][scene]["bytes"]:
                 raise ValueError("Timing and phase input sizes disagree")
-    if source_id() != stamp or any(digest(tools[k]) != sha for k, sha in identifiers.items()):
+    if source_id() != stamp or any(
+        digest(tools[k]) != sha for k, sha in identifiers.items()
+    ):
         raise ValueError("Source or executable changed during measurement")
     ensure_budget()
     save_report(
@@ -139,7 +121,7 @@ def profile(cpu, count, with_archived):
 
 
 def local_profile(cpu, count):
-    """Run in-memory copies in paired order. No private files, titles or hashes in the record."""
+    """Run bounded in-memory copies. No private files, titles or hashes in the record."""
     import os
     import subprocess
 
@@ -150,8 +132,7 @@ def local_profile(cpu, count):
     run = Run()
     prefix = pin_cpu(cpu)
     source = PrivateCopies(local_vault(), focused=True)
-    programs = {k: optimized(run, k, directory=DIRECTORY / "batch") for k in ENGINES}
-    order = list(ENGINES)
+    programs = {"native": optimized(run, directory=DIRECTORY / "batch")}
     pairs = []
     env = run.env.copy()
     env.pop("STRELITZIA_VAULT", None)
@@ -163,7 +144,7 @@ def local_profile(cpu, count):
         payload.extend(bytes(4))
         for _ in range(count):
             sample = {}
-            for k in order:
+            for k in ENGINES:
                 p = subprocess.run(
                     [*prefix, programs[k], "--batch"],
                     input=payload,
@@ -176,7 +157,6 @@ def local_profile(cpu, count):
                 validate_batch(row, len(source.before), source.bytes)
                 sample[k] = row
             pairs.append(sample)
-            order.reverse()
     finally:
         payload.clear()
         source.verify()
@@ -197,7 +177,11 @@ def local_profile(cpu, count):
                 + " "
                 + str(
                     round(
-                        statistics.median(x for sample in values for x in sample[metric]) / 1e6, 3
+                        statistics.median(
+                            x for sample in values for x in sample[metric]
+                        )
+                        / 1e6,
+                        3,
                     )
                 )
                 + " ms"
@@ -227,7 +211,8 @@ def validate_batch(row, count, size):
             for k in ("parser_ns", "document_ns")
         )
         or any(
-            type(row[k]) is not int or row[k] < 0 for k in ("max_parser_bytes", "estimated_bytes")
+            type(row[k]) is not int or row[k] < 0
+            for k in ("max_parser_bytes", "estimated_bytes")
         )
     ):
         raise ValueError("Unexpected local batch output")

@@ -5,7 +5,6 @@ use violet_core::{Change, Rope};
 use violet_document::{Document, Mode, Pending, events};
 use violet_markdown::Event;
 
-#[cfg(feature = "md-native")]
 mod measure;
 #[path = "measure/stages.rs"]
 mod stages;
@@ -163,7 +162,6 @@ fn main() {
     if std::env::args().nth(1).as_deref() == Some("--cancel") {
         return cancelled();
     }
-    #[cfg(feature = "md-native")]
     if std::env::args().nth(1).as_deref() == Some("--large") {
         measure::large();
         return;

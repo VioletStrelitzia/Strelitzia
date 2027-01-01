@@ -4,8 +4,6 @@ mod blocks;
 mod cursor;
 pub use blocks::{Block, BlockId, BlockIndex, BlockKind, Builder, Checkpoint, Dependencies};
 pub use cursor::Cursor;
-#[cfg(feature = "reference")]
-pub mod reference;
 use std::{borrow::Cow, ops::Range};
 use violet_core::{DocumentVersion, Rope};
 

@@ -107,7 +107,7 @@ class Window:
 
 def storage_profile(exe):
     name = subprocess.check_output([exe, "--profile-name"], timeout=3, text=True).strip()
-    if name not in ("violet", "violet-md-native", "violet-md-reference"):
+    if name not in ("violet", "violet-md-native"):
         raise ValueError("Unknown storage profile")
     return name
 

@@ -30,9 +30,9 @@
          let dialog_v = XdgWmDialogV1::interface().version;
          Ok(Globals {
              activation: globals.bind(&qh, 1..=1, ()).ok(),
-+            first_present: if std::env::var_os("VIOLET_PRESENT").is_some() {
++            first_present: if std::env::var_os("VIOLET_PRESENT").is_some() || gpui::frame_trace::enabled() {
 +                globals.bind(&qh, 1..=1, ()).ok()
-+                    .map(|probe| (probe, std::sync::Arc::new(super::first_delivery::Tracker::new())))
++                    .map(|probe| (probe, std::sync::Arc::new(super::first_delivery::Tracker::new(gpui::frame_trace::enabled()))))
 +            } else {
 +                None
 +            },
@@ -55,7 +55,7 @@
 +    }
 +}
 +
-+type PresentationTicket = (u8, std::sync::Arc<super::first_delivery::Tracker<ObjectId>>);
++type PresentationTicket = (u32, std::sync::Arc<super::first_delivery::Tracker<ObjectId>>);
 +
 +impl Dispatch<wp_presentation_feedback::WpPresentationFeedback, PresentationTicket> for WaylandClientStatePtr {
 +    fn event(
@@ -80,13 +80,14 @@
  delegate_noop!(WaylandClientStatePtr: ignore wl_data_device_manager::WlDataDeviceManager);
 --- a/gpui_platform_linux/src/linux/wayland/window.rs
 +++ b/gpui_platform_linux/src/linux/wayland/window.rs
-@@ -2102,6 +2102,11 @@
+@@ -2102,6 +2102,12 @@
              let callback = state.surface.frame(&state.globals.qh, state.surface.id());
              state.pending_frame_callback = Some(callback);
          }
 +        if let Some((probe, tracker)) = &state.globals.first_present
 +            && let Some(ticket) = tracker.submit(|| state.surface.id())
 +        {
++            gpui::frame_trace::mark("feedback", ticket);
 +            probe.feedback(&state.surface, &state.globals.qh, (ticket, tracker.clone()));
 +        }
          if renderer.draw(scene) {
@@ -94,10 +95,11 @@
              self.0.frame_loop.set(FrameLoop::AwaitingCallback);
 --- a/gpui_renderer_wgpu/src/wgpu_renderer.rs
 +++ b/gpui_renderer_wgpu/src/wgpu_renderer.rs
-@@ -1230,6 +1230,12 @@
+@@ -1230,6 +1230,13 @@
          }
  
          core.resources.queue.present(frame);
++        gpui::frame_trace::mark("present", 0);
 +        static PRESENT: std::sync::Once = std::sync::Once::new();
 +        PRESENT.call_once(|| {
 +            if std::env::var_os("VIOLET_PRESENT").is_some() {
@@ -107,10 +109,11 @@
          #[cfg(not(target_family = "wasm"))]
          if core.atlas.take_dropped_textures() {
              core.atlas.schedule_reclaim_poll();
-@@ -1634,6 +1640,12 @@
+@@ -1634,6 +1641,13 @@
          self.resources()
              .queue
              .submit(std::iter::once(encoder.finish()));
++        gpui::frame_trace::mark("submit", 0);
 +        static SUBMIT: std::sync::Once = std::sync::Once::new();
 +        SUBMIT.call_once(|| {
 +            if std::env::var_os("VIOLET_PRESENT").is_some() {

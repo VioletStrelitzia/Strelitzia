@@ -20,7 +20,7 @@ def measure(exe, count):
         cache = d / "cache"
         cache.mkdir()
         profile = subprocess.check_output([exe, "--profile-name"], timeout=3, text=True).strip()
-        if profile not in ("violet", "violet-md-reference", "violet-md-native"):
+        if profile not in ("violet", "violet-md-native"):
             raise ValueError("Unexpected state namespace")
         settings = d / profile
         settings.mkdir()

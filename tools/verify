@@ -12,29 +12,24 @@ case "$mode" in
     ;;
 esac
 edition=${VIOLET_EDITION:-full}
-# Development trials follow the native default. Publication keeps the established
-# reference host and session namespace until a separate release decision.
-default_engine=reference
-if [ "${VIOLET_MD_TRIAL:-0}" = 1 ]; then default_engine=native; fi
-engine=${VIOLET_MARKDOWN:-$default_engine}
-case "$engine" in
-    reference|native) ;;
-    *) echo "VIOLET_MARKDOWN must be reference or native" >&2; exit 2 ;;
-esac
+# The trial flag selects an isolated user profile. The grammar is identical.
+if [ "${VIOLET_MARKDOWN:-native}" != native ]; then
+    echo "Only native Markdown is available" >&2; exit 2
+fi
 trial=
-if [ "${VIOLET_MD_TRIAL:-0}" = 1 ] || [ "$engine" = native ]; then
-    trial=",md-trial"
+if [ "${VIOLET_MD_TRIAL:-0}" = 1 ]; then
+    trial=md-trial
     if [ "${VIOLET_PUBLISH:-1}" != 0 ]; then
         echo "Trial images require VIOLET_PUBLISH=0" >&2; exit 2
     fi
 fi
 case "$edition" in
-    full) features="--no-default-features --features full,md-$engine$trial" ;;
+    full) features="--no-default-features --features full${trial:+,md-trial}" ;;
     lite)
         sh tools/cargo-local build --release --locked --offline -p violet-trajectory-module -p violet-ssh-module
         VIOLET_MODULES=$(python3 -B tools/modules.py "$release_dir")
         export VIOLET_MODULES
-        features="--no-default-features --features md-$engine$trial" ;;
+        features="--no-default-features ${trial:+--features md-trial}" ;;
     *) echo 'VIOLET_EDITION must be full or lite' >&2; exit 2 ;;
 esac
 # XIM used to enable fresh compile-time randomness in two Linux codegen
@@ -53,12 +48,16 @@ fi
 # workspace, including native backends, even after a local link-only run.
 if [ "${VIOLET_LINK_ONLY:-0}" != 1 ] || [ "${VIOLET_PUBLISH:-1}" = 1 ]; then
     sh tools/cargo-local test --release --workspace --locked --offline -q \
-        --no-default-features --features "violet-app/full,violet-app/md-$engine"
+        --no-default-features --features violet-app/full
 fi
 case "$mode" in
   packed|profiled)
     profile=${2:-}
     set -- -C link-arg=-Wl,-z,pack-relative-relocs
+    if [ "${VIOLET_LATENCY_BUILD:-0}" = 1 ]; then
+        test "$trial" = md-trial || { echo "Diagnostic builds require an isolated trial" >&2; exit 2; }
+        set -- "$@" --cfg violet_latency_probe
+    fi
     if [ "${VIOLET_ICF:-1}" = 1 ]; then
       set -- "$@" -C link-arg=-Wl,--icf=safe
     fi
@@ -103,8 +102,8 @@ case "$mode" in
     fi ;;
 esac
 "$binary" --version
-test "$("$binary" --markdown-engine)" = "$engine"
-if [ -n "$trial" ]; then test "$("$binary" --profile-name)" = "violet-md-$engine"; fi
+test "$("$binary" --markdown-engine)" = native
+if [ -n "$trial" ]; then test "$("$binary" --profile-name)" = "violet-md-native"; fi
 "$binary" --font-license | cmp - assets/fonts/OFL.txt
 node -e '
     const fs = require("node:fs");

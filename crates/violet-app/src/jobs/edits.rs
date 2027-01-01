@@ -88,7 +88,6 @@ impl Violet {
         } else {
             Vec::new()
         };
-        #[cfg(feature = "md-native")]
         let windows = file.windowed().then(|| {
             self.panes
                 .iter()
@@ -99,14 +98,12 @@ impl Violet {
                 })
                 .collect::<Box<[_]>>()
         });
-        #[cfg(feature = "md-native")]
         let foreground = {
             file.requested = windows.clone();
             !speculative && windows.is_none()
         };
-        #[cfg(not(feature = "md-native"))]
-        let foreground = !speculative;
         let foreground = foreground && paint.is_empty();
+        let queued = Pane::probe_start();
         if !file.latest.submit(&self.jobs, foreground, move |events| {
             if token.stopped() {
                 return;
@@ -147,7 +144,6 @@ impl Violet {
                     super::markdown::trace(generation, doc.parse_stats());
                     doc
                 }
-                #[cfg(feature = "md-native")]
                 Analysis::Markdown if windows.is_some() => {
                     let doc = previous.markdown_windows(
                         &text,
@@ -199,6 +195,16 @@ impl Violet {
                 }
                 Analysis::Markdown => {
                     let update = previous.update_markdown(&text, &pending, || token.stopped());
+                    if let Some(queued) = queued {
+                        tracing::info!(
+                            owner = generation,
+                            revision,
+                            queue_us = started.saturating_duration_since(queued).as_micros(),
+                            parse_us = started.elapsed().as_micros(),
+                            cancelled = token.stopped(),
+                            "Markdown timing"
+                        );
+                    }
                     super::markdown::trace(generation, update.delta.stats);
                     projection_unchanged = update.projection_unchanged;
                     update.document
@@ -231,32 +237,37 @@ impl Violet {
         }
     }
     // Each document owns at most one sleeping task. Typing moves its deadline.
-    fn debounce_parse(&mut self, path: &Path, cx: &mut Context<Self>) {
+    fn debounce_parse(&mut self, path: &Path, edited: Instant, cx: &mut Context<Self>) {
         let file = self.docs.get_mut(path).unwrap();
         let generation = file.generation;
-        let mut delay = Duration::from_millis(if matches!(file.analysis, Analysis::Mermaid) {
+        let delay = Duration::from_millis(if matches!(file.analysis, Analysis::Mermaid) {
             180
         } else if file.buffer.text().len_bytes() < 2 << 20 {
             12
         } else {
             100
         });
-        if file.parse_due.replace(Instant::now() + delay).is_some() {
+        let mut deadline = edited + delay;
+        if file.parse_due.replace(deadline).is_some() {
             return;
         }
         let path = path.to_owned();
         let executor = cx.background_executor().clone();
         cx.spawn(async move |this, cx| {
             loop {
-                executor.timer(delay).await;
+                // Input may already have caused a frame before this task is
+                // polled. Charge that time to the quiet period exactly once.
+                executor
+                    .timer(deadline.saturating_duration_since(Instant::now()))
+                    .await;
                 let next = this.update(cx, |app, _| {
                     let file = app.docs.get(&path)?;
                     if file.generation != generation {
                         return None;
                     }
-                    let remaining = file.parse_due?.saturating_duration_since(Instant::now());
-                    if !remaining.is_zero() {
-                        return Some(remaining);
+                    let latest = file.parse_due?;
+                    if latest > Instant::now() {
+                        return Some(latest);
                     }
                     // A composition only changes the displayed rope. The next
                     // render after cancellation or commit will resume parsing.
@@ -267,8 +278,8 @@ impl Violet {
                     app.start_parse(&path);
                     None
                 });
-                let Ok(Some(remaining)) = next else { break };
-                delay = remaining;
+                let Ok(Some(latest)) = next else { break };
+                deadline = latest;
             }
         })
         .detach();
@@ -375,7 +386,7 @@ impl Violet {
             // does not need the typing debounce, even for a multi-MiB table.
             self.start_parse(&path);
         } else if needs_parse && self.panes.iter().any(|p| p.path == path) {
-            self.debounce_parse(&path, cx);
+            self.debounce_parse(&path, now, cx);
         }
         if timer {
             self.draft_timer(path, generation, cx);

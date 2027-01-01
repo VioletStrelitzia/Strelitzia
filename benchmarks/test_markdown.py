@@ -28,7 +28,9 @@ class MarkdownEvidence(unittest.TestCase):
         html = report.html(self.record)
         raw = html.split('id="data">', 1)[1].split("</script>", 1)[0]
         self.assertEqual(json.loads(raw), self.record)
-        self.assertEqual(html, (ROOT / "docs/performance/markdown-engine.html").read_text("utf-8"))
+        self.assertEqual(
+            html, (ROOT / "docs/performance/markdown-engine.html").read_text("utf-8")
+        )
         hostile = {"value": "</script> 甲,\n\\\\," * 60}
         encoded = report.script_data(hostile)
         self.assertNotIn("</script>", encoded)
@@ -84,7 +86,9 @@ class MarkdownEvidence(unittest.TestCase):
             )
 
         def load():
-            return profile.decode(b"\n".join(json.dumps(r).encode() for r in rows), "table")
+            return profile.decode(
+                b"\n".join(json.dumps(r).encode() for r in rows), "table"
+            )
 
         self.assertEqual(load()["document"]["allocations"], 1)
         rows[1], rows[2] = rows[2], rows[1]
@@ -98,16 +102,51 @@ class MarkdownEvidence(unittest.TestCase):
         with self.assertRaises(ValueError):
             load()
 
-    def test_profile_does_not_run_unidentified_archive_programs(self):
-        with tempfile.TemporaryDirectory() as folder:
-            here = Path(folder)
-            for k in profile.ENGINES:
-                (here / ("markdown_cost-" + k + profile.EXE)).write_bytes(b"stub")
-            with (
-                patch.object(profile, "RESULTS", here),
-                self.assertRaisesRegex(ValueError, "reviewed"),
-            ):
-                profile.baseline()
+    def test_frozen_signatures_cover_inputs_and_every_state(self):
+        from lab.markdown import expectations, signature
+        from lab.md_corpus import edits
+
+        self.assertEqual(len(expectations()), 1619)
+        row = {"syntax": "s", "nav": "n", "full": ["doc", "view"]}
+        data = edits(1, 2)
+        original = signature(data, [row, row, row])
+        self.assertNotEqual(
+            original, signature(data, [row, dict(row, syntax="broken"), row])
+        )
+        self.assertNotEqual(original, signature(edits(1, 3), [row, row, row]))
+
+    def test_presentation_is_not_assigned_to_a_discarded_or_superseded_frame(self):
+        from lab.frame_samples import stages
+
+        log = """1970-01-01T00:00:00.000005Z edit handled handler_us=2
+violet-frame key_up_draw us=9 ticket=0
+violet-frame draw us=10 ticket=0
+1970-01-01T00:00:00.000019Z editor response kind="input" delta_us=16
+1970-01-01T00:00:00.000020Z viewport shaped=1 grids=0 paint_us=6 layout_us=4
+violet-frame render us=30 ticket=0
+violet-frame feedback us=31 ticket=7
+violet-frame submit us=33 ticket=0
+violet-frame present us=37 ticket=0
+1970-01-01T00:00:00.000041Z Markdown timing owner=2 revision=1 queue_us=3 parse_us=5
+violet-present discarded frame=7
+violet-present timestamp=119000 refresh=16666666 frame=8
+"""
+        events = [{"wall": 1, "clock": 60, "stop": 50, "kind": "input"}]
+        (row,) = stages(log, events)
+        self.assertTrue(row["discarded"] and row["key_up_draw"])
+        self.assertIsNone(row["feedback"])
+        self.assertEqual(
+            (row["wait"], row["layout"], row["swap"], row["before_queue"]),
+            (5, 4, 4, 30),
+        )
+        confirmed = log.replace(
+            "discarded frame=7", "timestamp=110000 refresh=16666666 frame=7"
+        )
+        self.assertEqual(stages(confirmed, events)[0]["feedback"], 50)
+        with self.assertRaisesRegex(ValueError, "superseded"):
+            stages(log.replace("render us=30", "draw us=30"), events)
+        with self.assertRaisesRegex(ValueError, "coalesced"):
+            stages(log + log, events)
 
     def test_no_trial_extraction_without_matching_archive_and_inventory(self):
         with tempfile.TemporaryDirectory() as d:

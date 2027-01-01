@@ -29,7 +29,9 @@
 | [从 6,251 行解析器到 Strelitzia 自研内核](markdown-engine.md#从-6251-行解析器到-strelitzia-自研内核) | E3 | 试验 | `python3 -B tools/dev.py md-report --archived` |
 | [为什么纯解析相近，完整构建却更慢](markdown-engine.md#为什么纯解析相近完整构建却更慢) | E3 | 采用 | `python3 -B tools/dev.py md-profile` |
 | [两套 Markdown 引擎如何证明行为一致](markdown-validation.md#两套-markdown-引擎如何证明行为一致) | E3 | 采用 | `python3 -B tools/dev.py md-diff --ci --optimized` |
-| [一次回车如何改变默认选择](markdown-validation.md#一次回车如何改变默认选择) | E3 | 部分采用 | `python3 -B tools/dev.py quick markdown` |
+| [一次回车如何改变默认选择](markdown-validation.md#一次回车如何改变默认选择) | E3 | 已替代 | `python3 -B tools/dev.py quick markdown` |
+| [冻结历史语义，保留单一原生内核](markdown-validation.md#从活的第二套程序到冻结的逐例基线) | E3 | 采用 | `python3 -B tools/dev.py md-diff --ci --optimized` |
+| [解析、绘制、提交和外部像素](text-editing.md#六解析只用-01-ms为什么敲字还要等一帧) | E3 | 采用 | `python3 -B tools/dev.py md-latency` |
 
 ## 从结论追到代码
 
@@ -119,7 +121,7 @@ GPUI 已保留布局节点。应用只刷新变化的投影和视口，组合输
 
 ### Markdown 解析器和文档更新各花多少
 
-保留 pulldown-cmark，复用连续文本定位相邻事件，扩大独立段落的局部重算范围。 复查条件为大文档第一遍解析、临时分配或跨段更新在真实负载中成为主要等待。
+首轮保留当时的解析器，复用连续文本定位相邻事件。局部更新继续使用，现由原生引擎解析。 复查条件为大文档第一遍解析、临时分配或跨段更新在真实负载中成为主要等待。
 
 [实现 · SourceLines](../../crates/violet-document/src/source_lines.rs) · [验证 · bold_initial_paragraphs_reparse_locally_until_structure_changes](../../crates/violet-document/src/incremental/tests.rs) · [记录 · document](../measurements/2027-01-01-markdown.json) · [来源 1](https://docs.rs/crate/pulldown-cmark/0.13.6) · [来源 2](https://spec.commonmark.org/0.31.2/#right-flanking-delimiter-run) · [来源 3](https://docs.rs/ropey/1.6.1/ropey/str_utils/index.html)
 
@@ -143,7 +145,7 @@ GPUI 已保留布局节点。应用只刷新变化的投影和视口，组合输
 
 ### 从 6,251 行解析器到 Strelitzia 自研内核
 
-首版试用的混排完整构建较慢。后续实测见构建分解。开发版已启用自研引擎，正式包保留参考引擎。 复查条件为混排构建和长期驻留都出现稳定优势，并通过更广泛的输入与桌面检查。
+历史试用的混排完整构建较慢。经过文档层改造后，原生内核已用于全部构建。 复查条件为混排构建和长期驻留都出现稳定优势，并通过更广泛的输入与桌面检查。
 
 [实现 · Parser](../../crates/violet-markdown-native/src/lib.rs) · [验证 · rope_and_string_match_across_utf8_boundaries](../../crates/violet-markdown-native/src/contracts.rs) · [记录 · summary](../measurements/2027-01-01-markdown-engine.json) · [来源 1](https://docs.rs/crate/pulldown-cmark/0.13.6) · [来源 2](https://spec.commonmark.org/0.31.2/) · [来源 3](https://github.github.com/gfm/)
 
@@ -155,15 +157,27 @@ GPUI 已保留布局节点。应用只刷新变化的投影和视口，组合输
 
 ### 两套 Markdown 引擎如何证明行为一致
 
-隔离进程核对事件、块、三模式投影和坐标。另用重构前的冻结结果与桌面像素检查共享层。 复查条件为遇到未匹配事件、悬空链接、错误映射或保存内容变化。
+双引擎实验现已归档。冻结两边一致的结果，继续核对连续文本、Rope、增量与完整重算。 复查条件为遇到未匹配事件、悬空链接、错误映射或保存内容变化。
 
 [实现 · compare](../../tools/lab/markdown.py) · [验证 · partial_edits_never_emit_unbalanced_or_out_of_bounds_tokens](../../crates/violet-markdown-native/src/contracts.rs) · [记录 · validation](../measurements/2027-01-01-markdown-engine.json) · [来源 1](https://docs.rs/crate/pulldown-cmark/0.13.6) · [来源 2](https://github.com/VioletStrelitzia/Strelitzia/actions/runs/53122629740)
 
 ### 一次回车如何改变默认选择
 
-开发版默认自研。用长引用的中间编辑状态检验表格退出条件。发行脚本保留参考引擎。 复查条件为发现真实语义差异、选区错位，或在目标平台出现可重复的交互回退。
+开发版先切换，保留长引用与表格的边界用例。单一内核取代双构建选项。 复查条件为发现真实语义差异、选区错位，或在目标平台出现可重复的交互回退。
 
 [实现 · Tail](../../crates/violet-markdown-native/src/containers.rs) · [验证 · nested_tables_stop_at_the_first_missing_container_prefix](../../crates/violet-markdown-native/src/contracts.rs) · [记录 · compatibility](../measurements/2027-01-01-markdown-default.json) · [来源 1](https://github.com/VioletStrelitzia/Strelitzia/tree/b4d3fe0a840a590f75f4f0d47ebc8b2dc0983b80) · [来源 2](https://github.github.com/gfm/)
+
+### 冻结历史语义，保留单一原生内核
+
+开发、Full、Lite 和打包配置均移除参考构建。1,619 条固定签名与新输入的差分各有覆盖边界。 复查条件为出现未解释的事件差异、位置偏移或内容损失时暂停发行并缩减反例。
+
+[实现 · signature](../../tools/lab/markdown.py) · [验证 · test_frozen_signatures_cover_inputs_and_every_state](../../benchmarks/test_markdown.py) · [记录 · compatibility](../measurements/2027-01-02-markdown-latency.json) · [来源 1](https://github.com/VioletStrelitzia/Strelitzia/tree/3b2dc1e0cee6aef200ef413e0e25a85d99605a49)
+
+### 解析、绘制、提交和外部像素
+
+X11 按需提前刷新。嵌套 Wayland 未见可信单次加速。两条路径都消除了停滚后仅由高输入频率触发的重复提交。 复查条件为物理桌面能提供稳定呈现反馈，或高刷新率、热限制与窗口恢复出现漏画。
+
+[实现 · InputGate](../../tools/frame_input.rs) · [验证 · test_presentation_is_not_assigned_to_a_discarded_or_superseded_frame](../../benchmarks/test_markdown.py) · [记录 · synthetic](../measurements/2027-01-02-markdown-latency.json) · [来源 1](https://docs.rs/crate/gpui/0.3.0/source/src/window.rs) · [来源 2](https://docs.rs/crate/gpui_platform_linux/0.3.0/source/src/linux/x11/client.rs) · [来源 3](https://wayland.app/protocols/presentation-time)
 
 ---
 

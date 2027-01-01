@@ -7,7 +7,6 @@ pub(super) struct SourceLines {
     line: usize,
     start: usize,
     end: usize,
-    #[cfg(feature = "md-native")]
     pub physical: Option<violet_markdown_native::PhysicalLines>,
 }
 
@@ -26,7 +25,6 @@ impl SourceLines {
             return (self.line, self.start, self.end);
         }
 
-        #[cfg(feature = "md-native")]
         if let Some(lines) = &self.physical
             && let Some(hit) = lines.at(byte, self.line)
         {

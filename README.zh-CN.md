@@ -119,7 +119,7 @@
 
 [系统架构](docs/architecture.md) · [技术专题](docs/README.md) · [Markdown 内核](docs/README.md#文档内核) · [研究地图](docs/research/README.md) · [开发与验证](docs/engineering/development.md) · [离线实验台](docs/performance/README.md)
 
-**Markdown 开发版**　从 main 用 Cargo 构建时默认启用自研解析器。支持 20–100 MiB 本地笔记的窗口化阅读与编辑。参考版可以单独构建，两个试用配置的会话和恢复稿均与正式版分开。手动保存仍会写入打开的文件。[真实笔记对照](docs/research/markdown-validation.md#一次回车如何改变默认选择) · [切回参考版](docs/engineering/development.md#文档内核循环)
+**Markdown 开发版**　从 main 构建的 Full 和 Lite 统一使用 Strelitzia 自研解析器。大于 20 MiB、最大 100 MiB 的本地笔记支持按视口阅读与编辑。开发版的会话和恢复稿与正式版分开，手动保存仍会写入打开的文件。[从按键到可见像素](docs/research/text-editing.md#六解析只用-01-ms为什么敲字还要等一帧) · [兼容性检查](docs/research/markdown-validation.md#从活的第二套程序到冻结的逐例基线)
 
 **开发版预览**　把书和笔记放在两栏。选中原文或批注，按 `Ctrl+Alt+U` 插入摘录和来源。点开链接可以回到原书。没有可编辑笔记时会创建草稿。[操作与书库映射](docs/reading.md#在笔记和原书间跳转)
 

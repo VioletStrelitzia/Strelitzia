@@ -2,12 +2,14 @@
 
 ## 开发中 · 0.3 工作站
 
-- 开发构建默认采用自研 Markdown 引擎，正式打包路径继续使用参考引擎。修复嵌套表格在换行时误吞后文，减少长引用的重算和回访标签时的列宽测量。[真实笔记副本与采用依据](docs/research/markdown-validation.md#一次回车如何改变默认选择)
+- 主分支的开发、Full、Lite 和打包配置统一使用自研 Markdown。移除参考解析器、编译选项和回退构建，保留[冻结的兼容性证据](docs/research/markdown-validation.md#从活的第二套程序到冻结的逐例基线)与历史下载。修复嵌套表格误吞后文，减少长引用重算和标签回访时的列宽测量。
+- Linux 调优构建在 X11 输入批次结束时按需刷新。X11 与 Wayland 停止滚动后不再连续提交相同画面。语法分析从编辑时刻开始计算静默期。[输入、绘制、提交与呈现](docs/research/text-editing.md#六解析只用-01-ms为什么敲字还要等一帧)
+- 中文输入法候选框跟随当前插入点，行内预编辑复用重复的组词更新。取消不会修改原文。
 
-- Markdown 现在复用行边界，把单行标记直接写入紧凑页。自研版减少跨叶片复制，参考版也从文档层优化中受益。新增 [`md-profile` 分段测量](docs/research/markdown-engine.md#为什么纯解析相近完整构建却更慢)，正式版默认引擎保持不变。
+- Markdown 复用行边界，把单行标记直接写入紧凑页，减少跨叶片复制。新增 [`md-profile` 分段测量](docs/research/markdown-engine.md#为什么纯解析相近完整构建却更慢)。
 
-- 新增独立 Markdown 解析器试用路径。保留 pulldown-cmark 作为对照。自研版对超过 20 MiB、最大 100 MiB 的本地笔记只构建视口及邻近区域，保留完整原文和撤销。详见[五篇文档内核专题](docs/README.md#文档内核)。
-- Linux、Windows 各有两套隔离的 Full 试用程序。新增[四路差分与交互报告](docs/research/markdown-validation.md)，合入检查与正式发布保持分离。
+- 对超过 20 MiB、最大 100 MiB 的本地 Markdown 只构建视口及邻近区域，保留完整原文和撤销。详见[文档内核专题](docs/README.md#文档内核)。
+- 归档 Linux、Windows 双引擎试验的[四路差分与交互报告](docs/research/markdown-validation.md)，合入检查与正式发布保持分离。
 
 - 可见 Markdown 容器优先呈现，围栏高亮和笔记标题索引按需复用。保留旧语法树和折行边界时核对文字与位置。
 

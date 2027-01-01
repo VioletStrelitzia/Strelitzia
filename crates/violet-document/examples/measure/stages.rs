@@ -15,17 +15,9 @@ fn consume<'a>(stream: impl Iterator<Item = Spanned<'a>>) -> usize {
 }
 
 fn rope(text: &Rope) -> usize {
-    #[cfg(feature = "md-native")]
-    {
-        consume(violet_markdown_native::rope_events(text, &|| {
-            black_box(false)
-        }))
-    }
-    #[cfg(feature = "md-reference")]
-    {
-        let flat: std::borrow::Cow<'_, str> = text.slice(..).into();
-        consume(events(&flat))
-    }
+    consume(violet_markdown_native::rope_events(text, &|| {
+        black_box(false)
+    }))
 }
 
 fn stage<T>(label: &str, job: impl Fn() -> T, repeat: Option<usize>) {

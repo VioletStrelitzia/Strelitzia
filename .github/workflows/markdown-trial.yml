@@ -1,4 +1,4 @@
-name: Markdown trial pair
+name: Markdown native trial
 on:
   workflow_dispatch:
 
@@ -7,7 +7,7 @@ permissions:
 
 jobs:
   windows:
-    name: Windows x64 trial pair
+    name: Windows x64 native trial
     runs-on: windows-2025
     timeout-minutes: 48
     env:
@@ -34,14 +34,14 @@ jobs:
         run: |
           rustup toolchain install 1.100.1 --profile minimal
           cargo fetch --locked --target x86_64-pc-windows-msvc
-      - name: Build, inspect and run both hosts
+      - name: Build, inspect and run the native host
         run: python -B tools/dev.py md-build
       - name: Verify trial digests
         run: python -B tools/dev.py md-build --verify
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: strelitzia-markdown-windows-x64-${{ github.sha }}
-          path: dist/0.3-dev/markdown-engine/windows-x64/
+          path: dist/0.3-dev/markdown-native/windows-x64/
           if-no-files-found: error
           retention-days: 5
           compression-level: 6

@@ -463,12 +463,22 @@ impl Violet {
                             reader.paint_images(&pane.view, w);
                         }
                     }
-                    if receive
-                        && let Some(ime) = &mut v.ime
-                        && !ime.painted
-                    {
-                        ime.painted = true;
-                        w.invalidate_character_coordinates();
+                    // An external candidate panel can be the whole composition.
+                    // In that case there is no marked text to trigger an update.
+                    if receive && !structured {
+                        let first_preedit = v
+                            .ime
+                            .as_mut()
+                            .is_some_and(|ime| !std::mem::replace(&mut ime.painted, true));
+                        let caret = pane.view.caret;
+                        if first_preedit
+                            || (v.ime.is_none() && caret.is_some() && v.ime_anchor != caret)
+                        {
+                            w.invalidate_character_coordinates();
+                        }
+                        // During composition XIM anchors at the marked span. The
+                        // committed word can have exactly the same advance.
+                        v.ime_anchor = if v.ime.is_some() { None } else { caret };
                     }
                     if let Some(started) = started {
                         tracing::info!(
@@ -476,6 +486,7 @@ impl Violet {
                             grids = pane.view.measured,
                             paint_us = started.elapsed().as_micros(),
                             composing = receive && v.ime.is_some(),
+                            layout_us = pane.view.layout_time().as_micros(),
                             "viewport"
                         );
                     }
@@ -551,6 +562,7 @@ impl Violet {
                 )
                 .on_scroll(cx.listener(move |v, e: &ScrollEvent, _, cx| {
                     v.panes[i].probe("scroll");
+                    let started = Pane::probe_start();
                     let mut delta = e.delta.pixel_delta(px(28.));
                     if e.modifiers.shift && delta.x == px(0.) {
                         delta = point(delta.y, px(0.));
@@ -573,6 +585,12 @@ impl Violet {
                         }
                     } else {
                         cx.notify();
+                    }
+                    if let Some(started) = started {
+                        tracing::info!(
+                            handler_us = started.elapsed().as_micros(),
+                            "scroll handled"
+                        );
                     }
                 }))
                 .child(area),

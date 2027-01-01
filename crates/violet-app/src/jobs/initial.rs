@@ -139,7 +139,6 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "md-native")]
     #[test]
     fn only_editable_size_local_markdown_extends_the_analysis_limit() {
         let config = Config::default();

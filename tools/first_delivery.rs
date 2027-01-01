@@ -3,29 +3,32 @@
 //! the same surface until delivery, without requesting another redraw.
 use std::sync::{
     OnceLock,
-    atomic::{AtomicU8, Ordering},
+    atomic::{AtomicU32, Ordering},
 };
 
-const LIMIT: u8 = 8;
+const LIMIT: u32 = 8;
 
 pub(crate) struct Tracker<T> {
     surface: OnceLock<T>,
-    issued: AtomicU8,
+    issued: AtomicU32,
+    stream: bool,
 }
 
 impl<T: PartialEq + Clone> Tracker<T> {
-    pub(crate) fn new() -> Self {
+    pub(crate) fn new(stream: bool) -> Self {
         Self {
             surface: OnceLock::new(),
-            issued: AtomicU8::new(0),
+            issued: AtomicU32::new(0),
+            stream,
         }
     }
 
-    pub(crate) fn submit(&self, id: impl FnOnce() -> T) -> Option<u8> {
+    pub(crate) fn submit(&self, id: impl FnOnce() -> T) -> Option<u32> {
         // Feedback may arrive later than the next frame submission. Each
         // outstanding request gets its own ticket. The counter publishes
         // no other state, and OnceLock owns the primary surface identity.
-        if self.issued.load(Ordering::Relaxed) >= LIMIT {
+        let limit = if self.stream { 4096 } else { LIMIT };
+        if self.issued.load(Ordering::Relaxed) >= limit {
             return None;
         }
         let id = id();
@@ -34,14 +37,16 @@ impl<T: PartialEq + Clone> Tracker<T> {
         }
         self.issued
             .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
-                (n < LIMIT).then_some(n + 1)
+                (n < limit).then_some(n + 1)
             })
             .ok()
             .map(|n| n + 1)
     }
 
     pub(crate) fn presented(&self) {
-        self.issued.store(LIMIT, Ordering::Relaxed);
+        if !self.stream {
+            self.issued.store(LIMIT, Ordering::Relaxed);
+        }
     }
 }
 
@@ -51,7 +56,7 @@ mod tests {
 
     #[test]
     fn discard_and_late_delivery_do_not_create_more_work() {
-        let probe = Tracker::new();
+        let probe = Tracker::new(false);
         assert_eq!(probe.submit(|| 3), Some(1));
         // A second commit can arrive before the first is discarded.
         assert_eq!(probe.submit(|| 3), Some(2));
@@ -65,8 +70,19 @@ mod tests {
     }
 
     #[test]
+    fn interaction_trace_keeps_distinct_bounded_tickets() {
+        let probe = Tracker::new(true);
+        for n in 1..=4096 {
+            assert_eq!(probe.submit(|| 2), Some(n));
+            probe.presented();
+            assert_eq!(probe.submit(|| 3), None);
+        }
+        assert_eq!(probe.submit(|| 2), None);
+    }
+
+    #[test]
     fn missing_feedback_has_a_hard_limit() {
-        let probe = Tracker::new();
+        let probe = Tracker::new(false);
         for n in 1..=LIMIT {
             assert_eq!(probe.submit(|| 42), Some(n));
         }

@@ -6,7 +6,6 @@ rust-version.workspace = true
 
 [features]
 default = ["ssh"]
-native-profile = ["trial-profile"]
 trial-profile = []
 ssh = ["dep:russh-sftp", "dep:futures-util"]
 module-export = ["ssh"]

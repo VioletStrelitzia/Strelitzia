@@ -4,11 +4,6 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 
-[features]
-default = ["md-native"]
-md-native = ["violet-document/md-native"]
-md-reference = ["violet-document/md-reference"]
-
 [dependencies]
 violet-core.workspace = true
 violet-document.workspace = true

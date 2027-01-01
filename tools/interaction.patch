@@ -1,0 +1,205 @@
+--- a/gpui/src/gpui.rs
++++ b/gpui/src/gpui.rs
+@@ -59,6 +59,8 @@
+ mod text_system;
+ mod util;
+ mod view;
++#[doc(hidden)]
++pub mod frame_trace;
+ mod window;
+
+ #[cfg(feature = "profiler")]
+--- a/gpui/src/window.rs
++++ b/gpui/src/window.rs
+@@ -2277,13 +2277,17 @@
+                 // Keep presenting briefly after high-rate input to prevent display
+                 // underclocking, but subject to the same power limits as redraws.
+                 let high_rate_input = input_rate_tracker.borrow_mut().is_high_rate();
++                // On Linux, never submit an unchanged scene just to hold
++                // the refresh rate high. Preserve the foreground throttle
++                // exception and all real demand, including expose/recovery.
++                let sustain = high_rate_input && (!cfg!(target_os = "linux") || !crate::frame_trace::paced());
+                 let has_next_frame_callbacks = !next_frame_callbacks.borrow().is_empty();
+                 let has_demand_besides_animation = invalidator.is_dirty()
+                     || force_render
+                     || has_next_frame_callbacks
+                     || request_frame_options.require_presentation
+                     || needs_present.get()
+-                    || high_rate_input;
++                    || sustain;
+                 let has_frame_demand =
+                     has_demand_besides_animation || scene_animation_interval.get().is_some();
+
+@@ -2379,7 +2383,7 @@
+                 let needs_present = request_frame_options.require_presentation
+                     || needs_present.get()
+                     || scene_animation_interval.get().is_some()
+-                    || high_rate_input;
++                    || sustain;
+                 if should_draw {
+                     measure("frame duration", || {
+                         handle
+@@ -4208,6 +4212,7 @@
+     /// the contents of the new [`Scene`], use [`Self::present`].
+     #[profiling::function]
+     pub fn draw(&mut self, cx: &mut App) -> ArenaClearNeeded {
++        crate::frame_trace::mark("draw", 0);
+         // Drain every draw in profiler builds so a previous frame's
+         // first-invalidation timestamp can't be attributed to this one.
+         #[cfg(feature = "profiler")]
+@@ -4416,6 +4421,7 @@
+         let _foreground_turn = profiler::journal::foreground_turn();
+         #[cfg(feature = "profiler")]
+         let present_start = Instant::now();
++        crate::frame_trace::mark("render", 0);
+         self.platform_window.draw(&self.rendered_frame.scene);
+         #[cfg(feature = "profiler")]
+         self.window_profiler.record_present(
+@@ -7096,6 +7102,9 @@
+
+     fn dispatch_key_event(&mut self, event: &dyn Any, cx: &mut App) {
+         if self.invalidator.is_dirty() {
++            if crate::frame_trace::enabled() && event.is::<crate::KeyUpEvent>() {
++                crate::frame_trace::mark("key_up_draw", 0);
++            }
+             self.draw(cx).clear(cx);
+         }
+
+--- a/gpui_platform_linux/src/linux/x11.rs
++++ b/gpui_platform_linux/src/linux/x11.rs
+@@ -2,6 +2,7 @@
+ mod clipboard;
+ mod display;
+ mod event;
++mod frame_input;
+ mod window;
+ mod xim_handler;
+
+--- a/gpui_platform_linux/src/linux/x11/window.rs
++++ b/gpui_platform_linux/src/linux/x11/window.rs
+@@ -242,6 +242,7 @@
+
+ #[derive(Default)]
+ pub struct Callbacks {
++    pub(super) gate: super::frame_input::InputGate,
+     request_frame: Option<Box<dyn FnMut(RequestFrameOptions)>>,
+     input: Option<Box<dyn FnMut(PlatformInput) -> gpui::DispatchEventResult>>,
+     active_status_change: Option<Box<dyn FnMut(bool)>>,
+@@ -1219,6 +1220,10 @@
+         if self.is_blocked() {
+             return;
+         }
++        if matches!(input, PlatformInput::KeyDown(_) | PlatformInput::Scroll(_)
++            | PlatformInput::MouseDown(_) | PlatformInput::Touch(_)) {
++            self.callbacks.borrow_mut().gate.input();
++        }
+         let callback = self.callbacks.borrow_mut().input.take();
+         if let Some(mut fun) = callback {
+             let result = fun(input.clone());
+@@ -1244,6 +1249,7 @@
+     }
+
+     pub fn handle_ime_commit(&self, text: String) {
++        self.callbacks.borrow_mut().gate.input();
+         if self.is_blocked() {
+             return;
+         }
+@@ -1257,6 +1263,7 @@
+     }
+
+     pub fn handle_ime_preedit(&self, text: String) {
++        self.callbacks.borrow_mut().gate.input();
+         if self.is_blocked() {
+             return;
+         }
+@@ -1270,6 +1277,7 @@
+     }
+
+     pub fn handle_ime_unmark(&self) {
++        self.callbacks.borrow_mut().gate.input();
+         if self.is_blocked() {
+             return;
+         }
+@@ -1283,6 +1291,7 @@
+     }
+
+     pub fn handle_ime_delete(&self) {
++        self.callbacks.borrow_mut().gate.input();
+         if self.is_blocked() {
+             return;
+         }
+@@ -1728,6 +1737,13 @@
+         self.0.state.borrow().fullscreen
+     }
+
++    fn schedule_frame(&self) {
++        // No synchronous draw while the input handler or IME context is out.
++        if let Ok(mut callbacks) = self.0.callbacks.try_borrow_mut() {
++            callbacks.gate.schedule();
++        }
++    }
++
+     fn on_request_frame(&self, callback: Box<dyn FnMut(RequestFrameOptions)>) {
+         self.0.callbacks.borrow_mut().request_frame = Some(callback);
+     }
+@@ -1806,7 +1822,10 @@
+             return;
+         }
+
+-        renderer.draw(scene);
++        let started = std::time::Instant::now();
++        if renderer.draw(scene) && gpui::frame_trace::paced() {
++            self.0.callbacks.borrow_mut().gate.presented(started);
++        }
+
+         if renderer.needs_redraw() {
+             inner.force_render_after_recovery = true;
+--- a/gpui_platform_linux/src/linux/x11/client.rs
++++ b/gpui_platform_linux/src/linux/x11/client.rs
+@@ -822,8 +822,36 @@
+                     });
+                 }
+             }
++            if gpui::frame_trace::paced() {
++                self.refresh_after_input();
++            }
+         }
+         Ok(())
++    }
++
++    fn refresh_after_input(&self) {
++        // Drain a whole batch, not individual keypresses. Drop the client
++        // borrow before entering GPUI: a callback can open or close a window.
++        let now = Instant::now();
++        let ready: smallvec::SmallVec<[X11WindowStatePtr; 1]> = self.0.borrow().windows.values().filter_map(|w| {
++            let period = match w.refresh_state {
++                Some(RefreshState::PeriodicRefresh { refresh_rate, .. })
++                    if matches!(w.visibility(), WindowVisibility::Visible) => Some(refresh_rate),
++                _ => None,
++            };
++            let wake = w.callbacks.borrow_mut().gate.drain(period, now);
++            wake.then(|| w.window.clone())
++        }).collect();
++        for window in ready {
++            gpui::frame_trace::mark("wake", 0);
++            window.refresh(RequestFrameOptions {
++                require_presentation: false,
++                force_render: false,
++                signal_at: PlatformFrameSignal::capture(|| now),
++                signal_source: FrameRequestSource::LocalSchedule,
++            });
++            window.callbacks.borrow_mut().gate.finish_wake(now);
++        }
+     }
+
+     pub fn enable_ime(&self) {
+@@ -2095,6 +2123,9 @@
+                         if let Some(window) = state.windows.get_mut(&x_window) {
+                             let window = window.window.clone();
+                             drop(state);
++                            if let Some(due) = window.callbacks.borrow_mut().gate.timer(refresh_rate, Instant::now()) {
++                                return calloop::timer::TimeoutAction::ToInstant(due);
++                            }
+                             window.refresh(RequestFrameOptions {
+                                 require_presentation: false,
+                                 force_render: false,

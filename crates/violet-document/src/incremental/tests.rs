@@ -528,7 +528,6 @@ fn deleting_last_inline_dependency_refreshes_the_index() {
     }
 }
 
-#[cfg(feature = "md-native")]
 #[test]
 fn checkpoint_restart_and_dependency_lookup_reuse_suffix() {
     let src = format!(

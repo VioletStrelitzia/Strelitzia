@@ -22,10 +22,9 @@ flowchart TD
     doc --> records["violet-records · schema / events"]
     doc --> core
     doc --> contract["violet-markdown · events / block index"]
-    doc -. md-native .-> native["violet-markdown-native · containers / windows"]
+    doc --> native["violet-markdown-native · containers / windows"]
     native --> contract
     contract --> core
-    contract -. md-reference .-> ref["pulldown-cmark 0.13.6"]
     fs --> core
     records --> core
     records --> modules["violet-modules · versioned ABI"]
@@ -41,7 +40,7 @@ flowchart TD
 
 ## 从原文到视口
 
-[公共接口](../crates/violet-markdown/src/lib.rs)包含不可变输入、事件、源码范围、块索引和工作量。宿主二选一编译。参考适配器使用连续文本。自研版用[叶片游标](../crates/violet-markdown/src/cursor.rs)直接访问 Rope，使用显式容器栈和可取消的稀疏扫描。两条路径都把源范围交给文档层，中文补充规则只在这里执行一次。文档层不把两套解析器同时链接进宿主。
+[公共接口](../crates/violet-markdown/src/lib.rs)包含不可变输入、事件、源码范围、块索引和工作量。[原生解析器](../crates/violet-markdown-native/src/lib.rs)通过[叶片游标](../crates/violet-markdown/src/cursor.rs)读取 Rope，用显式容器栈和可取消的稀疏扫描确定语法范围。文档层统一处理中文标点等产品规则。
 
 ~~~mermaid
 flowchart LR
@@ -56,7 +55,7 @@ flowchart LR
     H --> V
 ~~~
 
-普通开发构建选择自研 Markdown，发行脚本仍选择参考引擎。两个引擎不会在同一个宿主内相互兜底。[切换依据](decisions/README.md#adr-010开发版默认自研正式包保留参考引擎--采用)记录了真实副本上的验证和未覆盖场景。
+开发与发行配置共用同一个 Markdown 内核。[ADR 011](decisions/README.md#adr-011原生-markdown-成为唯一运行路径--采用)记录了兼容性基线与发版边界。[调优构建](research/text-editing.md#六解析只用-01-ms为什么敲字还要等一帧)在 Linux 平台层处理帧节奏，文档更新只提交带版本的快照。
 
 页和块有不同的边界。每页最多 128 行，语义块可以跨页。局部编辑先确认依赖和稳定出口，页整理只重写可重建的数据。大于 20 MiB 的本地 Markdown 在自研试用版中额外维护[稀疏检查点](research/markdown-resume.md)。窗格请求保留自己的视口和原文锚点。同文档已有重任务时，仅保留最新待执行请求。
 

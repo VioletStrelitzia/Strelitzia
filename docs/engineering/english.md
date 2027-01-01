@@ -12,8 +12,7 @@ flowchart LR
     Host --> Editor["Editor / layout and hit maps"]
     Editor --> Document["Document / projections"]
     Document --> Schema["violet-markdown / events, block index"]
-    Schema -. md-reference .-> Locked["pulldown-cmark 0.13.6"]
-    Document -. md-native .-> Trial["violet-markdown-native"]
+    Document --> Trial["violet-markdown-native"]
     Trial --> Schema
     Schema --> Text
     Host --> Services["Workspace / storage and search"]
@@ -62,9 +61,9 @@ The [first successful run on both systems](https://github.com/VioletStrelitzia/S
 
 ## Markdown engines
 
-Cargo builds on main now select `md-native`. Use `cargo run --locked -p violet-app --no-default-features --features full,md-reference,md-trial` for an isolated comparison. The installation and release scripts keep the reference parser. A change to the Cargo optimization profile does not change the engine.
+Main uses `violet-markdown-native` for development, Full, Lite and release packaging. Only `md-trial` separates the 0.3 development profile (`violet-md-native`) from installed data. Check `--markdown-engine` and `--profile-name` before using a copy. Manual saves still modify the opened file.
 
-The [first dual-engine build](https://github.com/VioletStrelitzia/Strelitzia/tree/fb1c10f52399060ce5918793bc887608ed2ab259) offers two independent Full executables. Both use the same editor, fonts and document projections. The release default remains `md-reference`. A native host selects `md-native` and has no runtime dependency on pulldown-cmark. The reference trial adds `md-trial` to isolate user data. Use `--markdown-engine` and `--profile-name` to verify a binary before testing on copies. A manual save changes the opened file.
+The [first dual-engine build](https://github.com/VioletStrelitzia/Strelitzia/tree/fb1c10f52399060ce5918793bc887608ed2ab259) provided independent executables. [Frozen expectations](../../benchmarks/fixtures/markdown.sha256) now preserve the agreed syntax, navigation, document and projection signatures for 1,619 fixtures and edit histories. CI checks flat input against the Rope, and incremental against rebuilt views. The upstream archive supplies test strings only. Current binaries cannot select the former engine.
 
 ~~~mermaid
 flowchart LR
@@ -80,7 +79,7 @@ flowchart LR
 
 Each page covers 128 logical lines. The block index stores subtree byte and line counts. A local change can splice an entire container while keeping suffix positions relative. Idle work repacks expanded rows, skips visible pages and checks its budget between pages. A revision or document instance change invalidates pending results. The viewport requests fence highlighting on demand in long notes.
 
-For local Markdown above 20 MiB and through 100 MiB, the native trial retains the complete Rope and builds a sparse index. The viewport gets the first confirmed region before global definitions. Uncertain links stay literal. Complex regions may remain source-only. The reference build keeps source editing in this range. Larger files use the existing paged read-only path. The limit for SSH, compressed trajectories and structured data is unchanged.
+For local Markdown above 20 MiB and through 100 MiB, the native parser retains the complete Rope and builds a sparse index. The viewport gets the first confirmed region before global definitions. Uncertain links stay literal. Complex regions may remain source-only. Larger files use the existing paged read-only path. The limit for SSH, compressed trajectories and structured data is unchanged.
 
 ### Results at the trial commit
 
@@ -117,14 +116,14 @@ The [four-program record](../measurements/2027-01-01-markdown-profile.json) cont
 
 [A follow-up comparison](../research/markdown-validation.md#一次回车如何改变默认选择) found a case where a table inside a quote absorbed the next unprefixed line during editing. The container scanner now follows the table until its actual end. A quoted paragraph bounded by explicit blank quote lines can update independently after checking its structure and links. Switching tabs can retain numeric column widths with weak table identities. Links, samples and hit maps remain local to the active view.
 
-The [anonymous results](../measurements/2027-01-01-markdown-default.json) cover 64 UTF-8 notes, 110 cases and 352 edit steps. Every original digest matched after checking. Whole-corpus build and drop took a median 13.46 ms with native and 14.10 ms with reference after input preparation. The largest temporary parser heap request total was 56.9 KiB versus 988.9 KiB. Both engines retained the same estimated document weight. With 128 fast input events each, viewport callback P95 was 5.15 ms for native and 4.85 ms for reference. Fixed-cadence switching with clipboard checks was slower for native. Standalone switching without clipboard traffic had similar medians, 4.80 and 5.11 ms. These are Xvfb measurements. Further physical desktop and IME testing is required before changing release defaults.
+The [anonymous results](../measurements/2027-01-01-markdown-default.json) cover 64 UTF-8 notes, 110 cases and 352 edit steps. Every original digest matched after checking. Whole-corpus build and drop took a median 13.46 ms with native and 14.10 ms with reference after input preparation. The largest temporary parser heap request total was 56.9 KiB versus 988.9 KiB. Both engines retained the same estimated document weight. With 128 fast input events each, viewport callback P95 was 5.15 ms for native and 4.85 ms for reference. Fixed-cadence switching with clipboard checks was slower for native. Standalone switching without clipboard traffic had similar medians, 4.80 and 5.11 ms. These are Xvfb measurements. See [the follow-up](#from-an-edit-to-a-visible-frame) for compositor and IME observations.
 
 Set `STRELITZIA_VAULT` explicitly for the optional local commands. The differential and cost probes use in-memory copies. The Xvfb check edits disposable copies and verifies byte-exact restoration. No private logs or notes belong in the public tree.
 
 ~~~sh
 python3 -B tools/dev.py md-diff --local-vault --boundaries
 python3 -B tools/dev.py md-profile --local-vault
-python3 -B tools/dev.py md-vault --current "$NATIVE" --baseline "$REFERENCE"
+python3 -B tools/dev.py md-vault --current "$NATIVE" --baseline "$BASELINE"
 ~~~
 
 ### Reproduce the study
@@ -136,11 +135,12 @@ python3 -B tools/dev.py quick markdown
 python3 -B tools/dev.py check markdown
 python3 -B tools/dev.py md-replay
 python3 -B tools/dev.py md-profile
+python3 -B tools/dev.py md-diff --fetch-inputs
 python3 -B tools/dev.py md-diff --ci --optimized
 python3 -B tools/dev.py md-report --archived
 ~~~
 
-`md-profile` uses two alternating rounds by default and stores its results separately under `target/lab/markdown/profile`. On Linux, use `--cpu 2` to pin probes to an available logical CPU. The optional `--pairs 4 --with-archived` also requires both local executables matching the baseline digests.
+`md-profile` runs two short rounds by default and stores the results under `target/lab/markdown/profile`. On Linux, `--cpu 2` pins the probe to an available logical CPU. The optional `--pairs 4` runs four rounds. The archived report is read-only.
 
 The last command regenerates the [offline report](../performance/markdown-engine.html) from [reviewed data](../measurements/2027-01-01-markdown-engine.json). Open it locally. To run a new experiment, build on a clean Linux x64 or Windows x64 checkout first. Windows requires the MSVC C++ tools and Windows SDK. [Windows trial workflow](../../.github/workflows/markdown-trial.yml).
 
@@ -154,9 +154,30 @@ python3 -B tools/dev.py md-large
 Linux desktop checks also need Xvfb, xdotool, xclip, Pillow and ImageMagick. They use disposable profiles on a private display.
 
 ~~~sh
-python3 -B tools/dev.py md-large --desktop dist/0.3-dev/markdown-engine/linux-x64/native/violet
+python3 -B tools/dev.py md-large --desktop dist/0.3-dev/markdown-native/linux-x64/native/violet
 python3 -B tools/dev.py md-report --desktop
 python3 -B tools/dev.py md-report
 ~~~
 
-Results go to `dist/0.3-dev/markdown-engine`. Private vault sampling is a separate local opt-in. It reads selected UTF-8 notes, edits in-memory copies and rechecks the original digests. No repository job requests private notes. The [Chinese series](../README.md#文档内核) describes failed shortcuts, counterexamples, resource limits and the conditions for revisiting the default.
+Results go to `dist/0.3-dev/markdown-native`. Private vault sampling is a separate local opt-in. It reads selected UTF-8 notes, edits in-memory copies and rechecks the original digests. No repository job requests private notes. The [Chinese series](../README.md#文档内核) describes failed shortcuts, counterexamples, resource limits and the conditions for revisiting the default.
+
+<a id="frame-latency"></a>
+### From an edit to a visible frame
+
+An input callback can replace text and paint before the background syntax job even starts. In the tuned Linux build, X11 drains the event batch before waking a visible window with pending work. A successful early submission adjusts the next timer deadline. Normal refresh ticks keep their phase. Wayland still follows the compositor callback. Both Linux paths stop resubmitting a retained scene merely because a recent burst crossed GPUI's input-rate threshold. A separate fix measures the parser's quiet period from the last edit, even if the async task starts after a frame.
+
+| Median, 24 events per cell | X11 control | X11 paced | Nested Wayland control | Nested Wayland paced |
+|---|---:|---:|---:|---:|
+| Key down to viewport paint | 5.86 ms | 1.72 ms | 1.68 ms | 1.88 ms |
+| Key down to external pixels | 16.49 ms | 9.76 ms | 18.19 ms | 18.49 ms |
+| Wheel to external pixels | 18.00 ms | 8.48 ms | 18.52 ms | 18.30 ms |
+| Unchanged submissions, 100–1,100 ms after a burst | 56 | 0 | 54 | 0 |
+
+[Raw synthetic samples and anonymous aggregates](../measurements/2027-01-02-markdown-latency.json) include both orders, sample gaps and feedback tickets. X11 used software Vulkan. The nested Weston client used Intel Vulkan. The two backends have different presentation paths. Wayland changes were below the pixel sampling interval. Physical scanout remains unmeasured. A separate GNOME session produced no confirmed presentation and was excluded. Fcitx5 and Rime passed cancellation, correction, second choice, punctuation, save and undo in both external and inline modes.
+
+Use the [isolated recipes](testing.md#隔离的帧延迟短测) after staging a tuned build. An untuned Cargo checkout uses upstream GPUI. The optional diagnostic executable targets only its own synthetic document.
+
+~~~sh
+BIN="$PWD/dist/0.3-dev/markdown-native/linux-x64/native/violet"
+xvfb-run -a -s "-screen 0 1440x1000x24 -noreset -nolisten tcp" python3 -B tools/lab/md_latency.py "$BIN" --platform x11
+~~~

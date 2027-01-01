@@ -7,16 +7,8 @@ pub mod data;
 mod incremental;
 mod input;
 use input::Input;
-#[cfg(all(feature = "md-native", feature = "md-reference"))]
-compile_error!(
-    "Select exactly one Markdown engine. Use --no-default-features when trying md-native."
-);
-#[cfg(not(any(feature = "md-native", feature = "md-reference")))]
-compile_error!("Select md-reference or md-native.");
 mod markdown;
-#[cfg(feature = "md-native")]
 mod windowed;
-#[cfg(feature = "md-native")]
 pub use windowed::{WindowStats, window_limit};
 mod math;
 pub use violet_markdown::{Fallback, ParseDelta, ParseStats};
@@ -38,10 +30,7 @@ use std::{borrow::Cow, collections::BTreeMap, ops::Range, sync::Arc};
 pub use syntax::{declarations, supported};
 pub use table::{Alignment, Table};
 use violet_core::{Change, Rope, line_range};
-#[cfg(feature = "md-reference")]
-pub use violet_markdown::reference::events;
 use violet_markdown::{CodeBlockKind, Event, Tag, TagEnd};
-#[cfg(all(feature = "md-native", not(feature = "md-reference")))]
 pub use violet_markdown_native::events;
 
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
@@ -320,7 +309,6 @@ impl Document {
             .is_some_and(|r| r.group.is_some())
     }
     pub fn markdown(rope: &Rope, cancelled: impl Fn() -> bool) -> Self {
-        #[cfg(feature = "md-native")]
         if window_limit(rope.len_bytes()) {
             return Self::default().markdown_windows(
                 rope,
@@ -341,7 +329,6 @@ impl Document {
                 emit: None,
                 sent: false,
                 jobs: vec![],
-                #[cfg(feature = "md-native")]
                 references: None,
             },
         )
@@ -366,15 +353,9 @@ impl Document {
         };
         let mut depth = 0usize;
         let frontier = rope.line_to_byte(progress.visible.end.min(rope.len_lines()));
-        #[cfg(feature = "md-native")]
         let (stream, definitions, physical) =
             violet_markdown_native::document_events(rope, cancelled, source.refs.clone());
-        #[cfg(feature = "md-native")]
-        {
-            index.cursor.physical = physical;
-        }
-        #[cfg(not(feature = "md-native"))]
-        let stream = source.events(cancelled);
+        index.cursor.physical = physical;
         for (i, (mut ev, mut range)) in stream.enumerate() {
             if i % 256 == 0 && cancelled() {
                 return Self::default();
@@ -691,13 +672,11 @@ impl Document {
         if cancelled() {
             return Self::default();
         }
-        #[cfg(feature = "md-native")]
         drop(index.cursor.physical.take());
         progress.highlight(&mut d, rope, &cancelled, &mut stats);
         d.rows.compact();
         let mut state = markdown::State::new(rope);
         state.blocks = index.finish(rope);
-        #[cfg(feature = "md-native")]
         if source.refs.is_none() && definitions.storage_bytes() != 0 {
             state.defs = Some(definitions)
         }

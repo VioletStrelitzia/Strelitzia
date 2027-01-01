@@ -3,15 +3,12 @@
 import hashlib
 import json
 import os
-import shutil
 import subprocess
-import tempfile
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from itertools import islice
-from pathlib import Path
 
 from .build import DEV, ROOT, TARGET, digest, save_report, space
 from .md_corpus import public
@@ -23,44 +20,30 @@ EXE = ".exe" if os.name == "nt" else ""
 
 def ensure_budget():
     if os.getenv("GITHUB_ACTIONS") != "true" and space()["status"] == "over":
-        raise RuntimeError("Cache budget exhausted. Inspect tools/dev.py space before rebuilding.")
+        raise RuntimeError(
+            "Cache budget exhausted. Inspect tools/dev.py space before rebuilding."
+        )
 
 
-def example(run, name, engine="reference"):
+def example(run, name):
     ensure_budget()
     run.run(
-        "compile " + name + " / " + engine,
+        "compile " + name,
         "cargo",
         "build",
         "--offline",
         "--locked",
         "-p",
         "violet-document",
-        "--no-default-features",
-        "--features",
-        "trajectory,md-" + engine,
         "--example",
         name,
     )
-    built = DEV / "debug/examples" / (name + EXE)
-    if name != "md_probe":
-        return built
-    # Cargo replaces the same destination for both feature selections.
-    # Pin the exact programs independently before starting either child.
-    dest = RESULTS / (engine + "-" + name + EXE)
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    if not dest.is_file() or digest(dest) != digest(built):
-        with tempfile.TemporaryDirectory(dir=dest.parent) as d:
-            tmp = Path(d) / dest.name
-            shutil.copy2(built, tmp)
-            os.replace(tmp, dest)
-    if subprocess.check_output([dest, "--engine"], timeout=5).strip().decode() != engine:
-        raise RuntimeError("Unexpected parser feature selection")
-    return dest
+    return DEV / "debug/examples" / (name + EXE)
 
 
-def replay(run, engine):
-    binary = example(run, "markdown_cost", engine)
+def replay(run):
+    binary = example(run, "markdown_cost")
+    engine = "native"
     raw = run.run("edit and cold-page replay", binary, "--replay", capture=True)
     rows = [json.loads(line) for line in raw.splitlines()]
     if len(rows) != 8 or rows[-1]["case"] != "cool":
@@ -119,60 +102,70 @@ class Driver:
         self.child.stdout.close()
 
 
-def compare(stream, binaries, deadline=None, private=False):
+def signature(data, rows):
+    # Commit 3b2dc1e. Both independent parsers and incremental rebuilds
+    # agreed before recording. Include every state, the input and edit list.
+    values = [data, [[v["syntax"], v["nav"], v["full"]] for v in rows]]
+    raw = json.dumps(values, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
+def expectations():
+    rows = (
+        (ROOT / "benchmarks/fixtures/markdown.sha256").read_text("ascii").splitlines()
+    )
+    result = {line[66:]: line[:64] for line in rows}
+    if len(rows) != len(result) or len(result) != 1619:
+        raise ValueError("Incomplete or duplicate frozen Markdown expectations")
+    return result
+
+
+def compare(stream, binary, deadline=None, private=False):
     failures = []
-    total = steps = 0
+    total = steps = frozen = 0
+    golden = {} if private else expectations()
     with ExitStack() as stack:
-        drivers = {k: stack.enter_context(Driver(f)) for k, f in binaries.items()}
+        probe = stack.enter_context(Driver(binary))
         if deadline:
-
-            def interrupt():
-                for probe in drivers.values():
-                    if probe.child.poll() is None:
-                        probe.child.kill()
-
-            timeout = threading.Timer(deadline(), interrupt)
+            timeout = threading.Timer(deadline(), probe.child.kill)
             timeout.daemon = True
             timeout.start()
             stack.callback(timeout.cancel)
         for case, data in stream:
             if deadline:
                 deadline()
+            key = total if private else case
             try:
-                payload = json.dumps(data, ensure_ascii=False).encode() + b"\n"
-                for probe in drivers.values():
-                    probe.send(payload)
-                answers = {k: probe.read() for k, probe in drivers.items()}
+                rows = probe.request(data)
             except (RuntimeError, BrokenPipeError) as error:
                 if deadline:
                     deadline()
-                raise RuntimeError("Probe stopped on " + str(total if private else case)) from error
-            n = 1 + len(data.get("edits", []))
-            if any(len(a) != n for a in answers.values()):
+                raise RuntimeError(f"Probe stopped on {key}") from error
+            count = len(data.get("edits", []))
+            if len(rows) != 1 + count:
                 raise ValueError("Missing steps in differential probe")
+            if not private and not case.startswith("repo/"):
+                label = case + (f"/{count}" if case.startswith("seed-") else "")
+                if golden.get(label) != signature(data, rows):
+                    failures.append([case, "frozen"])
+                frozen += 1
             total += 1
-            steps += n - 1
-            for step in range(n):
+            steps += count
+            for step, row in enumerate(rows):
                 diff = []
-                for name, values in answers.items():
-                    value = values[step]
-                    if (
-                        private
-                        and step > 0
-                        and step == n - 1
-                        and any(value[k] != values[0][k] for k in ("full", "syntax", "nav"))
-                    ):
-                        diff.append(name + "-inverse")
-                    if value["incremental"] != value["full"]:
-                        diff.append(name + "-update")
-                    if name != "reference" and "reference" in answers:
-                        base = answers["reference"][step]
-                        diff += [
-                            key for key in ("syntax", "nav", "full") if base[key] != value[key]
-                        ]
+                if row["syntax"] != row["rope"]:
+                    diff.append("rope")
+                if row["incremental"] != row["full"]:
+                    diff.append("update")
+                if (
+                    private
+                    and step == count
+                    and any(row[k] != rows[0][k] for k in ("syntax", "full", "nav"))
+                ):
+                    diff.append("inverse")
                 if diff:
-                    failures.append([total if private else case, step, diff])
-    return {"cases": total, "edits": steps, "failures": failures}
+                    failures.append([key, step, diff])
+    return {"cases": total, "edits": steps, "frozen": frozen, "failures": failures}
 
 
 def graph(run):
@@ -206,6 +199,8 @@ def graph(run):
 
 
 def diff(run, quick=False, ci=False, local=False, optimized=False, *, boundaries=False):
+    if ci and quick:
+        raise ValueError("--ci requires the complete corpus")
     if boundaries and not local:
         raise ValueError("--boundaries requires explicit --local-vault")
     if local and (quick or ci or os.getenv("GITHUB_ACTIONS")):
@@ -216,15 +211,12 @@ def diff(run, quick=False, ci=False, local=False, optimized=False, *, boundaries
         from .md_large import optimized as driver
 
         directory = RESULTS / "local-drivers" if local else None
-        bins = {k: driver(run, k, "md_probe", directory=directory) for k in ("reference", "native")}
-        for kind, program in bins.items():
-            if run.run("check " + kind, program, "--engine", capture=True).strip() != kind.encode():
-                raise ValueError("Mismatched optimized probe")
+        binary = driver(run, "md_probe", directory=directory)
     else:
-        bins = {k: example(run, "md_probe", k) for k in ("reference", "native")}
-    sha = {k: digest(f) for k, f in bins.items()}
-    if len(set(sha.values())) != 2:
-        raise ValueError("Comparison requires independent builds")
+        binary = example(run, "md_probe")
+    if run.run("check native", binary, "--engine", capture=True).strip() != b"native":
+        raise ValueError("Unexpected probe engine")
+    sha = {"native": digest(binary)}
     stamp = time.monotonic()
     if local:
         from .md_boundaries import stress
@@ -233,7 +225,7 @@ def diff(run, quick=False, ci=False, local=False, optimized=False, *, boundaries
         coverage = {}
         stream = stress(source, coverage) if boundaries else source
         try:
-            result = compare(stream, bins, run.remaining, True)
+            result = compare(stream, binary, run.remaining, True)
         finally:
             source.verify()
         result.update(unchanged=source.checked, bytes=source.bytes)
@@ -248,6 +240,7 @@ def diff(run, quick=False, ci=False, local=False, optimized=False, *, boundaries
             "cases": 0,
             "edits": 0,
             "failures": [],
+            "frozen": 0,
             "seeds": seeds,
             "steps": steps,
         }
@@ -258,13 +251,18 @@ def diff(run, quick=False, ci=False, local=False, optimized=False, *, boundaries
         workers = 2 if (os.cpu_count() or 1) >= 4 else 1
         with ThreadPoolExecutor(max_workers=workers) as pool:
             futures = [
-                pool.submit(compare, islice(cases, i, None, workers), bins, run.remaining)
+                pool.submit(
+                    compare, islice(cases, i, None, workers), binary, run.remaining
+                )
                 for i in range(workers)
             ]
             for future in futures:
                 part = future.result()
-                for k in ("cases", "edits", "failures"):
+                for k in ("cases", "edits", "frozen", "failures"):
                     result[k] += part[k]
+        required = (0 if quick else 1018 + 432) + 25 + seeds
+        if result["frozen"] != required or result["edits"] != steps * seeds:
+            raise ValueError("Incomplete frozen corpus or edit histories")
         name = "quick" if quick else "ci" if ci else "public"
     result.update(
         profile="optimized" if optimized else "dev",
@@ -272,7 +270,13 @@ def diff(run, quick=False, ci=False, local=False, optimized=False, *, boundaries
         seconds=round(time.monotonic() - stamp, 3),
     )
     save_report(RESULTS / (name + ".json"), result)
-    print({k: v if k != "failures" else len(v) for k, v in result.items() if k != "programs"})
+    print(
+        {
+            k: v if k != "failures" else len(v)
+            for k, v in result.items()
+            if k != "programs"
+        }
+    )
     if result["failures"]:
         raise ValueError(f"Non-equivalent projections: {result['failures'][:4]}")
     ensure_budget()
@@ -280,18 +284,16 @@ def diff(run, quick=False, ci=False, local=False, optimized=False, *, boundaries
 
 
 def shrink(run, key):
-    """Reduce a reproducible public syntax or projection mismatch. Print only locally."""
+    """Reduce a reproducible public flat versus Rope syntax mismatch. Print only locally."""
     row = next((doc for name, doc in public(128, 128) if name == key), None)
     if not row or os.getenv("GITHUB_ACTIONS"):
         raise ValueError("Choose a public test case on the local machine")
-    programs = {k: example(run, "md_probe", k) for k in ("reference", "native")}
-    with Driver(programs["reference"]) as a, Driver(programs["native"]) as b:
+    with Driver(example(run, "md_probe")) as probe:
 
         def differs(s):
             run.remaining()
-            x = a.request({"text": s})[0]
-            y = b.request({"text": s})[0]
-            return any(x[field] != y[field] for field in ("syntax", "nav", "full"))
+            state = probe.request({"text": s})[0]
+            return state["syntax"] != state["rope"]
 
         raw = row["text"].encode()
         for changes in [[], *row.get("edits", [])]:

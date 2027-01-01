@@ -16,6 +16,8 @@ mod icons;
 mod input;
 mod jobs;
 mod language;
+#[cfg(all(violet_latency_probe, target_os = "linux", feature = "md-trial"))]
+mod latency_probe;
 mod log_view;
 mod modules;
 mod navigation;
@@ -106,12 +108,8 @@ fn extension(p: &Path) -> String {
             .to_ascii_lowercase()
     }
 }
-const MARKDOWN_ENGINE: &str = if cfg!(feature = "md-native") {
-    "native"
-} else {
-    "reference"
-};
-const DEVELOPMENT: bool = cfg!(any(feature = "md-native", feature = "md-trial"));
+const MARKDOWN_ENGINE: &str = "native";
+const DEVELOPMENT: bool = cfg!(feature = "md-trial");
 const APP_VERSION: &str = if DEVELOPMENT {
     "0.3-dev"
 } else {
@@ -220,9 +218,7 @@ struct FileDoc {
     comparison: Option<Box<compare::Comparison>>,
     schema: Option<Arc<violet_document::data::trajectory::Schema>>,
     pages: Option<Box<paging::Pages>>,
-    #[cfg(feature = "md-native")]
     local_note: bool,
-    #[cfg(feature = "md-native")]
     requested: Option<Box<[Range<usize>]>>,
     log: Option<Box<log_view::Follow>>,
     pending_external_check: bool,
@@ -271,9 +267,7 @@ impl FileDoc {
             comparison: None,
             suggestion: None,
             pages: f.paged.then(|| Box::new(paging::Pages::new(&f))),
-            #[cfg(feature = "md-native")]
             local_note: markdown(&f.path) && !ws::remote(&f.path) && !f.paged,
-            #[cfg(feature = "md-native")]
             requested: None,
             log: None,
             pending_external_check: false,
@@ -309,11 +303,9 @@ impl FileDoc {
         (matches!(self.analysis, Analysis::Mermaid | Analysis::Data(_)) || markdown(path))
             && self.can_parse()
     }
-    #[cfg(feature = "md-native")]
     fn windowed(&self) -> bool {
         self.allows_window(self.buffer.text().len_bytes())
     }
-    #[cfg(feature = "md-native")]
     fn allows_window(&self, bytes: usize) -> bool {
         self.local_note
             && self.pages.is_none()
@@ -322,7 +314,6 @@ impl FileDoc {
             && bytes <= ws::EDIT_LIMIT as usize
     }
     fn can_parse(&self) -> bool {
-        #[cfg(feature = "md-native")]
         if self.windowed() {
             return true;
         }
@@ -506,6 +497,7 @@ struct Violet {
     query_scroll: UniformListScrollHandle,
     drag: Option<Drag>,
     ime: Option<Preedit>,
+    ime_anchor: Option<gpui::Bounds<gpui::Pixels>>,
     message: String,
     serial: u64,
     bulk: std::collections::VecDeque<PathBuf>,
@@ -640,6 +632,7 @@ impl Violet {
             query_scroll: Default::default(),
             drag: None,
             ime: None,
+            ime_anchor: None,
             message: String::new(),
             serial: u64::from(first.is_some()),
             inspection_id: 0,
@@ -708,6 +701,8 @@ impl Violet {
             }
         })
         .detach();
+        #[cfg(all(violet_latency_probe, target_os = "linux", feature = "md-trial"))]
+        latency_probe::start(w, cx);
         // Present files that finished during GPU setup without waiting for slow I/O.
         self.drain_ready(&rx, w, cx);
         let this = cx.weak_entity();

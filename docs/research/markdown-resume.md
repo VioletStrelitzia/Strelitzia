@@ -33,7 +33,7 @@
 
 ## 普通笔记与超大笔记
 
-| 本地 Markdown | 参考版 | 自研版 |
+| 本地 Markdown | 历史参考版 | 当前自研版 |
 |---|---|---|
 | ≤20 MiB | 完整投影，支持局部更新 | 完整投影，增加原生恢复路径 |
 | >20 MiB 且 ≤100 MiB | 源码编辑 | 完整 Rope、稀疏索引、窗口投影 |
@@ -101,7 +101,7 @@ sequenceDiagram
 
 ~~~sh
 python3 -B tools/dev.py md-large
-python3 -B tools/dev.py md-large --desktop dist/0.3-dev/markdown-engine/linux-x64/native/violet
+python3 -B tools/dev.py md-large --desktop dist/0.3-dev/markdown-native/linux-x64/native/violet
 ~~~
 
 第二条还会打开一份恰好 100 MiB、带 BOM 和 CRLF 的临时笔记。实测先扫 8,227 B，再完成全局扫描。跳转和等长编辑没有新增全文扫描。核对了复制、撤销、重做、手动保存和重开，除预期的最后一个字节外，其余内容的摘要保持一致。可查看 `large.desktop`、[生成器](../../crates/violet-document/examples/measure/mod.rs)和[真实窗口驱动](../../tools/lab/md_window_desktop.py)。

@@ -8,10 +8,19 @@ from .build import ROOT, TARGET, digest, save_report
 from .markdown import EXE, RESULTS, ensure_budget
 
 MIB = 1 << 20
-SIZES = (MIB, 10 * MIB, 20 * MIB - 1, 20 * MIB, 20 * MIB + 1, 50 * MIB, 100 * MIB - 1, 100 * MIB)
+SIZES = (
+    MIB,
+    10 * MIB,
+    20 * MIB - 1,
+    20 * MIB,
+    20 * MIB + 1,
+    50 * MIB,
+    100 * MIB - 1,
+    100 * MIB,
+)
 
 
-def optimized(run, engine, name="markdown_cost", *, directory=None):
+def optimized(run, name="markdown_cost", *, directory=None):
     ensure_budget()
     dest = TARGET / "packed"
     env = dict(
@@ -27,7 +36,7 @@ def optimized(run, engine, name="markdown_cost", *, directory=None):
         cargo = ["sh", "tools/cargo-local"]
         env.update(VIOLET_TUNED_GPUI="1")
     run.run(
-        "optimized " + engine + " " + name,
+        "optimized native " + name,
         *cargo,
         "build",
         "--locked",
@@ -37,7 +46,7 @@ def optimized(run, engine, name="markdown_cost", *, directory=None):
         "violet-document",
         "--no-default-features",
         "--features",
-        "trajectory,md-" + engine,
+        "trajectory",
         "--example",
         name,
         env=env,
@@ -45,7 +54,7 @@ def optimized(run, engine, name="markdown_cost", *, directory=None):
     built = dest / "release/examples" / (name + EXE)
     directory = RESULTS if directory is None else directory
     directory.mkdir(parents=True, exist_ok=True)
-    binary = directory / (name + "-" + engine + EXE)
+    binary = directory / (name + "-native" + EXE)
     if not binary.exists() or digest(built) != digest(binary):
         shutil.copy2(built, binary)
     if digest(binary) != digest(built):
@@ -55,11 +64,16 @@ def optimized(run, engine, name="markdown_cost", *, directory=None):
 
 
 def large(run, desktop=None):
-    binary = optimized(run, "native")
+    binary = optimized(run)
     rows = []
     for size in SIZES:
         raw = run.run(
-            f"window and transaction {size} B", binary, "--large", str(size), "--heap", capture=True
+            f"window and transaction {size} B",
+            binary,
+            "--large",
+            str(size),
+            "--heap",
+            capture=True,
         )
         r = json.loads(raw)
         if (
@@ -77,17 +91,29 @@ def large(run, desktop=None):
         ):
             raise ValueError("Incomplete window or budget overrun")
         rows.append(r)
-        print({k: r[k] for k in ("bytes", "first_us", "complete_us", "edit_us", "peak_bytes")})
+        print(
+            {
+                k: r[k]
+                for k in ("bytes", "first_us", "complete_us", "edit_us", "peak_bytes")
+            }
+        )
     result = {"profile": "optimized", "program": digest(binary), "rows": rows}
     if desktop:
         exe = desktop.resolve(strict=True)
         if not sys.platform.startswith("linux") or not shutil.which(
             "xvfb-run", path=run.env.get("PATH")
         ):
-            raise ValueError("The optional native desktop operation requires Linux and Xvfb")
-        if run.run("engine", exe, "--markdown-engine", capture=True).strip() != b"native":
+            raise ValueError(
+                "The optional native desktop operation requires Linux and Xvfb"
+            )
+        if (
+            run.run("engine", exe, "--markdown-engine", capture=True).strip()
+            != b"native"
+        ):
             raise ValueError("Use the native trial for large Markdown")
-        env = dict(run.env, DBUS_SESSION_BUS_ADDRESS="unix:path=/nonexistent-strelitzia-bus")
+        env = dict(
+            run.env, DBUS_SESSION_BUS_ADDRESS="unix:path=/nonexistent-strelitzia-bus"
+        )
         env.pop("WAYLAND_DISPLAY", None)
         out = run.run(
             "private 100 MiB desktop",

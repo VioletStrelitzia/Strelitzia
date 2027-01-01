@@ -18,7 +18,9 @@ TAB_COUNT = 10
 def signature(raw):
     # X11 clipboard implementations may normalize line endings. The save
     # and undo checks below always compare the exact bytes, including BOM.
-    return hashlib.sha256(raw.removeprefix(b"\xef\xbb\xbf").replace(b"\r\n", b"\n")).digest()
+    return hashlib.sha256(
+        raw.removeprefix(b"\xef\xbb\xbf").replace(b"\r\n", b"\n")
+    ).digest()
 
 
 def fixtures(source):
@@ -68,7 +70,9 @@ def fixtures(source):
         )
         winner = max(scores, default=None)
         if winner is None:
-            raise ValueError("Need ten distinct notes of at least 2,000 bytes without embeds")
+            raise ValueError(
+                "Need ten distinct notes of at least 2,000 bytes without embeds"
+            )
         selected[winner[3]] = winner[4]
     return typing, line, list(selected.values())
 
@@ -81,6 +85,12 @@ def compare(run, current, baseline, *, fixed=False):
     if os.getenv("GITHUB_ACTIONS") or sys.platform != "linux":
         raise ValueError("The private desktop probe is only available locally on Linux")
     programs = [p.resolve(strict=True) for p in (current, baseline) if p]
+    if any(
+        subprocess.check_output([p, "--markdown-engine"], timeout=5).strip()
+        != b"native"
+        for p in programs
+    ):
+        raise ValueError("Use native host builds for the baseline and current window")
     hashes = [digest(p) for p in programs]
     if len(set(hashes)) != len(hashes):
         raise ValueError("Select distinct programs")
@@ -119,10 +129,15 @@ def compare(run, current, baseline, *, fixed=False):
                 if (
                     digest(programs[index]) != hashes[index]
                     or (d / "typing.md").read_bytes() != data
-                    or any((d / f"note{n}.md").read_bytes() != body for n, body in enumerate(tabs))
+                    or any(
+                        (d / f"note{n}.md").read_bytes() != body
+                        for n, body in enumerate(tabs)
+                    )
                 ):
                     raise ValueError("Program or restored copy changed")
-                row.update(sha256=hashes[index], engine="baseline" if index else "current")
+                row.update(
+                    sha256=hashes[index], engine="baseline" if index else "current"
+                )
                 results.append(row)
     finally:
         copies.verify()
@@ -138,7 +153,10 @@ def compare(run, current, baseline, *, fixed=False):
         print(
             d["engine"],
             "median µs",
-            *(k + " " + str(statistics.median(d[k])) for k in ("input", "scroll", "tab_paint")),
+            *(
+                k + " " + str(statistics.median(d[k]))
+                for k in ("input", "scroll", "tab_paint")
+            ),
             "parsed bytes",
             d["work"].get("parsed_bytes", 0),
             "grids",
@@ -168,13 +186,18 @@ def exercise(exe, d, line, fixed):
 
     def response(log, kind):
         return [
-            int(v) for v in re.findall('editor response kind="?' + kind + r'"? delta_us=(\d+)', log)
+            int(v)
+            for v in re.findall(
+                'editor response kind="?' + kind + r'"? delta_us=(\d+)', log
+            )
         ]
 
     def copied():
         keys("ctrl+a", "ctrl+c")
         return signature(
-            subprocess.check_output(["xclip", "-selection", "clipboard", "-o"], timeout=3)
+            subprocess.check_output(
+                ["xclip", "-selection", "clipboard", "-o"], timeout=3
+            )
         )
 
     note = d / "typing.md"
@@ -230,7 +253,10 @@ def exercise(exe, d, line, fixed):
             "input": response(typed, "input"),
             "scroll": response(scroll, "scroll"),
             "scroll_paint": [
-                int(v) for v in re.findall(r"viewport shaped=\d+ grids=\d+ paint_us=(\d+)", scroll)
+                int(v)
+                for v in re.findall(
+                    r"viewport shaped=\d+(?: layout_us=\d+)? grids=\d+ paint_us=(\d+)", scroll
+                )
             ],
             "work": work_counts(typed),
             "scroll_work": work_counts(scroll),
@@ -250,14 +276,16 @@ def exercise(exe, d, line, fixed):
             keys("ctrl+Tab")
             time.sleep(0.105)
         win.sync()
-        report.update(pss_tabs=resident(win.app.pid), tab_paint=[], tab=[], shaped=[], grids=[])
+        report.update(
+            pss_tabs=resident(win.app.pid), tab_paint=[], tab=[], shaped=[], grids=[]
+        )
         seen = set()
         for index in range(len(notes)):
             start = len(win.events)
             keys("ctrl+Tab")
             win.until(lambda offset=start: "viewport shaped=" in win.events[offset:])
             part = win.events[start:]
-            match = re.search(r"viewport shaped=(\d+) grids=(\d+) paint_us=(\d+)", part)
+            match = re.search(r"viewport shaped=(\d+)(?: layout_us=\d+)? grids=(\d+) paint_us=(\d+)", part)
             if not match:
                 raise RuntimeError("Missing tab paint")
             for key, v in zip(("shaped", "grids", "tab_paint"), match.groups()):
@@ -283,14 +311,16 @@ def exercise(exe, d, line, fixed):
                 x("key", "--delay", "4", "ctrl+Tab")
                 time.sleep((30 + (13 * n % 19)) / 1000)
             win.until(
-                lambda offset=start: len(response(win.events[offset:], "tab")) >= TAB_COUNT * 3
+                lambda offset=start: (
+                    len(response(win.events[offset:], "tab")) >= TAB_COUNT * 3
+                )
             )
             log = win.events[start:]
             report["turns"] = response(log, "tab")
             report["turn_work"] = work_counts(log)
             report["turn_updates"] = log.count("Markdown update")
             report["turn_grids"] = sum(
-                int(n) for n in re.findall(r"viewport shaped=\d+ grids=(\d+)", log)
+                int(n) for n in re.findall(r"viewport shaped=\d+(?: layout_us=\d+)? grids=(\d+)", log)
             )
             if len(report["turns"]) != TAB_COUNT * 3 or copied() != first:
                 raise RuntimeError("Unexpected tab after three cycles")
@@ -305,16 +335,28 @@ if __name__ == "__main__":
         raise SystemExit("Requires the isolated local launcher")
     try:
         folder = Path(sys.argv[2]).resolve(strict=True)
-        if folder.parent != Path(tempfile.gettempdir()).resolve() or not folder.name.startswith(
-            "strelitzia-private-"
-        ):
+        if folder.parent != Path(
+            tempfile.gettempdir()
+        ).resolve() or not folder.name.startswith("strelitzia-private-"):
             raise ValueError("Expected a temporary workspace")
         for name in ["typing.md", *(f"note{n}.md" for n in range(TAB_COUNT))]:
             source = folder / name
-            if source.is_symlink() or not source.is_file() or source.stat().st_nlink != 1:
+            if (
+                source.is_symlink()
+                or not source.is_file()
+                or source.stat().st_nlink != 1
+            ):
                 raise ValueError("Expected ordinary copies")
-        result = exercise(Path(sys.argv[1]), folder, int(sys.argv[3]), sys.argv[4] == "fixed")
+        result = exercise(
+            Path(sys.argv[1]), folder, int(sys.argv[3]), sys.argv[4] == "fixed"
+        )
         print(json.dumps(result))
-    except (RuntimeError, ValueError, OSError, subprocess.SubprocessError, IndexError) as exc:
+    except (
+        RuntimeError,
+        ValueError,
+        OSError,
+        subprocess.SubprocessError,
+        IndexError,
+    ) as exc:
         # Window diagnostics may contain a path. Never echo a raw exception.
         raise SystemExit("Private copy check failed: " + type(exc).__name__) from None

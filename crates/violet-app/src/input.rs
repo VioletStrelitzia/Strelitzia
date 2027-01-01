@@ -22,6 +22,14 @@ fn select(r: Range<usize>) -> Selection {
 }
 
 impl Preedit {
+    // XIM may repeat the marked text without changing the cursor. Never
+    // drop an explicit UTF-16 selection or a changed replacement range.
+    fn repeats(&self, value: &str) -> bool {
+        self.marked.len() == value.len()
+            && self.selection == Selection::at(self.marked.end)
+            && self.rope.byte_slice(self.marked.clone()) == value
+    }
+
     fn new(
         text: &Rope,
         replace: Range<usize>,
@@ -65,9 +73,12 @@ fn preedit_uses_relative_utf16_without_modifying_the_selection() {
     let input = Preedit::new(&text, range.clone(), "𠀀pin", Some(2..4));
     assert_eq!(input.rope, "甲𠀀𠀀pin乙");
     assert_eq!(input.rope.byte_slice(input.selection.range()), "pi");
-    assert_eq!(units(&input.rope, input.marked), 3..8);
+    assert_eq!(units(&input.rope, input.marked.clone()), 3..8);
     let next = Preedit::new(&text, range, "拼", Some(1..10));
     assert_eq!(next.selection, Selection::at(next.marked.end));
+    assert!(!input.repeats("𠀀pin"));
+    assert!(next.repeats("拼"));
+    assert!(!next.repeats("品"));
     assert_eq!(text, "甲𠀀选中乙");
 }
 
@@ -186,6 +197,19 @@ impl Violet {
         self.panes
             .get(self.active)
             .map(|p| (self.docs[&p.path].buffer.text(), *p.sel.last().unwrap()))
+    }
+    fn redraw_preedit(&self, cx: &mut Context<Self>) {
+        // Preedit is a transient Rope. Neither the tab's dirty state nor
+        // the file tree, outline and saved cursor position have changed.
+        if self.palette.is_none()
+            && self.dialog.is_none()
+            && self.settings.row.is_none()
+            && let Some(chrome) = &self.chrome
+        {
+            chrome.scrolled(cx);
+        } else {
+            cx.notify();
+        }
     }
     fn input_view(&self) -> Option<(&Rope, Selection)> {
         if let Some(m) = &self.ime {
@@ -901,7 +925,7 @@ impl EntityInputHandler for Violet {
             && r.as_ref() == Some(&units(&m.rope, m.marked.clone()))
         {
             self.ime = None;
-            cx.notify();
+            self.redraw_preedit(cx);
             return;
         }
         if self.ime.is_none() && r.is_none() && self.pair_typed(s, cx) {
@@ -913,8 +937,12 @@ impl EntityInputHandler for Violet {
             .take()
             .map(|m| m.replace)
             .or_else(|| r.and_then(|r| self.input_base().map(|(t, _)| bytes(t, r))));
+        let started = Pane::probe_start();
         self.insert(range, s, cx);
         w.notify_text_input_changed(&self.focus);
+        if let Some(started) = started {
+            tracing::info!(handler_us = started.elapsed().as_micros(), "edit handled");
+        }
     }
     fn replace_and_mark_text_in_range(
         &mut self,
@@ -927,12 +955,17 @@ impl EntityInputHandler for Violet {
         if self.remote.attempt.is_some() {
             return;
         }
-        self.jobs.input_started();
-        let old = self.ime.take();
         if s.is_empty() {
-            cx.notify();
+            if self.ime.take().is_some() {
+                self.redraw_preedit(cx);
+            }
             return;
         }
+        self.jobs.input_started();
+        if r.is_none() && sel.is_none() && self.ime.as_ref().is_some_and(|m| m.repeats(s)) {
+            return;
+        }
+        let old = self.ime.take();
         let Some((t, current)) = self.input_base() else {
             return;
         };
@@ -943,8 +976,9 @@ impl EntityInputHandler for Violet {
         self.ime = Some(Preedit::new(t, replace, s, sel));
         if self.palette.is_none() {
             self.pane_mut().view.follow = true;
+            self.pane_mut().probe("preedit");
         }
-        cx.notify();
+        self.redraw_preedit(cx);
         w.notify_text_input_changed(&self.focus);
     }
     fn bounds_for_range(

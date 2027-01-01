@@ -189,11 +189,16 @@ pub(super) struct LayoutCache {
     projected_bytes: usize,
     layout_bytes: usize,
     pub shaped: usize,
+    timed: bool,
+    pub layout_time: std::time::Duration,
 }
 
 impl LayoutCache {
     pub fn begin(&mut self, page: &Page<'_>, scale: f32) -> bool {
         self.shaped = 0;
+        static TIMED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        self.timed = *TIMED.get_or_init(|| std::env::var_os("VIOLET_INTERACTION_TRACE").is_some());
+        self.layout_time = std::time::Duration::ZERO;
         self.preedit_start = page
             .marked
             .as_ref()
@@ -349,7 +354,12 @@ impl LayoutCache {
                         && v.line.fits_images(&[])
                 })
                 .map(|v| (&*v.content, &*v.line));
-            Rc::new(build(prior)?)
+            let start = self.timed.then(std::time::Instant::now);
+            let layout = build(prior);
+            if let Some(start) = start {
+                self.layout_time += start.elapsed();
+            }
+            Rc::new(layout?)
         };
         let slot = &mut self.layouts[index];
         let bytes = p.estimated_bytes()

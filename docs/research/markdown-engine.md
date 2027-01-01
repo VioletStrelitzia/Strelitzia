@@ -40,17 +40,16 @@ python3.14 -B tools/markdown_tables.py
 
 ~~~mermaid
 flowchart LR
-    T["Rope 快照"] -->|md-reference| P["连续输入 / pulldown-cmark"]
-    T -->|md-native| N["叶片游标 / 原生块解析"]
+    T["Rope 快照"] --> N["叶片游标 / 原生块解析"]
+    F["连续 UTF-8 测试输入"] --> N
     N --> Q["分隔符、括号与局部事件队列"]
-    P --> E["MarkdownEvent + UTF-8 范围"]
-    Q --> E
+    Q --> E["MarkdownEvent + UTF-8 范围"]
     E --> K["文档层 · 中文兼容与块索引"]
     E --> S["导航层 · 语义索引"]
     K --> V["源码、原位编辑、阅读"]
 ~~~
 
-[参考适配器](../../crates/violet-markdown/src/reference.rs)是唯一导入上游 Markdown 类型的模块。它采用表格、任务列表、删除线、脚注、双链、数学六个选项。自研引擎只依赖公共接口、文本内核、`memchr` 和 `unicase`。两个引擎由 Cargo 特性选择，宿主同时启用两者会编译失败。试验驱动启动两个独立进程，无法在一份可执行文件中悄悄改用参考引擎。
+[历史适配器](https://github.com/VioletStrelitzia/Strelitzia/blob/3b2dc1e0cee6aef200ef413e0e25a85d99605a49/crates/violet-markdown/src/reference.rs) 启用了表格、任务、删除线、脚注、双链、数学六个选项。切到单一内核后，主程序只通过原生扫描器处理 Markdown，仍用[跨版本冻结摘要](markdown-validation.md#从活的第二套程序到冻结的逐例基线)核对这些行为。
 
 ### 从叶片到容器
 
@@ -95,7 +94,7 @@ Linux 参考试用版相对冻结基线增加约 0.21 MiB，自研试用版增�
 ~~~sh
 python3 -B tools/dev.py md-report --measure --cpu 2
 python3 -B tools/dev.py md-diff --ci --optimized
-cargo tree --locked -p violet-app --no-default-features --features full,md-native --edges normal
+cargo tree --locked -p violet-app --no-default-features --features full --edges normal
 ~~~
 
 **当时的选择**　保留独立原型。先弄清构建花在哪里，再讨论默认引擎。
@@ -178,6 +177,6 @@ python3 -B tools/dev.py quick markdown
 python3 -B tools/dev.py md-diff --ci --optimized
 ~~~
 
-[测量命令](../engineering/testing.md#markdown-双引擎)默认只比较当前两套内核。完整记录见[公开 JSON](../measurements/2027-01-01-markdown-profile.json)。对比程序的计时和分配均限于内核。旧版与新版 Linux 自研 Full 在三种模式、四档缩放下的 12 组视口像素一致。旧版语料的 1,223 份输入和 16,384 步编辑未发现四路差异。另将每种引擎分别和自己的旧版比较，2,948 个状态均相同。其中额外的 1,325 个合成输入只核对同一引擎的前后行为。
+[测量命令](../engineering/testing.md#markdown-原生内核)当前只执行原生内核。完整记录见[公开 JSON](../measurements/2027-01-01-markdown-profile.json)。对比程序的计时和分配均限于内核。旧版与新版 Linux 自研 Full 在三种模式、四档缩放下的 12 组视口像素一致。旧版语料的 1,223 份输入和 16,384 步编辑未发现四路差异。另将每种引擎分别和自己的旧版比较，2,948 个状态均相同。其中额外的 1,325 个合成输入只核对同一引擎的前后行为。
 
-**决定**　采用共享层的直接写页和原生解析优化。正式默认继续使用参考引擎。下一步应专门观察包含大量远程引用的笔记、超长多行段落及持续滚动时重建标记的代价。更换默认引擎前还需要真实编辑工作负载和跨平台延迟数据。[下一章介绍差分验证](markdown-validation.md)。
+**当时的决定**　采用共享层的直接写页和原生解析优化。下一步应专门观察包含大量远程引用的笔记、超长多行段落及持续滚动时重建标记的代价。本次切换的后续证据见[原生内核验收](markdown-validation.md#从活的第二套程序到冻结的逐例基线)。[下一章介绍差分验证](markdown-validation.md)。

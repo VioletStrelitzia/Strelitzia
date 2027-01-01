@@ -144,7 +144,7 @@ def images(exe, scale, run_actions, keep=None):
     with tempfile.TemporaryDirectory(prefix="strelitzia-geometry-") as root:
         d = Path(root)
         profile = subprocess.check_output([exe, "--profile-name"], text=True, timeout=3).strip()
-        if profile not in ("violet", "violet-md-reference", "violet-md-native"):
+        if profile not in ("violet", "violet-md-native"):
             raise ValueError("Wrong profile")
         (d / profile).mkdir()
         (d / profile / "settings.toml").write_text(
@@ -234,7 +234,7 @@ def check(executables, keep=None):
 if __name__ == "__main__":
     paths = [Path(p).resolve(strict=True) for p in sys.argv[1:]]
     if not paths:
-        raise SystemExit("Specify an executable pair")
+        raise SystemExit("Specify at least one native program")
     keep = Path(os.environ["STRELITZIA_PIXEL_DIR"]) if os.getenv("STRELITZIA_PIXEL_DIR") else None
     report = check(paths, keep)
     print(json.dumps(report))

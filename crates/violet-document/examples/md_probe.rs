@@ -1,4 +1,4 @@
-//! Driver only. The two engines run in separate processes, never as fallbacks.
+//! Compare flat and Rope input, incremental projections and independent recomputation.
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
@@ -43,7 +43,7 @@ impl Digest {
         )
     }
 }
-fn syntax(s: &str, debug: bool) -> Value {
+fn syntax<'a>(stream: impl Iterator<Item = violet_markdown::Spanned<'a>>, debug: bool) -> Value {
     let mut dst = Digest::new(debug);
     let mut run = String::new();
     let mut area = 0..0;
@@ -53,7 +53,7 @@ fn syntax(s: &str, debug: bool) -> Value {
             r.clear()
         }
     }
-    for (ev, r) in events(s) {
+    for (ev, r) in stream {
         if let Event::Text(v) = ev {
             if area.end != r.start {
                 flush(&mut dst, &mut run, &area);
@@ -161,20 +161,18 @@ fn run(input: Input) -> Value {
         nav.add(&format!("{index:?}"));
         let f = view(&full, &t, input.detail);
         let i = view(&inc, &t, input.detail);
-        results.push(json!({"syntax":syntax(&s,input.detail),"full":f,"incremental":i,"nav":nav.result(),"bytes":parsed}));
+        let flat = syntax(events(&s), input.detail);
+        let rope = syntax(
+            violet_markdown_native::rope_events(&t, &|| false),
+            input.detail,
+        );
+        results.push(json!({"syntax":flat,"rope":rope,"full":f,"incremental":i,"nav":nav.result(),"bytes":parsed}));
     }
     json!(results)
 }
 fn main() {
     if std::env::args().nth(1).as_deref() == Some("--engine") {
-        println!(
-            "{}",
-            if cfg!(feature = "md-native") {
-                "native"
-            } else {
-                "reference"
-            }
-        );
+        println!("native");
         return;
     }
     for row in io::stdin().lock().lines() {

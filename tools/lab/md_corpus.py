@@ -6,7 +6,6 @@ import os
 import random
 import re
 import tarfile
-import tomllib
 from pathlib import Path
 
 from .build import ROOT, environment
@@ -68,18 +67,40 @@ GUARDS = [
 ]
 
 
-def locked_archive():
-    lock = tomllib.loads((ROOT / "Cargo.lock").read_text())
-    (package,) = [p for p in lock["package"] if p["name"] == "pulldown-cmark"]
-    stem = "pulldown-cmark-" + package["version"]
-    cache = Path(environment().get("CARGO_HOME", Path.home() / ".cargo")) / "registry/cache"
-    for file in cache.glob("*/" + stem + ".crate"):
-        data = file.read_bytes()
-        if hashlib.sha256(data).hexdigest() == package["checksum"]:
-            break
-    else:
-        raise RuntimeError("Missing pinned parser package. Run cargo fetch --locked.")
-    return stem, data
+# Data only. The retired parser is absent from the lockfile and is never
+# installed, compiled or executed here. Read only the named test members.
+ARCHIVE = "pulldown-cmark-0.13.6"
+SHA = "3db2be46835f013dd3f4fa7f5f7402c537787b54ebb6fe2b94bbdd7e2669bb7b"
+
+
+def locked_archive(fetch=False):
+    cache = (
+        Path(environment().get("CARGO_HOME", Path.home() / ".cargo")) / "registry/cache"
+    )
+    local = ROOT / "target/lab/fixtures" / (ARCHIVE + ".crate")
+    for file in [local, *cache.glob("*/" + ARCHIVE + ".crate")]:
+        if file.is_file():
+            data = file.read_bytes()
+            if hashlib.sha256(data).hexdigest() == SHA:
+                return ARCHIVE, data
+    if not fetch:
+        raise RuntimeError(
+            "Missing verified test input. Run tools/dev.py md-diff --fetch-inputs."
+        )
+    from urllib.request import urlopen
+    from tempfile import NamedTemporaryFile
+
+    with urlopen(
+        f"https://static.crates.io/crates/pulldown-cmark/{ARCHIVE}.crate", timeout=15
+    ) as response:
+        data = response.read(2 << 20)
+    if hashlib.sha256(data).hexdigest() != SHA:
+        raise ValueError("Unexpected test archive digest")
+    local.parent.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(dir=local.parent, delete=False) as tmp:
+        tmp.write(data)
+    os.replace(tmp.name, local)
+    return ARCHIVE, data
 
 
 def upstream():
@@ -87,7 +108,9 @@ def upstream():
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as t:
         for name, n in SUITES.items():
             blob = t.extractfile(f"{stem}/tests/suite/{name}.rs").read().decode()
-            rows = re.findall(r'fn (\w+)\(\)\s*\{\s*let original = r##"(.*?)"##;', blob, re.DOTALL)
+            rows = re.findall(
+                r'fn (\w+)\(\)\s*\{\s*let original = r##"(.*?)"##;', blob, re.DOTALL
+            )
             if len(rows) != n:
                 raise ValueError(f"{name}: parsed {len(rows)} of {n} inputs")
             for key, s in rows:

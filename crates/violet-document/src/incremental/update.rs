@@ -59,7 +59,6 @@ impl Document {
         pending: &Pending,
         cancelled: impl Fn() -> bool,
     ) -> MarkdownUpdate {
-        #[cfg(feature = "md-native")]
         if window_limit(text.len_bytes()) || self.window_stats().is_some() {
             let top = pending.single_line().unwrap_or_default();
             let next = if window_limit(text.len_bytes()) {
@@ -93,7 +92,6 @@ impl Document {
                     Ok(out) => return out,
                     Err(why) => {
                         reason = why;
-                        #[cfg(feature = "md-native")]
                         if !cancelled()
                             && let Ok(restart) = self.restart_update(text, pending, &cancelled)
                         {
@@ -328,7 +326,6 @@ impl Document {
         self.install(text, first, last, portion, blocks, meta.stats)
     }
 
-    #[cfg(feature = "md-native")]
     fn restart_update(
         &self,
         text: &Rope,

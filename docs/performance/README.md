@@ -6,6 +6,7 @@
 
 | 记录 | 能回答的问题 | 不能推出的结论 |
 |---|---|---|
+| [输入到呈现](../measurements/2027-01-02-markdown-latency.json) · [时间线](../research/text-editing.md#六解析只用-01-ms为什么敲字还要等一帧) | 调度、视口、GPU 提交、外部像素、同一程序开关对照及输入法 | 物理扫描输出、真实 GNOME 与 Windows 延迟 |
 | [Markdown 双引擎原始记录](../measurements/2027-01-01-markdown-engine.json) · [交互报告](markdown-engine.html) | 四路差分、完整和局部解析、窗口投影、取消、堆和两平台体积 | 物理屏幕延迟、未测语法的绝对等价和 Windows 消费设备性能 |
 | [Markdown 分析与单行修改](../measurements/2027-01-01-markdown.json) | 事件解析、文档构建、临时堆分配与局部重算的成本 | 从按键到屏幕的延迟、整机峰值、替换解析器能省下的确切体积 |
 | [新阅读实验](../measurements/2026-12-31-reading-research.json) | 灰度表示、合批、裁剪、阅读操作与开发程序体积 | 完整启动达标率、真实 GPU 占用 |

@@ -10,9 +10,7 @@ pub(super) struct State {
     pub blocks: BlockIndex,
     pub stats: ParseStats,
     pub samples: u64,
-    #[cfg(feature = "md-native")]
     pub windows: Option<Arc<windowed::Windows>>,
-    #[cfg(feature = "md-native")]
     pub defs: Option<Arc<violet_markdown_native::Definitions>>,
 }
 impl State {
@@ -22,9 +20,7 @@ impl State {
             blocks: Default::default(),
             stats: ParseStats::default(),
             samples: 0,
-            #[cfg(feature = "md-native")]
             windows: None,
-            #[cfg(feature = "md-native")]
             defs: None,
         }
     }
@@ -76,11 +72,9 @@ impl Indexer {
 }
 impl Document {
     pub(super) fn region_cost(&self) -> usize {
-        #[cfg(feature = "md-native")]
         if let Some(views) = self.md.as_ref().and_then(|m| m.windows.as_ref()) {
             return views.extra_bytes();
         }
-        #[cfg(feature = "md-native")]
         if let Some(defs) = self.md.as_ref().and_then(|m| m.defs.as_deref()) {
             return defs.storage_bytes();
         }
@@ -94,7 +88,6 @@ impl Document {
         if let Some(limit) = self.trusted_until {
             return n < limit;
         }
-        #[cfg(feature = "md-native")]
         if self.md.as_ref().is_some_and(|s| s.windows.is_some()) {
             return self.projected_region(n);
         }

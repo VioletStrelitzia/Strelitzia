@@ -34,7 +34,7 @@ python3 -B tools/dev.py probe startup
 
 ### 文档内核循环
 
-日常 `cargo build` 和 `cargo run` 使用 `md-native` 及独立的开发配置。需要复查排版时，运行 `cargo run --locked -p violet-app --no-default-features --features full,md-reference,md-trial`。`--release` 只控制编译配置。正式包的引擎与用户目录由[发行脚本](distribution.md#双引擎试用)单独选择。
+日常 `cargo build` 和 `cargo run` 使用自研 Markdown 与独立开发配置。`md-trial` 只控制试用版标识和用户数据目录。Linux 上普通 Cargo 使用上游 GPUI，测量输入调度与外部像素请用 [`md-build`](distribution.md#原生试用构建) 生成调优宿主。
 
 ~~~sh
 python3 -B tools/dev.py quick markdown
@@ -42,7 +42,7 @@ python3 -B tools/dev.py check markdown
 python3 -B tools/dev.py md-diff --quick
 ~~~
 
-`quick markdown` 编译并测试两种解析器、块索引与冻结投影，再运行短差分。`check markdown` 增加一次默认宿主构建和隔离窗口操作，存在同配置基线时再做小规模交替比较。结果不稳定时不推进性能基线。体积、取消、四档缩放和 100 MiB 的独立入口见[专项检查](testing.md#markdown-双引擎)。
+`quick markdown` 编译并测试自研解析器、块索引与冻结投影，再运行短差分。`check markdown` 增加一次默认宿主构建和隔离窗口操作，存在同配置基线时再做小规模交替比较。结果不稳定时不推进性能基线。体积、取消、四档缩放和 100 MiB 的独立入口见[专项检查](testing.md#markdown-原生内核)。
 
 ## 构建配置
 
@@ -50,7 +50,7 @@ python3 -B tools/dev.py md-diff --quick
 |---|---|---|
 | 日常 | `python3 -B tools/dev.py check` | 增量开发，保留断言，普通 GPUI |
 | 小范围试用 | `cargo build --locked --profile trial -p violet-app` | 优化级别 2，关闭跨单元 LTO |
-| 双引擎试用 | `python3 -B tools/dev.py md-build` | 在当前系统的干净提交上先后生成两份隔离的 Full 程序，详见[试用交付](distribution.md#双引擎试用) |
+| 原生试用 | `python3 -B tools/dev.py md-build` | 在当前系统的干净提交上生成一份隔离的 Full 程序，详见[试用交付](distribution.md#原生试用构建) |
 | Linux 发行候选 | `VIOLET_PUBLISH=0 sh tools/verify packed` | 平台补丁、紧凑语法表、ThinLTO、符号分离，跳过复制到 dist |
 | Windows | [平台说明](../windows.md#从源码构建) | 原生 MSVC 或显式选择交叉工具链 |
 

@@ -44,27 +44,29 @@
 
 工作区导航用磁盘身份、摘要和缓冲区版本核对语义缓存。每窗口上限 8 MiB，参与非活动资源的总预算。暂停检查先于文件读取。查找同一目标的不同锚点可以共用标题集合。
 
-### 双引擎开发
+<a id="双引擎开发"></a>
+### 单一内核与冻结基线
 
-开发主程序、文档层和编辑器默认选择 `md-native`。回到参考引擎时，使用 `--no-default-features --features full,md-reference,md-trial` 启动独立试用配置。用 `--markdown-engine`、`--profile-name` 分别核对引擎和目录名。正式打包脚本选择 `md-reference`，设置路径保持原样。
+`violet-document` 直接依赖 `violet-markdown-native`。普通开发与试用构建使用 `violet-md-native` 数据目录。正式版沿用安装标识，`md-trial` 对语法没有影响。
 
 长引用只有直接子段落出现在一个物理行、前缀为 `> ` 且前后均有空引用行时才可能局部重算。旧解析必须已确认其独立编辑资格。新内容也必须重新通过段落与依赖检查。改动前缀、嵌套引用、表外依赖、表格或跨行公式仍走原有容器更新。切换标签时保留最多十二份稳定的列宽，使用弱引用辨认同一张表，按列宽样本版本、字体、窗格宽度和缩放检查。主题变化会清空记录，命中区域和链接始终从当前投影重建。
 
-[自研解析器](../../crates/violet-markdown-native/README.md) 把容器压在显式栈上。语法表仅覆盖字符实体和 Unicode 分类。两个独立探针各自计算完整与增量文档。驱动器核实各自的依赖、特性与程序摘要后，才发送同一份编辑历史。除了可见文字，还比较块的字节范围、行区间、链接计数、标题与脚注、光标进入和离开标记时的投影及位置映射。表格最后一个链接被删除时，计数必须归零。
+[自研解析器](../../crates/violet-markdown-native/README.md) 把容器压在显式栈上。静态表只覆盖字符实体和 Unicode 分类。独立检查连续字符串和 Rope 的事件、全文与增量三种视图、位置映射、导航及逆操作。固定公开输入还必须匹配[两套旧程序一致的逐例摘要](../../benchmarks/fixtures/markdown.sha256)。
 
 ```sh
 python3 -B tools/dev.py quick markdown
 python3 -B tools/dev.py check markdown
 python3 -B tools/dev.py md-replay
+python3 -B tools/dev.py md-diff --fetch-inputs
 python3 -B tools/dev.py md-diff
 python3 -B tools/dev.py md-diff --ci
 ```
 
-最后一条是阶段验收。日常快速检查使用 16 个种子，每个种子 32 步。两套探针共用启动和通信协议，不共享结果。用 `md-diff --minimize seed-3` 可缩减公开样本的语法或全量投影差异。本机笔记需显式设置 `STRELITZIA_VAULT`，运行 `python3 -B tools/dev.py md-diff --local-vault`。此路径不会从最近工作区推断，CI 也不读取它。抽样上限为 64 份及 32 MiB。每份只打开只读文件句柄，插入和逆操作在独立内存缓冲区执行，结束前逐份复查摘要。多行输入、删除、交替计时和隔离桌面见[真实笔记副本](../engineering/testing.md#真实笔记副本)。
+最后一条是阶段验收。日常快速检查使用 16 个种子，每个种子 32 步。`--fetch-inputs` 只在缺少已核验的测试数据包时下载。`md-diff --minimize seed-3` 用来缩减字符串与 Rope 的事件差异。真实笔记需单独指定 `STRELITZIA_VAULT`，运行 `python3 -B tools/dev.py md-diff --local-vault --boundaries`。
 
 ### 大文件试验的边界
 
-自研试用版只扩大本地 Markdown 的富文本分析范围。输入大于 20 MiB、文件大小不超过 100 MiB 时，编辑器保留完整 Rope，解析器按视口投影。参考版沿用原有的源码编辑。超过 100 MiB 的本地 Markdown 由原有分块只读通道接收。图片、SSH、压缩轨迹、电子书和结构化数据不借用此上限。
+自研内核只扩大本地 Markdown 的富文本分析范围。输入大于 20 MiB、文件大小不超过 100 MiB 时，编辑器保留完整 Rope，解析器按视口投影。超过 100 MiB 的本地 Markdown 由原有分块只读通道接收。图片、SSH、压缩轨迹、电子书和结构化数据不借用此上限。
 
 [检查点扫描](../../crates/violet-markdown-native/src/atlas.rs)保留语法容器边界。段落、围栏和列表不能仅凭固定长度截断。扫描尚未完成时，先显示可信区域，跨区引用保持原文。遇到巨大容器、极密表格、超长行或不确定的上下文，相关区域保留源码。文档变化后，从旧索引往前回退到一个可用入口，再检验新出口与旧后缀。 [窗口投影](../../crates/violet-document/src/windowed.rs) 只对两窗格可见区域及其相邻内容建立语义页。
 
@@ -75,4 +77,4 @@ python3 -B tools/dev.py md-build
 python3 -B tools/dev.py md-build --verify
 ```
 
-`md-build` 在当前平台生成一对独立的 Full 试用程序，要求构建输入已提交。输出位于 `dist/0.3-dev/markdown-engine`。Windows 的手动工作流只上传这对试用程序和校验材料，不创建 Release。Linux 可以在 `md-large` 后面追加 `--desktop dist/0.3-dev/markdown-engine/linux-x64/native/violet`，在隔离的 Xvfb 上检验带 BOM 和 CRLF 的 100 MiB 临时试样。这个步骤需要约 200 MiB 的临时磁盘空间用于原件和原子保存副本。
+`md-build` 在当前平台生成一份独立的 Full 试用程序，要求构建输入已提交。输出位于 `dist/0.3-dev/markdown-native`。Windows 的手动工作流只上传原生试用程序和校验材料。Linux 的 `md-large --desktop` 另行验证 100 MiB 临时笔记。

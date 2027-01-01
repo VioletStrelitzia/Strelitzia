@@ -23,15 +23,19 @@ def gate():
     sha = git("rev-parse", "HEAD")
 
     def api(route):
-        return json.loads(subprocess.check_output(["gh", "api", f"repos/{REPO}/{route}"], cwd=ROOT))
+        return json.loads(
+            subprocess.check_output(["gh", "api", f"repos/{REPO}/{route}"], cwd=ROOT)
+        )
 
     if api("commits/main")["sha"] != sha:
         raise ValueError("Only the published main HEAD is eligible")
-    runs = api("actions/workflows/workstation.yml/runs?branch=main&event=push&head_sha=" + sha)[
-        "workflow_runs"
-    ]
+    runs = api(
+        "actions/workflows/workstation.yml/runs?branch=main&event=push&head_sha=" + sha
+    )["workflow_runs"]
     if not runs or runs[0]["head_sha"] != sha or runs[0]["conclusion"] != "success":
-        raise ValueError("Missing successful dual-platform run for this exact main commit")
+        raise ValueError(
+            "Missing successful dual-platform run for this exact main commit"
+        )
     jobs = api(f"actions/runs/{runs[0]['id']}/jobs")["jobs"]
     passed = {j["name"] for j in jobs if j["conclusion"] == "success"}
     if not {"native-ubuntu-24.04", "native-windows-2025", "release-checks"} <= passed:
@@ -39,7 +43,7 @@ def gate():
     print("Both platforms verified at", sha)
 
 
-def smoke(exe, modules=None, engine="reference", trial=False):
+def smoke(exe, modules=None, trial=False):
     with tempfile.TemporaryDirectory() as tmp:
         iso = {
             name: tmp
@@ -66,22 +70,24 @@ def smoke(exe, modules=None, engine="reference", trial=False):
                 errors="replace",
             )
             if (p.returncode == 0) != success:
-                raise ValueError(f"{args[0]} unexpected exit {p.returncode}: {p.stderr[:300]}")
+                raise ValueError(
+                    f"{args[0]} unexpected exit {p.returncode}: {p.stderr[:300]}"
+                )
             return p.stdout
 
         edition = "Lite" if modules else "Full"
         if not invoke("--version").strip().endswith(edition):
             raise ValueError("Wrong binary selection")
-        if invoke("--markdown-engine").strip() != engine:
+        if invoke("--markdown-engine").strip() != "native":
             raise ValueError("Wrong Markdown engine")
         profile = (
-            "violet-md-" + engine
-            if trial or engine == "native"
-            else ("Violet" if os.name == "nt" else "violet")
+            "violet-md-native" if trial else ("Violet" if os.name == "nt" else "violet")
         )
         if invoke("--profile-name").strip() != profile:
             raise ValueError("Unexpected state profile")
-        if invoke("--font-license") != (ROOT / "assets/fonts/OFL.txt").read_text("utf-8"):
+        if invoke("--font-license") != (ROOT / "assets/fonts/OFL.txt").read_text(
+            "utf-8"
+        ):
             raise ValueError("Missing font notice")
         if not modules:
             if invoke("--modules").count("=Built in") != 2:
@@ -91,7 +97,9 @@ def smoke(exe, modules=None, engine="reference", trial=False):
         def verified(expected):
             status = invoke("--modules")
             for name in ("trajectory", "ssh"):
-                options = ["Installed", "Active"] if name in expected else ["Not installed"]
+                options = (
+                    ["Installed", "Active"] if name in expected else ["Not installed"]
+                )
                 if not any(f"{name}={value}" in status for value in options):
                     raise ValueError("Unexpected module status: " + status[:150])
 
@@ -126,17 +134,47 @@ def check_editions():
         raise ValueError("Expected Windows or Linux")
     run("cargo", "fmt", "--all", "--", "--check")
     run(sys.executable, "-B", "tools/dev.py", "docs-check")
-    run(sys.executable, "-B", "-m", "unittest", "discover", "-s", "benchmarks", "-p", "test_*.py")
+    run(
+        sys.executable,
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "benchmarks",
+        "-p",
+        "test_*.py",
+    )
     run(sys.executable, "-B", "tools/test-snapshot.py")
     if not windows:
         run("node", "--test", *sorted(ROOT.glob("benchmarks/*.test.mjs")))
+        with tempfile.TemporaryDirectory() as scratch:
+            for unit in ("first_delivery", "frame_input"):
+                program = Path(scratch) / unit
+                run(
+                    "rustc",
+                    "--edition=2024",
+                    "--test",
+                    f"tools/{unit}.rs",
+                    "-o",
+                    program,
+                )
+                run(program, "--quiet")
     run("cargo", "test", "--workspace", "--locked", "-q")
     editions(run, exe, windows)
-    run(sys.executable, "-B", "tools/dev.py", "md-diff", "--ci")
+    run(sys.executable, "-B", "tools/dev.py", "md-diff", "--ci", "--fetch-inputs")
 
 
 def editions(run, exe, windows):
-    run("cargo", "build", "--locked", "-p", "violet-trajectory-module", "-p", "violet-ssh-module")
+    run(
+        "cargo",
+        "build",
+        "--locked",
+        "-p",
+        "violet-trajectory-module",
+        "-p",
+        "violet-ssh-module",
+    )
     with tempfile.TemporaryDirectory() as tmp:
         # Disposable checking builds. Shipping modules must use tools/modules.py instead.
         for name in ("trajectory", "ssh"):
@@ -151,42 +189,13 @@ def editions(run, exe, windows):
             "--bin",
             "violet",
             "--no-default-features",
-            "--features",
         ]
-        for engine in ("reference", "native"):
-            run(*build, "md-" + engine, VIOLET_MODULES=tmp)
-            smoke(exe, Path(tmp), engine)
-        run(*build, "full,md-reference")
-        smoke(exe, engine="reference")
-    run(
-        "cargo",
-        "test",
-        "--locked",
-        "-q",
-        "-p",
-        "violet-document",
-        "--lib",
-        "--test",
-        "frozen",
-        "--no-default-features",
-        "--features",
-        "trajectory,md-reference",
-    )
-    run(
-        "cargo",
-        "test",
-        "--locked",
-        "-q",
-        "-p",
-        "violet-app",
-        "--bin",
-        "violet",
-        "--no-default-features",
-        "--features",
-        "full,md-reference",
-    )
+        run(*build, VIOLET_MODULES=tmp)
+        smoke(exe, Path(tmp))
+        run(*build, "--features", "full")
+        smoke(exe)
     run("cargo", "build", "--locked", "-p", "violet-app", "--bin", "violet")
-    smoke(exe, engine="native", trial=True)
+    smoke(exe, trial=True)
 
 
 if __name__ == "__main__":
