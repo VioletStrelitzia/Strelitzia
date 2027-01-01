@@ -313,6 +313,40 @@ def render_index(catalog):
     return "\n".join(out)
 
 
+def markdown_profile():
+    from .md_profile import GOALS, summarize
+
+    raw = json.loads((DATA / "2027-01-01-markdown-profile.json").read_bytes())
+    for key in ("primary", "confirmation", "before_sharing_consumer"):
+        record = raw[key]
+        require(summarize(record["pairs"]) == record["summary"], "Markdown summary drift")
+    primary = raw["primary"]
+    require(
+        all(primary["programs"][k] == v for k, v in raw["confirmation"]["programs"].items()),
+        "Inconsistent Markdown confirmation",
+    )
+    # Embed only the series displayed on the dashboard. Keep a row together
+    # so each metric and its observations can be reviewed in one diff.
+    metrics = {}
+    for group, op, _ in GOALS:
+        name = f"{group}_{op}"
+        timing = primary["summary"]["native"][name]
+        metrics[name] = {
+            "median": {k: t[name]["median"] for k, t in primary["summary"].items()},
+            "goal_ms": timing["goal_ms"],
+            "samples": [n for p in primary["pairs"] for n in p["native"][group][op]],
+        }
+    metrics["heap"] = {
+        k: [
+            v["mixed"]["parser"]["peak_bytes"],
+            v["mixed"]["document"]["peak_bytes"],
+            v["mixed"]["document"]["result_bytes"],
+        ]
+        for k, v in primary["heap"].items()
+    }
+    return metrics
+
+
 def model(catalog):
     sys.path.insert(0, str(ROOT / "benchmarks"))
     import replay
@@ -357,7 +391,10 @@ def verify(write=False):
     studies = validate_catalog(data)
     payload = json.dumps(model(data), ensure_ascii=False, indent=2).replace("<", r"\u003c")
     template = (Path(__file__).parent / "dashboard.html").read_text("utf-8")
-    require(template.count("@@LAB@@") == 1, "Missing dashboard slot")
+    require(template.count("@@LAB@@") == template.count("@@MD@@") == 1, "Missing dashboard slot")
+    profile = markdown_profile()
+    metrics = ",\n".join(f" {json.dumps(k)}: {json.dumps(v)}" for k, v in profile.items())
+    template = template.replace("@@MD@@", metrics.replace("<", r"\u003c"))
     from .md_report import ARCHIVED, html
 
     kernel = html(json.loads(ARCHIVED.read_bytes()))

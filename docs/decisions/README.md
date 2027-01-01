@@ -32,7 +32,7 @@
 
 ### ADR 008　独立构建两套 Markdown 引擎 · 试验
 
-采用两个互斥的宿主特性。测试进程通过相同输入与相同的坐标协议通信。保留参考引擎为正式默认。自研引擎在[混排试验](../research/markdown-engine.md)中降低临时堆峰值和取消延迟，但完整构建仍慢，且两个语法实现有额外维护成本。大文件只在本地 Markdown 自研试用路径开放。继续用[四路验证](../research/markdown-validation.md)和[窗口试验](../research/markdown-resume.md)作为复审依据。更改默认选择时另建决策，保留这里的对照条件。
+采用两个互斥的宿主特性。测试进程通过相同输入与相同的坐标协议通信。保留参考引擎为正式默认。首版[混排试验](../research/markdown-engine.md)中自研引擎降低了临时堆峰值和取消延迟，完整构建却较慢。[后续分段实验](../research/markdown-engine.md#为什么纯解析相近完整构建却更慢)中混排构建已领先。两套实现仍有额外维护成本，合成样本也不能代表长期交互。大文件只在本地 Markdown 自研试用路径开放。继续用[四路验证](../research/markdown-validation.md)和[窗口试验](../research/markdown-resume.md)作为复审依据。更改默认选择时另建决策，保留这里的对照条件。
 
 ### ADR 009　逐项登记负面实验与跨平台输入 · 采用
 

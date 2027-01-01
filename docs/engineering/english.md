@@ -95,7 +95,21 @@ For local Markdown above 20 MiB and through 100 MiB, the native trial retains th
 
 The kernel timings use four alternating pairs with six warm samples per process. The allocation probe excludes the input, C allocations, allocator metadata and GPU memory. The desktop probe recorded 128 events per engine and action on Linux Xvfb with software Vulkan, ending at the viewport paint callback. It does not measure external pixels. A 100 MiB in-memory fixture delivered its first trusted region in 0.102 ms and completed indexing in 111.332 ms in one run. A separate desktop fixture verified a manual save, undo, redo and reopening.
 
-The [two-platform run](https://github.com/VioletStrelitzia/Strelitzia/actions/runs/53122629740) found zero differences on 1,218 public cases and 16,384 edit steps per platform. The corpus includes 1,018 upstream test strings. Its repository subset grows as documentation changes. Frozen pre-refactor projections guard shared code. Twelve pairs of content viewports matched across three modes and four scales. The native engine reduces temporary allocations and responds quickly to cancellation, while mixed document builds still cost more. The evidence supports continued evaluation.
+The [two-platform run](https://github.com/VioletStrelitzia/Strelitzia/actions/runs/53122629740) found zero differences on 1,218 public cases and 16,384 edit steps per platform. The corpus includes 1,018 upstream test strings. Its repository subset grows as documentation changes. Frozen pre-refactor projections guard shared code. Twelve pairs of content viewports matched across three modes and four scales. At that revision, mixed document builds still took longer despite a lower parser peak and a shorter cancellation delay.
+
+### Following the same events through the editor
+
+[The follow-up](../research/markdown-engine.md#为什么纯解析相近完整构建却更慢) changes one input at a time. A flat string benchmark counts event ranges. A second probe supplies a Rope to the same consumer. Document construction then adds source positions, compact rows, links and folds. The original native implementation repeatedly stitched a line at a leaf boundary, copied its tokens, and looked up the line again in the document layer.
+
+The native projector now borrows the parser's physical line boundaries when they agree with the Rope. Unicode separators can force the original lookup. Both engines stage single-line containers and commit their marks directly to the page. Separate bitmaps track which rows are packed and which edits are independent of external definitions.
+
+| Linux x64, same-run median | Earlier native | Updated reference | Updated native | Native goal |
+|---|---:|---:|---:|---:|
+| 1 MiB mixed, flat input | 6.633 ms | 6.758 ms | 3.955 ms | 5 ms |
+| 1 MiB mixed, build and drop | 15.660 ms | 10.482 ms | 8.553 ms | 11 ms |
+| 256 KiB table, build and drop | 4.894 ms | 4.414 ms | 2.872 ms | 4.5 ms |
+
+The [four-program record](../measurements/2027-01-01-markdown-profile.json) contains all 24 observations per metric. One native parsing sample reached 5.093 ms. The other 23 met the goal. Both construction goals held for all 24 samples. Requested native heap peaked at 1.40 MiB during mixed document construction, down from 3.50 MiB. The returned document retained 0.98 MiB with either engine. The new Linux native Full executable is 205.25 KiB smaller. The previous and updated native applications matched across 12 Linux viewport comparisons. These are kernel timings and rendering checks. End-to-end latency on consumer Windows devices remains unmeasured.
 
 ### Reproduce the study
 
@@ -105,9 +119,12 @@ Run these commands from a checkout with the locked dependencies available. The r
 python3 -B tools/dev.py quick markdown
 python3 -B tools/dev.py check markdown
 python3 -B tools/dev.py md-replay
+python3 -B tools/dev.py md-profile
 python3 -B tools/dev.py md-diff --ci --optimized
 python3 -B tools/dev.py md-report --archived
 ~~~
+
+`md-profile` uses two alternating rounds by default and stores its results separately under `target/lab/markdown/profile`. On Linux, use `--cpu 2` to pin probes to an available logical CPU. The optional `--pairs 4 --with-archived` also requires both local executables matching the baseline digests.
 
 The last command regenerates the [offline report](../performance/markdown-engine.html) from [reviewed data](../measurements/2027-01-01-markdown-engine.json). Open it locally. To run a new experiment, build on a clean Linux x64 or Windows x64 checkout first. Windows requires the MSVC C++ tools and Windows SDK. [Windows trial workflow](../../.github/workflows/markdown-trial.yml).
 

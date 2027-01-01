@@ -20,11 +20,15 @@ button[aria-pressed=true]{background:var(--dim);color:var(--accent);border-color
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{padding:8px 9px;text-align:right;border-bottom:1px solid var(--line)}td:first-child,th:first-child{text-align:left;padding-left:0}th{color:var(--quiet)}.short td{font:14px/1.6 ui-monospace,monospace}
 em{color:var(--accent);font-style:normal}.ok{color:var(--good)}.findings{display:grid;grid-template-columns:minmax(200px,27%) 92px 1fr;align-items:baseline;gap:14px;border-bottom:1px solid var(--line);padding:13px 0}.findings span:last-child{color:var(--quiet);font-size:14px}
 .line>select{margin-left:auto}footer{border-top:1px solid var(--line);padding-top:14px;justify-content:space-between}
+.dots{display:flex;align-items:flex-end;gap:3px;height:40px;margin:8px 0 4px;position:relative}
+.dots i{flex:1;background:var(--blue)}.dots i.slow{background:var(--accent)}.dots i:nth-of-type(6n+1):not(:first-child){margin-left:6px}
+.dots::after{content:"";position:absolute;left:0;right:0;bottom:var(--goal);border-top:1px dashed var(--ink);pointer-events:none}
+#markdown .bar label{min-width:80px}
 @media(max-width:760px){body{padding:0 16px 20px}.grid{grid-template-columns:1fr;gap:25px}.findings{grid-template-columns:1fr auto;gap:4px}.findings span:last-child{grid-column:1/-1}nav{font-size:13px;gap:10px;margin:0}h2{font-size:22px}td,th{padding:7px 4px}}
 @media(prefers-color-scheme:light){:root{color-scheme:light;--bg:#faf9f5;--paper:#f5f4ed;--ink:#2c2b27;--quiet:#605f59;--line:#dedbd3;--accent:#8a3f27;--blue:#445c8a;--dim:#eceae2;--good:#456632}}
 </style>
 <header><img class="logo" src="../../assets/brand/strelitzia.svg" alt=""><strong>Strelitzia</strong><small>RESEARCH / 01</small>
-<nav><a href="#pages">阅读器</a><a href="#reuse">缓存模拟</a><a href="#atlas">研究地图</a></nav></header>
+<nav><a href="#pages">阅读器</a><a href="#reuse">缓存模拟</a><a href="#markdown">文档内核</a><a href="#atlas">研究地图</a></nav></header>
 <div class="hero"><div class="mono">PERFORMANCE FIELD NOTES　/　0.3</div>
 <h1>一张纸，几种代价</h1>
 <p class="lead">页图占多少内存，第一张纸何时可读，离开再回来还要等多久？</p>
@@ -46,7 +50,20 @@ em{color:var(--accent);font-style:normal}.ok{color:var(--good)}.findings{display
 <p>将 0.2.0 对照 0.1.2 的常规空窗样本，依时间顺序切成若干组，每组两对。</p>
 <div id="stats"></div><p>只看两轮，结论可能和全部 50 轮相反。短测先筛查明显变化，小差异保留为待验证。</p>
 <a href="../measurements/2026-12-31-replay.json">查看合成序列与重放结果 ↗</a></div></section>
-<section id="atlas"><div class="line"><h2>05　从问题到实现</h2><select id="filter" aria-label="筛选决策"><option value="">所有决策</option></select></div>
+<section id="markdown" class="grid">
+<div class="column"><h2>05　同一份笔记，四个程序</h2>
+<p>Linux 内核短测。横条为 24 次中位数，构建含析构。混排笔记约 1 MiB，表格约 256 KiB。</p>
+<div class="controls" id="workload" role="group" aria-label="选择文档操作"></div>
+<div id="wall" aria-live="polite"></div>
+<div id="samples" class="dots" role="img"></div>
+<small id="timing"></small></div>
+<div class="column"><h2>06　多少内存留了下来</h2>
+<p>同一份混排笔记的 Rust 堆申请量。输入缓冲、分配器元数据和图形资源单独计算。</p>
+<div class="controls" id="retention" role="group" aria-label="选择计量阶段"></div>
+<div id="requested" aria-live="polite"></div>
+<p id="finding"></p>
+<a href="../measurements/2027-01-01-markdown-profile.json">查看原始数据 ↗</a></div></section>
+<section id="atlas"><div class="line"><h2>07　从问题到实现</h2><select id="filter" aria-label="筛选决策"><option value="">所有决策</option></select></div>
 <p>点击标题查看来源、适用条件与复查方法。E0 是外部思路，E4 表示发行程序已验收。</p>
 <div id="list"></div></section>
 <footer><a href="../research/README.md">研究索引</a><small>向下扎根，向上生长，飞往群星。</small><a href="../README.md">技术手册</a></footer>
@@ -81,6 +98,42 @@ buttons("budgets",budgets.map(n=>n+" MiB"),budgets.indexOf("8"),i=>{
 });
 const s=data.startup;
 el("stats").innerHTML='<div class="metric"><span class="num">'+s.opposite+' / '+s.blocks+'</span> 组方向相反</div><small>组间差值范围 '+s.interval_ms.join(" 至 ")+' ms · 全批差值 '+s.warm_empty_delta_ms+' ms</small>';
+const md={
+@@MD@@
+};
+const variants=["old_reference","old_native","reference","native"];
+function compareMarkdown(place, get, format) {
+ const names=["原参考版","原自研版","新参考版","新自研版"];
+ const values=variants.map(get), ceiling=Math.max(...values);
+ el(place).innerHTML=values.map((n,i)=>bar(names[i],n/ceiling,format(n),i===3)).join("");
+}
+buttons("workload",["混排纯解析","混排构建","表格构建"],1,i=>{
+ const a=md[["mixed_parser","mixed_document","table_document"][i]];
+ compareMarkdown("wall",k=>a.median[k],v=>v.toFixed(3)+" ms");
+ const max=Math.max(...a.samples)/1e6, cap=Math.max(max,a.goal_ms)*1.07;
+ const passed=a.samples.filter(n=>n/1e6<=a.goal_ms).length;
+ const dots=el("samples");
+ dots.replaceChildren();
+ dots.style.setProperty("--goal",100*a.goal_ms/cap+"%");
+ a.samples.forEach((n,j)=>{
+  const point=document.createElement("i"),ms=n/1e6;
+  point.style.height=100*ms/cap+"%";
+  if(ms>a.goal_ms)point.className="slow";
+  point.title="第 "+(j+1)+" 次 · "+ms.toFixed(3)+" ms";
+  dots.append(point);
+ });
+ const text="新自研版 · 虚线目标 "+a.goal_ms+"\u00a0ms · "+passed+"/"+a.samples.length+" 达标 · 最慢 "+max.toFixed(3)+"\u00a0ms";
+ el("timing").textContent=text;
+ dots.setAttribute("aria-label",text);
+});
+buttons("retention",["纯解析峰值","构建峰值","返回时保留"],1,i=>{
+ compareMarkdown("requested",k=>md.heap[k][i],n=>showMiB(n)+" MiB");
+ el("finding").textContent=[
+  "连续输入使用相同事件校验。小块分配的次数和同时持有的字节数是两个指标。",
+  "从已就绪的 Rope 开始计量，包含解析器和文档页同时存在的时段。",
+  "两套引擎共享紧凑行页。构建完成后，返回的文档占用很接近。"
+ ][i];
+});
 const filter=el("filter");
 for(const status of new Set(data.studies.map(s=>s.status))) filter.add(new Option(status,status));
 filter.onchange=()=>{

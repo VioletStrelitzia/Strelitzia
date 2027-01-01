@@ -27,6 +27,7 @@
 | [编辑了两千个段落，内存为什么涨了五倍](markdown-memory.md#编辑了两千个段落内存为什么涨了五倍) | E2 | 采用 | `python3 -B tools/dev.py md-replay` |
 | [如何让 Markdown 从任意位置恢复解析](markdown-resume.md#如何让-markdown-从任意位置恢复解析) | E3 | 试验 | `python3 -B tools/dev.py md-large` |
 | [从 6,251 行解析器到 Strelitzia 自研内核](markdown-engine.md#从-6251-行解析器到-strelitzia-自研内核) | E3 | 试验 | `python3 -B tools/dev.py md-report --archived` |
+| [为什么纯解析相近，完整构建却更慢](markdown-engine.md#为什么纯解析相近完整构建却更慢) | E3 | 采用 | `python3 -B tools/dev.py md-profile` |
 | [两套 Markdown 引擎如何证明行为一致](markdown-validation.md#两套-markdown-引擎如何证明行为一致) | E3 | 采用 | `python3 -B tools/dev.py md-diff --ci --optimized` |
 
 ## 从结论追到代码
@@ -141,9 +142,15 @@ GPUI 已保留布局节点。应用只刷新变化的投影和视口，组合输
 
 ### 从 6,251 行解析器到 Strelitzia 自研内核
 
-独立解析器降低临时堆峰值，取消响应更快。混排完整构建仍慢，保留参考引擎为默认。 复查条件为混排构建和长期驻留都出现稳定优势，并通过更广泛的输入与桌面检查。
+首版试用的混排完整构建较慢。后续实测见构建分解，当前仍以参考引擎为默认。 复查条件为混排构建和长期驻留都出现稳定优势，并通过更广泛的输入与桌面检查。
 
 [实现 · Parser](../../crates/violet-markdown-native/src/lib.rs) · [验证 · rope_and_string_match_across_utf8_boundaries](../../crates/violet-markdown-native/src/contracts.rs) · [记录 · summary](../measurements/2027-01-01-markdown-engine.json) · [来源 1](https://docs.rs/crate/pulldown-cmark/0.13.6) · [来源 2](https://spec.commonmark.org/0.31.2/) · [来源 3](https://github.github.com/gfm/)
+
+### 为什么纯解析相近，完整构建却更慢
+
+借用原始行表，按容器闭合事件直接写紧凑页。混排构建峰值降低，保留量的改善由两种引擎共享。 复查条件为多行引用、大量图片或跨页修改使完整构建和视口重投影再次成为瓶颈。
+
+[实现 · commit](../../crates/violet-document/src/incremental/assemble.rs) · [验证 · packed_styles_survive_edits_page_shifts_and_cooling](../../crates/violet-document/src/incremental/tests.rs) · [记录 · primary](../measurements/2027-01-01-markdown-profile.json) · [来源 1](https://docs.rs/ropey/1.6.1/ropey/struct.Rope.html) · [来源 2](https://github.com/VioletStrelitzia/Strelitzia/tree/88ab9089c8e3f1321297463b649d3d442d3b5fd2)
 
 ### 两套 Markdown 引擎如何证明行为一致
 

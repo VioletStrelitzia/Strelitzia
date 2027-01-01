@@ -4,6 +4,7 @@ schema = 1
 [commands]
 md_quick = "python3 -B tools/dev.py quick markdown"
 md_replay = "python3 -B tools/dev.py md-replay"
+md_profile = "python3 -B tools/dev.py md-profile"
 md_large = "python3 -B tools/dev.py md-large"
 md_diff = "python3 -B tools/dev.py md-diff --ci --optimized"
 md_archive = "python3 -B tools/dev.py md-report --archived"
@@ -279,13 +280,27 @@ name = "从 6,251 行解析器到 Strelitzia 自研内核"
 topic = "markdown-engine"
 level = 3
 status = "试验"
-finding = "独立解析器降低临时堆峰值，取消响应更快。混排完整构建仍慢，保留参考引擎为默认。"
+finding = "首版试用的混排完整构建较慢。后续实测见构建分解，当前仍以参考引擎为默认。"
 revisit = "混排构建和长期驻留都出现稳定优势，并通过更广泛的输入与桌面检查。"
 sources = ["https://docs.rs/crate/pulldown-cmark/0.13.6","https://spec.commonmark.org/0.31.2/","https://github.github.com/gfm/"]
 code = "crates/violet-markdown-native/src/lib.rs#Parser"
 test = "crates/violet-markdown-native/src/contracts.rs#rope_and_string_match_across_utf8_boundaries"
 command = "md_archive"
 evidence = "2027-01-01-markdown-engine.json#summary"
+
+[[study]]
+id = "md-build-cost"
+name = "为什么纯解析相近，完整构建却更慢"
+topic = "markdown-engine"
+level = 3
+status = "采用"
+finding = "借用原始行表，按容器闭合事件直接写紧凑页。混排构建峰值降低，保留量的改善由两种引擎共享。"
+revisit = "多行引用、大量图片或跨页修改使完整构建和视口重投影再次成为瓶颈。"
+sources = ["https://docs.rs/ropey/1.6.1/ropey/struct.Rope.html","https://github.com/VioletStrelitzia/Strelitzia/tree/88ab9089c8e3f1321297463b649d3d442d3b5fd2"]
+code = "crates/violet-document/src/incremental/assemble.rs#commit"
+test = "crates/violet-document/src/incremental/tests.rs#packed_styles_survive_edits_page_shifts_and_cooling"
+command = "md_profile"
+evidence = "2027-01-01-markdown-profile.json#primary"
 
 [[study]]
 id = "md-four-way"

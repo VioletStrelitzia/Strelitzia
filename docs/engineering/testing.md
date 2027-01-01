@@ -52,9 +52,14 @@ python3 -B tools/dev.py benchmark --full --current "$CURRENT" --baseline "$BASEL
 | `python3 -B tools/dev.py md-diff --ci --optimized` | 两个隔离的优化探针，128 组各 128 步。CI 使用相同规模和开发配置 |
 | `python3 -B tools/dev.py md-replay` | 七种局部编辑与 2,048 段冷页回放。检查解析量与全量重算 |
 | `python3 -B tools/dev.py md-large` | 生成八种精确字节数的 Rope。单列首区、全局、跳转、换行、跨阈值和撤销 |
+| `python3 -B tools/dev.py md-profile` | 无窗口、两个优化探针、两轮交替，分别量连续字符串、Rope 事件、文档构建和析构。包含堆计量，默认不启动应用 |
 | `python3 -B tools/dev.py md-report --measure` | 优化探针，先交替两对，有较大差异再增加到四对或六对。可用 `--cpu 2` 指定 Linux 逻辑核 |
 | `python3 -B tools/dev.py md-report --desktop` | 对照已构建的两份 Linux Full 程序。使用私有 Xvfb、软件 Vulkan、xdotool、xclip、Pillow 与 ImageMagick 的 `import` |
 | `python3 -B tools/dev.py md-report --archived` | 只读已审核的数据，复算摘要并生成离线报告 |
+
+`md-profile` 给热缓存检查留 120 秒。结果单独写入 `target/lab/markdown/profile/results.json`。Linux 可以追加 `--cpu 2` 绑定可用的逻辑核。每个程序每轮每个指标先预热一次，保留六次原始记录。`pairs` 的时钟包含析构，`phases` 则在同批诊断中用两个间隔分别记录构建与析构。两组独立实验只用来帮助归因，不宜直接相减。需要采样分析时，可直接运行该目录下的 `markdown_cost-native --stages mixed document 32`，只重复混排文档构建。可用场景为 `mixed`、`prose`、`table`，计量段为 `flat`、`rope`、`document`。
+
+本机仍有首版试验的两个 `markdown_cost-*` 探针时，`python3 -B tools/dev.py md-profile --cpu 2 --pairs 4 --with-archived` 会从 `target/lab/markdown` 核对[首版摘要](../measurements/2027-01-01-markdown-engine.json)，再按四个不同的执行位置复测。文件缺失或不匹配会终止，不会从网络下载。新签出直接运行 `md-profile` 就能复测两个当前引擎。[四程序实测](../measurements/2027-01-01-markdown-profile.json)保留了原始顺序和慢样本。
 
 在同一提交依次完成[试用构建](distribution.md#双引擎试用)、`md-diff --ci --optimized`、`md-large` 和 `md-report --measure`，再执行 `python3 -B tools/dev.py md-report` 汇总。可选的桌面数据有对应的程序摘要。结果目录为 `dist/0.3-dev/markdown-engine`，平台子目录存在时会重新校验所有文件。既有文件来自另一提交时，应保留在原有独立目录，不要混合数据。
 
