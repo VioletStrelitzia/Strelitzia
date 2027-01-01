@@ -43,7 +43,8 @@ pub(super) struct State {
     preview: Option<Preview>,
     recent: Vec<Preview>,
     running: bool,
-    fetching: bool,
+    fetching: Option<flow::Fetch>,
+    cooling: bool,
     queued: Option<PathBuf>,
     delay: Option<gpui::Task<()>>,
     request: u64,
@@ -115,8 +116,14 @@ pub(super) enum Update {
     #[cfg(not(windows))]
     First(PathBuf, Cancel, Build),
     Neighbor(u64, usize, Duration, Result<Rendered, String>),
+    Packed(surface::Cooling),
     Page(u64, Result<Rendered, String>),
-    Tile(u64, tiles::Tile, Result<violet_editor::Bitmap, String>),
+    Tile(
+        u64,
+        tiles::Tile,
+        Cancel,
+        Result<violet_editor::Bitmap, String>,
+    ),
     Source(u64, Result<usize, String>),
     Position(u64, Result<(usize, f32, f32), String>),
 }
@@ -192,6 +199,7 @@ impl Violet {
                 if hidden {
                     p.trim_offscreen(w);
                     p.cool(w);
+                    self.cool_pdf_page();
                 } else {
                     self.prefetch_pdf();
                 }
@@ -355,6 +363,7 @@ impl Violet {
                         "PDF page ready"
                     );
                     image.access(p.revision.map_or(0, |r| r.0), p.page, true);
+                    p.text.align([image.image.w, image.image.h]);
                     p.bitmap = Some(image);
                 }
                 Err(e) => p.error = Some(e),
@@ -433,12 +442,13 @@ impl Violet {
             Update::Page(id, result) if id == self.tex.request => {
                 self.pdf_page_ready(result, w);
             }
+            Update::Packed(cooling) => self.finish_pdf_cooling(cooling),
             Update::Neighbor(id, page, elapsed, result) => {
                 self.neighbor_ready(id, page, elapsed, result, w, cx)
             }
-            Update::Tile(id, key, result) if id == self.tex.request => {
+            Update::Tile(id, key, token, result) if id == self.tex.request => {
                 if let Some(p) = &mut self.tex.preview {
-                    p.tiles.ready(key, result, w, "PDF");
+                    p.tiles.ready(key, token, result, w, "PDF");
                     if let Some(cache) = &self.chrome {
                         cache.scrolled(cx)
                     } else {

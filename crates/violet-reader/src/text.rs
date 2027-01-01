@@ -1,6 +1,8 @@
 //! Poppler word boxes in extraction order. Normalization is a secondary index;
 //! a hit, selection, copied text and annotation always refer back to these boxes.
+mod refine;
 use anyhow::{Context as _, Result, ensure};
+pub use refine::QueryPlan;
 use std::{collections::VecDeque, ops::Range, sync::Arc};
 
 pub const MAX_WORDS: usize = 65_535;
@@ -14,6 +16,38 @@ pub struct Word {
     /// X and Y are independently normalized. Convert horizontal gaps to
     /// fractions of page height before comparing with a vertical line height.
     pub aspect: f32,
+}
+
+/// Poppler can report the unrotated MediaBox dimensions beside already
+/// rotated word positions. Correct the denominators, never rotate the
+/// coordinates again. The raw shared text cache remains independent of DPI.
+#[derive(Clone, Copy, Default, Debug, PartialEq)]
+pub struct WordPlane(Option<f32>);
+
+impl WordPlane {
+    pub fn infer(aspect: f32, raster: [f32; 2]) -> Self {
+        let [w, h] = raster;
+        if !aspect.is_finite()
+            || aspect <= 0.
+            || !w.is_finite()
+            || !h.is_finite()
+            || w < 1.
+            || h < 1.
+        {
+            return Self::default();
+        }
+        // Either dimension can be rounded up by the rasterizer. If both
+        // interpretations fit (near-square pages), keep the supplied units.
+        let fits = |a: f32| (w - a * h).abs() <= a.max(1.) + 0.01;
+        Self((!fits(aspect) && fits(aspect.recip())).then_some(aspect))
+    }
+    pub fn map(self, [x, y, r, b]: [f32; 4]) -> [f32; 4] {
+        if let Some(a) = self.0 {
+            [x * a, y / a, r * a, b / a]
+        } else {
+            [x, y, r, b]
+        }
+    }
 }
 
 fn decode_label(s: &str) -> Box<str> {
@@ -166,6 +200,8 @@ impl SearchText {
 #[derive(Default)]
 pub struct TextCache {
     recent: VecDeque<(usize, Arc<[Word]>, usize)>,
+    history: Option<Box<refine::History>>,
+    epoch: u64,
     bytes: usize,
 }
 pub const TEXT_BUDGET: usize = 2 << 20;
@@ -180,24 +216,34 @@ impl TextCache {
 
     pub fn insert(&mut self, page: usize, words: Arc<[Word]>) {
         let n = size_of_val(&*words) + words.iter().map(|w| w.label.len()).sum::<usize>();
-        if n > TEXT_BUDGET {
+        if n > TEXT_BUDGET - self.history.as_deref().map_or(0, refine::History::bytes) {
             return;
         }
         if let Some(i) = self.recent.iter().position(|v| v.0 == page) {
             self.bytes -= self.recent.remove(i).unwrap().2;
         }
-        while self.bytes + n > TEXT_BUDGET || self.recent.len() >= 32 {
+        self.make_space(n);
+        if self.recent.len() >= 32 {
             self.bytes -= self.recent.pop_front().unwrap().2;
         }
         self.bytes += n;
         self.recent.push_back((page, words, n));
     }
+    fn make_space(&mut self, n: usize) {
+        let limit = TEXT_BUDGET - self.history.as_deref().map_or(0, refine::History::bytes);
+        while self.bytes + n > limit {
+            self.bytes -= self.recent.pop_front().unwrap().2;
+        }
+    }
 
     pub fn bytes(&self) -> usize {
-        self.bytes
+        self.bytes + self.history.as_deref().map_or(0, refine::History::bytes)
     }
     pub fn clear(&mut self) {
-        *self = Self::default();
+        *self = Self {
+            epoch: self.epoch.wrapping_add(1),
+            ..Self::default()
+        };
     }
 }
 
@@ -287,4 +333,35 @@ mod tests {
         c.clear();
         assert_eq!(c.bytes(), 0);
     }
+}
+
+#[test]
+fn rotated_word_boxes_follow_the_actual_surface_in_either_box() {
+    // A 400 x 600 media box and a 330 x 500 crop, with the same word.
+    for (w, h, x, y) in [(400., 600., 260., 120.), (330., 500., 240., 80.)] {
+        for (page, point) in [
+            ([w, h], [x, h - y]),
+            ([h, w], [y, x]),
+            ([w, h], [w - x, y]),
+            ([h, w], [h - y, w - x]),
+        ] {
+            let raw = [
+                point[0] / w,
+                point[1] / h,
+                (point[0] + 2.) / w,
+                (point[1] + 2.) / h,
+            ];
+            for scale in [0.87_f32, 1., 1.5, 2.013] {
+                let plane = WordPlane::infer(w / h, page.map(|v| (v * scale).ceil()));
+                let [left, top, _, _] = plane.map(raw);
+                assert!((left * page[0] - point[0]).abs() < 0.001);
+                assert!((top * page[1] - point[1]).abs() < 0.001);
+            }
+        }
+    }
+    let identity = WordPlane::default();
+    for page in [[0., 0.], [f32::NAN, 500.], [401., 600.], [550., 400.]] {
+        assert_eq!(WordPlane::infer(400. / 600., page), identity);
+    }
+    assert_eq!(WordPlane::infer(1., [600., 600.]), identity);
 }

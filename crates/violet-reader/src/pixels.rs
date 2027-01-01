@@ -1,5 +1,8 @@
 //! Read a single bounded Poppler P6 frame. Keep offscreen gray pages compact.
-//! Chunk boundaries are arbitrary. A single colored pixel forces a lossless promotion.
+//! Chunk boundaries are arbitrary. A tint promotes only the affected packet
+//! on large speculative pages. The first visible page stays upload-ready.
+mod packets;
+pub use packets::{PackedPage, PageStructure, compact};
 use std::io::{self, BufRead, BufReader, Read};
 
 pub const MAX_EDGE: u32 = 2048;
@@ -13,6 +16,7 @@ pub enum PageTraits {
 pub enum PagePixels {
     Gray8(Vec<u8>),
     Bgra8(Vec<u8>),
+    Packed(PackedPage),
 }
 
 pub struct Frame {
@@ -23,9 +27,13 @@ pub struct Frame {
 }
 
 impl PagePixels {
+    pub fn compact_gray(bytes: Vec<u8>) -> Self {
+        packets::compact_gray(bytes)
+    }
     pub fn bytes(&self) -> usize {
         match self {
             Self::Gray8(bytes) | Self::Bgra8(bytes) => bytes.len(),
+            Self::Packed(page) => page.bytes(),
         }
     }
 
@@ -33,6 +41,7 @@ impl PagePixels {
         match self {
             Self::Gray8(bytes) => expand(&bytes),
             Self::Bgra8(bytes) => bytes,
+            Self::Packed(page) => page.expand(),
         }
     }
 }
@@ -104,6 +113,7 @@ pub fn decode(input: impl Read, expected: Option<[u32; 2]>, compact: bool) -> io
         PagePixels::Bgra8(vec![0; count * 4])
     };
     let mut achromatic = true;
+    let mut mixed = None::<packets::Builder>;
     const STRIP: usize = 4096;
     let mut rgb = [0; STRIP * 3];
     for start in (0..count).step_by(STRIP) {
@@ -111,9 +121,22 @@ pub fn decode(input: impl Read, expected: Option<[u32; 2]>, compact: bool) -> io
         let buf = &mut rgb[..(end - start) * 3];
         stream.read_exact(buf)?;
         let src = buf.as_chunks::<3>().0;
+        if let Some(builder) = mixed.as_mut() {
+            builder.feed(src);
+            continue;
+        }
         if let PagePixels::Gray8(gray) = &mut pixels {
             if src.iter().all(|[r, g, b]| r == g && g == b) {
                 gray.extend(src.iter().map(|p| p[0]));
+                continue;
+            }
+            if count >= packets::MIN_PIXELS {
+                let mut builder = packets::Builder::new(count);
+                builder.gray_slice(gray);
+                builder.feed(src);
+                pixels = PagePixels::Gray8(Vec::new());
+                mixed = Some(builder);
+                achromatic = false;
                 continue;
             }
             let mut rgba = vec![0; count * 4];
@@ -141,6 +164,11 @@ pub fn decode(input: impl Read, expected: Option<[u32; 2]>, compact: bool) -> io
     if stream.read(&mut [0])? != 0 {
         return Err(invalid());
     }
+    pixels = match (mixed, pixels) {
+        (Some(pack), _) => PagePixels::Packed(pack.finish().0),
+        (_, PagePixels::Gray8(v)) => PagePixels::compact_gray(v),
+        (_, page) => page,
+    };
     let traits = if achromatic {
         PageTraits::OpaqueGray
     } else {

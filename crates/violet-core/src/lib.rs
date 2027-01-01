@@ -1,4 +1,6 @@
 //! Shared text, selection and undo state.
+mod clock;
+pub use clock::ClockCache;
 pub mod find;
 mod grapheme;
 pub use grapheme::{boundary, grapheme, grapheme_starts, word_range, word_step};

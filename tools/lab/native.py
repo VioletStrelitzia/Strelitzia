@@ -121,6 +121,27 @@ def smoke(exe, modules=None, trial=False):
             raise ValueError("Language definitions did not install")
 
 
+def raster_dependencies():
+    """Only the pixel oracle may pull the older PNG renderer into tests."""
+    for edition in ("lite", "full"):
+        cmd = [
+            "cargo", "tree", "--locked", "--offline", "-p", "violet-app",
+            "--no-default-features", "--edges", "normal", "--prefix", "none",
+        ]
+        if edition == "full":
+            cmd.extend(["--features", "full"])
+        output = subprocess.check_output(cmd, cwd=ROOT).decode("utf-8")
+        libraries = {}
+        for row in output.splitlines():
+            pair = row.split()
+            if len(pair) >= 2 and pair[0] in {"tiny-skia", "png", "ratex-render"}:
+                libraries.setdefault(pair[0], set()).add(pair[1])
+        if "ratex-render" in libraries or any(
+            len(libraries.get(name, ())) != 1 for name in ("png", "tiny-skia")
+        ):
+            raise ValueError(f"Check the {edition} raster dependency graph: {libraries}")
+
+
 def check_editions():
     os.chdir(ROOT)
     target = Path(os.getenv("CARGO_TARGET_DIR", ROOT / "target")).resolve()
@@ -162,6 +183,8 @@ def check_editions():
                 run(program, "--quiet")
     run("cargo", "test", "--workspace", "--locked", "-q")
     editions(run, exe, windows)
+    # A cold native runner has no registry cache until Cargo has built both.
+    raster_dependencies()
     run(sys.executable, "-B", "tools/dev.py", "md-diff", "--ci", "--fetch-inputs")
 
 

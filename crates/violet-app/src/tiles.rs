@@ -15,7 +15,6 @@ pub(crate) struct Tile {
 pub(super) struct Tiles {
     cached: Vec<(Tile, Bitmap)>,
     wanted: Option<Tile>,
-    running: bool,
     in_flight: Option<Cancel>,
     pub(crate) settle: Duration,
     delay: Option<gpui::Task<()>>,
@@ -93,7 +92,10 @@ impl Tiles {
         self.cached.iter().map(|(_, v)| v.raster_bytes()).sum()
     }
     pub fn clear(&mut self, w: &mut Window) {
-        if self.cached.is_empty() && self.delay.is_none() && self.wanted.is_none() && !self.running
+        if self.cached.is_empty()
+            && self.delay.is_none()
+            && self.wanted.is_none()
+            && self.in_flight.is_none()
         {
             return;
         }
@@ -106,18 +108,54 @@ impl Tiles {
         *self = Self::default();
     }
 
-    pub fn ready(&mut self, key: Tile, result: Result<Bitmap, String>, w: &mut Window, kind: &str) {
-        self.running = false;
-        let cancelled = self.in_flight.take().is_some_and(|c| c.stopped());
-        if self.wanted != Some(key) || cancelled {
+    fn complete(&mut self, key: Tile, token: &Cancel) -> bool {
+        // A retired crop cannot take the next job's token, even at the
+        // same zoom and coordinates after a tab switch.
+        if !self
+            .in_flight
+            .as_ref()
+            .is_some_and(|active| active.same_request(token))
+        {
+            return false;
+        }
+        self.in_flight = None;
+        self.wanted == Some(key) && !token.stopped()
+    }
+
+    fn admit(&mut self, key: Tile, image: Bitmap, mut release: impl FnMut(Bitmap)) {
+        const BUDGET: usize = 16 << 20;
+        let cost = image.raster_bytes();
+        if cost > BUDGET {
+            return;
+        }
+        // One crop can be 2048² BGRA. Never keep two such crops, or a
+        // small tile already contained in a newer one at the same density.
+        for index in (0..self.cached.len()).rev() {
+            if key.covers(self.cached[index].0) {
+                release(self.cached.remove(index).1);
+            }
+        }
+        while self.cached.len() >= 2 || self.raster_bytes() > BUDGET - cost {
+            release(self.cached.remove(0).1);
+        }
+        self.cached.push((key, image));
+    }
+    pub fn ready(
+        &mut self,
+        key: Tile,
+        token: Cancel,
+        result: Result<Bitmap, String>,
+        w: &mut Window,
+        kind: &str,
+    ) {
+        if !self.complete(key, &token) {
             return;
         }
         match result {
             Ok(image) => {
-                if self.cached.len() == 2 {
-                    let _ = w.drop_image(self.cached.remove(0).1.image);
-                }
-                self.cached.push((key, image));
+                self.admit(key, image, |old| {
+                    let _ = w.drop_image(old.image);
+                });
                 tracing::info!(?key, "{kind} tile ready");
             }
             Err(e) => tracing::warn!("Preview detail unavailable: {e}"),
@@ -154,11 +192,11 @@ impl Tiles {
     ) {
         let wanted = Tile::visible(page, view, w.scale_factor(), base).map(|key| {
             // Reuse an overscanned crop while the viewport moves inside it, even across snap buckets.
+            if let Some((cover, _)) = self.cached.iter().rev().find(|(old, _)| old.covers(key)) {
+                return *cover;
+            }
             if let Some(cover) = self.wanted.filter(|prior| prior.covers(key)) {
                 return cover;
-            }
-            if let Some((cover, _)) = self.cached.iter().find(|(old, _)| old.covers(key)) {
-                return *cover;
             }
             key.pad()
         });
@@ -189,7 +227,7 @@ impl Tiles {
                 false,
             );
         }
-        if self.running || self.delay.is_some() {
+        if self.in_flight.is_some() || self.delay.is_some() {
             return;
         }
         let wait = cx.background_executor().timer(if self.settle.is_zero() {
@@ -209,15 +247,14 @@ impl Tiles {
         jobs: &Jobs,
         render: impl FnOnce(Cancel) -> Event + Send + 'static,
     ) {
-        if self.wanted != Some(key) || self.running {
+        if self.wanted != Some(key) || self.in_flight.is_some() {
             return;
         }
         let stop = Cancel::default();
         self.in_flight = Some(stop.clone());
-        self.running = jobs.submit(false, move |events| {
+        if !jobs.submit(false, move |events| {
             let _ = events.send_blocking(render(stop));
-        });
-        if !self.running {
+        }) {
             self.in_flight = None;
             self.wanted = None;
         }
@@ -246,4 +283,57 @@ fn overscan_reuses_a_small_pan_without_changing_density_or_escaping_the_page() {
         size: [2048, 2048],
     };
     assert_eq!(edge, edge.pad());
+}
+
+#[test]
+fn cancelled_crops_cannot_retire_a_new_request_for_the_same_coordinates() {
+    let key = Tile {
+        page_size: [900, 1400],
+        origin: [0, 0],
+        size: [210, 225],
+    };
+    let old = Cancel::default();
+    old.stop();
+    let next = Cancel::default();
+    let mut tiles = Tiles {
+        wanted: Some(key),
+        in_flight: Some(next.clone()),
+        ..Default::default()
+    };
+    assert!(!tiles.complete(key, &old));
+    assert!(tiles.complete(key, &next));
+    assert!(!tiles.complete(key, &next));
+    tiles.in_flight = Some(old.clone());
+    assert!(!tiles.complete(key, &old));
+    assert!(tiles.in_flight.is_none());
+}
+
+#[test]
+fn crop_budget_removes_covered_pixels_and_caps_large_pairs() {
+    let bitmap = |s: u32| Bitmap::from_bgra8(s, s, vec![255; 4 * s as usize * s as usize]).unwrap();
+    let mut tiles = Tiles::default();
+    let key = Tile {
+        page_size: [6144, 6144],
+        origin: [512, 512],
+        size: [32, 32],
+    };
+    let mut dropped = 0;
+    tiles.admit(key, bitmap(32), |_| dropped += 1);
+    let large = Tile {
+        size: [1536, 1536],
+        ..key
+    };
+    let image = bitmap(1536);
+    tiles.admit(large, image.clone(), |_| dropped += 1);
+    assert_eq!(dropped, 1);
+    tiles.admit(
+        Tile {
+            origin: [2048, 2048],
+            ..large
+        },
+        image,
+        |_| dropped += 1,
+    );
+    assert_eq!(dropped, 2);
+    assert_eq!(tiles.raster_bytes(), 4 * 1536 * 1536);
 }

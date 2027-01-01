@@ -33,6 +33,10 @@ def document():
         stream(b"q 480 0 0 580 0 0 cm /I Do Q"),
         stream(b"0.1 g 28 56 m 88 375 l 452 585 l 210 260 l h f"),
     ]
+    return _serialize(objects)
+
+
+def _serialize(objects):
     buf = bytearray(b"%PDF-1.4\n")
     offsets = []
     for i, obj in enumerate(objects, 1):
@@ -147,14 +151,79 @@ def pair_test(tool, path, page):
     return {"pages": sizes, "observations": times, "equal": True}
 
 
+def mask_document():
+    """A one-bit synthetic stencil with non-integral device scaling."""
+    rows = b"".join(
+        (bytes([0xAA, 0x55, 0xF0, 0x0F, (row * 67) % 256]) * 30)[:150]
+        for row in range(1600)
+    )
+
+    def stream(description, raw):
+        return (f"<< /Length {len(raw)} {description} >>\nstream\n".encode()
+                + raw + b"\nendstream")
+
+    return _serialize([
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 450 600] "
+        b"/Resources << /XObject << /I 4 0 R >> >> /Contents 5 0 R >>",
+        stream("/Type /XObject /Subtype /Image /Width 1200 /Height 1600 "
+               "/ImageMask true /BitsPerComponent 1 /Filter /FlateDecode", zlib.compress(rows)),
+        stream("", b"q 0 g 450 0 0 600 0 0 cm /I Do Q"),
+    ])
+
+
+def mask_overlap(tool):
+    """Compare equal device rectangles reached through different crop origins.
+
+    A zero count is a valid observation on other Poppler versions. Never
+    assume a version must keep producing an old rasterization difference.
+    """
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "mask.pdf"
+        path.write_bytes(mask_document())
+
+        def tile(top):
+            raw = subprocess.check_output(
+                [tool, "-q", "-singlefile", "-f", "1", "-l", "1",
+                 "-scale-dimension-before-rotation", "-scale-to-x", "1696",
+                 "-scale-to-y", "2399", "-x", "192", "-y", str(top),
+                 "-W", "1104", "-H", "1312", path],
+                stdin=subprocess.DEVNULL, timeout=6,
+            )
+            header, dimensions, depth, payload = raw.split(b"\n", 3)
+            if (header, dimensions, depth) != (b"P6", b"1104 1312", b"255"):
+                raise ValueError("Unexpected mask crop header")
+            if len(payload) != 1104 * 1312 * 3:
+                raise ValueError("Unexpected mask crop length")
+            return payload
+
+        stride = 1104 * 3
+        a = tile(256)[704 * stride:]
+        b = tile(960)[:608 * stride]
+        return {
+            "overlap_bytes": len(a),
+            "different_bytes": sum(x != y for x, y in zip(a, b, strict=True)),
+            "different_rows": sum(
+                a[y:y + stride] != b[y:y + stride] for y in range(0, len(a), stride)
+            ),
+        }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--mask-overlap", action="store_true")
     parser.add_argument("--sample", type=Path)
     parser.add_argument("--page", type=int, default=1)
     parser.add_argument("--poppler", default=shutil.which("pdftoppm"))
     args = parser.parse_args()
     if not args.poppler or not 1 <= args.page < 1_000_000:
         parser.error("Expected pdftoppm and a positive page with a successor")
+    if args.mask_overlap:
+        if args.sample:
+            parser.error("The mask experiment accepts only the generated fixture")
+        print(json.dumps(mask_overlap(args.poppler)))
+        return
     with tempfile.TemporaryDirectory() as tmp:
         if args.sample:
             path = args.sample.resolve(strict=True)

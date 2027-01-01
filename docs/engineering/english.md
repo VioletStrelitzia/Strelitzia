@@ -235,3 +235,33 @@ cargo run --locked --release -p violet-workspace --no-default-features --example
 ~~~
 
 [Paired readings and rejected trade-offs](../measurements/2027-01-02-layout-search.json) include the higher cost of a link closing at the end of a long paragraph. The two private desktop runs changed direction across pairs. They establish correctness and work counts only.
+
+## Formula surfaces and PDF residency
+
+~~~mermaid
+flowchart LR
+    TeX["RaTeX display list"] --> Grid["Device transform"]
+    Grid --> Mask["Coverage or RGBA"]
+    Mask --> Pixels["Transparent pixels"]
+    File["System PDF renderer"] --> Ready["Visible page"]
+    File --> Cold["Lossless packets"]
+    Cold --> Ready
+    Pixels --> GPU["On-demand GPUI upload"]
+    Ready --> GPU
+    Ready --> Coordinates["Selection and annotation coordinates"]
+~~~
+
+The native raster path draws the existing math geometry without a PNG round trip. The old renderer remains a dev-only pixel oracle. A window shares immutable plans across sizes and has separate entries for display mode and palette. The runtime graph has one tiny-skia and one PNG version. The glyph and emoji caches retain up to 2 MiB and 1 MiB of pixel data respectively, with separate count caps.
+
+PDF prefetch classifies 64 pixels at a time. A white group stores only its tag. A sparse group keeps a mask and the original nonwhite values. Dense gray, opaque color and alpha-bearing groups remain lossless. In a nine-page local check, six grayscale bodies dropped from 5.89 to 1.50 MiB and three covers from 11.12 to 7.00 MiB. These are aggregate CPU pixel payloads. Actual process and display latency require separate observations. Search refinement uses completed misses and live word boxes. Rotated pages check the actual device aspect before interpreting word coordinates.
+
+~~~sh
+cargo test --locked -p violet-document --lib math::
+cargo test --locked -p violet-reader --lib
+cargo run --locked --release -p violet-document --example markdown_cost -- --formula
+cargo run --locked --release -p violet-reader --example pixel_cost
+python3 -B benchmarks/pdf_pages.py --mask-overlap
+python3 -B tools/dev.py reading-flow
+~~~
+
+[Measurements](../measurements/2027-01-02-reader-raster.json) include the alternate timing orders and a failed cropping experiment. Identical page coordinates produced different pixels in overlapping Poppler crops of a synthetic one-bit stencil. The renderer keeps a complete crop until its replacement is ready.

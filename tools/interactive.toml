@@ -31,3 +31,7 @@ opt-level = 3
 
 [profile.release.package.violet-markdown-native]
 opt-level = 3
+
+# Packet classification and expansion run for up to 2048² device pixels.
+[profile.release.package.violet-reader]
+opt-level = 3

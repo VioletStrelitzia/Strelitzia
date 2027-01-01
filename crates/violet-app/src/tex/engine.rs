@@ -444,9 +444,10 @@ mod tests {
         // Four asymmetric quadrants expose a swapped target width/height
         // even if Poppler returned the requested tile dimensions.
         let paint = "1 0 0 rg 0 0 200 300 re f 0 1 0 rg 200 0 200 300 re f \
-                     0 0 1 rg 0 300 200 300 re f 1 1 0 rg 200 300 200 300 re f\n";
+                     0 0 1 rg 0 300 200 300 re f 1 1 0 rg 200 300 200 300 re f \
+                     0 g BT /F 20 Tf 260 120 Td (TEXT) Tj ET\n";
         let mut data = String::from("%PDF-1.5\n");
-        let mut index = String::from("xref\n0 8\n0000000000 65535 f \n");
+        let mut index = String::from("xref\n0 9\n0000000000 65535 f \n");
         let mut object = |id, body: &str| -> std::fmt::Result {
             writeln!(index, "{:010} 00000 n ", data.len())?;
             writeln!(data, "{id} 0 obj\n{body}\nendobj")
@@ -460,7 +461,7 @@ mod tests {
             object(
                 3 + i,
                 &format!(
-                    "<< /Type /Page /Parent 2 0 R /Contents 7 0 R /MediaBox [0 0 400 600] /Rotate {} /Resources <<>> >>",
+                    "<< /Type /Page /Parent 2 0 R /Contents 7 0 R /MediaBox [0 0 400 600] /CropBox [20 40 350 540] /Rotate {} /Resources << /Font << /F 8 0 R >> >> >>",
                     90 * i
                 ),
             )?;
@@ -469,10 +470,11 @@ mod tests {
             7,
             &format!("<< /Length {} >>\nstream\n{paint}endstream", paint.len()),
         )?;
+        object(8, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")?;
         let offset = data.len();
         writeln!(
             data,
-            "{index}trailer << /Size 8 /Root 1 0 R >>\nstartxref\n{offset}\n%%EOF"
+            "{index}trailer << /Size 9 /Root 1 0 R >>\nstartxref\n{offset}\n%%EOF"
         )?;
         let dir = tempfile::tempdir()?;
         let path = dir.path().join("rotations.pdf");
@@ -481,6 +483,14 @@ mod tests {
         let (number, frame) = first.unwrap();
         assert_eq!(number, 2);
         assert_eq!(frame.unwrap().image.w, 1200.);
+        let raw = output(
+            tool("pdftotext")
+                .args(["-q", "-bbox"])
+                .arg(&pdf.path)
+                .arg("-"),
+        )?;
+        let words = violet_reader::text::pages(&raw)?;
+        assert_eq!(words.len(), 4);
         for page in 1..=4 {
             let base = pdf
                 .render(page, 1200, false, &Cancel::default())?
@@ -502,6 +512,36 @@ mod tests {
                 let bytes = image.image.as_bytes(0).unwrap();
                 [bytes[i], bytes[i + 1], bytes[i + 2]]
             };
+            let layer = &words[page - 1];
+            assert_eq!(layer.len(), 1);
+            let word = &layer[0];
+            let plane = violet_reader::text::WordPlane::infer(word.aspect, [base.w, base.h]);
+            let [left_x, top_y, right, bottom] = plane.map(word.coords);
+            let mut black = 0;
+            for (i, pixel) in base
+                .image
+                .as_bytes(0)
+                .unwrap()
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .enumerate()
+            {
+                if pixel[..3].iter().all(|v| *v < 40) {
+                    let x = (i % w as usize) as f32;
+                    let y = (i / w as usize) as f32;
+                    assert!(
+                        x >= left_x * base.w - 2. && x <= right * base.w + 2.,
+                        "word x, page {page}"
+                    );
+                    assert!(
+                        y >= top_y * base.h - 2. && y <= bottom * base.h + 2.,
+                        "word y, page {page}"
+                    );
+                    black += 1;
+                }
+            }
+            assert!(black > 40, "no text at rotation {}", 90 * (page - 1));
             for x in [15, 185] {
                 for y in [15, 185] {
                     assert_eq!(

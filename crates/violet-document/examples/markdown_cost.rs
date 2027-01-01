@@ -151,6 +151,9 @@ fn insert(memory: bool, original: &str) {
 }
 
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("--formula") {
+        return kernel::formula();
+    }
     #[cfg(feature = "trajectory")]
     if std::env::args().nth(1).as_deref() == Some("--records") {
         return kernel::records();

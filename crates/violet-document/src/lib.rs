@@ -19,7 +19,8 @@ pub use progressive::Stage;
 pub mod sheets;
 mod source_lines;
 pub use math::{
-    FormulaMetrics, FormulaStyle, InlineMetrics, RenderedFormula, formula, render_formula,
+    FormulaLayouts, FormulaMetrics, FormulaStyle, InlineMetrics, RasterFormula, RenderedFormula,
+    formula, render_formula,
 };
 pub use projection::{OBJECT_ANCHOR, Part, Projection};
 mod syntax;

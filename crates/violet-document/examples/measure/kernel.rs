@@ -276,3 +276,88 @@ pub(super) fn records() {
         ]
     })
 }
+
+/// The old route is test-only. This fixture isolates raster/codec costs
+/// before window-specific coverage transfer or image-atlas upload.
+pub(super) fn formula() {
+    use ratex_types::{color::Color, math_style::MathStyle};
+    use violet_document::{FormulaLayouts, FormulaStyle};
+    fn prior(expr: &str, size: f32) -> Vec<u8> {
+        let nodes = ratex_parser::parse(expr).unwrap();
+        let layout = ratex_layout::layout(
+            &nodes,
+            &ratex_layout::LayoutOptions {
+                style: MathStyle::Display,
+                color: Color::rgb(0.98, 0.976, 0.96),
+                ..Default::default()
+            },
+        );
+        ratex_layout::validate_layout(&layout).unwrap();
+        let list = ratex_layout::to_display_list(&layout);
+        let png = ratex_render::render_to_png(
+            &list,
+            &ratex_render::RenderOptions {
+                font_size: size,
+                padding: 2.,
+                background_color: Color::new(0., 0., 0., 0.),
+                device_pixel_ratio: 2.,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let mut reader = png::Decoder::new(std::io::Cursor::new(png))
+            .read_info()
+            .unwrap();
+        let mut data = vec![0; reader.output_buffer_size().unwrap()];
+        reader.next_frame(&mut data).unwrap();
+        data
+    }
+    let cache = FormulaLayouts::default();
+    for (name, expr) in [
+        ("point", r"P(x,y)"),
+        ("quotient", r"\frac{x^2+y^2}{\sqrt{1+z^2}}"),
+        (
+            "series",
+            r"\sum_{j=1}^{n}\frac{(x_j-\bar x)^2}{n-1}=\frac{1}{n-1}\sum_{j=1}^{n}x_j^2-\frac{n\bar x^2}{n-1}",
+        ),
+    ] {
+        let style = |size| FormulaStyle {
+            display: true,
+            dark: true,
+            font_size: size,
+            inline: None,
+        };
+        let sizes = [16., 19., 22., 26.];
+        for size in sizes {
+            let a = prior(expr, size);
+            let raw = style(size).rasterize(expr, 8 << 20).unwrap();
+            let warm = cache.rasterize(expr, style(size), 8 << 20).unwrap();
+            assert!(a == raw.rgba && a == warm.rgba);
+        }
+        let mut methods = ["png", "direct", "plan"];
+        if std::env::args().nth(2).as_deref() == Some("--reverse") {
+            methods.reverse();
+        }
+        for method in methods {
+            observe(name, method, expr, || {
+                let mut total = 0;
+                let mut hash = 0;
+                for size in sizes {
+                    let image = match method {
+                        "png" => prior(expr, size),
+                        "direct" => style(size).rasterize(expr, 8 << 20).unwrap().rgba,
+                        _ => cache.rasterize(expr, style(size), 8 << 20).unwrap().rgba,
+                    };
+                    total += image.len();
+                    hash += usize::from(image[image.len() / 2 + 3]);
+                    black_box(image);
+                }
+                [sizes.len(), total, hash]
+            });
+        }
+    }
+    println!(
+        "{}",
+        serde_json::json!({"layouts":cache.bytes(),"glyph_pixels":FormulaLayouts::glyph_bytes()})
+    );
+}

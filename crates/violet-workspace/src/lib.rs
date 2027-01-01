@@ -48,6 +48,10 @@ use violet_modules as _;
 #[derive(Default, Clone)]
 pub struct Cancel(Arc<AtomicBool>);
 impl Cancel {
+    /// Distinguish a retired operation from a new request for the same area.
+    pub fn same_request(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
     pub fn stop(&self) {
         self.0.store(true, Ordering::Relaxed)
     }

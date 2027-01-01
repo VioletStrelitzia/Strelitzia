@@ -90,7 +90,7 @@ impl Violet {
                         pdf.render_tile(page, key, &token)
                             .map_err(|e| e.to_string())
                     };
-                    Event::Typeset(Update::Tile(request, key, tile))
+                    Event::Typeset(Update::Tile(request, key, token, tile))
                 });
             });
             if let Some(reader) = v.docs.get(&p.source).and_then(|d| d.reading.as_deref()) {

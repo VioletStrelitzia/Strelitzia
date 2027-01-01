@@ -103,3 +103,28 @@ sequenceDiagram
 - 增加文件格式，先确定读写权限、预算与降级规则。只读资料通过可编辑草稿进入笔记。
 - 新后端先在[实验入口](../crates/violet-reader/examples/pdfium_probe.rs)验证尺寸、取消和结果。业务库不自动发现动态库。
 - 改变缓存或测量口径时更新[研究记录](engineering/research.md)，历史样本按原程序继续解释。
+
+## 排版指令和设备表面
+
+~~~mermaid
+flowchart TD
+    Font["正文字体与显示密度"] --> Grid["字号、基线与像素边界"]
+    Source["原式、模式、配色"] --> Plan["窗口持有不可变 TeX 计划"]
+    Plan --> Grid
+    Grid --> Mask["覆盖率、透明色与位图字形"]
+    Mask --> Formula["透明 RGBA 表面"]
+    File["PDF 页面"] --> Native["系统后端处理页面语义"]
+    Native --> Pack["预读和回切的可逆像素"]
+    Native --> First["可见页就绪位图"]
+    Pack --> First
+    Formula --> GPUI["GPUI 按需上传"]
+    First --> GPUI
+    Words["原始文字框"] --> Plane["按实际页面校准归一化"]
+    First --> Plane
+    Plane --> Annotation["选择与批注图层"]
+~~~
+
+- `violet-core` 提供纯内存的有界二次机会缓存，外部句柄由调用方释放。
+- `violet-document` 将数学布局与设备绘制分开。`violet-editor` 负责抗锯齿合并、颜色传递与纹理请求。
+- `violet-reader` 只解释验证过的页面像素和文字坐标。`violet-app` 拥有后端进程、图像任务与窗格交付。书籍切换不会把文档句柄或任务塞进像素组。
+- [设计取舍](decisions/README.md#adr-014设备相关的工作留在最后一步--采用) · [像素与范围合约](engineering/testing.md#公式与阅读缓存)

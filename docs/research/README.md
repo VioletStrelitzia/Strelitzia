@@ -41,6 +41,12 @@
 | [一个迟迟不闭合的左括号](markdown-engine.md#一个迟迟不闭合的左括号) | E2 | 部分采用 | `cargo run --locked --release -p violet-document --example markdown_cost -- --scopes` |
 | [连续改一个字段会搬动多少事件](search.md#连续改一个字段会搬动多少事件) | E2 | 采用 | `cargo run --locked --release -p violet-document --example markdown_cost -- --records` |
 | [搜索「统学」为什么还能找到「统计学」](search.md#搜索统学为什么还能找到统计学) | E2 | 采用 | `cargo run --locked --release -p violet-workspace --no-default-features --example review_cost` |
+| [从排版指令到公式像素](rendering.md#从排版指令到公式像素) | E3 | 采用 | `cargo run --locked --release -p violet-document --example markdown_cost -- --formula` |
+| [让常用公式躲过一次顺序扫描](caching.md#让常用公式躲过一次顺序扫描) | E3 | 采用 | `cargo test --locked -p violet-core --lib clock::` |
+| [书页上大部分地方没有墨](document-reading.md#四书页上大部分地方没有墨) | E3 | 采用 | `cargo run --locked --release -p violet-reader --example pixel_cost` |
+| [旋转过的纸和已经旋转过的字](document-reading.md#五旋转过的纸和已经旋转过的字) | E2 | 采用 | `cargo test --locked -p violet-app --bin violet rotated_tiles -- --ignored` |
+| [搜索词增长以后，还有哪些页必须再读](document-reading.md#六搜索词增长以后还有哪些页必须再读) | E3 | 采用 | `python3 -B tools/dev.py reading-flow` |
+| [两块重叠裁剪的采样反例](rendering.md#只补一条新露出的区域为什么有时拼不回来) | E2 | 否决 | `python3 -B benchmarks/pdf_pages.py --mask-overlap` |
 
 ## 从结论追到代码
 
@@ -241,6 +247,42 @@ X11 按需提前刷新。嵌套 Wayland 未见可信单次加速。两条路径�
 用汉字顺序筛除不可能的候选，榜单沿用既有分数。磁盘与内存缓冲区共用跨块行扫描。 复查条件为模糊匹配器版本、Unicode 折叠或 Rope 分行合约变化。
 
 [实现 · path_scorer](../../crates/violet-workspace/src/lib.rs) · [验证 · han_filter_and_fast_graphemes_preserve_path_scores](../../crates/violet-workspace/src/lib.rs) · [记录 · search](../measurements/2027-01-02-layout-search.json) · [来源 1](https://docs.rs/nucleo-matcher/0.3.1/nucleo_matcher/pattern/struct.Pattern.html) · [来源 2](https://docs.rs/memchr/2.8.4/memchr/memmem/struct.Finder.html)
+
+### 从排版指令到公式像素
+
+直接画入透明表面，按需导出 PNG。排版复用比例无关的几何，蒙版复用精确设备坐标。 复查条件为RaTeX、字体或光栅库升级，以及混合透明度或裁剪出现差异。
+
+[实现 · paint](../../crates/violet-document/src/math/raster.rs) · [验证 · transparent_formula_pixels_match_the_locked_renderer_at_four_densities](../../crates/violet-document/src/math/raster/tests.rs) · [记录 · formulas](../measurements/2027-01-02-reader-raster.json) · [来源 1](https://docs.rs/crate/ratex-render/0.1.16/source/src/renderer.rs) · [来源 2](https://docs.rs/tiny-skia/0.12.0/tiny_skia/struct.Pixmap.html)
+
+### 让常用公式躲过一次顺序扫描
+
+共享昂贵键，实际复用设置访问位，按像素和数量逐项回收。限制高清裁剪的累计字节。 复查条件为频繁交替大图或多窗口共享贴图时重新审查真实阻塞与驱逐成本。
+
+[实现 · ClockCache](../../crates/violet-core/src/clock.rs) · [验证 · pressure_spares_revisited_assets_without_pinning_or_double_releasing](../../crates/violet-core/src/clock.rs) · [记录 · formulas](../measurements/2027-01-02-reader-raster.json) · [来源 1](https://www.usenix.org/conference/nsdi24/presentation/zhang-yazhuo) · [来源 2](https://github.com/koreader/koreader/blob/master/frontend/document/doccache.lua)
+
+### 书页上大部分地方没有墨
+
+每 64 个像素保留常色、稀疏覆盖、灰度或完整彩色。可见首页直接上传，避免重复持有。 复查条件为连续翻页时展开开销明显、低内存设备的真实驻留上升或采用原生灰度纹理。
+
+[实现 · PackedPage](../../crates/violet-reader/src/pixels/packets.rs) · [验证 · late_tint_promotes_one_packet_instead_of_the_whole_page](../../crates/violet-reader/src/pixels/packets.rs) · [记录 · packets](../measurements/2027-01-02-reader-raster.json) · [来源 1](https://blog.mozilla.org/nnethercote/2014/02/07/a-slimmer-and-faster-pdf-js/) · [来源 2](https://netpbm.sourceforge.net/doc/ppm.html)
+
+### 旋转过的纸和已经旋转过的字
+
+使用页面实际栅格宽高校验文字框的归一化分母，同时保留提取顺序和原始坐标。 复查条件为更换 PDF 或文字提取后端、出现不同裁剪原点或不等比缩放。
+
+[实现 · WordPlane](../../crates/violet-reader/src/text.rs) · [验证 · rotated_tiles_match_the_visible_page](../../crates/violet-app/src/tex/engine.rs) · [记录 · validation](../measurements/2027-01-02-reader-raster.json) · [来源 1](https://manpages.debian.org/unstable/poppler-utils/pdftotext.1.en.html) · [来源 2](https://manpages.debian.org/unstable/poppler-utils/pdftoppm.1.en.html)
+
+### 搜索词增长以后，还有哪些页必须再读
+
+只将已证实的字面未命中用于进一步细化，命中页复用已核对的文字框。 复查条件为非字面查询、OCR、归一化或文件代次语义发生变化。
+
+[实现 · QueryPlan](../../crates/violet-reader/src/text/refine.rs) · [验证 · longer_query_skips_misses_and_empty_scans_without_losing_late_hits](../../crates/violet-app/src/tex/text/search.rs) · [记录 · validation](../measurements/2027-01-02-reader-raster.json) · [来源 1](https://github.com/mozilla/pdf.js/blob/master/web/pdf_find_controller.js)
+
+### 两块重叠裁剪的采样反例
+
+保留整块高清渲染。相同页、同一像素密度、不同裁剪原点的蒙版重叠区可能不同。 复查条件为后端能保证全页采样一致并通过蒙版、旋转和裁剪对照。
+
+[实现 · covers](../../crates/violet-app/src/tiles.rs) · [验证 · mask_overlap](../../benchmarks/pdf_pages.py) · [记录 · crop](../measurements/2027-01-02-reader-raster.json) · [来源 1](https://manpages.debian.org/unstable/poppler-utils/pdftoppm.1.en.html)
 
 ---
 

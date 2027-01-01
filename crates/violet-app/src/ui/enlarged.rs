@@ -110,11 +110,14 @@ impl Enlarged {
                                 let [w, h] = key.page_size;
                                 let [x, y] = key.origin;
                                 let [tw, th] = key.size;
-                                app.diagram_tiles.submit(key, &app.jobs, move |_| {
-                                    let bitmap =
+                                app.diagram_tiles.submit(key, &app.jobs, move |token| {
+                                    let bitmap = if token.stopped() {
+                                        Err(String::new())
+                                    } else {
                                         Bitmap::diagram_tile(&source, t.dark, [w, h, x, y, tw, th])
-                                            .map_err(|e| e.to_string());
-                                    Event::DiagramTile(id, key, bitmap)
+                                            .map_err(|e| e.to_string())
+                                    };
+                                    Event::DiagramTile(id, key, token, bitmap)
                                 });
                             },
                         );

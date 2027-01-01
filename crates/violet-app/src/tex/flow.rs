@@ -2,7 +2,14 @@
 //! and high-resolution tiles. Coordinates are relative to the viewport center.
 use super::*;
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use violet_reader::viewport::GAP;
+
+pub(super) struct Fetch {
+    request: u64,
+    page: usize,
+    visible: Arc<AtomicBool>,
+}
 
 #[derive(Default)]
 pub(super) struct Flow {
@@ -30,6 +37,9 @@ pub(super) fn dimensions(image: &Rendered, view: Bounds<Pixels>, zoom: f32) -> g
 }
 
 impl Flow {
+    pub(super) fn images(&mut self) -> impl Iterator<Item = &mut Rendered> {
+        self.nearby.iter_mut().flatten()
+    }
     pub(super) fn drop_textures(&mut self, w: &mut Window) {
         for r in self.nearby.iter_mut().flatten() {
             r.image.cool(w);
@@ -77,6 +87,21 @@ impl Preview {
     fn neighbor(&self, down: bool) -> Option<usize> {
         let n = if down { self.page + 1 } else { self.page - 1 };
         (1..=self.pdf.as_ref()?.pages).contains(&n).then_some(n)
+    }
+
+    fn soon(&self, down: bool, now: Instant) -> bool {
+        if self.flow.deferred * sign(down) < 0. {
+            return true;
+        }
+        if self.flow.view.is_empty() || self.bounds.is_empty() {
+            return false;
+        }
+        let gap = if down {
+            self.bounds.bottom() - self.flow.view.bottom()
+        } else {
+            self.flow.view.top() - self.bounds.top()
+        };
+        self.motion.approaching(down, f32::from(gap) + GAP, now)
     }
 
     fn adjacent_rect(&self, down: bool) -> Option<Bounds<Pixels>> {
@@ -159,7 +184,7 @@ impl Violet {
     // At most one speculative job, even if navigation invalidates it.
     pub(super) fn prefetch_pdf(&mut self) {
         let Some(p) = &self.tex.preview else { return };
-        if p.hidden || !p.continuous || !p.ready() || self.tex.fetching {
+        if p.hidden || !p.continuous || !p.ready() || self.tex.fetching.is_some() {
             return;
         }
         let prefer = if p.flow.deferred == 0. {
@@ -182,14 +207,24 @@ impl Violet {
             let pdf = p.pdf.clone().unwrap();
             let id = self.tex.request;
             let token = p.render_token.clone();
-            self.tex.fetching = self.jobs.submit(false, move |out| {
+            let visible = Arc::new(AtomicBool::new(p.soon(down, Instant::now())));
+            let demand = visible.clone();
+            let submitted = self.jobs.submit(false, move |out| {
                 let started = Instant::now();
                 // Still signal completion so the next page can prefetch.
                 let result = if token.stopped() {
                     Err(String::new())
                 } else {
-                    pdf.render(page, edge, true, &token)
-                        .map_err(|e| e.to_string())
+                    let cold = !demand.load(Ordering::Relaxed);
+                    let mut result = pdf.render(page, edge, cold, &token);
+                    if !token.stopped()
+                        && demand.load(Ordering::Relaxed)
+                        && let Ok(image) = &mut result
+                    {
+                        image.image.prepare();
+                        tracing::info!(work_ready_neighbors = 1, "PDF neighbor upload-ready");
+                    }
+                    result.map_err(|e| e.to_string())
                 };
                 let _ = out.send_blocking(Event::Typeset(Update::Neighbor(
                     id,
@@ -197,6 +232,11 @@ impl Violet {
                     started.elapsed(),
                     result,
                 )));
+            });
+            self.tex.fetching = submitted.then_some(Fetch {
+                request: id,
+                page,
+                visible,
             });
             break;
         }
@@ -211,7 +251,15 @@ impl Violet {
         w: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.tex.fetching = false;
+        if !self
+            .tex
+            .fetching
+            .as_ref()
+            .is_some_and(|job| job.request == id && job.page == page)
+        {
+            return;
+        }
+        self.tex.fetching = None;
         if let Some(p) = &mut self.tex.preview
             && !p.hidden
             && p.continuous
@@ -331,8 +379,16 @@ impl Violet {
         if !p.ready() || delta == 0. || p.flow.view.is_empty() {
             return;
         }
-        p.motion.sample(delta, Instant::now());
+        let now = Instant::now();
+        p.motion.sample(delta, now);
         let down = delta < 0.;
+        if let Some(job) = self.tex.fetching.as_ref()
+            && job.request == self.tex.request
+            && Some(job.page) == p.neighbor(down)
+            && p.soon(down, now)
+        {
+            job.visible.store(true, Ordering::Relaxed);
+        }
         let height = p.bounds.size.height;
         let queued = if p.flow.deferred * delta > 0. {
             p.flow.deferred

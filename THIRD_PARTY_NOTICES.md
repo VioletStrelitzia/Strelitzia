@@ -9,6 +9,7 @@ Third-party material keeps its original terms, including any code shown as conte
 - Credits for imported icon designs and additional dependencies can be found in [the supplementary notices](tools/windows/extra-licenses.txt). Earlier releases use the Lucide icon font. The interface symbols in 0.2.4 are drawn for Strelitzia.
 - The application includes [entity and Unicode tables](crates/violet-markdown-native/tables/README.md) for rendering, case folding and grapheme boundaries. The Unicode notice also covers the derived official test data.
 - Test inputs adapted from unicase 2.10.0 and unicode-segmentation 1.14.0 retain the [unicase MIT notice](crates/violet-markdown-native/tests/data/unicase-LICENSE.txt) and [unicode-segmentation MIT notice](crates/violet-core/tests/data/segmentation-LICENSE.txt).
+- [Formula surface code](crates/violet-document/src/math/raster.rs) and its submodules adapt the drawing conventions, lines, rectangles and test fixtures of [ratex-render 0.1.16](https://docs.rs/crate/ratex-render/0.1.16/source/src/renderer.rs). Copyright (c) erweixin. The full MIT notice is in the [supplementary notices](tools/windows/extra-licenses.txt). The source crate checksum is recorded in [Cargo.lock](Cargo.lock). Tests also run that locked renderer independently.
 - Third-party product names identify file formats and interoperability. A fork should clearly distinguish itself from the project.
 
 When redistributing a package, include the project license and all accompanying notices.

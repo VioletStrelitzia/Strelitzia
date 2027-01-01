@@ -1,0 +1,883 @@
+{
+ "schema": 1,
+ "host": "Linux x86-64, tuned native Full trial, rustc 1.100.1, Poppler 26.01.0",
+ "programs": {
+  "base": {
+   "bytes": 50115232,
+   "sha256": "b189cf4668b3ea7d66e6cdceb76fe31c2ec3c530d0f69f10679948c6cda92ffb",
+   "symbols": {
+    "tiny_skia": 522532,
+    "ratex_render": 33170,
+    "violet_document::math": 5235,
+    "png::": 144915,
+    "violet_reader::pixels": 4011,
+    "::clock::ClockCache": 0
+   }
+  },
+  "step1": {
+   "bytes": 49835424,
+   "sha256": "0f8a580f87f7a06b4d1f0495b2ec6b9ff723fb83ba5026b0207c80950e265510",
+   "symbols": {
+    "tiny_skia": 522591,
+    "ratex_render": 33170,
+    "violet_document::math": 4660,
+    "png::": 144885,
+    "violet_reader::pixels": 5515,
+    "::clock::ClockCache": 0
+   }
+  },
+  "step2": {
+   "bytes": 49156192,
+   "sha256": "6bb215871170d332f34996e7a2571110459a8bf5fd277dae96871403e6685e4c",
+   "symbols": {
+    "tiny_skia": 275358,
+    "ratex_render": 0,
+    "violet_document::math": 40642,
+    "png::": 75716,
+    "violet_reader::pixels": 15647,
+    "::clock::ClockCache": 6913
+   }
+  },
+  "note": "No .gnu_debuglink. Substrings from nm -C -S --radix=d, T/t only, first symbol per address. Overlapping diagnostic categories are not additive."
+ },
+ "formulas": {
+  "run_order": [
+   "png/direct/plan",
+   "plan/direct/png",
+   "png/direct/plan",
+   "plan/direct/png"
+  ],
+  "sizes": [
+   16,
+   19,
+   22,
+   26
+  ],
+  "cache": {
+   "glyph_pixels": 124232,
+   "layouts": 7227
+  },
+  "groups": {
+   "point": {
+    "check": [
+     4,
+     111424,
+     0
+    ],
+    "png": {
+     "peak": [
+      119900,
+      119900,
+      119900,
+      119900
+     ],
+     "allocations": [
+      622,
+      622,
+      622,
+      622
+     ],
+     "time_ns": [
+      [
+       489165,
+       417886,
+       461015,
+       389838
+      ],
+      [
+       359349,
+       351701,
+       361285,
+       356956
+      ],
+      [
+       359828,
+       357790,
+       353291,
+       333981
+      ],
+      [
+       384404,
+       393034,
+       353938,
+       358245
+      ]
+     ],
+     "median_ns": 364738.5
+    },
+    "direct": {
+     "peak": [
+      41561,
+      41561,
+      41561,
+      41561
+     ],
+     "allocations": [
+      516,
+      516,
+      516,
+      516
+     ],
+     "time_ns": [
+      [
+       102938,
+       91140,
+       91459,
+       82830
+      ],
+      [
+       72601,
+       68875,
+       64626,
+       62418
+      ],
+      [
+       84319,
+       85949,
+       76218,
+       69508
+      ],
+      [
+       71177,
+       70813,
+       65718,
+       66495
+      ]
+     ],
+     "median_ns": 74461.25
+    },
+    "plan": {
+     "peak": [
+      40916,
+      40916,
+      40916,
+      40916
+     ],
+     "allocations": [
+      24,
+      24,
+      24,
+      24
+     ],
+     "time_ns": [
+      [
+       47358,
+       51584,
+       52804,
+       48994
+      ],
+      [
+       59842,
+       59951,
+       50014,
+       47385
+      ],
+      [
+       45435,
+       45933,
+       52132,
+       53598
+      ],
+      [
+       59354,
+       50861,
+       47689,
+       47404
+      ]
+     ],
+     "median_ns": 49782.0
+    }
+   },
+   "quotient": {
+    "check": [
+     4,
+     290740,
+     317
+    ],
+    "png": {
+     "peak": [
+      358807,
+      358807,
+      358807,
+      358807
+     ],
+     "allocations": [
+      1294,
+      1294,
+      1294,
+      1294
+     ],
+     "time_ns": [
+      [
+       709891,
+       645827,
+       663173,
+       666735
+      ],
+      [
+       866110,
+       748080,
+       717999,
+       693537
+      ],
+      [
+       771552,
+       723838,
+       770450,
+       707177
+      ],
+      [
+       691977,
+       658117,
+       665663,
+       672691
+      ]
+     ],
+     "median_ns": 701108.25
+    },
+    "direct": {
+     "peak": [
+      109121,
+      109121,
+      109121,
+      109121
+     ],
+     "allocations": [
+      1184,
+      1184,
+      1184,
+      1184
+     ],
+     "time_ns": [
+      [
+       179429,
+       166965,
+       163372,
+       161340
+      ],
+      [
+       209049,
+       189398,
+       182067,
+       173803
+      ],
+      [
+       183696,
+       175319,
+       179800,
+       204708
+      ],
+      [
+       178793,
+       163007,
+       158995,
+       157933
+      ]
+     ],
+     "median_ns": 173458.25
+    },
+    "plan": {
+     "peak": [
+      107852,
+      107852,
+      107852,
+      107852
+     ],
+     "allocations": [
+      24,
+      24,
+      24,
+      24
+     ],
+     "time_ns": [
+      [
+       117940,
+       110193,
+       109417,
+       114819
+      ],
+      [
+       128562,
+       135503,
+       142412,
+       135369
+      ],
+      [
+       130109,
+       113430,
+       118194,
+       117612
+      ],
+      [
+       125458,
+       118592,
+       114475,
+       111221
+      ]
+     ],
+     "median_ns": 117218.25
+    }
+   },
+   "series": {
+    "check": [
+     4,
+     1594776,
+     0
+    ],
+    "png": {
+     "peak": [
+      1332203,
+      1332203,
+      1332203,
+      1332203
+     ],
+     "allocations": [
+      3736,
+      3736,
+      3736,
+      3736
+     ],
+     "time_ns": [
+      [
+       2624234,
+       2579985,
+       2631342,
+       2567084
+      ],
+      [
+       2607522,
+       2590369,
+       2655590,
+       3035313
+      ],
+      [
+       2617767,
+       2572385,
+       2574718,
+       2570167
+      ],
+      [
+       2711732,
+       2662561,
+       2856457,
+       2859432
+      ]
+     ],
+     "median_ns": 2616832.75
+    },
+    "direct": {
+     "peak": [
+      604260,
+      604260,
+      604260,
+      604260
+     ],
+     "allocations": [
+      3620,
+      3620,
+      3620,
+      3620
+     ],
+     "time_ns": [
+      [
+       593857,
+       576935,
+       592848,
+       585991
+      ],
+      [
+       620068,
+       608222,
+       594018,
+       615431
+      ],
+      [
+       705389,
+       618413,
+       603989,
+       593041
+      ],
+      [
+       578163,
+       596908,
+       569196,
+       579281
+      ]
+     ],
+     "median_ns": 600310.25
+    },
+    "plan": {
+     "peak": [
+      599220,
+      599220,
+      599220,
+      599220
+     ],
+     "allocations": [
+      24,
+      24,
+      24,
+      24
+     ],
+     "time_ns": [
+      [
+       419709,
+       408799,
+       419377,
+       413582
+      ],
+      [
+       437314,
+       438996,
+       426569,
+       414596
+      ],
+      [
+       428861,
+       414616,
+       415281,
+       418091
+      ],
+      [
+       418297,
+       423482,
+       427509,
+       425902
+      ]
+     ],
+     "median_ns": 420689.0
+    }
+   }
+  },
+  "scope": "Four alternating orders of three routes. Each route draws the same display expression at four font sizes. Each visit warms once, then takes four timings and one separate allocator sample. PNG uses the 0.1.16 reference followed by PNG decoding. Direct rebuilds the layout, plan reuses it. All glyph caches warm. Pixels compared before timing. Excludes UI, uploading and physical presentation.",
+  "pixel_contract": {
+   "inline_expressions": 16,
+   "palettes": 2,
+   "densities": [
+    1,
+    1.25,
+    1.5,
+    2
+   ],
+   "inline_cases": 128,
+   "display_cases": 4,
+   "crops_and_opacity": 15,
+   "differing_bytes": 0,
+   "mask_pixel_budget": 2097152,
+   "emoji_pixel_budget": 1048576,
+   "layout_budget": 524288,
+   "reference_crate_sha256": "4432c7cde8e7b7b4fe3005fe42a886cd1f794bc251b4eeab6ab53f0c81245e76"
+  }
+ },
+ "packets": {
+  "scope": "Optimized reader, one CPU. Fixed 875 x 1200 P6 buffers. First iteration dropped as warmup, four timed iterations with alternating order. Raw times exclude file I/O, Poppler, GPU and UI. Resident packet length excludes headers in the Rust object and allocator overhead. Gray packing uses a bounded lookahead on the same vector.",
+  "tags": [
+   "paper",
+   "sparse",
+   "gray",
+   "color",
+   "alpha"
+  ],
+  "pixels_per_packet": 64,
+  "frames": [
+   {
+    "fixture": "text",
+    "width": 875,
+    "height": 1200,
+    "prior": 1050000,
+    "cold": 159195,
+    "blocks": [
+     10435,
+     5972,
+     0,
+     0,
+     0
+    ],
+    "upload_ready_ns": [
+     1024741,
+     1966994,
+     1019087,
+     2125551
+    ],
+    "prefetch_ns": [
+     1483384,
+     1588663,
+     1342664,
+     1592646
+    ],
+    "expand_ns": [
+     1144913,
+     439002,
+     1031470,
+     409977
+    ],
+    "repack_ns": [
+     915235,
+     1157696,
+     820719,
+     1098523
+    ],
+    "verified": true
+   },
+   {
+    "fixture": "tinted",
+    "width": 875,
+    "height": 1200,
+    "prior": 4200000,
+    "cold": 193351,
+    "blocks": [
+     10323,
+     5896,
+     0,
+     188,
+     0
+    ],
+    "upload_ready_ns": [
+     1055058,
+     2196629,
+     1014952,
+     1622134
+    ],
+    "prefetch_ns": [
+     1435198,
+     1480679,
+     1468825,
+     1094960
+    ],
+    "expand_ns": [
+     1284147,
+     752498,
+     1264295,
+     672924
+    ],
+    "repack_ns": [
+     772603,
+     883207,
+     751184,
+     1918729
+    ],
+    "verified": true
+   },
+   {
+    "fixture": "gray",
+    "width": 875,
+    "height": 1200,
+    "prior": 1050000,
+    "cold": 1050000,
+    "blocks": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "upload_ready_ns": [
+     1220035,
+     1634625,
+     1049120,
+     1745687
+    ],
+    "prefetch_ns": [
+     1532373,
+     1093318,
+     1267614,
+     1048076
+    ],
+    "expand_ns": [
+     1605128,
+     1420977,
+     1574899,
+     962991
+    ],
+    "repack_ns": [
+     568689,
+     661029,
+     553542,
+     640607
+    ],
+    "verified": true
+   },
+   {
+    "fixture": "photo",
+    "width": 875,
+    "height": 1200,
+    "prior": 4200000,
+    "cold": 3166407,
+    "blocks": [
+     0,
+     0,
+     0,
+     16407,
+     0
+    ],
+    "upload_ready_ns": [
+     1115299,
+     2433356,
+     1082522,
+     1860162
+    ],
+    "prefetch_ns": [
+     1735929,
+     1388942,
+     1687617,
+     993576
+    ],
+    "expand_ns": [
+     1945531,
+     2171026,
+     1934414,
+     1895639
+    ],
+    "repack_ns": [
+     2331508,
+     1360612,
+     3359892,
+     1428763
+    ],
+    "verified": true
+   },
+   {
+    "fixture": "blank",
+    "width": 875,
+    "height": 1200,
+    "prior": 1050000,
+    "cold": 16407,
+    "blocks": [
+     16407,
+     0,
+     0,
+     0,
+     0
+    ],
+    "upload_ready_ns": [
+     1367586,
+     1890023,
+     1022532,
+     1031311
+    ],
+    "prefetch_ns": [
+     986607,
+     1344731,
+     1022364,
+     983781
+    ],
+    "expand_ns": [
+     111817,
+     137163,
+     151039,
+     112599
+    ],
+    "repack_ns": [
+     467998,
+     487489,
+     486675,
+     465268
+    ],
+    "verified": true
+   }
+  ]
+ },
+ "crop": {
+  "source": "Synthetic 1200x1600 one-bit stencil on a 450x600 page rendered to a 1696x2399 grid",
+  "overlap_bytes": 2013696,
+  "different_bytes": 150366,
+  "different_rows": 405,
+  "decision": "Do not merge independently rasterized strips. The count may differ with the Poppler version."
+ },
+ "books": {
+  "method": "Aggregate only. Three private copies, one cover and two body pages per book at a 1200 px long edge. One desktop pass per book and program under Xvfb and software Vulkan. Software path and file caches confound wall time. Page ready here measures initial raster and conversion only. Prefetch sums multiple successive allocations, never live PSS, VRAM or peak. Includes quiet and urgent requests.",
+  "unchanged_originals": 3,
+  "unchanged_copies": 3,
+  "covers": {
+   "pages": 3,
+   "prior": 11659200,
+   "cold": 7338824,
+   "identical": 3
+  },
+  "body": {
+   "pages": 6,
+   "prior": 6175200,
+   "cold": 1568345,
+   "identical": 6
+  },
+  "step1": {
+   "page_ready_median_us": 86445,
+   "observed_loads": 3,
+   "seam_transitions": 6,
+   "zoom_actions": 3,
+   "total_prefetch_bytes": 49384851,
+   "total_raster_requests": 39,
+   "total_worker_promotions": 0,
+   "tab_switches": 6,
+   "restores": 4,
+   "base_requests": 2
+  },
+  "step2": {
+   "page_ready_median_us": 79274,
+   "observed_loads": 3,
+   "seam_transitions": 6,
+   "zoom_actions": 3,
+   "total_prefetch_bytes": 22851479,
+   "total_raster_requests": 39,
+   "total_worker_promotions": 4,
+   "tab_switches": 6,
+   "restores": 4,
+   "base_requests": 2
+  }
+ },
+ "validation": {
+  "workflow": {
+   "work": {
+    "pdf_decode": 2,
+    "base_bytes": 4771200,
+    "texture_requests": 2,
+    "prefetch_bytes": 1274486,
+    "parsed_bytes": 508,
+    "invalidated_blocks": 8,
+    "rebuilt_pages": 4,
+    "reused_pages": 2,
+    "highlighted_bytes": 0,
+    "compacted_bytes": 0,
+    "cancelled_work": 0,
+    "projections": 67,
+    "text_batches": 1,
+    "expanded": 1,
+    "citations": 1,
+    "citation_visits": 1,
+    "shaped": 43
+   },
+   "unchanged_books": 2,
+   "undo_redo": true,
+   "saved": true,
+   "pdf_returns": 2,
+   "search_extractions": {
+    "first": 1,
+    "refined": 0
+   },
+   "remapped_library": true,
+   "epub_draft_return": true
+  },
+  "window_matching": [
+   {
+    "scale": 1,
+    "mode": "reading",
+    "pixels": 937584,
+    "sha256": "13ca9074954f36eccd80b12b36abbc22b0b85668ff6b4aa88bf15e01c615976a"
+   },
+   {
+    "scale": 1,
+    "mode": "live",
+    "pixels": 937584,
+    "sha256": "6e23d67db3c0c080cd21c964862c497f6916ccc28d31ac9db2b08adda832a1f4"
+   },
+   {
+    "scale": 1,
+    "mode": "source",
+    "pixels": 937584,
+    "sha256": "1352f34c530faa1164ea9f40ecbebe7cfeeb71124a5b327ce39ab70986b5f36a"
+   },
+   {
+    "scale": 1.25,
+    "mode": "reading",
+    "pixels": 1465167,
+    "sha256": "d261078447f1ed98a8feedb654535d335bac7759ea145fc2f40a45635556d697"
+   },
+   {
+    "scale": 1.25,
+    "mode": "live",
+    "pixels": 1465167,
+    "sha256": "0313a4647c27b5df2ad950eb9dd3b01b1ae6e7bc8730f9df4f0ddb9ae12e2e35"
+   },
+   {
+    "scale": 1.25,
+    "mode": "source",
+    "pixels": 1465167,
+    "sha256": "f32f332a34e9f3e7131dbb758230ef6c55a5eec92d599b5f12e078f526972f76"
+   },
+   {
+    "scale": 1.5,
+    "mode": "reading",
+    "pixels": 2109564,
+    "sha256": "215441aded78140cefb4e20d4d826ce15d2ffce5cdfba1e34df02532cd38d6fa"
+   },
+   {
+    "scale": 1.5,
+    "mode": "live",
+    "pixels": 2109564,
+    "sha256": "540af6eff97a48168969b40f406c11210af59dd6bf71cdc38e6047d4803c4d5b"
+   },
+   {
+    "scale": 1.5,
+    "mode": "source",
+    "pixels": 2109564,
+    "sha256": "8128c9f22b519caf640dd052f1fdf779fa66db23d8b78fa2acf5fbd7e34e31b1"
+   },
+   {
+    "scale": 2,
+    "mode": "reading",
+    "pixels": 3750336,
+    "sha256": "ee4d92b22c7e7155366076ad46d6d95442657ba6deeeb4490ca1347133398a53"
+   },
+   {
+    "scale": 2,
+    "mode": "live",
+    "pixels": 3750336,
+    "sha256": "2dce2547bda8b1bff847142f75f4e2fb8d37f014cfe0c8f13c9d6056391d38be"
+   },
+   {
+    "scale": 2,
+    "mode": "source",
+    "pixels": 3750336,
+    "sha256": "5aa22db439bbaf2c16af0005c8937768f4e03edff22fb20d2268511a5f491ab6"
+   }
+  ],
+  "comparison": "c6628a3 to current trial. RGB frames of a synthetic note, Xvfb. No private pixels retained.",
+  "ime": {
+   "engine": "Fcitx5 Rime, X11 isolated test environment",
+   "inline_preedit_frames": 31,
+   "inline_responses": 31,
+   "external_undo_restored": true,
+   "inline_undo_restored": true
+  },
+  "query": {
+   "mock_pages": 42,
+   "initial_calls": 3,
+   "subsequent_calls": [
+    0,
+    0,
+    0
+   ],
+   "unrelated_calls": 1,
+   "after_invalidation": 3,
+   "fixture": "Synthetic 42-page extraction callback. Initial one-character query, three extensions, unrelated query and invalidation."
+  },
+  "page_geometry": {
+   "method": "rotated_tiles_match_the_visible_page, Linux Poppler, non-white quadrants with a black word",
+   "media_box": [
+    0,
+    0,
+    400,
+    600
+   ],
+   "crop_box": [
+    20,
+    40,
+    350,
+    540
+   ],
+   "rotation_degrees": [
+    0,
+    90,
+    180,
+    270
+   ],
+   "verified": 4,
+   "text_tolerance_pixels": 2
+  },
+  "tests": {
+   "selected_linux_unit_passes": 299,
+   "skipped": 8,
+   "ignored_rotation_run_separately": true
+  }
+ }
+}

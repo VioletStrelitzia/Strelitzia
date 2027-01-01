@@ -78,6 +78,7 @@ def open_window(exe, private, files):
 
 def annotate(exe, private, roots, pdf, note):
     original = note.read_bytes()
+    annotations = private / storage_profile(exe) / "reading-v1"
     comment = "观察相邻叶片之间的夹角。"
     with open_window(exe, private, [*roots, pdf]) as win:
         win.wait("PDF page ready")
@@ -116,7 +117,7 @@ def annotate(exe, private, roots, pdf, note):
         win.until(
             lambda: any(
                 comment.encode() in p.read_bytes()
-                for p in (private / "violet/reading-v1").glob("*.json")
+                for p in annotations.glob("*.json")
             )
         )
         key("ctrl+alt+u")
@@ -144,6 +145,27 @@ def annotate(exe, private, roots, pdf, note):
         key("ctrl+End")
         follow(win, 747, 314)
     return work_counts(win.events)
+
+
+def refine_search(win):
+    """Typing the rest of a word must not extract the same PDF a second time."""
+    first = len(win.events)
+    key("ctrl+f")
+    paste("betw")
+    win.wait("PDF search plan", first)
+    win.wait("PDF results", first)
+    cold = work_counts(win.events[first:])
+    require(cold.get("text_batches") == 1, "Expected one initial PDF extraction")
+    rest = len(win.events)
+    paste("een")
+    win.wait("PDF search plan", rest)
+    win.wait("PDF results", rest)
+    warm = work_counts(win.events[rest:])
+    require(warm.get("text_batches", 0) == 0, "Unexpected repeated PDF extraction")
+    require(warm.get("cached_text_pages", 0) > 0, "No reusable text boxes")
+    key("Return")
+    win.wait("PDF text layer", rest)
+    return {"first": cold["text_batches"], "refined": warm.get("text_batches", 0)}
 
 
 def verify(exe, private):
@@ -174,6 +196,9 @@ def verify(exe, private):
         key("ctrl+b", "ctrl+End")
         follow(win, 145, 315)
         win.wait("PDF page ready")
+    with open_window(exe, private, [moved / pdf.name]) as win:
+        win.wait("PDF page ready")
+        batches = refine_search(win)
     with open_window(exe, private, [moved, moved / epub.name]) as win:
         key("ctrl+b", "ctrl+g", "ctrl+a", "3", "Return")
         key("ctrl+alt+u")
@@ -197,6 +222,7 @@ def verify(exe, private):
         "undo_redo": True,
         "saved": True,
         "pdf_returns": 2,
+        "search_extractions": batches,
         "remapped_library": True,
         "epub_draft_return": True,
     }

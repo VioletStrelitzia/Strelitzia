@@ -2,6 +2,11 @@
 schema = 1
 
 [commands]
+formula_pixels = "cargo run --locked --release -p violet-document --example markdown_cost -- --formula"
+clock_pressure = "cargo test --locked -p violet-core --lib clock::"
+page_packets = "cargo run --locked --release -p violet-reader --example pixel_cost"
+word_plane = "cargo test --locked -p violet-app --bin violet rotated_tiles -- --ignored"
+page_seam = "python3 -B benchmarks/pdf_pages.py --mask-overlap"
 long_scopes = "cargo run --locked --release -p violet-document --example markdown_cost -- --scopes"
 record_edit = "cargo run --locked --release -p violet-document --example markdown_cost -- --records"
 path_ranking = "cargo run --locked --release -p violet-workspace --no-default-features --example review_cost"
@@ -492,3 +497,87 @@ code = "crates/violet-workspace/src/lib.rs#path_scorer"
 test = "crates/violet-workspace/src/lib.rs#han_filter_and_fast_graphemes_preserve_path_scores"
 command = "path_ranking"
 evidence = "2027-01-02-layout-search.json#search"
+
+[[study]]
+id = "math-surface"
+name = "从排版指令到公式像素"
+topic = "rendering"
+status = "采用"
+level = 3
+finding = "直接画入透明表面，按需导出 PNG。排版复用比例无关的几何，蒙版复用精确设备坐标。"
+revisit = "RaTeX、字体或光栅库升级，以及混合透明度或裁剪出现差异。"
+sources = ["https://docs.rs/crate/ratex-render/0.1.16/source/src/renderer.rs","https://docs.rs/tiny-skia/0.12.0/tiny_skia/struct.Pixmap.html"]
+code = "crates/violet-document/src/math/raster.rs#paint"
+test = "crates/violet-document/src/math/raster/tests.rs#transparent_formula_pixels_match_the_locked_renderer_at_four_densities"
+command = "formula_pixels"
+evidence = "2027-01-02-reader-raster.json#formulas"
+
+[[study]]
+id = "graphics-clock"
+name = "让常用公式躲过一次顺序扫描"
+topic = "caching"
+level = 3
+status = "采用"
+finding = "共享昂贵键，实际复用设置访问位，按像素和数量逐项回收。限制高清裁剪的累计字节。"
+revisit = "频繁交替大图或多窗口共享贴图时重新审查真实阻塞与驱逐成本。"
+sources = ["https://www.usenix.org/conference/nsdi24/presentation/zhang-yazhuo","https://github.com/koreader/koreader/blob/master/frontend/document/doccache.lua"]
+code = "crates/violet-core/src/clock.rs#ClockCache"
+test = "crates/violet-core/src/clock.rs#pressure_spares_revisited_assets_without_pinning_or_double_releasing"
+command = "clock_pressure"
+evidence = "2027-01-02-reader-raster.json#formulas"
+
+[[study]]
+id = "page-packets"
+name = "书页上大部分地方没有墨"
+topic = "document-reading"
+status = "采用"
+level = 3
+finding = "每 64 个像素保留常色、稀疏覆盖、灰度或完整彩色。可见首页直接上传，避免重复持有。"
+revisit = "连续翻页时展开开销明显、低内存设备的真实驻留上升或采用原生灰度纹理。"
+sources = ["https://blog.mozilla.org/nnethercote/2014/02/07/a-slimmer-and-faster-pdf-js/","https://netpbm.sourceforge.net/doc/ppm.html"]
+code = "crates/violet-reader/src/pixels/packets.rs#PackedPage"
+test = "crates/violet-reader/src/pixels/packets.rs#late_tint_promotes_one_packet_instead_of_the_whole_page"
+command = "page_packets"
+evidence = "2027-01-02-reader-raster.json#packets"
+
+[[study]]
+id = "word-plane"
+name = "旋转过的纸和已经旋转过的字"
+topic = "document-reading"
+status = "采用"
+level = 2
+finding = "使用页面实际栅格宽高校验文字框的归一化分母，同时保留提取顺序和原始坐标。"
+revisit = "更换 PDF 或文字提取后端、出现不同裁剪原点或不等比缩放。"
+sources = ["https://manpages.debian.org/unstable/poppler-utils/pdftotext.1.en.html","https://manpages.debian.org/unstable/poppler-utils/pdftoppm.1.en.html"]
+code = "crates/violet-reader/src/text.rs#WordPlane"
+test = "crates/violet-app/src/tex/engine.rs#rotated_tiles_match_the_visible_page"
+command = "word_plane"
+evidence = "2027-01-02-reader-raster.json#validation"
+
+[[study]]
+id = "pdf-refinement"
+name = "搜索词增长以后，还有哪些页必须再读"
+topic = "document-reading"
+status = "采用"
+level = 3
+finding = "只将已证实的字面未命中用于进一步细化，命中页复用已核对的文字框。"
+revisit = "非字面查询、OCR、归一化或文件代次语义发生变化。"
+sources = ["https://github.com/mozilla/pdf.js/blob/master/web/pdf_find_controller.js"]
+code = "crates/violet-reader/src/text/refine.rs#QueryPlan"
+test = "crates/violet-app/src/tex/text/search.rs#longer_query_skips_misses_and_empty_scans_without_losing_late_hits"
+command = "reading_flow"
+evidence = "2027-01-02-reader-raster.json#validation"
+
+[[study]]
+id = "mask-overlap"
+name = "两块重叠裁剪的采样反例"
+topic = "rendering"
+status = "否决"
+level = 2
+finding = "保留整块高清渲染。相同页、同一像素密度、不同裁剪原点的蒙版重叠区可能不同。"
+revisit = "后端能保证全页采样一致并通过蒙版、旋转和裁剪对照。"
+sources = ["https://manpages.debian.org/unstable/poppler-utils/pdftoppm.1.en.html"]
+code = "crates/violet-app/src/tiles.rs#covers"
+test = "benchmarks/pdf_pages.py#mask_overlap"
+command = "page_seam"
+evidence = "2027-01-02-reader-raster.json#crop"

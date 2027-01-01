@@ -1,6 +1,7 @@
 //! Only an image that has actually appeared on screen needs a GPUI upload.
-//! A cold grayscale page and an expanded texture never share a cache slot.
-use gpui::Window;
+//! A cold packet stream and an expanded texture never share a cache slot.
+use gpui::{RenderImage, Window};
+use std::sync::{Arc, Weak};
 use violet_editor::Bitmap;
 use violet_reader::pixels::{self, PageTraits};
 
@@ -15,27 +16,89 @@ pub(crate) struct PageImage {
     pub h: f32,
     traits: PageTraits,
     submitted: bool,
+    tried: bool,
     storage: Storage,
 }
 enum Storage {
-    Gray8(Vec<u8>),
+    Cold(pixels::PagePixels),
     Display(Bitmap),
 }
 
+/// Retain no full raster while queued. A result must match the same
+/// RenderImage allocation, even after a switch back to the same page.
+pub(crate) struct Cooling {
+    owner: Weak<RenderImage>,
+    traits: PageTraits,
+    result: Option<pixels::PagePixels>,
+}
+
+impl Cooling {
+    pub fn run(mut self) -> Self {
+        self.result = self.owner.upgrade().and_then(|image| {
+            let data = image.as_bytes(0)?;
+            match self.traits {
+                PageTraits::OpaqueGray => {
+                    Some(pixels::PagePixels::compact_gray(pixels::gray_channel(data)))
+                }
+                PageTraits::ColorOrAlpha => pixels::compact(data, self.traits),
+            }
+        });
+        self
+    }
+}
+
 impl PageImage {
+    pub(super) fn candidate(&self) -> Option<Cooling> {
+        if self.submitted || self.tried {
+            return None;
+        }
+        let Storage::Display(image) = &self.storage else {
+            return None;
+        };
+        (image.raster_bytes() >= 256 << 10).then(|| Cooling {
+            owner: Arc::downgrade(&image.image),
+            traits: self.traits,
+            result: None,
+        })
+    }
+    pub(super) fn try_install(&mut self, task: &mut Cooling) -> bool {
+        let Storage::Display(image) = &self.storage else {
+            return false;
+        };
+        if self.submitted || !task.owner.ptr_eq(&Arc::downgrade(&image.image)) {
+            return false;
+        }
+        if let Some(pixels) = task.result.take() {
+            let saved = image.raster_bytes() - pixels.bytes();
+            if task.traits == PageTraits::OpaqueGray {
+                tracing::info!(work_gray_saved_bytes = saved, "PDF inactive page compacted");
+            } else {
+                tracing::info!(
+                    work_color_saved_bytes = saved,
+                    "PDF inactive color page compacted"
+                );
+            }
+            self.storage = Storage::Cold(pixels);
+        } else {
+            self.tried = true;
+        }
+        true
+    }
+
     #[cfg(not(windows))]
     pub fn from_frame(frame: pixels::Frame) -> anyhow::Result<Self> {
         let storage = match frame.pixels {
-            pixels::PagePixels::Gray8(gray) => Storage::Gray8(gray),
             pixels::PagePixels::Bgra8(bgra) => {
                 Storage::Display(Bitmap::from_bgra8(frame.width, frame.height, bgra)?)
             }
+            page => Storage::Cold(page),
         };
         Ok(Self {
             w: frame.width as f32,
             h: frame.height as f32,
             traits: frame.traits,
             submitted: false,
+            tried: false,
             storage,
         })
     }
@@ -45,7 +108,11 @@ impl PageImage {
         let bytes = image.image.as_bytes(0).unwrap_or_default();
         let traits = pixels::classify(bytes);
         let storage = if compact && traits == PageTraits::OpaqueGray {
-            Storage::Gray8(pixels::gray_channel(bytes))
+            Storage::Cold(pixels::PagePixels::compact_gray(pixels::gray_channel(
+                bytes,
+            )))
+        } else if compact && let Some(page) = pixels::compact(bytes, traits) {
+            Storage::Cold(page)
         } else {
             Storage::Display(image)
         };
@@ -54,6 +121,7 @@ impl PageImage {
             h,
             traits,
             submitted: false,
+            tried: false,
             storage,
         }
     }
@@ -65,7 +133,7 @@ impl PageImage {
         }
     }
     pub fn inactive_bytes(&self) -> usize {
-        if self.traits == PageTraits::OpaqueGray {
+        if self.traits == PageTraits::OpaqueGray && matches!(self.storage, Storage::Display(_)) {
             self.w as usize * self.h as usize
         } else {
             self.raster_bytes()
@@ -73,30 +141,40 @@ impl PageImage {
     }
     pub fn raster_bytes(&self) -> usize {
         match &self.storage {
-            Storage::Gray8(v) => v.len(),
+            Storage::Cold(page) => page.bytes(),
             Storage::Display(b) => b.raster_bytes(),
         }
     }
+    /// Expand on a render worker when a speculative page becomes urgent.
+    /// No texture is charged until the UI actually draws it.
+    pub fn prepare(&mut self) {
+        if let Storage::Cold(page) = &self.storage {
+            let bytes = match page {
+                pixels::PagePixels::Gray8(v) => pixels::expand(v),
+                pixels::PagePixels::Packed(p) => p.expand(),
+                pixels::PagePixels::Bgra8(_) => unreachable!("upload-ready page stored cold"),
+            };
+            let bitmap = Bitmap::from_bgra8(self.w as u32, self.h as u32, bytes)
+                .expect("validated page dimensions");
+            self.storage = Storage::Display(bitmap);
+            tracing::info!(work_expanded = 1, "PDF packet page expanded");
+        }
+    }
+
     pub fn display(&mut self) -> &Bitmap {
+        self.prepare();
         if !self.submitted {
             self.submitted = true;
             tracing::info!(work_texture_requests = 1, "Request PDF texture");
         }
-        if let Storage::Gray8(gray) = &self.storage {
-            // Size was checked by the PPM reader or by Bitmap before compaction.
-            let bitmap = Bitmap::from_bgra8(self.w as u32, self.h as u32, pixels::expand(gray))
-                .expect("validated gray page dimensions");
-            self.storage = Storage::Display(bitmap);
-            tracing::info!(work_expanded = 1, "PDF gray page visible");
-        }
         match &self.storage {
             Storage::Display(b) => b,
-            Storage::Gray8(_) => unreachable!(),
+            Storage::Cold(_) => unreachable!(),
         }
     }
 
     pub fn into_bitmap(mut self) -> Bitmap {
-        self.display();
+        self.prepare();
         let Storage::Display(bitmap) = self.storage else {
             unreachable!()
         };
@@ -104,23 +182,32 @@ impl PageImage {
     }
 
     pub fn cool(&mut self, w: &mut Window) {
-        self.submitted = false;
-        if let Storage::Display(bitmap) = &self.storage {
+        if let Storage::Display(bitmap) = &self.storage
+            && std::mem::take(&mut self.submitted)
+        {
             let _ = w.drop_image(bitmap.image.clone());
-            if self.traits == PageTraits::OpaqueGray
-                && let Some(row) = bitmap.image.as_bytes(0)
-            {
-                let gray = pixels::gray_channel(row);
-                tracing::info!(
-                    work_gray_saved_bytes = gray.len() * 3,
-                    "PDF inactive page compacted"
-                );
-                self.storage = Storage::Gray8(gray);
-            }
+        }
+    }
+    /// Only if a tab would otherwise exceed the hard return budget.
+    /// Avoid running the packet encoder on the UI thread.
+    pub(super) fn shrink_gray(&mut self) {
+        if !self.submitted
+            && self.traits == PageTraits::OpaqueGray
+            && let Storage::Display(bitmap) = &self.storage
+            && let Some(row) = bitmap.image.as_bytes(0)
+        {
+            let gray = pixels::gray_channel(row);
+            tracing::info!(
+                work_gray_saved_bytes = gray.len() * 3,
+                "PDF pressure shrink"
+            );
+            self.storage = Storage::Cold(pixels::PagePixels::Gray8(gray));
         }
     }
     pub fn release(self, w: &mut Window) {
-        if let Storage::Display(b) = self.storage {
+        if self.submitted
+            && let Storage::Display(b) = self.storage
+        {
             let _ = w.drop_image(b.image);
         }
     }
@@ -130,11 +217,52 @@ impl PageImage {
 mod tests {
     use super::*;
     #[test]
+    fn asynchronous_color_packing_does_not_replace_a_visible_or_newer_surface() -> anyhow::Result<()>
+    {
+        let raw = [1, 145, 255, 255].repeat(256 * 256);
+        let mut a = PageImage::native(Bitmap::from_bgra8(256, 256, raw.clone())?, false);
+        let mut b = PageImage::native(Bitmap::from_bgra8(256, 256, raw.clone())?, false);
+        let mut task = a.candidate().unwrap().run();
+        assert!(!b.try_install(&mut task));
+        assert!(a.try_install(&mut task));
+        assert!(a.raster_bytes() < raw.len() / 8);
+        assert_eq!(a.upload_bytes(), 0);
+        assert_eq!(a.display().image.as_bytes(0).unwrap(), raw);
+        let mut job = b.candidate().unwrap().run();
+        b.display();
+        assert!(!b.try_install(&mut job));
+        assert!(b.candidate().is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn grayscale_cooling_yields_to_pressure_and_releases_closed_pages() -> anyhow::Result<()> {
+        let bytes = vec![255; 256 * 256 * 4];
+        let image = || Bitmap::from_bgra8(256, 256, bytes.clone());
+        let mut a = PageImage::native(image()?, false);
+        let mut result = a.candidate().unwrap().run();
+        assert!(a.try_install(&mut result));
+        assert_eq!(a.raster_bytes(), 1024);
+        assert_eq!(a.display().image.as_bytes(0).unwrap(), bytes);
+        let mut b = PageImage::native(image()?, false);
+        let mut stale = b.candidate().unwrap();
+        b.shrink_gray();
+        assert_eq!(b.raster_bytes(), 256 * 256);
+        stale = stale.run();
+        assert!(stale.result.is_none());
+        assert!(!b.try_install(&mut stale));
+        Ok(())
+    }
+
+    #[test]
     fn gray_is_expanded_once_when_visible() -> anyhow::Result<()> {
         let raw = vec![12, 12, 12, 255, 128, 128, 128, 255];
         let mut page = PageImage::native(Bitmap::from_bgra8(2, 1, raw.clone())?, true);
         assert_eq!(page.raster_bytes(), 2);
+        page.prepare();
+        assert_eq!(page.upload_bytes(), 0);
         let display = page.display().image.clone();
+        assert_eq!(page.upload_bytes(), 8);
         assert_eq!(page.raster_bytes(), 8);
         assert!(std::sync::Arc::ptr_eq(&display, &page.display().image));
         assert_eq!(display.as_bytes(0).unwrap(), raw);

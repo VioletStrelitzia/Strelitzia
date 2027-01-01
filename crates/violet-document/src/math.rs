@@ -1,5 +1,8 @@
 //! RaTeX owns all coordinates inside the formula. The host supplies a type
 //! size and a display scale, and positions the complete run on the text baseline.
+mod plans;
+mod raster;
+pub use plans::FormulaLayouts;
 use ratex_layout::LayoutOptions;
 use ratex_types::{
     color::Color,
@@ -10,6 +13,16 @@ use ratex_types::{
 const PADDING: f32 = 2.;
 const RASTER_SCALE: f32 = 2.;
 
+/// Owned straight RGBA. The editor takes this storage without an image codec.
+pub struct RasterFormula {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+    pub metrics: FormulaMetrics,
+    pub raster_baseline: f32,
+    pub pixel_ratio: f32,
+    pub supersampled: bool,
+}
 pub struct RenderedFormula {
     pub png: Vec<u8>,
     pub metrics: FormulaMetrics,
@@ -92,14 +105,18 @@ impl InlineMetrics {
     // Work from the final visual bounds, after TeX has included overhangs.
     // Snap the padded ascent and descent independently. All primitives keep
     // their original coordinates relative to the common baseline.
-    fn fit_canvas(self, list: &mut DisplayList, size: f32) {
+    fn edges(self, list: &DisplayList, size: f32) -> (f64, f64) {
         let em = f64::from(size) * f64::from(self.density());
         let pad = f64::from(PADDING) * f64::from(self.density());
         let edge = |value: f64| ((value * em + pad).ceil() - pad) / em;
-        let ascent = edge(list.height);
+        (edge(list.height), edge(list.depth))
+    }
+    #[cfg(test)]
+    fn fit_canvas(self, list: &mut DisplayList, size: f32) {
+        let (ascent, depth) = self.edges(list, size);
         let delta = ascent - list.height;
         list.height = ascent;
-        list.depth = edge(list.depth);
+        list.depth = depth;
         if delta != 0. {
             for item in &mut list.items {
                 match item {
@@ -164,19 +181,17 @@ fn parse_math(input: &str) -> ratex_parser::ParseResult<Vec<ratex_parser::ParseN
 }
 
 impl FormulaStyle {
-    fn layout(self, input: &str) -> Result<(DisplayList, ratex_render::RenderOptions), String> {
+    fn options(self, input: &str) -> Result<raster::Options, String> {
         if input.len() > 8192 || input.is_empty() {
             return Err("Invalid formula length".into());
         }
         if !self.font_size.is_finite() || self.font_size <= 0. {
             return Err("Invalid formula font size".into());
         }
-        let mut render = ratex_render::RenderOptions {
+        let mut render = raster::Options {
             font_size: self.font_size,
             padding: PADDING,
-            background_color: Color::new(0., 0., 0., 0.),
             device_pixel_ratio: RASTER_SCALE,
-            ..Default::default()
         };
         if let Some(metrics) = self.inline {
             // RaTeX clamps out-of-range ratios. Reject them before the two
@@ -187,6 +202,10 @@ impl FormulaStyle {
             render.font_size = metrics.em(self.font_size);
             render.device_pixel_ratio = metrics.raster_scale();
         }
+        Ok(render)
+    }
+
+    fn plan(self, input: &str) -> Result<DisplayList, String> {
         let nodes = parse_math(input).map_err(|e| e.to_string())?;
         let options = LayoutOptions {
             style: if self.display {
@@ -203,23 +222,65 @@ impl FormulaStyle {
         };
         let root = ratex_layout::layout(&nodes, &options);
         ratex_layout::validate_layout(&root)?;
-        Ok((ratex_layout::to_display_list(&root), render))
+        Ok(ratex_layout::to_display_list(&root))
     }
 
+    fn layout(self, input: &str) -> Result<(DisplayList, raster::Options), String> {
+        let options = self.options(input)?;
+        Ok((self.plan(input)?, options))
+    }
+
+    /// Explicit exports still produce PNG. Keep encoding off the display path.
     pub fn render(self, input: &str) -> Result<RenderedFormula, String> {
-        let (mut list, render) = self.layout(input)?;
+        let image = self.rasterize(input, raster::MAX_PIXELS)?;
+        let mut png = Vec::new();
+        {
+            let mut encoder = png::Encoder::new(&mut png, image.width, image.height);
+            encoder.set_color(png::ColorType::Rgba);
+            encoder.set_depth(png::BitDepth::Eight);
+            encoder.set_compression(png::Compression::Fast);
+            encoder.set_filter(png::Filter::Sub);
+            let mut writer = encoder.write_header().map_err(|e| e.to_string())?;
+            writer
+                .write_image_data(&image.rgba)
+                .map_err(|e| e.to_string())?;
+            writer.finish().map_err(|e| e.to_string())?;
+        }
+        Ok(RenderedFormula {
+            png,
+            metrics: image.metrics,
+            raster_baseline: image.raster_baseline,
+            pixel_ratio: image.pixel_ratio,
+            supersampled: image.supersampled,
+        })
+    }
+
+    pub fn rasterize(self, input: &str, limit: u64) -> Result<RasterFormula, String> {
+        let (list, render) = self.layout(input)?;
+        self.draw(&list, &render, limit)
+    }
+
+    fn draw(
+        self,
+        list: &DisplayList,
+        render: &raster::Options,
+        limit: u64,
+    ) -> Result<RasterFormula, String> {
         let em = f64::from(render.font_size);
         let pad = f64::from(render.padding);
         // Record the complete logical box before any device grid rounding.
         // This includes the same fixed padding on all displays.
         let baseline = (list.height * em + pad) as f32;
         let height = (list.total_height() * em + 2. * pad) as f32;
-        if let Some(inline) = self.inline {
-            inline.fit_canvas(&mut list, render.font_size);
-        }
-        Ok(RenderedFormula {
-            png: ratex_render::render_to_png(&list, &render)?,
-            raster_baseline: ((list.height * em + pad) as f32)
+        let edges = self.inline.map_or((list.height, list.depth), |i| {
+            i.edges(list, render.font_size)
+        });
+        let (width, pixel_height, rgba) = raster::paint(list, render, limit, edges)?;
+        Ok(RasterFormula {
+            width,
+            height: pixel_height,
+            rgba,
+            raster_baseline: ((edges.0 * em + pad) as f32)
                 .clamp(-render.font_size, height + render.font_size),
             metrics: FormulaMetrics {
                 // Keep the half-pixel document grid independent of image density.

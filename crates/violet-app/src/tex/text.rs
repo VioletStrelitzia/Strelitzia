@@ -6,32 +6,15 @@ use std::process::Command;
 use ws::utility::{executable, run_tool};
 
 pub(crate) use violet_reader::text::Word;
-use violet_reader::text::{MAX_MATCHES, MAX_PAGES, SearchText, TextCache, join, pages};
-
-#[derive(Default)]
-pub(super) struct Words(std::sync::Mutex<TextCache>);
-impl Words {
-    pub fn get(&self, page: usize) -> Option<Arc<[Word]>> {
-        self.0.lock().ok()?.get(page)
-    }
-    pub fn insert(&self, page: usize, words: Arc<[Word]>) {
-        if let Ok(mut c) = self.0.lock() {
-            c.insert(page, words)
-        }
-    }
-    pub fn bytes(&self) -> usize {
-        self.0.lock().map_or(0, |c| c.bytes())
-    }
-    pub fn clear(&self) {
-        if let Ok(mut cache) = self.0.lock() {
-            cache.clear()
-        }
-    }
-}
+use violet_reader::text::{WordPlane, join, pages};
+mod search;
+pub(super) use search::Words;
+use search::search;
 
 #[derive(Default)]
 pub(super) struct Layer {
     words: Arc<[Word]>,
+    plane: WordPlane,
     lines: Vec<Line>,
     selected: Option<(usize, usize)>,
     pub enabled: bool,
@@ -127,63 +110,6 @@ fn outline(pdf: &Pdf, stop: &Cancel) -> Result<Vec<Hit>> {
     Ok(entries)
 }
 
-fn search(
-    pdf: &Pdf,
-    q: &str,
-    stop: &Cancel,
-    mut publish: impl FnMut(Vec<Hit>),
-) -> Result<Vec<Hit>> {
-    ensure!(q.len() <= 4096 && !q.is_empty(), "Invalid query length");
-    let needle = q.to_lowercase();
-    let mut hits = Vec::new();
-    let mut index = SearchText::default();
-    let mut total = 0;
-    let count = pdf.pages.min(MAX_PAGES);
-    for first in (1..=count).step_by(16) {
-        if stop.stopped() {
-            break;
-        }
-        let last = (first + 15).min(count);
-        let batch = extract(pdf, first, last, stop)?;
-        for (i, words) in batch.into_iter().enumerate() {
-            if stop.stopped() {
-                return Ok(vec![]);
-            }
-            index.rebuild(&words);
-            let page = first + i;
-            let previous = total;
-            for range in index.matches(&needle) {
-                let (a, b) = (range.start, range.end - 1);
-                let label = join(&words[a.saturating_sub(4)..words.len().min(b + 8)], 200)
-                    .replace('\n', " ");
-                hits.push(Hit {
-                    path: pdf.path.clone(),
-                    line: page,
-                    score: ((a as u32 + 1) << 16) | (b as u32 + 1),
-                    label,
-                });
-                total += 1;
-                if total == MAX_MATCHES {
-                    break;
-                }
-            }
-            if previous != total {
-                pdf.words.insert(page, words.into());
-            }
-            if total == MAX_MATCHES {
-                return Ok(hits);
-            }
-            if previous == 0 && total > 0 && page < count {
-                publish(std::mem::take(&mut hits))
-            }
-        }
-        if !hits.is_empty() && last < count {
-            publish(std::mem::take(&mut hits))
-        }
-    }
-    Ok(hits)
-}
-
 impl Layer {
     pub(super) fn reset(&mut self) {
         self.token.stop();
@@ -191,15 +117,31 @@ impl Layer {
         self.token = Cancel::default();
         self.selected = None;
         self.words = Arc::default();
+        self.plane = WordPlane::default();
         self.lines.clear();
     }
     /// Build short runs in extraction order, then index their vertical
     /// extents. Preserve original word indices for copying and annotations.
     fn set_words(&mut self, words: impl Into<Arc<[Word]>>) {
         self.words = words.into();
+        self.plane = WordPlane::default();
+        self.index_lines();
+    }
+
+    pub(super) fn align(&mut self, raster: [f32; 2]) {
+        let Some(word) = self.words.first() else {
+            return;
+        };
+        let plane = WordPlane::infer(word.aspect, raster);
+        if plane != self.plane {
+            self.plane = plane;
+            self.index_lines();
+        }
+    }
+    fn index_lines(&mut self) {
         self.lines.clear();
         for (i, word) in self.words.iter().enumerate() {
-            let [_, top, _, bottom] = word.coords;
+            let [_, top, _, bottom] = self.plane.map(word.coords);
             if let Some(last) = self.lines.last_mut() {
                 let overlap = last.bottom.min(bottom) - last.top.max(top);
                 if overlap > 0.5 * (bottom - top).min(last.bottom - last.top) {
@@ -254,7 +196,7 @@ impl Layer {
                     continue;
                 }
                 for (offset, word) in self.words[line.first..line.end].iter().enumerate() {
-                    let [left, _, right, _] = word.coords;
+                    let [left, _, right, _] = self.plane.map(word.coords);
                     let dx = (x - x.clamp(left, right)).abs();
                     if (!start || dx <= 0.025) && (dy, dx) < best {
                         best = (dy, dx);
@@ -279,7 +221,7 @@ impl Layer {
         let mut boxes: Vec<[f32; 4]> = vec![];
         let quote = join(&self.words[r.clone()], 320);
         for word in &self.words[r] {
-            let [x, y, right, bottom] = word.coords.map(|c| c.clamp(0., 1.));
+            let [x, y, right, bottom] = self.plane.map(word.coords).map(|c| c.clamp(0., 1.));
             if x >= right || y >= bottom {
                 continue;
             }
@@ -301,7 +243,7 @@ impl Layer {
     pub(super) fn paint(&self, rect: Bounds<Pixels>, w: &mut Window) {
         let Some(r) = self.range() else { return };
         for word in &self.words[r] {
-            let [x, y, right, bottom] = word.coords;
+            let [x, y, right, bottom] = self.plane.map(word.coords);
             let origin = rect.origin + point(rect.size.width * x, rect.size.height * y);
             w.paint_quad(fill(
                 Bounds::new(
@@ -439,6 +381,11 @@ impl Violet {
                         pdf.words.insert(p.page, words.clone());
                     }
                     p.text.set_words(words);
+                    if !p.pending
+                        && let Some(rendered) = &p.bitmap
+                    {
+                        p.text.align([rendered.image.w, rendered.image.h]);
+                    }
                     if let Some([start, end]) = p.text.pending_drag.take() {
                         p.text.selected = p
                             .text
@@ -555,6 +502,28 @@ mod tests {
         assert_eq!(layer.nearest((0.5, 0.72), true), None);
         layer.reset();
         assert_eq!(layer.nearest((0.2, 0.15), false), None);
+    }
+
+    #[test]
+    fn rotated_display_boxes_drive_hits_and_annotations_but_do_not_change_shared_text() {
+        let src = r#"<page width="400" height="600"><word xMin="465" yMin="88" xMax="484" yMax="140">TEXT</word></page>"#;
+        let words: Arc<[Word]> = pages(src).unwrap().pop().unwrap().into();
+        let mut layer = Layer::default();
+        layer.set_words(words.clone());
+        layer.align([1200., 800.]);
+        layer.align([600., 400.]);
+        assert_eq!(layer.nearest((0.79, 0.275), true), Some(0));
+        assert_eq!(layer.nearest((0.79, 0.19), true), None);
+        layer.selected = Some((0, 0));
+        let (anchor, label) = layer.passage().unwrap();
+        let reading::Anchor::Pdf(boxes) = anchor else {
+            panic!()
+        };
+        assert_eq!(label, "TEXT");
+        assert!((boxes[0][0] - 465. / 600.).abs() < 0.00001);
+        assert!((boxes[0][3] - 140. / 400.).abs() < 0.00001);
+        assert!(words[0].coords[0] > 1.);
+        assert!(Arc::ptr_eq(&words, &layer.words));
     }
 
     #[test]

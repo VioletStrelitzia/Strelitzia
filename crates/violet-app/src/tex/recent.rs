@@ -51,6 +51,14 @@ impl Preview {
 }
 
 impl State {
+    fn idle_pages(&mut self) -> impl Iterator<Item = &mut surface::PageImage> {
+        self.preview
+            .iter_mut()
+            .filter(|p| p.hidden)
+            .chain(self.recent.iter_mut().rev())
+            .flat_map(|p| p.bitmap.iter_mut().chain(p.flow.images()))
+            .map(|r| &mut r.image)
+    }
     pub(crate) fn forget_paused(&mut self, paused: &ws::PausedFolders) {
         self.recent.retain(|p| !paused.blocks(&p.source));
     }
@@ -70,6 +78,25 @@ impl State {
 }
 
 impl Violet {
+    // One background pack at a time. No disk reads, GPUI handles or
+    // invalidations. A closed book can disappear before its task starts.
+    pub(super) fn cool_pdf_page(&mut self) {
+        if self.tex.cooling {
+            return;
+        }
+        let task = self.tex.idle_pages().find_map(|page| page.candidate());
+        if let Some(task) = task {
+            self.tex.cooling = self.jobs.submit(false, move |out| {
+                let _ = out.send_blocking(Event::Typeset(Update::Packed(task.run())));
+            });
+        }
+    }
+    pub(super) fn finish_pdf_cooling(&mut self, mut result: surface::Cooling) {
+        self.tex.cooling = false;
+        self.tex.idle_pages().any(|p| p.try_install(&mut result));
+        self.cool_pdf_page();
+    }
+
     pub(super) fn switch_pdf_preview(&mut self, path: &Path, w: &mut Window) -> bool {
         // Take the destination before evicting the oldest item. Otherwise
         // cycling through three tabs would miss on every single switch.
@@ -93,6 +120,13 @@ impl Violet {
                 let mut p = self.tex.preview.take().unwrap();
                 p.trim_offscreen(w);
                 p.cool(w);
+                let remaining =
+                    MAX_BYTES.saturating_sub(self.tex.recent.iter().map(Preview::bytes).sum());
+                if p.bytes() > remaining {
+                    for item in p.bitmap.iter_mut().chain(p.flow.images()) {
+                        item.image.shrink_gray();
+                    }
+                }
                 // When a spread exceeds the budget, retain the focused page.
                 // Its visible neighbor is first in line to be reloaded on return.
                 if p.bytes() > MAX_BYTES {
@@ -116,6 +150,7 @@ impl Violet {
             }
         }
         self.close_preview(w);
+        self.cool_pdf_page();
         let Some(mut p) = saved else { return false };
         let continuous = self.config.pdf_continuous.unwrap_or(true);
         if p.continuous != continuous {

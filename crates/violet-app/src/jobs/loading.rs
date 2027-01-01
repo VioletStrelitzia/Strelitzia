@@ -235,6 +235,8 @@ impl Violet {
                 continue;
             }
             let key = asset.clone();
+            let layouts = matches!(key.media, violet_document::Media::Formula(..))
+                .then(|| self.cache.formula_layouts());
             let remote = ws::remote(&key.path);
             let book = if let violet_document::Media::BookImage { key: id, index } = key.media {
                 self.docs
@@ -248,7 +250,9 @@ impl Violet {
             };
             if !self.jobs.files(remote, !diagram, move |fs, s| {
                 let start = Instant::now();
-                let b = if let Some((book, index)) = book {
+                let b = if let Some(layouts) = layouts {
+                    key.decode_with_layouts(&layouts)
+                } else if let Some((book, index)) = book {
                     book.image(index as usize)
                         .and_then(|data| key.decode_bytes(&data))
                 } else if remote {

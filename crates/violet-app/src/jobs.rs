@@ -120,7 +120,7 @@ pub enum Event {
     Verified(PathBuf, u64, Result<Digest, String>),
     External(PathBuf, u64, Digest, Option<Digest>),
     Media(Asset, Result<Bitmap, String>),
-    DiagramTile(u64, tiles::Tile, Result<Bitmap, String>),
+    DiagramTile(u64, tiles::Tile, Cancel, Result<Bitmap, String>),
     Message(String),
     Conflict(PathBuf, u64, Option<Digest>),
 }
@@ -341,7 +341,9 @@ impl Violet {
             Event::Parsed { .. }
                 | Event::Cooled(_)
                 | Event::Preview(_)
-                | Event::Typeset(tex::Update::Tile(..) | tex::Update::Neighbor(..))
+                | Event::Typeset(
+                    tex::Update::Tile(..) | tex::Update::Neighbor(..) | tex::Update::Packed(_)
+                )
                 | Event::GitRoot(..)
                 | Event::Git(..)
                 | Event::Log(..)
@@ -580,9 +582,9 @@ impl Violet {
                     }
                 }
             }
-            Event::DiagramTile(id, key, result) => {
+            Event::DiagramTile(id, key, token, result) => {
                 if self.enlarged.as_ref().is_some_and(|view| view.id == id) {
-                    self.diagram_tiles.ready(key, result, w, "Diagram");
+                    self.diagram_tiles.ready(key, token, result, w, "Diagram");
                 }
             }
             Event::Media(key, b) => {

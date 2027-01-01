@@ -1,13 +1,14 @@
 use anyhow::{Result, ensure};
 use gpui::{RenderImage, Window};
 use std::{
-    collections::{HashMap, VecDeque},
     io::Write,
     path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::Arc,
 };
-use violet_document::{DIAGRAM_LIMIT, DIAGRAM_PIXELS, FormulaStyle, InlineMetrics, Media};
+use violet_document::{
+    DIAGRAM_LIMIT, DIAGRAM_PIXELS, FormulaLayouts, FormulaStyle, InlineMetrics, Media,
+};
 
 pub fn svg_options() -> resvg::usvg::Options<'static> {
     resvg::usvg::Options {
@@ -139,30 +140,38 @@ impl Asset {
         self
     }
     pub fn decode(&self) -> Result<Bitmap> {
-        self.decode_inner(None)
+        self.decode_inner(None, None)
     }
     pub fn decode_bytes(&self, data: &[u8]) -> Result<Bitmap> {
-        self.decode_inner(Some(data))
+        self.decode_inner(Some(data), None)
     }
-    fn decode_inner(&self, remote: Option<&[u8]>) -> Result<Bitmap> {
+    pub fn decode_with_layouts(&self, layouts: &FormulaLayouts) -> Result<Bitmap> {
+        self.decode_inner(None, Some(layouts))
+    }
+    fn decode_inner(
+        &self,
+        remote: Option<&[u8]>,
+        layouts: Option<&FormulaLayouts>,
+    ) -> Result<Bitmap> {
         let (data, ratio) = match &self.media {
             Media::Diagram(input) => (diagram_pixels(input, self.dark, None)?, 2.),
             Media::Formula(input, display) => {
                 let size = self.size as f32;
-                let formula = FormulaStyle {
+                let style = FormulaStyle {
                     display: *display,
                     font_size: size,
                     dark: self.dark,
                     inline: self.inline,
+                };
+                let formula = match layouts {
+                    Some(c) => c.rasterize(input, style, PREVIEW_PIXELS),
+                    None => style.rasterize(input, PREVIEW_PIXELS),
                 }
-                .render(input)
                 .map_err(anyhow::Error::msg)?;
-                let pixels = image::load_from_memory(&formula.png)?.into_rgba8();
+                let pixels =
+                    image::RgbaImage::from_raw(formula.width, formula.height, formula.rgba)
+                        .ok_or_else(|| anyhow::anyhow!("Invalid formula storage"))?;
                 let (mut pixels, ratio) = if formula.supersampled {
-                    ensure!(
-                        u64::from(pixels.width()) * u64::from(pixels.height()) <= PREVIEW_PIXELS,
-                        "Preview too large"
-                    );
                     (resolve_coverage(&pixels), formula.pixel_ratio / 2.)
                 } else {
                     (pixels, formula.pixel_ratio)
@@ -346,13 +355,23 @@ pub struct Bitmap {
     bytes: usize,
     pub image: Arc<RenderImage>,
 }
-#[derive(Default)]
 pub struct MediaCache {
-    map: HashMap<Asset, Option<Bitmap>>,
-    order: VecDeque<Asset>,
-    bytes: usize,
+    // Formula bodies and diagram sources may be long. The lookup table
+    // and eviction ring share one owned key.
+    map: violet_core::ClockCache<Arc<Asset>, Option<Bitmap>>,
+    layouts: std::sync::OnceLock<Arc<FormulaLayouts>>,
     revision: u64,
     pub pending: Vec<Asset>,
+}
+impl Default for MediaCache {
+    fn default() -> Self {
+        Self {
+            map: violet_core::ClockCache::new(32 << 20, 256),
+            layouts: Default::default(),
+            revision: 0,
+            pending: vec![],
+        }
+    }
 }
 impl Bitmap {
     pub fn raster_bytes(&self) -> usize {
@@ -371,17 +390,16 @@ impl MediaCache {
             .sum()
     }
     pub fn release_unused(&mut self, w: &mut Window) {
+        self.layouts.take();
         self.map.retain(|_, image| {
             if let Some(b) = image {
                 if Arc::strong_count(&b.image) > 1 {
                     return true;
                 }
-                self.bytes -= b.bytes;
                 let _ = w.drop_image(b.image.clone());
             }
             false
         });
-        self.order.retain(|key| self.map.contains_key(key));
     }
     pub(crate) fn revision(&self) -> u64 {
         self.revision
@@ -389,7 +407,7 @@ impl MediaCache {
 
     /// Measurement is read-only. It must not enqueue offscreen table media.
     pub(crate) fn measure(&self, key: &Asset, waiting: &mut bool) -> Option<Bitmap> {
-        match self.map.get(key) {
+        match self.map.peek(key) {
             Some(bitmap) => bitmap.clone(),
             None => {
                 *waiting = true;
@@ -398,8 +416,18 @@ impl MediaCache {
         }
     }
 
+    pub fn formula_layouts(&self) -> Arc<FormulaLayouts> {
+        self.layouts.get_or_init(Arc::default).clone()
+    }
+    /// CPU-side working sets, not the number of texture bytes uploaded.
+    pub fn resident_bytes(&self) -> usize {
+        self.decoded_bytes()
+            + self.layouts.get().map_or(0, |c| c.bytes())
+            + FormulaLayouts::glyph_bytes()
+    }
+
     pub fn decoded_bytes(&self) -> usize {
-        self.bytes
+        self.map.bytes()
     }
 
     pub(crate) fn diagram(&mut self, media: &Media, dark: bool) -> Option<Bitmap> {
@@ -425,19 +453,13 @@ impl MediaCache {
     }
     pub fn insert(&mut self, key: Asset, b: Option<Bitmap>, w: &mut Window) {
         self.pending.retain(|v| *v != key);
-        if self.map.contains_key(&key) {
-            return;
-        }
-        self.revision = self.revision.wrapping_add(1);
-        self.bytes += b.as_ref().map_or(0, |v| v.bytes);
-        self.order.push_back(key.clone());
-        self.map.insert(key, b);
-        while self.bytes > 32 << 20 || self.map.len() > 256 {
-            let old = self.order.pop_front().unwrap();
-            if let Some(Some(b)) = self.map.remove(&old) {
-                self.bytes -= b.bytes;
-                let _ = w.drop_image(b.image);
+        let bytes = b.as_ref().map_or(0, |v| v.bytes);
+        if self.map.insert(Arc::new(key), b, bytes, |victim| {
+            if let Some(bitmap) = victim {
+                let _ = w.drop_image(bitmap.image);
             }
+        }) {
+            self.revision = self.revision.wrapping_add(1);
         }
     }
 }

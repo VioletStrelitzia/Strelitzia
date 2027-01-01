@@ -27,7 +27,12 @@ ratex-layout = {version="0.1.16",default-features=false}
 ratex-types = "0.1.16"
 violet-markdown.workspace = true
 violet-markdown-native.workspace = true
-ratex-render = { version = "0.1.16", default-features = false, features = ["embed-fonts"] }
+ab_glyph = "0.2"
+ratex-font-loader = { version = "0.1.16", default-features = false, features = ["embed-fonts"] }
+ratex-unicode-font = "0.1.16"
+ttf-parser = "0.25"
+tiny-skia = "0.12"
+png = "0.18"
 tree-sitter = "0.27"
 tree-sitter-rust = "0.24"
 tree-sitter-python = "0.25"
@@ -43,6 +48,8 @@ tree-sitter-latex = { package = "codebook-tree-sitter-latex", version = "0.6.1" 
 violet-core.workspace = true
 
 [dev-dependencies]
+# Frozen pixel oracle. The workstation never invokes the PNG renderer.
+ratex-render = { version = "=0.1.16", default-features = false, features = ["embed-fonts"] }
 jiff = { version = "1", default-features = false, features = ["std"] }
 tempfile.workspace = true
 

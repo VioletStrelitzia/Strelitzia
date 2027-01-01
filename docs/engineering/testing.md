@@ -141,3 +141,28 @@ cargo run --locked --release -p violet-workspace --no-default-features --example
 前两条比较位置、命中、排版及语义。后三条使用固定生成的内容，只输出匿名数字。测试分配的轮次与计时分离。宽对象的 64 个额外字段、连续 32 次编辑、16,384 条路径和各种特殊换行都可以从仓库现有源码重建。冷缓存机器不应为了反复修改一处文本而执行整组发行构建。
 
 [原始读数](../measurements/2027-01-02-layout-search.json)以 Linux 调优配置采集。基准侧将对应的新增示例命令带回旧实现，调优参数见 [interactive.toml](../../tools/interactive.toml)。两侧固定到同一个逻辑核，每次预热一次后采集四个计时，按 AB、BA 顺序轮换两或四对。每次取中位数，然后比较各次中位数的中位数。正文和测试生成器不计入解析临时堆峰值。常规命令用于复查结果和数量级。请保持构建参数相同再作计时对照。
+
+## 公式与阅读缓存
+
+~~~sh
+cargo test --locked -p violet-core --lib clock::
+cargo test --locked -p violet-document --lib math::
+cargo test --locked -p violet-reader --lib
+cargo test --locked -p violet-app --bin violet tex::
+cargo test --locked -p violet-app --bin violet tiles::
+cargo run --locked --release -p violet-reader --example pixel_cost
+cargo run --locked --release -p violet-document --example markdown_cost -- --formula
+cargo run --locked --release -p violet-document --example markdown_cost -- --formula --reverse
+~~~
+
+最后两条轮换正反顺序。配方分别绘制坐标、分式与求和恒等式。程序先逐字节核对参照、直接绘制和布局复用三条路径。每次输出中的 `time_ns` 是一次完成四个字号的时间。`peak` 和 `allocations` 来自独立计数轮。锁定的 ratex-render 只参与开发对照。[短测](../measurements/2027-01-02-reader-raster.json)使用 Linux 调优设置，冷构建时间另计。
+
+Linux 上安装 Poppler 后还可验证四个方向的文字像素、非零裁剪原点和同密度裁剪反例。最后一条使用 Xvfb 与随仓库提供的书籍，验证批注、引用、移动书库、搜索细化和回跳。脚本向运行中的程序查询配置目录，支持独立试用配置。
+
+~~~sh
+cargo test --locked -p violet-app --bin violet rotated_tiles -- --ignored
+python3 -B benchmarks/pdf_pages.py --mask-overlap
+python3 -B tools/dev.py reading-flow
+~~~
+
+`pixel_cost --stdin` 也能接收一张本机 P6 帧。只在显式的本机实验中使用，最大边长 2,048。禁止把私人图像、书名、绝对路径和按书逐项的原始结果写入公开清单。测量程序的输入输出、文件系统缓存、系统 PDF 后端、显示回调和外部可见像素属于不同的计量环节。

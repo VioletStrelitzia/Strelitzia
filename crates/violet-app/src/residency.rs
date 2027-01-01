@@ -85,14 +85,14 @@ impl Violet {
             + self.review.semantics.bytes();
         ResourceBudget {
             limit: self.projection_budget(),
-            used: used + self.cache.decoded_bytes(),
+            used: used + self.cache.resident_bytes(),
         }
         .remaining()
     }
 
     pub(super) fn trim_inactive(&mut self) {
         let budget = self.projection_budget();
-        let mut used = self.cache.decoded_bytes() + self.review.semantics.bytes();
+        let mut used = self.cache.resident_bytes() + self.review.semantics.bytes();
         for (path, doc) in &mut self.docs {
             if self.panes.iter().any(|p| p.path == *path) {
                 continue;
@@ -240,7 +240,7 @@ impl Violet {
     }
     pub(crate) fn memory_totals(&self) -> MemoryEstimate {
         let mut m = MemoryEstimate {
-            images: self.cache.decoded_bytes(),
+            images: self.cache.resident_bytes(),
             tiles: self.tex.raster_bytes() + self.diagram_tiles.raster_bytes(),
             page_text: self.tex.text_bytes(),
             path_index: self.review.paths.allocated() + self.review.semantics.bytes(),
@@ -277,9 +277,7 @@ impl Violet {
 
 impl Violet {
     pub(crate) fn release_closed(&mut self, w: &mut Window, cx: &mut Context<Self>) {
-        if self.cache.decoded_bytes() > 0 {
-            self.cache.release_unused(w)
-        }
+        self.cache.release_unused(w);
         if !std::mem::take(&mut self.reclaim_after_close) {
             return;
         }

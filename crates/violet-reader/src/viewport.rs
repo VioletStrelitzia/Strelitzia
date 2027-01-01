@@ -67,6 +67,14 @@ impl Motion {
             && self.speed.abs() * self.render_ms.max(48.) > height * 0.28
     }
 
+    /// A near seam on the direction of travel may become visible before
+    /// the current decode finishes. Other speculative pages stay cold.
+    pub fn approaching(&self, down: bool, gap: f32, now: Instant) -> bool {
+        self.direction(now) == Some(down)
+            && gap.is_finite()
+            && gap <= self.speed.abs() * self.render_ms.clamp(35., 120.) + 32.
+    }
+
     pub fn settle(&self, now: Instant, height: f32) -> Duration {
         if self.fast(now, height) {
             Duration::from_millis(135)
@@ -117,6 +125,20 @@ mod tests {
         let later = t + Duration::from_millis(320);
         assert_eq!(m.direction(later), None);
         assert_eq!(m.base([970., 850.], 2., 1., true, later), 1536);
+    }
+    #[test]
+    fn only_a_nearby_page_in_the_current_direction_is_promoted() {
+        let t = Instant::now();
+        let mut m = Motion::default();
+        assert!(!m.approaching(true, 0., t));
+        m.finished(Duration::from_millis(48));
+        m.sample(-64., t);
+        assert!(m.approaching(true, 78., t));
+        assert!(!m.approaching(false, 0., t));
+        assert!(!m.approaching(true, 140., t));
+        assert!(!m.approaching(true, 5., t + Duration::from_millis(220)));
+        m.sample(64., t + Duration::from_millis(12));
+        assert!(!m.approaching(true, 1., t + Duration::from_millis(13)));
     }
     #[test]
     fn normalized_location_survives_raster_scale() {
