@@ -4,7 +4,7 @@ use super::{Event, Tag, events};
 use std::ops::Range;
 use violet_markdown::LinkType;
 
-#[derive(Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Link {
     pub target: String,
     pub range: Range<usize>,
@@ -13,41 +13,129 @@ pub struct Link {
 }
 
 pub fn links(text: &str) -> impl Iterator<Item = Link> + '_ {
-    events(text).filter_map(move |(event, range)| {
-        let Event::Start(Tag::Link {
-            link_type,
-            dest_url,
-            ..
-        }) = event
-        else {
-            return None;
-        };
-        let raw = &text[range.clone()];
-        let wiki = matches!(link_type, LinkType::WikiLink { .. });
-        let inline = link_type == LinkType::Inline;
-        if !wiki && !inline {
-            return None;
-        }
-        let target = dest_url.to_string();
-        if target.contains("://")
-            || target.starts_with("mailto:")
-            || target.starts_with("data:")
-            || target.starts_with("tel:")
-        {
-            return None;
-        }
-        let dest = if wiki { 2 } else { raw.rfind("](")? + 2 };
-        let exact = raw[dest..]
-            .find(&target)
-            .map(|offset| range.start + dest + offset);
-        let position = exact.map_or(range.clone(), |p| p..p + target.len());
-        Some(Link {
-            target,
-            range: position,
-            wiki,
-            inline: exact.is_some(),
-        })
+    events(text).filter_map(move |(event, range)| as_link(text, &event, range))
+}
+fn as_link(text: &str, event: &Event<'_>, range: Range<usize>) -> Option<Link> {
+    let Event::Start(Tag::Link {
+        link_type,
+        dest_url,
+        ..
+    }) = event
+    else {
+        return None;
+    };
+    let raw = &text[range.clone()];
+    let wiki = matches!(link_type, LinkType::WikiLink { .. });
+    let inline = *link_type == LinkType::Inline;
+    if !wiki && !inline {
+        return None;
+    }
+    let target = dest_url.to_string();
+    if target.contains("://")
+        || target.starts_with("mailto:")
+        || target.starts_with("data:")
+        || target.starts_with("tel:")
+    {
+        return None;
+    }
+    let dest = if wiki { 2 } else { raw.rfind("](")? + 2 };
+    let exact = raw[dest..]
+        .find(&target)
+        .map(|offset| range.start + dest + offset);
+    let position = exact.map_or(range.clone(), |p| p..p + target.len());
+    Some(Link {
+        target,
+        range: position,
+        wiki,
+        inline: exact.is_some(),
     })
+}
+
+#[derive(Default)]
+pub struct SemanticIndex {
+    pub links: Vec<Link>,
+    pub headings: Vec<(Range<usize>, String, String)>,
+    pub references: Vec<Range<usize>>,
+    pub footnotes: Vec<Range<usize>>,
+    pub tables: Vec<Range<usize>>,
+    pub tasks: Vec<Range<usize>>,
+    pub fences: Vec<Range<usize>>,
+}
+impl SemanticIndex {
+    pub fn build(input: &str, stop: &impl Fn() -> bool) -> Option<Self> {
+        let mut index = Self::default();
+        let mut title = None;
+        for (i, (event, r)) in events(input).enumerate() {
+            if i % 256 == 0 && stop() {
+                return None;
+            }
+            match &event {
+                Event::Start(Tag::Link { link_type, .. }) => {
+                    if let Some(link) = as_link(input, &event, r.clone()) {
+                        index.links.push(link);
+                    }
+                    if matches!(
+                        link_type,
+                        LinkType::Reference | LinkType::Shortcut | LinkType::Collapsed
+                    ) {
+                        index.references.push(r)
+                    }
+                }
+                Event::Start(Tag::Heading { .. }) => title = Some((r, String::new())),
+                Event::Text(v) | Event::Code(v) | Event::InlineMath(v) => {
+                    if let Some((_, t)) = &mut title {
+                        t.push_str(v)
+                    }
+                }
+                Event::End(super::TagEnd::Heading(_)) => {
+                    if let Some((r, s)) = title.take() {
+                        let slug = anchor(&s);
+                        index.headings.push((r, s, slug))
+                    }
+                }
+                Event::Start(Tag::Table(_)) => index.tables.push(r),
+                Event::Start(Tag::CodeBlock(_)) => index.fences.push(r),
+                Event::Start(Tag::FootnoteDefinition(_)) | Event::FootnoteReference(_) => {
+                    index.footnotes.push(r)
+                }
+                Event::TaskListMarker(_) => index.tasks.push(r),
+                _ => {}
+            }
+        }
+        (!stop()).then_some(index)
+    }
+    pub fn heading(&self, name: &str) -> Option<Range<usize>> {
+        let slug = anchor(name);
+        self.headings
+            .iter()
+            .find(|(_, s, k)| s == name || (!slug.is_empty() && *k == slug))
+            .map(|x| x.0.clone())
+    }
+    pub fn bytes(&self) -> usize {
+        size_of::<Self>()
+            + self.links.capacity() * size_of::<Link>()
+            + self
+                .links
+                .iter()
+                .map(|l| l.target.capacity())
+                .sum::<usize>()
+            + self.headings.capacity() * size_of::<(Range<usize>, String, String)>()
+            + self
+                .headings
+                .iter()
+                .map(|(_, a, b)| a.capacity() + b.capacity())
+                .sum::<usize>()
+            + [
+                &self.references,
+                &self.footnotes,
+                &self.tables,
+                &self.tasks,
+                &self.fences,
+            ]
+            .iter()
+            .map(|v| v.capacity() * size_of::<Range<usize>>())
+            .sum::<usize>()
+    }
 }
 fn anchor(s: &str) -> String {
     s.trim()

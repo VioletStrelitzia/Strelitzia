@@ -18,6 +18,7 @@ mod queue;
 mod saving;
 mod watch;
 pub(super) use loading::Launch;
+pub(super) use queue::Latest;
 pub(super) use saving::{Save, Unconfirmed};
 
 pub(super) struct History {
@@ -108,6 +109,7 @@ pub enum Event {
         rebuild_us: u64,
     },
     Cooled(markdown::Cooled),
+    Preview(markdown::Preview),
     Hits(u64, Vec<Hit>, bool),
     GitRoot(PathBuf, Option<PathBuf>),
     Git(PathBuf, Cancel, Option<Repo>),
@@ -332,6 +334,7 @@ impl Violet {
             event,
             Event::Parsed { .. }
                 | Event::Cooled(_)
+                | Event::Preview(_)
                 | Event::Typeset(tex::Update::Tile(..) | tex::Update::Neighbor(..))
                 | Event::GitRoot(..)
                 | Event::Git(..)
@@ -515,6 +518,7 @@ impl Violet {
                     }
                 }
             }
+            Event::Preview(p) => self.install_preview(p, cx),
             Event::Cooled(c) => self.finish_cooling(c, cx),
             Event::Parsed {
                 path,

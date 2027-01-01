@@ -74,7 +74,11 @@ impl Violet {
         let pending = file.pending.clone();
         let token = Cancel::default();
         file.parse = ParseState::Running(token.clone());
-        if !self.jobs.submit(!speculative, move |events| {
+        let visible = self.panes.iter().find(|p| p.path == path).map(|p| {
+            let r = p.view.visible_lines();
+            r.start..r.end.max(r.start + 64)
+        });
+        if !file.latest.submit(&self.jobs, !speculative, move |events| {
             if token.stopped() {
                 return;
             }
@@ -106,6 +110,31 @@ impl Violet {
                     structured,
                     || token.stopped(),
                 ),
+                Analysis::Markdown
+                    if previous.blocks().is_none()
+                        && visible.is_some()
+                        && text.len_bytes() >= 64 << 10 =>
+                {
+                    let doc = Document::progressive(
+                        &text,
+                        visible.clone().unwrap(),
+                        || token.stopped(),
+                        |stage, part| {
+                            if !token.stopped() {
+                                let _ = events.try_send(Event::Preview(super::markdown::Preview {
+                                    path: path.clone(),
+                                    token: token.clone(),
+                                    generation,
+                                    revision,
+                                    stage,
+                                    doc: Arc::new(part),
+                                }));
+                            }
+                        },
+                    );
+                    super::markdown::trace(generation, doc.parse_stats());
+                    doc
+                }
                 Analysis::Markdown => {
                     let update = previous.update_markdown(&text, &pending, || token.stopped());
                     super::markdown::trace(generation, update.delta.stats);

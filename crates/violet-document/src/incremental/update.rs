@@ -401,6 +401,7 @@ impl Document {
                     .chain(local.fences.iter().map(|f| FenceHighlights {
                         lines: shifted(&f.lines, cut.start as isize),
                         spans: f.spans.clone(),
+                        offset: f.offset,
                     }))
                     .chain(
                         self.fences
@@ -409,6 +410,7 @@ impl Document {
                             .map(|f| FenceHighlights {
                                 lines: shifted(&f.lines, lines),
                                 spans: f.spans.clone(),
+                                offset: f.offset,
                             }),
                     )
                     .collect(),

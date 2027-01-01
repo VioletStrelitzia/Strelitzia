@@ -45,7 +45,7 @@ impl Queue {
         // Channel length alone misses work already taken by a thread. Count
         // both queued and running jobs before publishing to the channel.
         let prior = self.outstanding.fetch_add(1, Ordering::Relaxed);
-        let index = usize::from(prior > 0);
+        let index = usize::from(self.input.is_none() && prior > 0);
         self.workers[index].get_or_init(|| {
             let events = events.clone();
             let jobs = self.receive.clone();
@@ -121,4 +121,76 @@ mod tests {
         assert!(rx.recv_blocking().is_err());
         assert_eq!(count.load(Ordering::Relaxed), 0);
     }
+}
+
+// The queue owns at most one scheduled/running closure per document.
+// New requests replace only work that has not started.
+#[derive(Default)]
+struct Slot {
+    running: bool,
+    next: Option<Job>,
+}
+#[derive(Default, Clone)]
+pub(crate) struct Latest(Arc<std::sync::Mutex<Slot>>);
+impl Latest {
+    pub fn submit(
+        &self,
+        jobs: &super::Jobs,
+        high: bool,
+        job: impl FnOnce(&Sender<Event>) + Send + 'static,
+    ) -> bool {
+        {
+            let mut slot = self.0.lock().unwrap_or_else(|e| e.into_inner());
+            slot.next = Some(Box::new(job));
+            if slot.running {
+                return true;
+            }
+            slot.running = true;
+        }
+        let handle = self.clone();
+        if jobs.submit(high, move |events| {
+            loop {
+                let job = {
+                    let mut state = handle.0.lock().unwrap_or_else(|e| e.into_inner());
+                    let Some(job) = state.next.take() else {
+                        state.running = false;
+                        break;
+                    };
+                    job
+                };
+                if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| job(events))).is_err() {
+                    let _ = events.try_send(Event::Message("Background job failed".into()));
+                }
+            }
+        }) {
+            true
+        } else {
+            *self.0.lock().unwrap_or_else(|e| e.into_inner()) = Slot::default();
+            false
+        }
+    }
+}
+#[test]
+fn a_busy_document_keeps_only_the_newest_job() {
+    use std::{sync::mpsc, time::Duration};
+    let (jobs, _rx) = super::Jobs::new();
+    let slot = Latest::default();
+    let (started, ready) = mpsc::channel();
+    let (release, wait) = mpsc::channel();
+    let (tx, rx) = mpsc::channel();
+    assert!(slot.submit(&jobs, true, move |_| {
+        started.send(()).unwrap();
+        wait.recv().unwrap();
+    }));
+    ready.recv_timeout(Duration::from_secs(2)).unwrap();
+    for i in 1..=100 {
+        let send = tx.clone();
+        assert!(slot.submit(&jobs, true, move |_| {
+            send.send(i).unwrap();
+        }));
+    }
+    release.send(()).unwrap();
+    assert_eq!(rx.recv_timeout(Duration::from_secs(2)).unwrap(), 100);
+    drop(tx);
+    assert!(rx.recv_timeout(Duration::from_secs(2)).is_err());
 }

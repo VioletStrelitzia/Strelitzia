@@ -226,6 +226,7 @@ struct FileDoc {
     analysis: Analysis,
     parse_due: Option<Instant>,
     cool: Option<ws::Cancel>,
+    latest: jobs::Latest,
     parse: ParseState,
     cache_weight: usize,
     rebuild_us: u64,
@@ -259,6 +260,7 @@ impl FileDoc {
             analysis,
             parse_due: None,
             cool: None,
+            latest: Default::default(),
             lines: f.rope.len_lines(),
             buffer: Buffer::new(f.rope),
             hash: f.hash,
@@ -309,6 +311,7 @@ fn initial_place(path: PathBuf, rich: bool, width: Width, config: &Config) -> Pl
 }
 struct Pane {
     id: violet_workbench::ViewId,
+    probes: Vec<(&'static str, Instant)>,
     chapter: Option<usize>,
     reader: Option<Box<trajectory::Reader>>,
     cell_anchor: Option<violet_document::data::Cell>,
@@ -321,6 +324,14 @@ struct Pane {
     highlight: Option<Range<usize>>,
 }
 impl Pane {
+    fn probe(&mut self, kind: &'static str) {
+        static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        if *ENABLED.get_or_init(|| std::env::var_os("VIOLET_WORK_EVENTS").is_some())
+            && self.probes.len() < 512
+        {
+            self.probes.push((kind, Instant::now()));
+        }
+    }
     fn place(&self) -> Place {
         Place {
             chapter: self.chapter,
@@ -349,6 +360,7 @@ impl Pane {
         }
         Self {
             id: violet_workbench::ViewId::new(),
+            probes: Vec::new(),
             chapter: place.chapter,
             reader: None,
             cell_anchor: None,

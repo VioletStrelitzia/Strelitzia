@@ -159,8 +159,8 @@ impl Document {
                 let first = self.fences.partition_point(|f| f.lines.end <= old);
                 match self.fences.get(first).filter(|f| f.lines.contains(&old)) {
                     Some(fence) => (
-                        fence.spans.as_slice(),
-                        self.rows.group_start(old) as isize + delta,
+                        fence.spans.as_ref(),
+                        self.rows.group_start(old) as isize + fence.offset as isize + delta,
                     ),
                     None => (&[][..], 0),
                 }

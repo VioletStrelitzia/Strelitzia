@@ -298,7 +298,7 @@ impl LayoutCache {
         p: &Arc<Projection>,
         style: TextStyle,
         images: &[PlacedImage],
-        build: impl FnOnce() -> Option<RowLayout>,
+        build: impl FnOnce(Option<(&Projection, &RowLayout)>) -> Option<RowLayout>,
     ) -> Option<Rc<RowLayout>> {
         // A newly activated document may paint once before its parser has
         // finished. Avoid replacing the previous formatted rows on that pass.
@@ -335,7 +335,16 @@ impl LayoutCache {
             line
         } else {
             self.shaped += 1;
-            Rc::new(build()?)
+            let prior = self.layouts[index]
+                .as_ref()
+                .filter(|v| {
+                    v.style == style
+                        && v.content.start == p.start
+                        && images.is_empty()
+                        && v.line.fits_images(&[])
+                })
+                .map(|v| (&*v.content, &*v.line));
+            Rc::new(build(prior)?)
         };
         let slot = &mut self.layouts[index];
         let bytes = p.estimated_bytes()

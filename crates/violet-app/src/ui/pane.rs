@@ -445,6 +445,16 @@ impl Violet {
                         }
                     } else {
                         pane.view.paint(bounds, page, &mut v.cache, w, cx);
+                        if !pane.probes.is_empty() {
+                            let painted = Instant::now();
+                            for (kind, t) in pane.probes.drain(..) {
+                                tracing::info!(
+                                    kind,
+                                    delta_us = painted.saturating_duration_since(t).as_micros(),
+                                    "editor response"
+                                );
+                            }
+                        }
                         if let Some(reader) = &doc.reading {
                             reader.paint_images(&pane.view, w);
                         }
@@ -535,6 +545,7 @@ impl Violet {
                     cx.listener(move |v, e, w, cx| v.down(i, e, w, cx)),
                 )
                 .on_scroll(cx.listener(move |v, e: &ScrollEvent, _, cx| {
+                    v.panes[i].probe("scroll");
                     let mut delta = e.delta.pixel_delta(px(28.));
                     if e.modifiers.shift && delta.x == px(0.) {
                         delta = point(delta.y, px(0.));

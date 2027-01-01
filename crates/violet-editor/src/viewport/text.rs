@@ -28,6 +28,7 @@ impl TextStyle {
         p: &Projection,
         images: &[PlacedImage],
         native: bool,
+        previous: Option<(&Projection, &RowLayout)>,
         w: &Window,
     ) -> Option<RowLayout> {
         let blank = p.text.is_empty();
@@ -95,15 +96,16 @@ impl TextStyle {
                 .into_iter()
                 .next()
         };
-        let mut line = shape(if at == 0 { wrap } else { None })?;
-        if at > 0
+        let long = wrap.is_some() && p.text.len() >= 1024 && !mixed && !self.cell && !native;
+        let mut line = shape(if at == 0 && !long { wrap } else { None })?;
+        if (at > 0 || long)
             && let Some(width) = wrap
             && line.unwrapped_layout.width > width
         {
             let source = &line.unwrapped_layout;
             let indent = source.x_for_index(at).min(width * 0.4);
             if let Some(indented) =
-                inline::Inline::indented(source.clone(), p, &runs, width, indent)
+                inline::Inline::indented(source.clone(), p, &runs, width, indent, previous)
             {
                 return Some(RowLayout::new(
                     Shaping::Inline(Box::new(indented)),
@@ -140,8 +142,8 @@ impl Page<'_> {
         };
         style.wrap &= !centered;
         let mut shape = |p: &Arc<Projection>, images: &[PlacedImage], native: bool| {
-            layouts.layout(n, fragment, p, style, images, || {
-                style.layout(self, p, images, native, w)
+            layouts.layout(n, fragment, p, style, images, |prior| {
+                style.layout(self, p, images, native, prior, w)
             })
         };
         let layout = if let Some(layout) = shape(&p, &images, false) {

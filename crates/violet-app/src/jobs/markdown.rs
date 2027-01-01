@@ -102,3 +102,32 @@ impl Violet {
         }
     }
 }
+
+pub struct Preview {
+    pub(super) path: PathBuf,
+    pub(super) token: Cancel,
+    pub(super) generation: u64,
+    pub(super) revision: u64,
+    pub(super) doc: Arc<Document>,
+    pub(super) stage: violet_document::Stage,
+}
+impl Violet {
+    pub(super) fn install_preview(&mut self, p: Preview, cx: &mut Context<Self>) {
+        if p.token.stopped()
+            || self.composing_in(&p.path)
+            || !self.panes.iter().any(|pane| pane.path == p.path)
+        {
+            return;
+        }
+        if let Some(d) = self.docs.get_mut(&p.path)
+            && d.generation == p.generation
+            && d.buffer.revision() == p.revision
+            && matches!(d.parse, ParseState::Running(_))
+        {
+            d.doc = p.doc;
+            d.parsed += 1;
+            tracing::info!(owner=p.generation,stage=?p.stage,"Markdown foreground ready");
+            cx.notify();
+        }
+    }
+}

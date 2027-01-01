@@ -891,6 +891,9 @@ impl EntityInputHandler for Violet {
             cx.notify();
             return;
         }
+        if self.palette.is_none() && self.dialog.is_none() && self.writable() && !s.is_empty() {
+            self.pane_mut().probe("input");
+        }
         // Wayland cancels composition by deleting the temporary marked span.
         // It never entered the buffer, so don't delete the original selection.
         if s.is_empty()

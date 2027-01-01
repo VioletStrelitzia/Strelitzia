@@ -81,7 +81,8 @@ impl Violet {
     }
 
     pub(super) fn spare_cache(&self) -> usize {
-        let used = self.docs.values().map(|d| d.cache_weight).sum::<usize>();
+        let used = self.docs.values().map(|d| d.cache_weight).sum::<usize>()
+            + self.review.semantics.bytes();
         ResourceBudget {
             limit: self.projection_budget(),
             used: used + self.cache.decoded_bytes(),
@@ -91,7 +92,7 @@ impl Violet {
 
     pub(super) fn trim_inactive(&mut self) {
         let budget = self.projection_budget();
-        let mut used = self.cache.decoded_bytes();
+        let mut used = self.cache.decoded_bytes() + self.review.semantics.bytes();
         for (path, doc) in &mut self.docs {
             if self.panes.iter().any(|p| p.path == *path) {
                 continue;
@@ -242,7 +243,7 @@ impl Violet {
             images: self.cache.decoded_bytes(),
             tiles: self.tex.raster_bytes() + self.diagram_tiles.raster_bytes(),
             page_text: self.tex.text_bytes(),
-            path_index: self.review.paths.allocated(),
+            path_index: self.review.paths.allocated() + self.review.semantics.bytes(),
             texture_bytes: self.cache.decoded_bytes()
                 + self.diagram_tiles.raster_bytes()
                 + self.tex.upload_bytes(),

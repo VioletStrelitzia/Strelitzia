@@ -2,6 +2,7 @@
 //! Mixed-size Markdown and continuation indents. GPUI shapes text once. The
 //! adjusted advances drive wrapping and hit testing. Plain rows use GPUI directly.
 use super::*;
+mod stable;
 use gpui::{Hsla, LineLayout, ShapedGlyphs, ShapedRun, TextRun, WrapBoundary, WrappedLineLayout};
 use icu_segmenter::LineSegmenter;
 use unicode_segmentation::UnicodeSegmentation;
@@ -98,6 +99,7 @@ impl Inline {
         runs: &[TextRun],
         width: Pixels,
         indent: Pixels,
+        prior: Option<(&Projection, &RowLayout)>,
     ) -> Option<Self> {
         let mut previous = 0;
         let mut styles = p.parts.iter().zip(runs).peekable();
@@ -143,7 +145,7 @@ impl Inline {
             wrap_width: Some(width),
             ..Default::default()
         };
-        wrap(&mut layout, p, width, indent);
+        wrap(&mut layout, p, width, indent, prior);
         let spans = split_spans(spans, &layout);
         Some(Self {
             layout,
@@ -282,7 +284,7 @@ impl Inline {
             for object in objects {
                 indent = indent.min((width - object.advance).max(px(0.)));
             }
-            wrap(&mut layout, p, width, indent);
+            wrap(&mut layout, p, width, indent, None);
             spans = split_spans(spans, &layout);
         }
         Some(Self {
@@ -382,7 +384,14 @@ impl Inline {
     }
 }
 
-fn wrap(layout: &mut WrappedLineLayout, p: &Projection, width: Pixels, indent: Pixels) {
+fn wrap(
+    layout: &mut WrappedLineLayout,
+    p: &Projection,
+    width: Pixels,
+    indent: Pixels,
+    prior: Option<(&Projection, &RowLayout)>,
+) {
+    let suffix = prior.and_then(|(old, row)| stable::suffix(old, row, p, layout, indent));
     let text = p.text.as_str();
     let mut parts = p.parts.iter().peekable();
     let line = &layout.unwrapped_layout;
@@ -437,6 +446,12 @@ fn wrap(layout: &mut WrappedLineLayout, p: &Projection, width: Pixels, indent: P
                 .or(cluster.take())
         {
             layout.wrap_boundaries.push(boundary);
+            if let Some((at, remaining)) = suffix
+                && at == boundary
+            {
+                layout.wrap_boundaries.extend_from_slice(remaining);
+                break;
+            }
             start = next;
             limit = width - indent;
         }
@@ -482,7 +497,7 @@ mod tests {
     use gpui::{FontId, GlyphId, ShapedGlyph};
 
     // One nominal ten-pixel cluster per anchor, replaced by its measured box.
-    fn row(raw: &str, advances: &[f32], width: f32) -> (Projection, Inline) {
+    pub(super) fn row(raw: &str, advances: &[f32], width: f32) -> (Projection, Inline) {
         let text = Rope::from_str(raw);
         let doc = Document::markdown(&text, || false);
         let p = doc.line(&text, 0, Mode::Reading, None, 0);
@@ -565,21 +580,21 @@ mod tests {
         let (first, layout) = project("[同名](a.md)");
         let original = a
             .cache
-            .layout(0, 0, &first, style, &[], || Some(layout))
+            .layout(0, 0, &first, style, &[], |_| Some(layout))
             .unwrap();
         let mut b = Viewport::default();
         b.reuse_layouts(&mut a);
         assert_eq!(Arc::strong_count(&first), 1);
         let (different, layout) = project("另一篇");
         b.cache
-            .layout(0, 0, &different, style, &[], || Some(layout))
+            .layout(0, 0, &different, style, &[], |_| Some(layout))
             .unwrap();
         let mut c = Viewport::default();
         c.reuse_layouts(&mut b);
         let (current, _) = project("[同名](folder/longer.md)");
         let reused = c
             .cache
-            .layout(0, 0, &current, style, &[], || {
+            .layout(0, 0, &current, style, &[], |_| {
                 panic!("re-shaped the same visual runs")
             })
             .unwrap();
@@ -615,7 +630,7 @@ mod tests {
             let (p, layout) = project(text);
             let line = d
                 .cache
-                .layout(0, 0, &p, style, &[], || Some(layout))
+                .layout(0, 0, &p, style, &[], |_| Some(layout))
                 .unwrap();
             assert!(!Rc::ptr_eq(&original, &line));
         }
@@ -623,7 +638,7 @@ mod tests {
         d.invalidate();
         assert!(
             d.cache
-                .layout(0, 0, &current, style, &[], || None)
+                .layout(0, 0, &current, style, &[], |_| None)
                 .is_none()
         );
     }
@@ -755,7 +770,7 @@ mod tests {
         let (p, line) = row("甲乙丙丁戊己庚辛壬癸", &[], 200.);
         let source = line.layout.unwrapped_layout;
         let runs = vec![TextRun::default(); p.parts.len()];
-        let indented = Inline::indented(source.clone(), &p, &runs, px(40.), px(10.)).unwrap();
+        let indented = Inline::indented(source.clone(), &p, &runs, px(40.), px(10.), None).unwrap();
         assert!(std::sync::Arc::ptr_eq(
             &source,
             &indented.layout.unwrapped_layout
@@ -779,7 +794,7 @@ mod tests {
             }],
             ..Default::default()
         };
-        assert!(Inline::indented(reordered.into(), &p, &runs, px(40.), px(10.)).is_none());
+        assert!(Inline::indented(reordered.into(), &p, &runs, px(40.), px(10.), None).is_none());
     }
 
     #[test]

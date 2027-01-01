@@ -19,6 +19,7 @@ pub struct Review {
     pub navigation: Option<navigation::Request>,
     pub folder: Option<PathBuf>,
     pub paths: PathCache,
+    pub semantics: navigation::Semantics,
     pub hits: Vec<SearchHit>,
     pub rows: Vec<Row>,
     pub names: Vec<NameHit>,

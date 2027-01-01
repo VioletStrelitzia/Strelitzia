@@ -178,7 +178,7 @@ impl Grid {
                     .resolve(&mut p, |key| cache.measure(key, &mut waiting));
                 if p.text.len() > 384 {
                     font * 54.
-                } else if let Some(layout) = style.layout(page, &p, &images, false, w) {
+                } else if let Some(layout) = style.layout(page, &p, &images, false, None, w) {
                     let line = &layout.unwrapped_layout;
                     let object = images
                         .iter()

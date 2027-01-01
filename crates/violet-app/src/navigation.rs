@@ -139,12 +139,16 @@ fn is_code(p: &Path) -> bool {
     )
 }
 
+mod semantic;
+pub(crate) use semantic::Semantics;
 #[derive(Default)]
 pub(crate) struct Sources {
     pub paths: search::PathCache,
+    pub semantics: Semantics,
     pub libraries: violet_workbench::citation::Libraries,
 }
 
+// hygiene: allow-long(reason="All query modes share one ordered scan and one bounded stream of navigation hits.")
 pub fn scan(
     sources: Sources,
     req: &Request,
@@ -203,7 +207,11 @@ pub fn scan(
             {
                 line_range(&text, n.saturating_sub(1))
             } else {
-                let Some(r) = notes::heading(&text.to_string(), &unescape(anchor)) else {
+                let Some(r) = sources
+                    .semantics
+                    .resolve(&source, &text, stop)
+                    .and_then(|v| v.heading(&unescape(anchor)))
+                else {
                     continue;
                 };
                 r.start..r.start
@@ -213,7 +221,8 @@ pub fn scan(
         ensure!(report.hits > 0, "Heading not found");
     } else {
         let mut bytes = 0usize;
-        let mut anchors = HashMap::new();
+        let mut anchors: HashMap<PathBuf, Arc<notes::SemanticIndex>> = HashMap::new();
+        let mut held = 0;
         'work: for path in &files {
             if stop.stopped() {
                 break;
@@ -248,11 +257,13 @@ pub fn scan(
                 }
                 continue;
             }
-            let content = text.to_string();
-            if !content.contains('[') {
+            if !text.chunks().any(|c| c.contains('[')) {
                 continue;
             }
-            for link in notes::links(&content) {
+            let Some(semantic) = sources.semantics.resolve(&source, &text, stop) else {
+                break;
+            };
+            for link in &semantic.links {
                 if stop.stopped() {
                     break 'work;
                 }
@@ -301,22 +312,31 @@ pub fn scan(
                                 continue;
                             }
                             let anchor = unescape(fragment);
-                            let key = (target.to_owned(), anchor.clone());
-                            let valid = if let Some(valid) = anchors.get(&key) {
-                                *valid
+                            let valid = if let Some(index) = anchors.get(target) {
+                                index.heading(&anchor).is_some()
                             } else {
                                 if bytes >= 128 << 20 || anchors.len() >= 10_000 {
                                     report.skipped += 1;
                                     break 'work;
                                 }
-                                let Ok((_, t)) = read(target) else {
+                                let Ok((stamp, t)) = read(target) else {
                                     report.skipped += 1;
                                     continue;
                                 };
                                 bytes += t.len_bytes();
-                                let found = notes::heading(&t.to_string(), &anchor).is_some();
-                                anchors.insert(key, found);
-                                found
+                                let Some(index) = sources.semantics.resolve(&stamp, &t, stop)
+                                else {
+                                    break 'work;
+                                };
+                                held += index.bytes() + target.as_os_str().len();
+                                if held > semantic::LIMIT {
+                                    report.limited = true;
+                                    report.skipped += 1;
+                                    break 'work;
+                                }
+                                let valid = index.heading(&anchor).is_some();
+                                anchors.insert(target.clone(), index);
+                                valid
                             };
                             if valid {
                                 continue;
@@ -326,7 +346,12 @@ pub fn scan(
                     }
                     _ => continue,
                 };
-                if !push(SearchHit::at(source.clone(), &text, link.range, edit)) {
+                if !push(SearchHit::at(
+                    source.clone(),
+                    &text,
+                    link.range.clone(),
+                    edit,
+                )) {
                     break 'work;
                 }
             }
@@ -364,6 +389,7 @@ impl Violet {
         r.navigation = Some(req.clone());
         let cache = Sources {
             paths: r.paths.clone(),
+            semantics: r.semantics.clone(),
             libraries: self.config.libraries.clone(),
         };
         r.busy = self.jobs.submit(false, move |out| {

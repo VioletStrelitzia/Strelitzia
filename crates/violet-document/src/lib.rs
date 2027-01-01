@@ -9,7 +9,9 @@ mod markdown;
 mod math;
 pub use violet_markdown::{Fallback, ParseDelta, ParseStats};
 pub mod notes;
+mod progressive;
 mod projection;
+pub use progressive::Stage;
 pub mod sheets;
 mod source_lines;
 pub use math::{
@@ -104,7 +106,8 @@ pub struct Row {
 #[derive(Debug, PartialEq, Clone)]
 struct FenceHighlights {
     lines: Range<usize>,
-    spans: Vec<Span>, // relative to the start of the fenced group
+    spans: Arc<[Span]>,
+    offset: usize, // relative to the first byte of the fence
 }
 
 #[derive(Default)]
@@ -144,7 +147,7 @@ impl Document {
             + self
                 .fences
                 .iter()
-                .map(|f| f.spans.capacity() * size_of::<Span>())
+                .map(|f| f.spans.len() * size_of::<Span>())
                 .sum::<usize>()
             + self.folds.len() * 32
             + self.outline.capacity() * size_of::<(usize, String)>()
@@ -298,8 +301,24 @@ impl Document {
             .and_then(|(n, _)| self.rows.block(&n))
             .is_some_and(|r| r.group.is_some())
     }
-    // hygiene: allow-long(reason="The Markdown event stream uses a single block and inline stack to produce source ranges in order.")
     pub fn markdown(rope: &Rope, cancelled: impl Fn() -> bool) -> Self {
+        Self::parse_document(
+            rope,
+            cancelled,
+            progressive::Progress {
+                visible: 0..0,
+                emit: None,
+                sent: false,
+                jobs: vec![],
+            },
+        )
+    }
+    // hygiene: allow-long(reason="One ordered stream assigns Markdown source ranges, container nesting and progress snapshots together.")
+    fn parse_document(
+        rope: &Rope,
+        cancelled: impl Fn() -> bool,
+        mut progress: progressive::Progress<'_>,
+    ) -> Self {
         let source: Cow<'_, str> = rope.slice(..).into();
         let mut d = Self::default();
         let mut cjk = cjk::Strong::default();
@@ -310,11 +329,20 @@ impl Document {
         };
         let mut depth = 0usize;
         let mut cursor = source_lines::SourceLines::default();
+        let frontier = rope.line_to_byte(progress.visible.end.min(rope.len_lines()));
         for (i, (mut ev, mut range)) in events(&source).enumerate() {
             if i % 256 == 0 && cancelled() {
                 return Self::default();
             }
             let top = depth == 0;
+            if top
+                && !progress.sent
+                && progress.emit.is_some()
+                && range.start > 0
+                && range.start >= frontier
+            {
+                progress.publish(&d, Stage::Visible);
+            }
             index.see(rope, &source, &ev, &range, top);
             let mut recovered = false;
             match ev {
@@ -452,20 +480,12 @@ impl Document {
                             }
                             continue;
                         }
-                        stats.highlighted_bytes += content.len();
-                        if let Some((_, mut spans)) = syntax::highlight(
-                            language,
-                            (&source[content.clone()]).into(),
-                            &cancelled,
-                        ) && !spans.is_empty()
-                        {
-                            let offset = (content.start - r.start) as isize;
-                            for span in &mut spans {
-                                span.range = shifted(&span.range, offset);
-                            }
-                            Arc::make_mut(&mut d.fences).push(FenceHighlights {
+                        if syntax::supported(language) {
+                            progress.jobs.push(progressive::FenceJob {
                                 lines: line + 1..last,
-                                spans,
+                                language: language.into(),
+                                offset: content.start - r.start,
+                                content,
                             });
                         }
                     }
@@ -586,6 +606,7 @@ impl Document {
                 _ => {}
             }
         }
+        progress.highlight(&mut d, rope, &cancelled, &mut stats);
         d.rows.compact();
         let mut state = markdown::State::new(rope);
         state.blocks = index.finish(rope);

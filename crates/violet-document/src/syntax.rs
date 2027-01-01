@@ -1,4 +1,5 @@
 use super::{Document, Ink, Pending, Span};
+pub(super) mod fences;
 mod typing;
 use std::{
     ops::ControlFlow,
@@ -140,6 +141,7 @@ impl Syntax {
     }
 }
 
+#[cfg(test)]
 pub(super) fn highlight(
     lang: &str,
     text: RopeSlice<'_>,
