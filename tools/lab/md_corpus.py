@@ -60,7 +60,7 @@ GUARDS = [
 ]
 
 
-def upstream():
+def locked_archive():
     lock = tomllib.loads((ROOT / "Cargo.lock").read_text())
     (package,) = [p for p in lock["package"] if p["name"] == "pulldown-cmark"]
     stem = "pulldown-cmark-" + package["version"]
@@ -71,6 +71,11 @@ def upstream():
             break
     else:
         raise RuntimeError("Missing pinned parser package. Run cargo fetch --locked.")
+    return stem, data
+
+
+def upstream():
+    stem, data = locked_archive()
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as t:
         for name, n in SUITES.items():
             blob = t.extractfile(f"{stem}/tests/suite/{name}.rs").read().decode()

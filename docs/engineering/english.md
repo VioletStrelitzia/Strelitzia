@@ -11,6 +11,11 @@ flowchart LR
     Shell --> Reader["Reader / pixels and passages"]
     Host --> Editor["Editor / layout and hit maps"]
     Editor --> Document["Document / projections"]
+    Document --> Schema["violet-markdown / events, block index"]
+    Schema -. md-reference .-> Locked["pulldown-cmark 0.13.6"]
+    Document -. md-native .-> Trial["violet-markdown-native"]
+    Trial --> Schema
+    Schema --> Text
     Host --> Services["Workspace / storage and search"]
     Services --> Text
 ~~~
@@ -54,3 +59,71 @@ The [parser study](../research/text-editing.md#五重写-markdown-解析器能�
 ## Native checks and their limits
 
 The [first successful run on both systems](https://github.com/VioletStrelitzia/Strelitzia/actions/runs/52992013891) covers Full and Lite, native module installation and document safety. Linux also exercised a desktop session, rotated PDF tiles and Vulkan sampling. Windows Server exercised D3D11 WARP, including a 256-value texture round trip and a PDF page drawn directly into a 400 × 483 surface. Those checks establish that the interfaces work on software adapters. Physical GPU performance, input methods and display scaling require separate tests. See the [measured inputs and observations](../measurements/2026-12-31-iteration.json).
+
+## Markdown engines
+
+The [development build](https://github.com/VioletStrelitzia/Strelitzia/tree/fb1c10f52399060ce5918793bc887608ed2ab259) offers two independent Full executables. Both use the same editor, fonts and document projections. The release default remains `md-reference`. A native host selects `md-native` and has no runtime dependency on pulldown-cmark. The reference trial adds `md-trial` to isolate user data. Use `--markdown-engine` and `--profile-name` to verify a binary before testing on copies. A manual save changes the opened file.
+
+~~~mermaid
+flowchart LR
+    Input["Buffer transaction"] --> Range["Pending changes"]
+    Range --> Local["Validate dependencies and complete block boundaries"]
+    Local --> Snapshot["Splice immutable pages"]
+    Local -->|uncertain| Background["Cancellable rebuild"]
+    Background --> Snapshot
+    Snapshot --> View["Visible projection and hit map"]
+    View -->|large native file| Region["Find nearest trusted checkpoint"]
+    Region --> View
+~~~
+
+Each page covers 128 logical lines. The block index stores subtree byte and line counts. A local change can splice an entire container while keeping suffix positions relative. Idle work repacks expanded rows, skips visible pages and checks its budget between pages. A revision or document instance change invalidates pending results. The viewport requests fence highlighting on demand in long notes.
+
+For local Markdown above 20 MiB and through 100 MiB, the native trial retains the complete Rope and builds a sparse index. The viewport gets the first confirmed region before global definitions. Uncertain links stay literal. Complex regions may remain source-only. The reference build keeps source editing in this range. Larger files use the existing paged read-only path. The limit for SSH, compressed trajectories and structured data is unchanged.
+
+### Results at the trial commit
+
+| Observation | Reference | Native |
+|---|---:|---:|
+| 1 MiB mixed Markdown, parse only | 6.230 ms | 6.195 ms |
+| 1 MiB mixed Markdown, build and drop document | 13.499 ms | 14.351 ms |
+| Parser peak requested Rust heap | 6.81 MiB | 0.537 MiB |
+| Retained document heap | 2.61 MiB | 2.61 MiB |
+| 256 KiB table construction | 5.658 ms | 4.724 ms |
+| Linux input / scroll P95 | 11.036 / 16.079 ms | 11.078 / 16.349 ms |
+| Linux x64 executable | 48.37 MiB | 48.63 MiB |
+| Windows x64 executable | 40.65 MiB | 40.64 MiB |
+
+The kernel timings use four alternating pairs with six warm samples per process. The allocation probe excludes the input, C allocations, allocator metadata and GPU memory. The desktop probe recorded 128 events per engine and action on Linux Xvfb with software Vulkan, ending at the viewport paint callback. It does not measure external pixels. A 100 MiB in-memory fixture delivered its first trusted region in 0.102 ms and completed indexing in 111.332 ms in one run. A separate desktop fixture verified a manual save, undo, redo and reopening.
+
+The [two-platform run](https://github.com/VioletStrelitzia/Strelitzia/actions/runs/53122629740) found zero differences on 1,218 public cases and 16,384 edit steps per platform. The corpus includes 1,018 upstream test strings. Its repository subset grows as documentation changes. Frozen pre-refactor projections guard shared code. Twelve pairs of content viewports matched across three modes and four scales. The native engine reduces temporary allocations and responds quickly to cancellation, while mixed document builds still cost more. The evidence supports continued evaluation.
+
+### Reproduce the study
+
+Run these commands from a checkout with the locked dependencies available. The routine checks use a two-minute warm budget.
+
+~~~sh
+python3 -B tools/dev.py quick markdown
+python3 -B tools/dev.py check markdown
+python3 -B tools/dev.py md-replay
+python3 -B tools/dev.py md-diff --ci --optimized
+python3 -B tools/dev.py md-report --archived
+~~~
+
+The last command regenerates the [offline report](../performance/markdown-engine.html) from [reviewed data](../measurements/2027-01-01-markdown-engine.json). Open it locally. To run a new experiment, build on a clean Linux x64 or Windows x64 checkout first. Windows requires the MSVC C++ tools and Windows SDK. [Windows trial workflow](../../.github/workflows/markdown-trial.yml).
+
+~~~sh
+python3 -B tools/dev.py md-build
+python3 -B tools/dev.py md-build --verify
+python3 -B tools/dev.py md-report --measure
+python3 -B tools/dev.py md-large
+~~~
+
+Linux desktop checks also need Xvfb, xdotool, xclip, Pillow and ImageMagick. They use disposable profiles on a private display.
+
+~~~sh
+python3 -B tools/dev.py md-large --desktop dist/0.3-dev/markdown-engine/linux-x64/native/violet
+python3 -B tools/dev.py md-report --desktop
+python3 -B tools/dev.py md-report
+~~~
+
+Results go to `dist/0.3-dev/markdown-engine`. Private vault sampling is a separate local opt-in. It reads selected UTF-8 notes, edits in-memory copies and rechecks the original digests. No repository job requests private notes. The [Chinese series](../README.md#文档内核) describes failed shortcuts, counterexamples, resource limits and the conditions for revisiting the default.

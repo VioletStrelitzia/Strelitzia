@@ -1,6 +1,6 @@
 # 研究地图 · Research atlas
 
-[技术手册](../README.md) · [架构](../architecture.md) · [离线仪表板](../performance/dashboard.html) · [English](../engineering/english.md)
+[技术手册](../README.md) · [架构](../architecture.md) · [离线仪表板](../performance/dashboard.html) · [双引擎对照](../performance/markdown-engine.html) · [English](../engineering/english.md)
 
 按问题维护专题。证据等级只说明验证走到了哪一步。每个结论的适用条件和复查理由见下方记录。
 
@@ -23,6 +23,11 @@
 | [语法表和启动页布局](binary-size.md) | E3 | 部分采用 | `python3 -B tools/dev.py doctor` |
 | [有限时间内的性能判定](evaluation.md) | E2 | 采用 | `python3 -B tools/dev.py replay --history` |
 | [Markdown 解析器和文档更新各花多少](text-editing.md#五重写-markdown-解析器能省多少) | E2 | 部分采用 | `cargo run --locked --release -p violet-document --example markdown_cost -- --heap` |
+| [一次按键为什么会让一整份文档重新解析](markdown-edits.md#一次按键为什么会让一整份文档重新解析) | E3 | 采用 | `python3 -B tools/dev.py quick markdown` |
+| [编辑了两千个段落，内存为什么涨了五倍](markdown-memory.md#编辑了两千个段落内存为什么涨了五倍) | E2 | 采用 | `python3 -B tools/dev.py md-replay` |
+| [如何让 Markdown 从任意位置恢复解析](markdown-resume.md#如何让-markdown-从任意位置恢复解析) | E3 | 试验 | `python3 -B tools/dev.py md-large` |
+| [从 6,251 行解析器到 Strelitzia 自研内核](markdown-engine.md#从-6251-行解析器到-strelitzia-自研内核) | E3 | 试验 | `python3 -B tools/dev.py md-report --archived` |
+| [两套 Markdown 引擎如何证明行为一致](markdown-validation.md#两套-markdown-引擎如何证明行为一致) | E3 | 采用 | `python3 -B tools/dev.py md-diff --ci --optimized` |
 
 ## 从结论追到代码
 
@@ -115,6 +120,36 @@ GPUI 已保留布局节点。应用只刷新变化的投影和视口，组合输
 保留 pulldown-cmark，复用连续文本定位相邻事件，扩大独立段落的局部重算范围。 复查条件为大文档第一遍解析、临时分配或跨段更新在真实负载中成为主要等待。
 
 [实现 · SourceLines](../../crates/violet-document/src/source_lines.rs) · [验证 · bold_initial_paragraphs_reparse_locally_until_structure_changes](../../crates/violet-document/src/incremental/tests.rs) · [记录 · document](../measurements/2027-01-01-markdown.json) · [来源 1](https://docs.rs/crate/pulldown-cmark/0.13.6) · [来源 2](https://spec.commonmark.org/0.31.2/#right-flanking-delimiter-run) · [来源 3](https://docs.rs/ropey/1.6.1/ropey/str_utils/index.html)
+
+### 一次按键为什么会让一整份文档重新解析
+
+先验证源码范围和块依赖，再更新局部语义。直接去掉方括号检查会漏掉表外引用。 复查条件为标题密度导致更新时间上升，或普通输入反复触发完整重算。
+
+[实现 · container_update](../../crates/violet-document/src/incremental/update.rs) · [验证 · table_dependency_regression](../../crates/violet-document/src/incremental/tests.rs) · [记录 · prior](../measurements/2027-01-01-markdown-engine.json) · [来源 1](https://xi-editor.io/docs/rope_science_12.html) · [来源 2](https://github.github.com/gfm/#tables-extension-)
+
+### 编辑了两千个段落，内存为什么涨了五倍
+
+热行展开，停止输入后压回不可见页。分散编辑的冷态估算与完整重建一致。 复查条件为长链接或图片混排使冷态账本超过完整重建的 1.25 倍。
+
+[实现 · cold_slice](../../crates/violet-document/src/incremental/cold.rs) · [验证 · detached_page_compaction_tracks_offsets_after_newlines](../../crates/violet-document/src/incremental/tests.rs) · [记录 · cost](../measurements/2027-01-01-markdown-engine.json) · [来源 1](https://docs.rs/ropey/1.6.1/ropey/struct.Rope.html)
+
+### 如何让 Markdown 从任意位置恢复解析
+
+用可信容器边界和稀疏检查点在本地 Markdown 中恢复投影。100 MiB 临时笔记通过保存和重开检查。 复查条件为大文档接近阈值时频繁切换策略，或连续长容器经常只能显示源码。
+
+[实现 · Atlas](../../crates/violet-markdown-native/src/atlas.rs) · [验证 · roots_protect_fenced_code_loose_lists_and_remote_definitions](../../crates/violet-document/src/windowed/tests.rs) · [记录 · large](../measurements/2027-01-01-markdown-engine.json) · [来源 1](https://spec.commonmark.org/0.31.2/#precedence) · [来源 2](https://docs.rs/ropey/1.6.1/ropey/struct.Rope.html)
+
+### 从 6,251 行解析器到 Strelitzia 自研内核
+
+独立解析器降低临时堆峰值，取消响应更快。混排完整构建仍慢，保留参考引擎为默认。 复查条件为混排构建和长期驻留都出现稳定优势，并通过更广泛的输入与桌面检查。
+
+[实现 · Parser](../../crates/violet-markdown-native/src/lib.rs) · [验证 · rope_and_string_match_across_utf8_boundaries](../../crates/violet-markdown-native/src/contracts.rs) · [记录 · summary](../measurements/2027-01-01-markdown-engine.json) · [来源 1](https://docs.rs/crate/pulldown-cmark/0.13.6) · [来源 2](https://spec.commonmark.org/0.31.2/) · [来源 3](https://github.github.com/gfm/)
+
+### 两套 Markdown 引擎如何证明行为一致
+
+隔离进程核对事件、块、三模式投影和坐标。另用重构前的冻结结果与桌面像素检查共享层。 复查条件为遇到未匹配事件、悬空链接、错误映射或保存内容变化。
+
+[实现 · compare](../../tools/lab/markdown.py) · [验证 · partial_edits_never_emit_unbalanced_or_out_of_bounds_tokens](../../crates/violet-markdown-native/src/contracts.rs) · [记录 · validation](../measurements/2027-01-01-markdown-engine.json) · [来源 1](https://docs.rs/crate/pulldown-cmark/0.13.6) · [来源 2](https://github.com/VioletStrelitzia/Strelitzia/actions/runs/53122629740)
 
 ---
 

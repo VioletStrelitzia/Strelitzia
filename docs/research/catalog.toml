@@ -2,6 +2,11 @@
 schema = 1
 
 [commands]
+md_quick = "python3 -B tools/dev.py quick markdown"
+md_replay = "python3 -B tools/dev.py md-replay"
+md_large = "python3 -B tools/dev.py md-large"
+md_diff = "python3 -B tools/dev.py md-diff --ci --optimized"
+md_archive = "python3 -B tools/dev.py md-report --archived"
 fixture = "python3 -B benchmarks/pdf_pages.py"
 reader = "python3 -B tools/dev.py check reader"
 reading_flow = "python3 -B tools/dev.py reading-flow"
@@ -225,3 +230,73 @@ code = "crates/violet-document/src/source_lines.rs#SourceLines"
 test = "crates/violet-document/src/incremental/tests.rs#bold_initial_paragraphs_reparse_locally_until_structure_changes"
 command = "markdown"
 evidence = "2027-01-01-markdown.json#document"
+
+[[study]]
+id = "md-local-work"
+name = "一次按键为什么会让一整份文档重新解析"
+topic = "markdown-edits"
+level = 3
+status = "采用"
+finding = "先验证源码范围和块依赖，再更新局部语义。直接去掉方括号检查会漏掉表外引用。"
+revisit = "标题密度导致更新时间上升，或普通输入反复触发完整重算。"
+sources = ["https://xi-editor.io/docs/rope_science_12.html","https://github.github.com/gfm/#tables-extension-"]
+code = "crates/violet-document/src/incremental/update.rs#container_update"
+test = "crates/violet-document/src/incremental/tests.rs#table_dependency_regression"
+command = "md_quick"
+evidence = "2027-01-01-markdown-engine.json#prior"
+
+[[study]]
+id = "md-page-retention"
+name = "编辑了两千个段落，内存为什么涨了五倍"
+topic = "markdown-memory"
+level = 2
+status = "采用"
+finding = "热行展开，停止输入后压回不可见页。分散编辑的冷态估算与完整重建一致。"
+revisit = "长链接或图片混排使冷态账本超过完整重建的 1.25 倍。"
+sources = ["https://docs.rs/ropey/1.6.1/ropey/struct.Rope.html"]
+code = "crates/violet-document/src/incremental/cold.rs#cold_slice"
+test = "crates/violet-document/src/incremental/tests.rs#detached_page_compaction_tracks_offsets_after_newlines"
+command = "md_replay"
+evidence = "2027-01-01-markdown-engine.json#cost"
+
+[[study]]
+id = "md-window-resume"
+name = "如何让 Markdown 从任意位置恢复解析"
+topic = "markdown-resume"
+level = 3
+status = "试验"
+finding = "用可信容器边界和稀疏检查点在本地 Markdown 中恢复投影。100 MiB 临时笔记通过保存和重开检查。"
+revisit = "大文档接近阈值时频繁切换策略，或连续长容器经常只能显示源码。"
+sources = ["https://spec.commonmark.org/0.31.2/#precedence","https://docs.rs/ropey/1.6.1/ropey/struct.Rope.html"]
+code = "crates/violet-markdown-native/src/atlas.rs#Atlas"
+test = "crates/violet-document/src/windowed/tests.rs#roots_protect_fenced_code_loose_lists_and_remote_definitions"
+command = "md_large"
+evidence = "2027-01-01-markdown-engine.json#large"
+
+[[study]]
+id = "md-independent"
+name = "从 6,251 行解析器到 Strelitzia 自研内核"
+topic = "markdown-engine"
+level = 3
+status = "试验"
+finding = "独立解析器降低临时堆峰值，取消响应更快。混排完整构建仍慢，保留参考引擎为默认。"
+revisit = "混排构建和长期驻留都出现稳定优势，并通过更广泛的输入与桌面检查。"
+sources = ["https://docs.rs/crate/pulldown-cmark/0.13.6","https://spec.commonmark.org/0.31.2/","https://github.github.com/gfm/"]
+code = "crates/violet-markdown-native/src/lib.rs#Parser"
+test = "crates/violet-markdown-native/src/contracts.rs#rope_and_string_match_across_utf8_boundaries"
+command = "md_archive"
+evidence = "2027-01-01-markdown-engine.json#summary"
+
+[[study]]
+id = "md-four-way"
+name = "两套 Markdown 引擎如何证明行为一致"
+topic = "markdown-validation"
+level = 3
+status = "采用"
+finding = "隔离进程核对事件、块、三模式投影和坐标。另用重构前的冻结结果与桌面像素检查共享层。"
+revisit = "遇到未匹配事件、悬空链接、错误映射或保存内容变化。"
+sources = ["https://docs.rs/crate/pulldown-cmark/0.13.6","https://github.com/VioletStrelitzia/Strelitzia/actions/runs/53122629740"]
+code = "tools/lab/markdown.py#compare"
+test = "crates/violet-markdown-native/src/contracts.rs#partial_edits_never_emit_unbalanced_or_out_of_bounds_tokens"
+command = "md_diff"
+evidence = "2027-01-01-markdown-engine.json#validation"

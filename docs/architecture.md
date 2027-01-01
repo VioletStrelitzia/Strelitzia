@@ -21,6 +21,11 @@ flowchart TD
     editor --> core
     doc --> records["violet-records · schema / events"]
     doc --> core
+    doc --> contract["violet-markdown · events / block index"]
+    doc -. md-native .-> native["violet-markdown-native · containers / windows"]
+    native --> contract
+    contract --> core
+    contract -. md-reference .-> ref["pulldown-cmark 0.13.6"]
     fs --> core
     records --> core
     records --> modules["violet-modules · versioned ABI"]
@@ -33,6 +38,25 @@ flowchart TD
 [工作站库](../crates/violet-workbench/src/lib.rs)接收视图位置、文件能力和事件身份。窗格几何使用逻辑像素，滚动句柄由宿主传入。它不调用 GPUI，也不读文件。输入与派生状态分离可对照 [rust-analyzer 的架构](https://rust-analyzer.github.io/book/contributing/architecture.html)。
 
 [阅读器库](../crates/violet-reader/src/lib.rs)描述页图、文字、坐标、批注和引用。格式解析仍由 `violet-document` 负责。进程、GPUI 纹理、系统 PDF 对象和异步提交留在宿主。独立库可以在没有窗口、驱动或实际书籍的环境里运行合约测试。
+
+## 从原文到视口
+
+[公共接口](../crates/violet-markdown/src/lib.rs)包含不可变输入、事件、源码范围、块索引和工作量。宿主二选一编译。参考适配器使用连续文本。自研版用[叶片游标](../crates/violet-markdown/src/cursor.rs)直接访问 Rope，使用显式容器栈和可取消的稀疏扫描。两条路径都把源范围交给文档层，中文补充规则只在这里执行一次。文档层不把两套解析器同时链接进宿主。
+
+~~~mermaid
+flowchart LR
+    E["Change 集合"] --> P["Pending · 原文锚点"]
+    P --> B["完整容器与依赖"]
+    B --> I["事件消费与块拼接"]
+    I --> R["不可变页、标题、折叠"]
+    R --> V["视口投影与命中"]
+    V -->|需要更多区域| Q["按文档合并请求"]
+    Q --> B
+    V -->|需要可见高亮| H["Tree-sitter 相对范围"]
+    H --> V
+~~~
+
+页和块有不同的边界。每页最多 128 行，语义块可以跨页。局部编辑先确认依赖和稳定出口，页整理只重写可重建的数据。大于 20 MiB 的本地 Markdown 在自研试用版中额外维护[稀疏检查点](research/markdown-resume.md)。窗格请求保留自己的视口和原文锚点。同文档已有重任务时，仅保留最新待执行请求。
 
 ## 状态归属
 

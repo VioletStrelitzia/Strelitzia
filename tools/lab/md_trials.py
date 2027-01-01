@@ -250,3 +250,36 @@ def stage_host(base, host):
         check_host(directory, host, stamp)
         directory.rename(dest)
     print(json.dumps({k: v["bytes"] for k, v in metadata["engines"].items()}))
+
+
+def import_windows(archive, expected, base=TRIAL):
+    """Unpack only an Actions ZIP with a verified external digest, exact file set and matching build inputs."""
+    import zipfile
+
+    if not expected or digest(archive) != expected.removeprefix("sha256:").lower():
+        raise ValueError("Windows ZIP does not match the Actions digest")
+    host = "windows-x64"
+    names = {"build.json"} | {f"{k}/{name}" for k in ENGINES for name in (*FILES, HOSTS[host][1])}
+    base.mkdir(parents=True, exist_ok=True)
+    dest = base / host
+    source = sources()
+    with zipfile.ZipFile(archive) as zipdata, tempfile.TemporaryDirectory(dir=base) as work:
+        items = [f for f in zipdata.infolist() if not f.is_dir()]
+        if set(f.filename for f in items) != names or len(items) != len(names):
+            raise ValueError("Unexpected trial archive paths")
+        if sum(f.file_size for f in items) > 160 << 20:
+            raise ValueError("Unexpected trial archive size")
+        unpacked = Path(work) / host
+        for entry in items:
+            p = unpacked / entry.filename
+            p.parent.mkdir(parents=True, exist_ok=True)
+            with zipdata.open(entry) as src, p.open("xb") as out:
+                shutil.copyfileobj(src, out, 1 << 20)
+        info = check_host(unpacked, host, source)
+        if dest.exists():
+            if check_host(dest, host, source) != info:
+                raise ValueError("Different Windows pair already staged")
+        else:
+            unpacked.rename(dest)
+    print("Verified Windows x64 pair", info["commit"], source)
+    return info

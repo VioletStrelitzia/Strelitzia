@@ -213,23 +213,36 @@ def verification(args):
         print(result["status"], result["seconds"], "s · target/lab/last.json")
 
 
-def main():
-    os.chdir(ROOT)
-    cli = argparse.ArgumentParser(description=__doc__)
-    sub = cli.add_subparsers(dest="command", required=True)
-    for name in ["quick", "check", "prepare", "probe"]:
-        cmd = sub.add_parser(name)
-        cmd.add_argument(
-            "area", nargs="?", choices=AREAS + (("startup",) if name == "probe" else ())
-        )
-        cmd.add_argument("--plan", action="store_true")
-        cmd.add_argument("--seconds", type=int, default=420 if name == "prepare" else 120)
+def markdown_commands(sub):
     sub.add_parser("md-replay")
+    report = sub.add_parser("md-report")
+    report.add_argument(
+        "--measure",
+        action="store_true",
+        help="Rebuild performance probes and time independent processes",
+    )
+    report.add_argument(
+        "--cpu", type=int, help="Pin time samples to an available Linux logical CPU"
+    )
+    report.add_argument(
+        "--desktop", action="store_true", help="Test the two staged Linux programs under Xvfb"
+    )
+    report.add_argument("--render", action="store_true", help="Render after measurement")
+    report.add_argument(
+        "--include-local-counts",
+        action="store_true",
+        help="Include only audited counters from explicit local sampling",
+    )
+    report.add_argument(
+        "--archived", action="store_true", help="Render the reviewed public evidence"
+    )
     trial = sub.add_parser("md-build")
     trial.add_argument(
         "--output", type=Path, help="Parent for the two trial programs on the current host"
     )
     trial.add_argument("--verify", action="store_true")
+    trial.add_argument("--import-windows", type=Path, metavar="ACTIONS_ZIP")
+    trial.add_argument("--sha256", help="External digest from the Windows Actions artifact")
     sub.add_parser("md-large").add_argument(
         "--desktop",
         type=Path,
@@ -241,6 +254,20 @@ def main():
     md.add_argument("--optimized", action="store_true")
     md.add_argument("--local-vault", action="store_true")
     md.add_argument("--minimize", metavar="PUBLIC_CASE")
+
+
+def main():
+    os.chdir(ROOT)
+    cli = argparse.ArgumentParser(description=__doc__)
+    sub = cli.add_subparsers(dest="command", required=True)
+    for name in ["quick", "check", "prepare", "probe"]:
+        cmd = sub.add_parser(name)
+        cmd.add_argument(
+            "area", nargs="?", choices=AREAS + (("startup",) if name == "probe" else ())
+        )
+        cmd.add_argument("--plan", action="store_true")
+        cmd.add_argument("--seconds", type=int, default=420 if name == "prepare" else 120)
+    markdown_commands(sub)
     sub.add_parser("space").add_argument("--trim", action="store_true")
     flow = sub.add_parser(
         "reading-flow", help="Verify PDF and EPUB round trips on a private desktop"
@@ -282,12 +309,20 @@ def main():
             markdown.diff(
                 Run(600 if args.ci else 120), args.quick, args.ci, args.local_vault, args.optimized
             )
+    elif args.command == "md-report":
+        from lab.md_report import report
+
+        report(args)
     elif args.command == "md-build":
         from lab.md_trials import TRIAL, check_host, stage_host
 
         directory = (args.output or TRIAL).resolve()
         host = "windows-x64" if os.name == "nt" else "linux-x64"
-        if args.verify:
+        if args.import_windows:
+            from lab.md_trials import import_windows
+
+            import_windows(args.import_windows, args.sha256, directory)
+        elif args.verify:
             print(check_host(directory / host, host)["source_sha256"])
         else:
             stage_host(directory, host)

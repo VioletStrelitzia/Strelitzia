@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'">
+<title>Strelitzia · Markdown 引擎对照</title>
+<style>
+:root{--base:#20201e;--panel:#262624;--line:#44443e;--dim:#b4b4a9;--text:#eceae3;--n:#ed9c78;--r:#a6b7df;--ok:#aac896;--mono:ui-monospace,"SFMono-Regular",Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--base);color:var(--text);font:15px/1.65 system-ui,"Noto Sans CJK SC",sans-serif}
+main,header,footer{width:min(1140px,92%);margin:auto}
+header,nav,.head,.row,.legend,.choices,.key,.dock{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+header{padding:18px 0;border-bottom:1px solid var(--line);justify-content:space-between}
+.brand{display:flex;align-items:center;gap:10px;font:24px Georgia,serif}
+.brand svg{width:38px;height:38px}
+a{color:inherit}nav{gap:22px}
+nav a{color:var(--dim);text-decoration:none;font-size:14px}
+a:hover{color:var(--n)}
+main{padding:44px 0 24px}
+h1,h2,h3,p{margin:0}
+h1,h2{font-family:Georgia,"Noto Serif CJK SC",serif;letter-spacing:.02em}
+h1{font-size:clamp(29px,4.6vw,48px);line-height:1.25;margin:10px 0 18px;font-weight:520}
+h2{font-size:26px;font-weight:550}
+h3{font-size:15px;font-weight:550;margin-bottom:5px}
+p,small,figcaption{color:var(--dim)}p{max-width:86ch}main>p{max-width:none}p+p{margin-top:9px}
+code,.num,.eyebrow,output,td:not(:first-child),strong{font-family:var(--mono);font-variant-numeric:tabular-nums}
+code{font-size:.93em;overflow-wrap:anywhere}small,figcaption{font-size:13px}
+.eyebrow{letter-spacing:.12em;font-size:12px;color:var(--n);text-transform:uppercase}
+.head{justify-content:space-between;margin:0 0 13px}
+section{margin:42px 0 0;padding-top:27px;border-top:1px solid var(--line);scroll-margin:18px}
+section>p{margin-bottom:16px}
+.counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin:32px 0}
+.metric{padding:1px 0 1px 17px;border-left:2px solid var(--line)}
+.metric:first-child{border-color:var(--n)}
+.metric strong{font-size:clamp(20px,2.2vw,31px);font-weight:500;display:block}
+.metric span{color:var(--dim);font-size:13px}
+.panel{padding:22px 25px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+button{font:inherit;line-height:1.4;color:var(--text);background:transparent;border:1px solid var(--line);padding:7px 13px;border-radius:5px;cursor:pointer}
+button:hover{background:#363531}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--r);outline-offset:4px}
+button[aria-pressed="true"]{color:var(--n);background:#49352d;border-color:#91604c}
+.choices{gap:6px;font-size:14px}
+.key{gap:7px;font-size:13px}
+.key::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor}
+.ref{color:var(--r)}.native{color:var(--n)}.ok{color:var(--ok)}
+.traces{display:grid;grid-template-columns:1fr 1fr;gap:26px 40px;padding:9px 0 21px}
+.row{position:relative;display:grid;grid-template-columns:1fr max-content;gap:13px;font-family:var(--mono);font-size:14px;line-height:24px}
+.row span{display:block;background:#393936;min-width:0}
+.row i{display:block;height:9px;background:currentColor}
+.row output{min-width:100px;text-align:right}
+.caption{margin-top:14px;font-size:13px}
+.table{overflow:auto}
+table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:14px}
+th,td{border-bottom:1px solid #3c3c38;text-align:right;padding:9px 12px}
+th{font-weight:500;color:var(--dim);font-size:13px}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+td:last-child,th:last-child{padding-right:2px}
+tbody tr:hover{background:#30302e}
+td small{display:block;line-height:1.3}
+summary{cursor:pointer;color:var(--dim)}
+details{padding-top:16px}
+pre{max-height:410px;overflow:auto;font:13px/1.65 var(--mono);background:#191918;padding:18px;border-radius:6px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.grid .panel{min-width:0}
+.label{font-weight:500;color:var(--text)}
+#window{margin-top:13px}
+#window .counts{margin:18px 0}
+#chart{width:100%;display:block}
+footer{display:flex;gap:14px;flex-wrap:wrap;justify-content:space-between;padding:19px 0 40px;color:var(--dim);border-top:1px solid var(--line);font-size:13px}
+@media(max-width:740px){
+ main{padding-top:28px}nav{gap:12px}section{margin-top:30px;padding-top:21px}
+ .counts{grid-template-columns:repeat(2,1fr);gap:12px} .traces,.grid{grid-template-columns:1fr}
+ .panel{padding:15px}.metric{padding-left:10px}.choices button{padding:6px 9px}
+}
+</style>
+</head>
+<body>
+<header>
+<div class="brand"><svg xmlns="http://www.w3.org/2000/svg" width="224" height="224" viewBox="-10.950000 -6.950000 112 112">
+  <title>Strelitzia · K1-A</title>
+  <defs>
+    <linearGradient id="plume" x1="0" y1="0" x2="1" y2="0.65">
+      <stop stop-color="#FFAD70"/>
+      <stop offset="1" stop-color="#FF773A"/>
+    </linearGradient>
+    <linearGradient id="crest" x1="0.18" y1="0.17" x2="0.8" y2="0.85">
+      <stop stop-color="#FF994F"/>
+      <stop offset="1" stop-color="#F44F1B"/>
+    </linearGradient>
+    <linearGradient id="fold" gradientUnits="userSpaceOnUse" x1="17" y1="80" x2="43" y2="61">
+      <stop stop-color="#FF9657"/>
+      <stop offset="0.58" stop-color="#E76A31"/>
+      <stop offset="1" stop-color="#B44B22"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#fold)" d="M-5.7 90.2L41.5 55.6L45.5 66Z"/>
+  <path fill="#8C9FCD" d="M26.5 94L45.5 66L59.5 48L72.8 22.55L81.6 13.6L95.8 10.3204686L82.3 21.8L63.6 56.8Z"/>
+  <path fill="#BBCBEC" d="M59.5 48L72.8 22.55L81.6 13.6L61.5 47.8Z"/>
+  <path fill="url(#crest)" d="M52.8 23.4L72.5 4.1L60.8 44.2Z"/>
+  <path fill="url(#plume)" d="M15 16.7L47 28.8L61.5 47.8L45.5 66Z"/>
+  <path fill="#FFBD7F" d="M15 16.7L47 28.8L47 41Z"/>
+  <path fill="#EF602A" d="M47 28.8L61.5 47.8L45.5 66Z"/>
+</svg>
+ Strelitzia</div>
+<nav><a href="#cost">构建</a><a href="#edit">编辑</a><a href="#windowing">大文件</a><a href="#viewport">桌面</a><a href="#audit">验证</a></nav>
+<button id="save">导出 JSON ↓</button>
+</header>
+<main>
+<div class="eyebrow" id="stamp">0.3-dev / kernel lab</div>
+<h1>Markdown 引擎对照</h1>
+<p>同一套编辑器，两条独立解析路径。Reference 使用 pulldown-cmark 0.13.6，Native 从 Rope 读取原文。正式版保留参考引擎。</p>
+<div class="counts" id="intro"></div>
+<section id="cost">
+<div class="head"><h2>01　解析与构建</h2><div id="cases" class="choices"></div></div>
+<p>切换样本可比较不同阶段的时间与申请的堆空间。每组横条以该指标较大值为满宽。</p>
+<div class="panel">
+<div class="head"><div class="legend"><span class="key ref">Reference</span><span class="key native">Native</span></div><small id="rounds"></small></div>
+<div id="bars" class="traces"></div>
+
+</div>
+<p class="caption">纯解析从已有字符串遍历 UTF-8 偏移事件。文档构建从已有 Rope 开始，包含投影结构生成和结果析构。堆计量单独运行，排除正文、分配器开销、C 库及图形资源。峰值与结果保留量不可相加。</p>
+<details><summary>每轮原始观测与顺序</summary><pre id="observations"></pre></details>
+</section>
+<section id="edit">
+<div class="head"><h2>02　一次编辑改动了多少</h2><div class="choices" id="editSwitch"></div></div>
+<p>中位耗时从提供变更区间开始。可切换耗时、处理的字节数和额外堆峰值。</p>
+<div class="table" id="edits"></div>
+<div class="grid" id="cold" style="margin-top:22px"></div>
+<p class="caption">冷页整理后的数值来自文档账本。原文、历史和排版都单独计量。每次回放都与完整重建逐行核对。</p>
+<details><summary>取消一项进行中的分析</summary><div class="table" id="cancel"></div><p class="caption">在 0.25、1、2 ms 时请求停止。数字是从预定停止点到调用返回的额外时间，每格为三次原始观察，单位 ms。包含丢弃临时状态的开销。</p></details>
+</section>
+<section id="windowing">
+<h2>03　跨过 20 MiB</h2>
+<p>完整 Rope 保留编辑和撤销。自研版在 20 MiB 以上切换为窗口投影。首个可信区域、全局索引和实际屏幕呈现是三个不同的时间点。</p>
+<div id="sizes" class="choices"></div>
+<div id="window" class="panel"></div>
+<p class="caption">每个精确大小只测一次。打开、编码验证和磁盘读取不计入内核计时。大于 100 MiB 的本地 Markdown 采用分块只读。样本包含中文、公式、表格、围栏以及指向末尾定义的引用。</p>
+</section>
+<section id="viewport">
+<div class="head"><h2>04　输入和滚动</h2><div class="choices" id="events"></div></div>
+<p>Linux · Xvfb 软件渲染。计时从输入或滚动回调开始，到视口绘制回调结束。未测量实际显示器上的像素变化。</p>
+<div class="panel">
+<div class="head"><div class="legend"><span class="key ref">Reference</span><span class="key native">Native</span></div><small id="traceInfo"></small></div>
+<svg id="chart" viewBox="0 0 960 216" role="img" aria-label="两版连续操作的每次绘制耗时，横轴为事件序号，纵轴为毫秒"></svg>
+<div class="table" id="times"></div></div>
+<p class="caption" id="tabs"></p>
+</section>
+<section id="audit">
+<h2>05　差分、交付与限制</h2>
+<div id="verification"></div>
+<div class="table" id="images"></div>
+<p class="caption">Windows 试用版在原生托管环境构建与检查。桌面性能数据只覆盖 Linux。试用程序未签名，不替换正式安装。构建摘要可结合目录中的 SHA256SUMS 复核。</p>
+<details><summary>全部原始数值与构建摘要</summary><pre id="raw"></pre></details>
+</section>
+</main>
+<footer><span>Strelitzia · y/</span><span>Offline / Markdown engine study · 0.3-dev</span></footer>
+<script type="application/json" id="data">{"schema":1,"source_sha256":"9528e7a1eac1fd28bfe793ac99c938ea562bca50492a08d176f51fcc6efa6e97","builds":{"linux-x64":{"host":"linux-x64","commit":"fb1c10f52399060ce5918793bc887608ed2ab259","source_sha256":"9528e7a1eac1fd28bfe793ac99c938ea562bca50492a08d176f51fcc6efa6e97",
+"engines":{"reference":{"bytes":50716288,"sha256":"f1b1e23545d3b6beb157f8856211d5868765de46ffdb5eb587015f448f22fac3","files":{"Example.md":"16d79d0a006bd01e241d30a94a71e6136f6e89987d285d8ede12118fde754957","Fonts-OFL.txt":"52efb3d700671422aa231a31b0a1b418828898945f9c91e142ad45dec3e2c9c8",
+"LICENSE.txt":"48edba7262ce9ebcce34157a435bdb2d345afef3d5eb1fa42cc888323c6ead94","README.txt":"2d52e6c0b0e8a8b218bab024a9e3fbfd2e9501fd9f53b176521901528d2a5010","ThirdPartyNotices.txt":"88d87ea7341af6f6507c37ac6c397d5fb284deca029b57df548362de76a2a671",
+"violet":"f1b1e23545d3b6beb157f8856211d5868765de46ffdb5eb587015f448f22fac3"},"external_markdown":["pulldown-cmark"]},"native":{"bytes":50992064,"sha256":"11c7a010a173a67cfd132cc7686628a44cb6184242f0f2ada60581333f2a03fe","files":{"Example.md":"16d79d0a006bd01e241d30a94a71e6136f6e89987d285d8ede12118fde754957",
+"Fonts-OFL.txt":"52efb3d700671422aa231a31b0a1b418828898945f9c91e142ad45dec3e2c9c8","LICENSE.txt":"48edba7262ce9ebcce34157a435bdb2d345afef3d5eb1fa42cc888323c6ead94","README.txt":"064d201424fe974baacb59e9dd26417d1eacb2742060fb6c9423765b25701d1a","ThirdPartyNotices.txt":"0b941752c6d74da0b70037fd89efe09a8479e781aa7c1f0e3bf54bb5c8862300",
+"violet":"11c7a010a173a67cfd132cc7686628a44cb6184242f0f2ada60581333f2a03fe"},"external_markdown":[]}},"compiler":"rustc 1.100.1 (20ddd0171 2026-11-25)","target":"x86_64-unknown-linux-gnu","edition":"full","lto":"thin","opt_level":"s"},"windows-x64":{"host":"windows-x64",
+"commit":"fb1c10f52399060ce5918793bc887608ed2ab259","source_sha256":"9528e7a1eac1fd28bfe793ac99c938ea562bca50492a08d176f51fcc6efa6e97","engines":{"reference":{"bytes":42619904,"sha256":"1f9aa6b36ba2f100b813d760db9b044beef6d81a2766390a67c0f65e4b6dd1bc",
+"files":{"Example.md":"16d79d0a006bd01e241d30a94a71e6136f6e89987d285d8ede12118fde754957","Fonts-OFL.txt":"52efb3d700671422aa231a31b0a1b418828898945f9c91e142ad45dec3e2c9c8","LICENSE.txt":"48edba7262ce9ebcce34157a435bdb2d345afef3d5eb1fa42cc888323c6ead94",
+"README.txt":"8e945c9b232bbb327bb84b5d504337191e75e62a0a333ed4571cd98fdd7d30ac","ThirdPartyNotices.txt":"b3c43c930bdfba7136817c104c0ed4f8effe9b558b10ba79267fc351e79a7e9a","Violet.exe":"1f9aa6b36ba2f100b813d760db9b044beef6d81a2766390a67c0f65e4b6dd1bc"},
+"external_markdown":["pulldown-cmark"]},"native":{"bytes":42618880,"sha256":"78e2b8e20e5295d1a26628c9ceb015c6bcd854d1aad1c389a5ea5cffd0155d1e","files":{"Example.md":"16d79d0a006bd01e241d30a94a71e6136f6e89987d285d8ede12118fde754957","Fonts-OFL.txt":"52efb3d700671422aa231a31b0a1b418828898945f9c91e142ad45dec3e2c9c8",
+"LICENSE.txt":"48edba7262ce9ebcce34157a435bdb2d345afef3d5eb1fa42cc888323c6ead94","README.txt":"1a4bd7965518f393794be44101a652800ea089b186a3161ce6fd718bf70b45a0","ThirdPartyNotices.txt":"a88f01a89db10b426446e30d71b3f4f01edb4b147308258e04f3ea24e9aa3c65",
+"Violet.exe":"78e2b8e20e5295d1a26628c9ceb015c6bcd854d1aad1c389a5ea5cffd0155d1e"},"external_markdown":[]}},"compiler":"rustc 1.100.1 (20ddd0171 2026-11-25)","target":"x86_64-pc-windows-msvc","edition":"full","lto":"thin","opt_level":"s"}},"cost":{"source_sha256":"9528e7a1eac1fd28bfe793ac99c938ea562bca50492a08d176f51fcc6efa6e97",
+"cpu":2,"architecture":"x86_64","programs":{"reference":"6852b45031df79639745d25b945ecdc2d56b82453809a0b778340296472b239b","native":"15b9075a46369914cca36548bf4210aa5ccfe9c14ed66661222f187b1ef52817"},"pairs":[{"reference":{"prose":{"bytes":1048580,"parser":[1127150,
+1049242,1009396,1009372,1139193,995760],"document":[2687206,2557685,2540066,2574333,2562171,2555514]},"note":{"bytes":102480,"parser":[588843,585800,589959,588240,594154,599867],"document":[1286331,1296996,1283075,1280329,1296758,1300291]},"mixed":{"bytes":1048712,
+"parser":[7829172,6201694,6396833,6125367,6226530,6142551],"document":[13461516,13135808,13431446,13222571,15136051,14235080],"edit":[10497,7764,7283,7264,7096,7760]},"table":{"bytes":262227,"parser":[3208453,3205493,3220595,3553327,3235801,3230142],"document":[5937435,
+5656580,5582819,5841272,5659120,5643152]}},"native":{"prose":{"bytes":1048580,"parser":[827074,818903,789845,756905,781297,755348],"document":[3387695,3369160,3206590,3194679,3202746,3190956]},"note":{"bytes":102480,"parser":[605755,603572,598970,619480,
+636789,620580],"document":[1410111,1396031,1451823,1423809,1400798,1407562]},"mixed":{"bytes":1048712,"parser":[6191497,6198701,6192269,6212567,6241303,6177752],"document":[14448582,14268396,14502882,14772317,14392532,14518539],"edit":[10072,7940,7273,
+7039,7006,7004]},"table":{"bytes":262227,"parser":[3007858,3219982,3068503,3003506,2981097,3008848],"document":[4720259,4717454,4831010,4688116,4738285,4737535]}}},{"native":{"prose":{"bytes":1048580,"parser":[789133,780292,771863,777812,794597,750123],
+"document":[3240649,3215641,3340093,3200574,3295023,3198025]},"note":{"bytes":102480,"parser":[679297,724906,654212,732077,673924,626485],"document":[1441558,1451264,1410106,1396971,1407683,1430915]},"mixed":{"bytes":1048712,"parser":[6107215,6125146,
+6149623,6085469,6130880,6136908],"document":[14241843,14378741,14335898,14206365,14192758,14571114],"edit":[10377,7738,7439,7053,7010,7023]},"table":{"bytes":262227,"parser":[2952714,2999060,2957193,2964485,2929683,2967073],"document":[4739074,4681893,
+4722633,4796268,4702991,4723616]}},"reference":{"prose":{"bytes":1048580,"parser":[1128800,997295,963942,964293,961105,1025297],"document":[2691215,2540194,2611214,2553292,2543973,2535849]},"note":{"bytes":102480,"parser":[576374,573916,584474,584285,
+574945,578295],"document":[1275533,1283132,1300319,1268720,1278224,1274191]},"mixed":{"bytes":1048712,"parser":[7770110,6082684,6014872,6110611,6050145,6355080],"document":[13346895,13248951,13301063,13418097,13343980,13329670],"edit":[10393,7943,7405,
+7145,7094,7215]},"table":{"bytes":262227,"parser":[3215582,3243466,3191922,3231267,3187497,3252033],"document":[5649745,5703794,5647337,5679847,5754065,5654463]}}},{"reference":{"prose":{"bytes":1048580,"parser":[1072692,1045866,971801,994695,1074051,
+1002473],"document":[2604487,2564795,2549277,2594478,2569943,2674045]},"note":{"bytes":102480,"parser":[581281,589514,589626,590312,588972,593363],"document":[1280862,1293869,1280941,1302865,1292672,1318994]},"mixed":{"bytes":1048712,"parser":[7730404,
+6200871,6232684,6309929,6200063,6177793],"document":[13897947,13536353,13727254,13505740,13492195,13788807],"edit":[10294,8280,7472,7425,7441,7348]},"table":{"bytes":262227,"parser":[3267188,3447471,3171174,3200549,3194068,3202978],"document":[5671007,
+5637875,5656041,5608877,5898462,5898637]}},"native":{"prose":{"bytes":1048580,"parser":[790178,754156,756035,754296,755295,820167],"document":[3260004,3218955,3212188,3213166,3507508,3189020]},"note":{"bytes":102480,"parser":[604960,594587,610735,604233,
+606113,605004],"document":[1409479,1391633,1403460,1472325,1625808,1411967]},"mixed":{"bytes":1048712,"parser":[6398596,7062401,6173314,6270912,6173975,6143560],"document":[14365756,14328526,14195775,14183543,14190987,14565637],"edit":[10018,7836,7062,
+6934,6938,6910]},"table":{"bytes":262227,"parser":[3035797,3001160,2983459,3007734,2995250,3020365],"document":[4826783,5034656,4728992,4724916,4790514,4798402]}}},{"native":{"prose":{"bytes":1048580,"parser":[828699,803604,799304,801294,815638,818953],
+"document":[3263552,3188127,3174407,3166647,3181560,3169856]},"note":{"bytes":102480,"parser":[610506,607847,605169,613898,613889,613326],"document":[1411647,1396087,1407050,1405750,1393941,1396641]},"mixed":{"bytes":1048712,"parser":[6259381,6467860,
+6319382,6308487,6398515,6242693],"document":[14334961,14368701,14331202,14150253,14536403,14809703],"edit":[10083,7824,7503,7056,6977,7090]},"table":{"bytes":262227,"parser":[3016088,3014208,3019702,3013762,3010345,3157729],"document":[4667347,4698492,
+4653101,4691647,4655698,4740277]}},"reference":{"prose":{"bytes":1048580,"parser":[1078098,976461,956073,969207,967892,967186],"document":[2835946,2566941,2545498,2548735,2548148,2543977]},"note":{"bytes":102480,"parser":[644915,636836,622313,603418,617641,
+622131],"document":[1287682,1291339,1316144,1307563,1299442,1300206]},"mixed":{"bytes":1048712,"parser":[7665794,6728202,6525852,6189123,6710743,6255098],"document":[13988340,13689746,13464363,13539474,14453021,13671863],"edit":[12027,8093,7743,7421,7294,
+7239]},"table":{"bytes":262227,"parser":[3210890,3460525,3276229,3222141,3255783,3194977],"document":[5662257,5609725,5613614,5657445,5669690,5733046]}}}],"heap":{"reference":{"prose":{"bytes":1048580,"parser":{"peak_bytes":1583136,"result_bytes":0},"document":{"peak_bytes":2760284,
+"result_bytes":135704}},"note":{"bytes":102480,"parser":{"peak_bytes":668320,"result_bytes":0},"document":{"peak_bytes":1071432,"result_bytes":264544}},"mixed":{"bytes":1048712,"parser":{"peak_bytes":7144480,"result_bytes":0},"document":{"peak_bytes":11297712,
+"result_bytes":2741664},"edit":{"peak_bytes":20088,"result_bytes":14856}},"table":{"bytes":262227,"parser":{"peak_bytes":6948672,"result_bytes":0},"document":{"peak_bytes":7414347,"result_bytes":171151}}},"native":{"prose":{"bytes":1048580,"parser":{"peak_bytes":280376,
+"result_bytes":0},"document":{"peak_bytes":409376,"result_bytes":135720}},"note":{"bytes":102480,"parser":{"peak_bytes":58336,"result_bytes":0},"document":{"peak_bytes":358776,"result_bytes":264560}},"mixed":{"bytes":1048712,"parser":{"peak_bytes":562976,
+"result_bytes":0},"document":{"peak_bytes":3667304,"result_bytes":2741680},"edit":{"peak_bytes":17488,"result_bytes":14872}},"table":{"bytes":262227,"parser":{"peak_bytes":142616,"result_bytes":0},"document":{"peak_bytes":346094,"result_bytes":171167}}}},
+"replay":{"reference":[{"case":"paragraph","fallback":"None","highlighted_bytes":0,"invalidated_blocks":1,"ns":[12808,10071,9439,9011,9011,8982],"parsed_bytes":166,"peak_bytes":20762,"rebuilt_pages":1,"result_bytes":15154,"reused_pages":211},{"case":"strong",
+"fallback":"None","highlighted_bytes":0,"invalidated_blocks":1,"ns":[9741,7791,7914,7346,7288,7373],"parsed_bytes":85,"peak_bytes":20088,"rebuilt_pages":1,"result_bytes":14856,"reused_pages":211},{"case":"list","fallback":"None","highlighted_bytes":0,
+"invalidated_blocks":1,"ns":[9120,7020,6583,6394,6420,6510],"parsed_bytes":92,"peak_bytes":20120,"rebuilt_pages":1,"result_bytes":4024,"reused_pages":211},{"case":"quote","fallback":"None","highlighted_bytes":0,"invalidated_blocks":1,"ns":[6291,5295,4836,
+4782,4753,4774],"parsed_bytes":58,"peak_bytes":19560,"rebuilt_pages":1,"result_bytes":3832,"reused_pages":211},{"case":"heading","fallback":"None","highlighted_bytes":0,"invalidated_blocks":1,"ns":[75628,66380,64891,65181,64532,64961],"parsed_bytes":37,
+"peak_bytes":155529,"rebuilt_pages":1,"result_bytes":153781,"reused_pages":211},{"case":"newline","fallback":"None","highlighted_bytes":0,"invalidated_blocks":1,"ns":[222698,213550,214642,213324,210881,218252],"parsed_bytes":166,"peak_bytes":239662,"rebuilt_pages":1,
+"result_bytes":238266,"reused_pages":211},{"case":"table","fallback":"None","highlighted_bytes":0,"invalidated_blocks":1,"ns":[9421,8500,8033,8358,9342,7949],"parsed_bytes":113,"peak_bytes":20464,"rebuilt_pages":1,"result_bytes":9232,"reused_pages":37},
+{"after_weight":240624,"before_weight":698096,"case":"cool","rebuilt_weight":240624,"slices_ns":[102854,94424,90904,91825,90769,93430,92268,89443]}],"native":[{"case":"paragraph","fallback":"None","highlighted_bytes":0,"invalidated_blocks":1,"ns":[12103,
+9701,8855,8791,8569,8639],"parsed_bytes":166,"peak_bytes":18308,"rebuilt_pages":1,"result_bytes":15170,"reused_pages":211},{"case":"strong","fallback":"None","highlighted_bytes":0,"invalidated_blocks":1,"ns":[9119,7734,7474,6949,7022,6977],"parsed_bytes":85,
+"peak_bytes":17488,"rebuilt_pages":1,"result_bytes":14872,"reused_pages":211},{"case":"list","fallback":"None","highlighted_bytes":0,"invalidated_blocks":1,"ns":[9041,7427,6842,6699,6768,6745],"parsed_bytes":92,"peak_bytes":5732,"rebuilt_pages":1,"result_bytes":4040,
+"reused_pages":211},{"case":"quote","fallback":"None","highlighted_bytes":0,"invalidated_blocks":1,"ns":[6804,5212,5025,4972,4949,4882],"parsed_bytes":58,"peak_bytes":5540,"rebuilt_pages":1,"result_bytes":3848,"reused_pages":211},{"case":"heading","fallback":"None",
+"highlighted_bytes":0,"invalidated_blocks":1,"ns":[73603,65756,66860,68087,66106,66956],"parsed_bytes":37,"peak_bytes":155561,"rebuilt_pages":1,"result_bytes":153797,"reused_pages":211},{"case":"newline","fallback":"None","highlighted_bytes":0,"invalidated_blocks":1,
+"ns":[213352,210016,208732,212289,210515,206656],"parsed_bytes":166,"peak_bytes":239694,"rebuilt_pages":1,"result_bytes":238282,"reused_pages":211},{"case":"table","fallback":"None","highlighted_bytes":0,"invalidated_blocks":1,"ns":[9044,8057,7804,7687,
+8008,7653],"parsed_bytes":113,"peak_bytes":12789,"rebuilt_pages":1,"result_bytes":9248,"reused_pages":37},{"after_weight":240624,"before_weight":698096,"case":"cool","rebuilt_weight":240624,"slices_ns":[100332,90932,91165,90478,93524,90397,89526,87861]}]},
+"cancellation":{"reference":[{"bytes":1048712,"samples":[{"first_poll_us":4314,"requested_us":250,"response_us":4515},{"first_poll_us":3712,"requested_us":1000,"response_us":3713},{"first_poll_us":1027,"requested_us":2000,"response_us":1027}]},{"bytes":10485839,
+"samples":[{"first_poll_us":47531,"requested_us":250,"response_us":50745},{"first_poll_us":46172,"requested_us":1000,"response_us":48745},{"first_poll_us":43079,"requested_us":2000,"response_us":45759}]}],"native":[{"bytes":1048712,"samples":[{"first_poll_us":5,
+"requested_us":250,"response_us":32},{"first_poll_us":1,"requested_us":1000,"response_us":14},{"first_poll_us":0,"requested_us":2000,"response_us":41}]},{"bytes":10485839,"samples":[{"first_poll_us":0,"requested_us":250,"response_us":16},{"first_poll_us":189,
+"requested_us":1000,"response_us":219},{"first_poll_us":143,"requested_us":2000,"response_us":226}]}]}},"large":{"profile":"optimized","program":"15b9075a46369914cca36548bf4210aa5ccfe9c14ed66661222f187b1ef52817","rows":[{"bytes":1048576,"checkpoints":null,
+"complete_us":4559,"edit_parsed":163,"edit_us":26,"first_us":720,"held_bytes":251663,"jump_us":[],"newline_us":null,"peak_bytes":548069,"rechecked_bytes":null,"reference_pass_bytes":null,"retained_estimate":218984,"scan_bytes":null,"transition":null,"truncated":null,
+"undo":true,"verified_views":378,"windowed":false},{"bytes":10485760,"checkpoints":null,"complete_us":46307,"edit_parsed":163,"edit_us":34,"first_us":6727,"held_bytes":2492855,"jump_us":[],"newline_us":null,"peak_bytes":4638376,"rechecked_bytes":null,
+"reference_pass_bytes":null,"retained_estimate":2183270,"scan_bytes":null,"transition":null,"truncated":null,"undo":true,"verified_views":378,"windowed":false},{"bytes":20971519,"checkpoints":null,"complete_us":95947,"edit_parsed":163,"edit_us":42,"first_us":16837,
+"held_bytes":4983399,"jump_us":[],"newline_us":null,"peak_bytes":9272323,"rechecked_bytes":null,"reference_pass_bytes":null,"retained_estimate":4365836,"scan_bytes":null,"transition":{"grow_us":23481,"restored":true,"shrink_us":93660},"truncated":null,
+"undo":true,"verified_views":378,"windowed":false},{"bytes":20971520,"checkpoints":null,"complete_us":96524,"edit_parsed":163,"edit_us":42,"first_us":17751,"held_bytes":4983399,"jump_us":[],"newline_us":null,"peak_bytes":9272325,"rechecked_bytes":null,
+"reference_pass_bytes":null,"retained_estimate":4365836,"scan_bytes":null,"transition":{"grow_us":23398,"restored":true,"shrink_us":93662},"truncated":null,"undo":true,"verified_views":378,"windowed":false},{"bytes":20971521,"checkpoints":2518,"complete_us":25241,
+"edit_parsed":163,"edit_us":34,"first_us":140,"held_bytes":146907,"jump_us":[59,182,152],"newline_us":249,"peak_bytes":158881,"rechecked_bytes":16656,"reference_pass_bytes":67,"retained_estimate":146120,"scan_bytes":20971521,"transition":null,"truncated":false,
+"undo":true,"verified_views":378,"windowed":true},{"bytes":52428800,"checkpoints":6294,"complete_us":57989,"edit_parsed":163,"edit_us":20,"first_us":106,"held_bytes":304661,"jump_us":[60,163,119],"newline_us":345,"peak_bytes":316635,"rechecked_bytes":16656,
+"reference_pass_bytes":67,"retained_estimate":303874,"scan_bytes":52428800,"transition":null,"truncated":false,"undo":true,"verified_views":378,"windowed":true},{"bytes":104857599,"checkpoints":12587,"complete_us":114484,"edit_parsed":163,"edit_us":19,
+"first_us":101,"held_bytes":600333,"jump_us":[61,153,164],"newline_us":541,"peak_bytes":612307,"rechecked_bytes":16656,"reference_pass_bytes":67,"retained_estimate":599542,"scan_bytes":104857599,"transition":null,"truncated":false,"undo":true,"verified_views":378,
+"windowed":true},{"bytes":104857600,"checkpoints":12587,"complete_us":111332,"edit_parsed":163,"edit_us":19,"first_us":102,"held_bytes":600333,"jump_us":[57,134,150],"newline_us":526,"peak_bytes":612307,"rechecked_bytes":16656,"reference_pass_bytes":67,
+"retained_estimate":599542,"scan_bytes":104857600,"transition":null,"truncated":false,"undo":true,"verified_views":378,"windowed":true}],"desktop":{"bytes":104857600,"scanned":[8227,104857597,0,0],"undo_redo":true,"manual_save":true,"bom_crlf":true,"reopened":true,
+"sha256":"11c7a010a173a67cfd132cc7686628a44cb6184242f0f2ada60581333f2a03fe"}},"public":{"cases":1218,"edits":16384,"failures":[],"seeds":128,"steps":128,"corpus_sha256":"0b8d9d18aefe631f2fd1759a555db27d2f411201c649b439f29da790bf2bfc47","profile":"optimized",
+"programs":{"reference":"2e0ef6f6fd5b6740c00a4358da49c3d343f80df98faff3c8e61a5a029ef39de4","native":"75fbe9c966c0f66559ed6c88a4e665e96e2b840d9508bf43a6351465c2674807"},"seconds":6.198},"windows_zip":"0a2f5887763aec358db8896595954f2ddf3b18194f2ce10be1877451d023ed52",
+"local":{"cases":64,"edits":128,"unchanged":64,"bytes":775214,"failures":[]},"desktop":{"source_sha256":"9528e7a1eac1fd28bfe793ac99c938ea562bca50492a08d176f51fcc6efa6e97","programs":{"reference":"f1b1e23545d3b6beb157f8856211d5868765de46ffdb5eb587015f448f22fac3",
+"native":"11c7a010a173a67cfd132cc7686628a44cb6184242f0f2ada60581333f2a03fe"},"pixels":[{"scale":1,"mode":"reading","pixels":937584,"sha256":"13ca9074954f36eccd80b12b36abbc22b0b85668ff6b4aa88bf15e01c615976a","mismatches":0},{"scale":1,"mode":"live","pixels":937584,
+"sha256":"6e23d67db3c0c080cd21c964862c497f6916ccc28d31ac9db2b08adda832a1f4","mismatches":0},{"scale":1,"mode":"source","pixels":937584,"sha256":"1352f34c530faa1164ea9f40ecbebe7cfeeb71124a5b327ce39ab70986b5f36a","mismatches":0},{"scale":1.25,"mode":"reading",
+"pixels":1465167,"sha256":"d261078447f1ed98a8feedb654535d335bac7759ea145fc2f40a45635556d697","mismatches":0},{"scale":1.25,"mode":"live","pixels":1465167,"sha256":"0313a4647c27b5df2ad950eb9dd3b01b1ae6e7bc8730f9df4f0ddb9ae12e2e35","mismatches":0},{"scale":1.25,
+"mode":"source","pixels":1465167,"sha256":"f32f332a34e9f3e7131dbb758230ef6c55a5eec92d599b5f12e078f526972f76","mismatches":0},{"scale":1.5,"mode":"reading","pixels":2109564,"sha256":"215441aded78140cefb4e20d4d826ce15d2ffce5cdfba1e34df02532cd38d6fa","mismatches":0},
+{"scale":1.5,"mode":"live","pixels":2109564,"sha256":"540af6eff97a48168969b40f406c11210af59dd6bf71cdc38e6047d4803c4d5b","mismatches":0},{"scale":1.5,"mode":"source","pixels":2109564,"sha256":"8128c9f22b519caf640dd052f1fdf779fa66db23d8b78fa2acf5fbd7e34e31b1",
+"mismatches":0},{"scale":2,"mode":"reading","pixels":3750336,"sha256":"ee4d92b22c7e7155366076ad46d6d95442657ba6deeeb4490ca1347133398a53","mismatches":0},{"scale":2,"mode":"live","pixels":3750336,"sha256":"2dce2547bda8b1bff847142f75f4e2fb8d37f014cfe0c8f13c9d6056391d38be",
+"mismatches":0},{"scale":2,"mode":"source","pixels":3750336,"sha256":"5aa22db439bbaf2c16af0005c8937768f4e03edff22fb20d2268511a5f491ab6","mismatches":0}],"windows":{"reference":[{"input":{"us":[849,290,253,4614,9095,6508,2729,10816,8344,4623,1337,10340,
+10257,7244,3598,10965,9738,5931,2638,10786,10737,7712,4618,10948,10660,8992,5339,1612,11036,8697,1322,10566,11059,8310,4485,10752,10261,7882,5089,1604,10849,10894,7658,4137,11276,10088,7325,3797,10866,10150,6680,2809,10638,9770,8851,6425,3210,11005,10279,
+8644,2796,10598,10755,6809],"median_us":8327.0,"max_us":11276},"scroll":{"us":[12215,8991,5251,2047,15227,11562,8785,5390,1971,14498,11692,7632,4647,1103,13992,10624,7405,4056,17175,13388,9739,7016,3304,16382,12604,9372,5718,2654,15224,12431,7621,4143,
+16709,13586,9848,6826,3226,16502,13147,10028,6683,2905,16079,12584,9750,6223,3256,16079,12977,10034,6547,3197,15960,12521,9273,6169,3038,15822,12231,9642,4497,1777,14414,11194],"median_us":9690.5,"max_us":17175},"work":{"parsed_bytes":1051364,"invalidated_blocks":28148,
+"rebuilt_pages":500,"reused_pages":26718,"highlighted_bytes":0,"compacted_bytes":0,"cancelled_work":0,"shaped":301},"stages":1,"scope":"Xvfb software renderer. Application input or scroll callback to completed viewport paint callback, not external pixels."},
+{"input":{"us":[1222,453,462,1062,8394,10640,7598,4385,942,11251,10272,7052,2759,11002,10163,6744,3100,11387,9145,6372,3594,10467,10591,7648,4617,10801,9230,9085,5278,1711,10396,8996,6146,2974,11010,10290,6434,3663,10814,1158,8684,5232,2749,10575,9563,
+6584,3521,10583,9976,6311,3298,11199,10876,8092,4574,11372,10459,7263,4201,10363,10519,7847,4250,10708],"median_us":7747.5,"max_us":11387},"scroll":{"us":[6461,3388,16130,13090,9872,6267,2838,15587,13073,9435,6154,2665,15785,12190,9023,5788,2431,15545,
+12482,8242,5098,2177,14652,11429,8279,4907,1937,14692,12126,9027,3079,15785,12559,9141,5382,2714,15164,11485,8687,5819,2315,14655,11355,7862,4572,1046,14230,10682,7542,4651,1137,13342,10564,7145,3963,16488,13631,9981,7092,3727,14227,11068,7785,4450],"median_us":8855.0,
+"max_us":16488},"work":{"parsed_bytes":1051296,"invalidated_blocks":28146,"rebuilt_pages":498,"reused_pages":25842,"highlighted_bytes":0,"compacted_bytes":0,"cancelled_work":0,"shaped":301},"stages":1,"scope":"Xvfb software renderer. Application input or scroll callback to completed viewport paint callback, not external pixels."}],
+"native":[{"input":{"us":[929,308,248,383,10481,10196,6497,3221,10751,8890,5279,984,10807,8906,5349,11246,10556,7789,4606,11005,10416,6817,4289,10773,9132,9936,6250,2997,10712,9749,3329,11078,10710,7709,4375,10994,2536,9255,5811,3420,10341,10093,9211,
+6146,3071,11011,11064,7394,4517,11284,1227,9193,5712,2263,11012,10359,7213,4104,10684,10361,5227,10774,10893,8678],"median_us":8784.0,"max_us":11284},"scroll":{"us":[16528,13106,10264,6705,3861,15865,12875,9572,6295,2835,15647,12126,9083,5514,2281,15101,
+12206,8857,5705,2046,14660,11088,7636,4456,1138,13805,10573,7606,4164,16871,10749,7138,3904,16800,13491,10203,7329,3916,16349,12999,9661,6075,3172,15484,12112,8949,5692,1979,15235,12096,8795,5502,1957,14408,11272,7748,4673,1146,14225,10485,4545,1240,13825,
+10678],"median_us":9327.5,"max_us":16871},"work":{"parsed_bytes":1051252,"invalidated_blocks":28146,"rebuilt_pages":498,"reused_pages":25842,"highlighted_bytes":0,"compacted_bytes":0,"cancelled_work":0,"shaped":301},"stages":1,"scope":"Xvfb software renderer. Application input or scroll callback to completed viewport paint callback, not external pixels."},
+{"input":{"us":[830,282,7547,9879,10027,7117,3462,11172,1310,7979,4940,1280,10496,10247,8348,5618,3016,10221,9783,6750,3926,10305,9739,6836,3502,728,10445,10235,6985,3976,10720,9169,5337,10933,10236,7063,4305,11030,9788,6574,3357,10120,9239,6412,2122,
+10895,9956,7156,3672,11241,8736,5235,11029,11125,8036,4616,10640,10447,8229,4858,11169,8299,4580,1351],"median_us":8007.5,"max_us":11241},"scroll":{"us":[5292,2174,14827,11500,8265,4947,1568,14327,11194,7802,4313,1118,13950,10456,7313,3885,16707,13535,
+9801,6640,3555,16047,12716,9538,6173,3058,15618,12478,9061,6100,15198,11832,8454,5210,1835,14600,11128,7915,4577,1213,13564,10668,7493,4067,16825,13590,10528,7030,3857,16360,13129,9848,6631,3228,15920,12628,9393,6103,2699,15163,7370,4068,16205,13617],
+"median_us":9227.0,"max_us":16825},"work":{"parsed_bytes":1051343,"invalidated_blocks":28147,"rebuilt_pages":499,"reused_pages":26280,"highlighted_bytes":0,"compacted_bytes":0,"cancelled_work":0,"shaped":301},"stages":1,"scope":"Xvfb software renderer. Application input or scroll callback to completed viewport paint callback, not external pixels."}]},
+"tabs":[{"native":{"visits":[{"shaped":0,"grids":0,"paint_us":211},{"shaped":0,"grids":0,"paint_us":257},{"shaped":0,"grids":0,"paint_us":248},{"shaped":0,"grids":0,"paint_us":242},{"shaped":0,"grids":0,"paint_us":259},{"shaped":0,"grids":0,"paint_us":283},
+{"shaped":0,"grids":0,"paint_us":208},{"shaped":0,"grids":0,"paint_us":361},{"shaped":0,"grids":0,"paint_us":239},{"shaped":0,"grids":0,"paint_us":221}],"pss_before_bytes":143750144,"pss_after_bytes":143750144,"tabs":10,"evictions":0,"scope":"Xvfb, first viewport paint duration on each warm revisit. Excludes tab dispatch, GPU and presentation."},
+"reference":{"visits":[{"shaped":0,"grids":0,"paint_us":350},{"shaped":0,"grids":0,"paint_us":277},{"shaped":0,"grids":0,"paint_us":356},{"shaped":0,"grids":0,"paint_us":355},{"shaped":0,"grids":0,"paint_us":364},{"shaped":0,"grids":0,"paint_us":263},
+{"shaped":0,"grids":0,"paint_us":275},{"shaped":0,"grids":0,"paint_us":360},{"shaped":0,"grids":0,"paint_us":270},{"shaped":0,"grids":0,"paint_us":255}],"pss_before_bytes":144050176,"pss_after_bytes":144050176,"tabs":10,"evictions":0,"scope":"Xvfb, first viewport paint duration on each warm revisit. Excludes tab dispatch, GPU and presentation."}},
+{"reference":{"visits":[{"shaped":0,"grids":0,"paint_us":277},{"shaped":0,"grids":0,"paint_us":273},{"shaped":0,"grids":0,"paint_us":347},{"shaped":0,"grids":0,"paint_us":328},{"shaped":0,"grids":0,"paint_us":256},{"shaped":0,"grids":0,"paint_us":275},
+{"shaped":0,"grids":0,"paint_us":245},{"shaped":0,"grids":0,"paint_us":276},{"shaped":0,"grids":0,"paint_us":236},{"shaped":0,"grids":0,"paint_us":375}],"pss_before_bytes":143782912,"pss_after_bytes":143787008,"tabs":10,"evictions":0,"scope":"Xvfb, first viewport paint duration on each warm revisit. Excludes tab dispatch, GPU and presentation."},
+"native":{"visits":[{"shaped":0,"grids":0,"paint_us":215},{"shaped":0,"grids":0,"paint_us":233},{"shaped":0,"grids":0,"paint_us":381},{"shaped":0,"grids":0,"paint_us":306},{"shaped":0,"grids":0,"paint_us":275},{"shaped":0,"grids":0,"paint_us":335},{"shaped":0,
+"grids":0,"paint_us":253},{"shaped":0,"grids":0,"paint_us":272},{"shaped":0,"grids":0,"paint_us":343},{"shaped":0,"grids":0,"paint_us":211}],"pss_before_bytes":143265792,"pss_after_bytes":143265792,"tabs":10,"evictions":0,"scope":"Xvfb, first viewport paint duration on each warm revisit. Excludes tab dispatch, GPU and presentation."}}]},
+"summary":{"reference":{"prose_parser_ms":{"n":24,"median":0.999884,"min":0.956073,"max":1.139193},"prose_document_ms":{"n":24,"median":2.559928,"min":2.535849,"max":2.835946},"note_parser_ms":{"n":24,"median":0.5895699999999999,"min":0.573916,"max":0.644915},
+"note_document_ms":{"n":24,"median":1.2920055000000001,"min":1.26872,"max":1.318994},"mixed_parser_ms":{"n":24,"median":6.229607,"min":6.014872,"max":7.829172},"mixed_document_ms":{"n":24,"median":13.4989675,"min":13.135808,"max":15.136051},"table_parser_ms":{"n":24,
+"median":3.221368,"min":3.171174,"max":3.553327},"table_document_ms":{"n":24,"median":5.6582825,"min":5.582819,"max":5.937435},"paragraph_us":{"n":6,"median":9.225,"min":8.982,"max":12.808},"strong_us":{"n":6,"median":7.582000000000001,"min":7.288,"max":9.741},
+"list_us":{"n":6,"median":6.5465,"min":6.394,"max":9.12},"quote_us":{"n":6,"median":4.809,"min":4.753,"max":6.291},"heading_us":{"n":6,"median":65.071,"min":64.532,"max":75.628},"newline_us":{"n":6,"median":214.096,"min":210.881,"max":222.698},"table_us":{"n":6,
+"median":8.429,"min":7.949,"max":9.421},"cancel_1_us":{"n":3,"median":3713,"min":1027,"max":4515},"cancel_10_us":{"n":3,"median":48745,"min":45759,"max":50745},"input_ms":{"n":128,"median":7.987,"min":0.253,"max":11.387,"p95":11.036},"scroll_ms":{"n":128,
+"median":9.207,"min":1.046,"max":17.175,"p95":16.079},"tab_paint_ms":{"n":20,"median":0.2765,"min":0.236,"max":0.375}},"native":{"prose_parser_ms":{"n":24,"median":0.789489,"min":0.750123,"max":0.828699},"prose_document_ms":{"n":24,"median":3.209389,"min":3.166647,
+"max":3.507508},"note_parser_ms":{"n":24,"median":0.6120305,"min":0.594587,"max":0.732077},"note_document_ms":{"n":24,"median":1.4085809999999999,"min":1.391633,"max":1.625808},"mixed_parser_ms":{"n":24,"median":6.195485,"min":6.085469,"max":7.062401},
+"mixed_document_ms":{"n":24,"median":14.350826999999999,"min":14.150253,"max":14.809703},"table_parser_ms":{"n":24,"median":3.007796,"min":2.929683,"max":3.219982},"table_document_ms":{"n":24,"median":4.724266,"min":4.653101,"max":5.034656},"paragraph_us":{"n":6,
+"median":8.823,"min":8.569,"max":12.103},"strong_us":{"n":6,"median":7.248,"min":6.949,"max":9.119},"list_us":{"n":6,"median":6.805,"min":6.699,"max":9.041},"quote_us":{"n":6,"median":4.9985,"min":4.882,"max":6.804},"heading_us":{"n":6,"median":66.908,
+"min":65.756,"max":73.603},"newline_us":{"n":6,"median":210.26549999999997,"min":206.656,"max":213.352},"table_us":{"n":6,"median":7.906,"min":7.653,"max":9.044},"cancel_1_us":{"n":3,"median":32,"min":14,"max":41},"cancel_10_us":{"n":3,"median":219,"min":16,
+"max":226},"input_ms":{"n":128,"median":8.1325,"min":0.248,"max":11.284,"p95":11.078},"scroll_ms":{"n":128,"median":9.238,"min":1.118,"max":16.871,"p95":16.349},"tab_paint_ms":{"n":20,"median":0.255,"min":0.208,"max":0.381}}},"method":{"date":"2027-01-01",
+"hardware":"Intel Core i9-13900HX, Linux x86-64. No Windows timing data.","trial":"Full, Rust 1.100.1. Paired executables on each OS. Same kernel stamp across hosts. Rust desktop latency and memory samples use Linux x64 only.","runtime":"The native normal dependency graph excludes pulldown-cmark. Trial state, settings and drafts are separated from each other and the release.",
+"profiling":"The CLI probes use the packed profile, with time samples pinned to CPU 2. Each pair reverses the preceding pair's order. Six warm ns observations inside each process. Input prepared before each timed region. Timings include result destruction.",
+"heap":"One separate requested Rust heap sample per operation. Excludes the original input, allocator headers, C allocations, GPU and realloc overlap. Retained result bytes measured just before drop. Cold weights are estimates.","edits":"One synthetic transaction per path, six warmed observations. Includes dispatch inside the document layer, excludes text insertion, queueing, debounce and drawing. Parsed byte counts are the bytes sent to the parser.",
+"cancellation":"Clock deadlines at three different offsets. Response begins at the intended stop point and includes polling and result cleanup.","windows":"The desktop.windows key contains GPUI window observations, all on Linux Xvfb with software Vulkan. Each engine has two 64-event samples per action. AB then BA. Percentiles use nearest rank, excluding compositor and physical screen time. Tabs are separate ten-tab paint-only passes.",
+"pixels":"Content viewport only, same dark theme, private Xvfb, 1260 by 900 logical pixels. Each digest describes both engines after an exact RGB comparison.","large":"One synthetic snapshot per exact size. Text construction, disk and codecs excluded. One controlled full-unit comparison at each of three locations and three modes, 42 lines each. The 100 MiB desktop save test used a separate physical fixture with BOM and CRLF.",
+"privacy":"Public fixtures and anonymous counters only. No vault contents, identities, personally identifying paths or private sample digests.","archive":"The trials, CI runs and fixture digests refer to the freeze commit. The repository document set evolves with the handbook."},
+"validation":{"ci":53122629740,"jobs":{"linux":164501167504,"windows":164501167843},"trial":53122654016,"artifact":18394734334,"frozen_projections":12,"groups":{"spec":652,"extensions_and_regressions":366,"fixtures_and_guards":18,"repository":54,"histories":128},
+"transitions":16384,"history_depth":128,"delimiter_stress":4096},"inventory":{"package":"pulldown-cmark-0.13.6","compressed_bytes":157338,"sha256":"3db2be46835f013dd3f4fa7f5f7402c537787b54ebb6fe2b94bbdd7e2669bb7b","pygments":"2.21.0","physical_lines":{"build.rs":276,
+"examples":515,"src":13840,"tests":17788},"src":{"comment":1288,"blank":615,"table":3595,"logic":6251,"optional":1199,"disabled_attr":21,"test":871},"workstation":{"violet-markdown":{"rs":4,"lines":855},"violet-markdown-native":{"rs":18,"lines":3872}}},
+"prior":{"source":"0602082b6f4aeb3e8bb8dffc6359f7154f4a6974","parent":"c44affe8f4bddd9e7db6d442fa181d12d9169003","linux":{"bytes":50498848,"sha256":"f283e00fea38e3406ede187ff2a09053480fbbd9f01243e43a5ad4ebfddb7662"},"link":"2027-01-01-markdown.json","edits":[{"name":"para",
+"input_bytes":1048712,"ns":[8464,7889,8124,7821,7868],"calls_per_round":50,"peak_bytes":20924,"result_bytes":17360},{"name":"bold","input_bytes":1048712,"ns":[7300,6862,7311,6831,6855],"calls_per_round":50,"peak_bytes":19784,"result_bytes":17424},{"name":"heading",
+"input_bytes":1048712,"ns":[14193064,14454989,14602686,14321873,14833420],"calls_per_round":1,"peak_bytes":13289670,"result_bytes":5169483},{"name":"list","input_bytes":1048712,"ns":[14144765,14333108,14230503,14152875,14008509],"calls_per_round":1,"peak_bytes":13289667,
+"result_bytes":5169480},{"name":"quote","input_bytes":1048712,"ns":[14605094,14332375,15047117,14496979,14567187],"calls_per_round":1,"peak_bytes":13289667,"result_bytes":5169480},{"name":"newline","input_bytes":1048712,"ns":[14184639,14156544,14356847,
+14432243,14360846],"calls_per_round":1,"peak_bytes":13288937,"result_bytes":5168752},{"name":"table-body-link","input_bytes":262227,"ns":[5499534,5495816,6278797,5557022,5575078],"calls_per_round":1,"peak_bytes":7475046,"result_bytes":169879},{"name":"table-body-plain",
+"input_bytes":267082,"ns":[6650,5513,5603,5441,5779],"calls_per_round":50,"peak_bytes":19944,"result_bytes":5232},{"name":"table-sampled","input_bytes":267082,"ns":[4062486,4019869,4110820,4039891,4035474],"calls_per_round":1,"peak_bytes":4082941,"result_bytes":67924},
+{"name":"same-table-plain","input_bytes":262207,"ns":[5597,5440,5440,5436,5502],"calls_per_round":50,"peak_bytes":19944,"result_bytes":6576},{"name":"same-table-link","input_bytes":262207,"ns":[5093441,4959971,4808395,4913880,4896959],"calls_per_round":1,
+"peak_bytes":7171618,"result_bytes":120058},{"name":"same-table-sampled","input_bytes":262207,"ns":[5096636,5380073,5015107,4946423,5091907],"calls_per_round":1,"peak_bytes":7171618,"result_bytes":120058}],"retained_after_edits":[{"same":false,"edits":0,
+"input_bytes":327680,"held":149736,"complete":149736},{"same":false,"edits":64,"input_bytes":327680,"held":168400,"complete":149736},{"same":false,"edits":512,"input_bytes":327680,"held":299048,"complete":149736},{"same":false,"edits":2048,"input_bytes":327680,
+"held":746984,"complete":149736},{"same":true,"edits":512,"input_bytes":327680,"held":150640,"complete":149736}],"prototype":{"failed":{"name":"trial-inline-link","input_bytes":262207,"ns":[5949,5813,5890,5747,5731],"calls_per_round":50,"peak_bytes":20048,
+"result_bytes":6688,"preserved":false},"guard":{"name":"trial-inline-link","input_bytes":262207,"ns":[6549,5999,5981,6095,6075],"calls_per_round":50,"peak_bytes":20048,"result_bytes":6688,"preserved":true}}},"iterations":{"note":"Exploratory single launches from intermediate local working states. Retain all slow samples. These measurements are not paired and do not define the final measurements.",
+"first":{"sha256":"99133b712db131d16959fd7f824b6c5c757858e075cfadb3eb33d4f1fee7c78d","time":{"prose":{"bytes":1048580,"parser":[1530943,1469363,1502234,1494274,1470815,1451499],"document":[8992219,9023730,8638902,8615474,8706625,8758352]},"note":{"bytes":102480,
+"parser":[729442,699452,700895,697912,697881,712008],"document":[2837435,2882238,2873143,2943434,2853166,2891900]},"mixed":{"bytes":1048712,"parser":[7146498,7019070,7065522,6928635,6876663,7002429],"document":[31858073,32055606,31244130,31644530,31032820,
+30929885],"edit":[12282,9902,9700,9499,9449,9592]},"table":{"bytes":262227,"parser":[3712331,3621137,3661814,3601839,3710768,3704926],"document":[8628755,8569695,8445132,8464021,8622696,8508389]}},"heap":{"prose":{"bytes":1048580,"parser":{"peak_bytes":280264,
+"result_bytes":0},"document":{"peak_bytes":409492,"result_bytes":135704}},"note":{"bytes":102480,"parser":{"peak_bytes":58160,"result_bytes":0},"document":{"peak_bytes":580168,"result_bytes":531184}},"mixed":{"bytes":1048712,"parser":{"peak_bytes":562800,
+"result_bytes":0},"document":{"peak_bytes":5939376,"result_bytes":5470280},"edit":{"peak_bytes":22416,"result_bytes":19816}},"table":{"bytes":262227,"parser":{"peak_bytes":142799,"result_bytes":0},"document":{"peak_bytes":744143,"result_bytes":171151}}}},
+"leaf_cursor":{"sha256":"18576c5d7ecdc15f67845bd90c2a5ceb941cbc4f20677169376ef1f68c347948","time":{"prose":{"bytes":1048580,"parser":[3286517,2565749,2882108,1716412,1651378,1545360],"document":[5327773,6487334,7751518,5328397,6490381,5595321]},"note":{"bytes":102480,
+"parser":[711986,712973,711014,742778,728860,745412],"document":[2285823,2771834,2022530,2071282,1986174,1879076]},"mixed":{"bytes":1048712,"parser":[7555408,7729770,7853325,7900811,7895459,7356773],"document":[18671343,18091756,18162870,17980368,18202722,
+18378006],"edit":[11430,8807,8184,8085,7990,7800]},"table":{"bytes":262227,"parser":[3736363,3737696,3855399,3711370,3688502,3699264],"document":[6043206,5909864,6165164,6004730,6064999,6088561]}},"heap":{"prose":{"bytes":1048580,"parser":{"peak_bytes":280264,
+"result_bytes":0},"document":{"peak_bytes":409480,"result_bytes":135704}},"note":{"bytes":102480,"parser":{"peak_bytes":58160,"result_bytes":0},"document":{"peak_bytes":580168,"result_bytes":531184}},"mixed":{"bytes":1048712,"parser":{"peak_bytes":562800,
+"result_bytes":0},"document":{"peak_bytes":5939376,"result_bytes":5470280},"edit":{"peak_bytes":22416,"result_bytes":19816}},"table":{"bytes":262227,"parser":{"peak_bytes":142799,"result_bytes":0},"document":{"peak_bytes":744143,"result_bytes":171151}}}},
+"compact_pages":{"sha256":"7181cff6ed0cd5dd40390986a6afce645ed72fd78a0eb134285b6162238a30f5","time":{"prose":{"bytes":1048580,"parser":[1046255,953897,1398202,1014210,809412,788156],"document":[4477767,4833582,4345250,4596670,4494516,4569915]},"note":{"bytes":102480,
+"parser":[613833,660863,749409,633042,596433,645528],"document":[1861113,1693047,1880744,1807533,1957730,1830837]},"mixed":{"bytes":1048712,"parser":[7710732,6923037,7224910,7270167,6899587,7402220],"document":[27836669,25483164,21410627,19431309,19969179,
+19890887],"edit":[10305,7657,7840,7510,7536,7553]},"table":{"bytes":262227,"parser":[9208421,9295232,9209241,9542829,9424744,9329670],"document":[8612877,8904859,8870238,9811338,7549961,7712603]}},"heap":{"prose":{"bytes":1048580,"parser":{"peak_bytes":280264,
+"result_bytes":0},"document":{"peak_bytes":409264,"result_bytes":135704}},"note":{"bytes":102480,"parser":{"peak_bytes":58352,"result_bytes":0},"document":{"peak_bytes":485512,"result_bytes":264544}},"mixed":{"bytes":1048712,"parser":{"peak_bytes":562992,
+"result_bytes":0},"document":{"peak_bytes":4964088,"result_bytes":2741664},"edit":{"peak_bytes":17456,"result_bytes":14856}},"table":{"bytes":262227,"parser":{"peak_bytes":142927,"result_bytes":0},"document":{"peak_bytes":744559,"result_bytes":171151}}}},
+"fold_and_grid":{"sha256":"703b964abbe4cc6544d0cd8b0afefac40d9332d12ee383767ce565938fe52b6d","time":{"prose":{"bytes":1048580,"parser":[905141,794632,762467,758665,797977,850461],"document":[3312115,3240445,3381421,3367377,3322465,3253176]},"note":{"bytes":102480,
+"parser":[598652,598231,604990,626391,633559,728761],"document":[1566412,1436568,1487320,1434900,1408701,1466648]},"mixed":{"bytes":1048712,"parser":[7042310,6482861,6632565,6557516,6996395,6701366],"document":[16191392,16429706,16173328,15947790,16366466,
+16232901],"edit":[14167,7690,7280,7107,7003,7413]},"table":{"bytes":262227,"parser":[4081133,3879830,3922989,4324461,4333753,3895853],"document":[6837341,6451552,6018669,6074913,6006689,6584038]}},"heap":{"prose":{"bytes":1048580,"parser":{"peak_bytes":280376,
+"result_bytes":0},"document":{"peak_bytes":409376,"result_bytes":135720}},"note":{"bytes":102480,"parser":{"peak_bytes":58464,"result_bytes":0},"document":{"peak_bytes":358904,"result_bytes":264560}},"mixed":{"bytes":1048712,"parser":{"peak_bytes":563104,
+"result_bytes":0},"document":{"peak_bytes":3667432,"result_bytes":2741680},"edit":{"peak_bytes":17488,"result_bytes":14872}},"table":{"bytes":262227,"parser":{"peak_bytes":143039,"result_bytes":0},"document":{"peak_bytes":346510,"result_bytes":171167}}}},
+"local_update":{"opt1.native":[{"case":"paragraph","fallback":"None","highlighted_bytes":0,"invalidated_blocks":1,"ns":[12223,14080,8939,8751,8646,8738],"parsed_bytes":166,"peak_bytes":18276,"rebuilt_pages":1,"result_bytes":15154,"reused_pages":211},{"case":"strong",
+"fallback":"None","highlighted_bytes":0,"invalidated_blocks":1,"ns":[12337,8151,7731,13461,7200,7276],"parsed_bytes":85,"peak_bytes":17456,"rebuilt_pages":1,"result_bytes":14856,"reused_pages":211},{"case":"list","fallback":"None","highlighted_bytes":0,
+"invalidated_blocks":1,"ns":[10184,7414,6861,6689,6622,6749],"parsed_bytes":92,"peak_bytes":5700,"rebuilt_pages":1,"result_bytes":4024,"reused_pages":211},{"case":"quote","fallback":"None","highlighted_bytes":0,"invalidated_blocks":1,"ns":[7524,5733,5485,
+5355,5248,5288],"parsed_bytes":58,"peak_bytes":5508,"rebuilt_pages":1,"result_bytes":3832,"reused_pages":211},{"case":"heading","fallback":"None","highlighted_bytes":0,"invalidated_blocks":1,"ns":[67873,66555,65602,66715,65184,65355],"parsed_bytes":37,
+"peak_bytes":155529,"rebuilt_pages":1,"result_bytes":153781,"reused_pages":211},{"case":"newline","fallback":"None","highlighted_bytes":0,"invalidated_blocks":1,"ns":[568039,539391,527008,513494,622596,676256],"parsed_bytes":166,"peak_bytes":266470,"rebuilt_pages":1,
+"result_bytes":237978,"reused_pages":211},{"case":"table","fallback":"None","highlighted_bytes":0,"invalidated_blocks":1,"ns":[10418,9202,8452,8422,8527,8238],"parsed_bytes":113,"peak_bytes":12757,"rebuilt_pages":1,"result_bytes":9232,"reused_pages":37},
+{"after_weight":240624,"before_weight":698096,"case":"cool","rebuilt_weight":240624,"slices_ns":[103379,94769,91055,93719,92237,95685,91788,92454]}],"opt2.native":[{"case":"paragraph","fallback":"None","highlighted_bytes":0,"invalidated_blocks":1,"ns":[12268,
+9749,9055,8701,8667,8531],"parsed_bytes":166,"peak_bytes":18308,"rebuilt_pages":1,"result_bytes":15170,"reused_pages":211},{"case":"strong","fallback":"None","highlighted_bytes":0,"invalidated_blocks":1,"ns":[9612,7958,7435,7190,7086,7042],"parsed_bytes":85,
+"peak_bytes":17488,"rebuilt_pages":1,"result_bytes":14872,"reused_pages":211},{"case":"list","fallback":"None","highlighted_bytes":0,"invalidated_blocks":1,"ns":[9441,7355,6823,6895,6639,6722],"parsed_bytes":92,"peak_bytes":5732,"rebuilt_pages":1,"result_bytes":4040,
+"reused_pages":211},{"case":"quote","fallback":"None","highlighted_bytes":0,"invalidated_blocks":1,"ns":[6328,5492,5254,5147,5169,5162],"parsed_bytes":58,"peak_bytes":5540,"rebuilt_pages":1,"result_bytes":3848,"reused_pages":211},{"case":"heading","fallback":"None",
+"highlighted_bytes":0,"invalidated_blocks":1,"ns":[69589,65185,64539,63060,61967,62491],"parsed_bytes":37,"peak_bytes":155561,"rebuilt_pages":1,"result_bytes":153797,"reused_pages":211},{"case":"newline","fallback":"None","highlighted_bytes":0,"invalidated_blocks":1,
+"ns":[215461,212703,209028,215374,211766,211591],"parsed_bytes":166,"peak_bytes":239694,"rebuilt_pages":1,"result_bytes":238282,"reused_pages":211},{"case":"table","fallback":"None","highlighted_bytes":0,"invalidated_blocks":1,"ns":[11666,9030,9013,8731,
+9234,8872],"parsed_bytes":113,"peak_bytes":12789,"rebuilt_pages":1,"result_bytes":9248,"reused_pages":37},{"after_weight":240624,"before_weight":698096,"case":"cool","rebuilt_weight":240624,"slices_ns":[99505,89714,90470,90228,89727,93895,91073,88083]}]}},
+"cycle":{"profile":"warm dev, includes one Xvfb operation and a paired check. The earlier wrapper read the wrong field. The pair was inconclusive, the old baseline restored and the wrapper corrected.","seconds":37.878,"stages":[{"stage":"format","seconds":1.175},
+{"stage":"block and native contracts","seconds":0.817},{"stage":"document reference","seconds":4.929},{"stage":"document native","seconds":4.178},{"stage":"native dependency graph","seconds":0.383},{"stage":"compile md_probe / reference","seconds":0.667},
+{"stage":"compile md_probe / native","seconds":0.717},{"stage":"incremental build","seconds":12.374},{"stage":"isolated desktop","seconds":8.035}],"paired":{"scope":"Xvfb software rendering, process spawn to window drawn + editor ready observed in logs, ms. 12 ms polling. No visible-pixel claim.",
+"pairs":[{"baseline":719.54,"current":463.7},{"current":451.73,"baseline":462.87},{"baseline":501.13,"current":450.97},{"current":450.76,"baseline":439.26},{"baseline":438.6,"current":462.04},{"current":462.16,"baseline":450.64}],"signal":"inconclusive",
+"summary":{"baseline":{"median":456.755,"min":438.6,"max":719.54},"current":{"median":456.885,"min":450.76,"max":463.7}}}}}</script>
+<script>
+"use strict";
+const get=id=>document.getElementById(id);
+const data=JSON.parse(get('data').textContent);
+const {cost,summary,builds,large,desktop}=data;
+const order=['reference','native'];
+const names=['Reference','Native'];
+const fixed=(n,d=2)=>Number(n).toFixed(d);
+const integer=n=>Number(n).toLocaleString('en-US');
+const mb=n=>fixed(n/1048576);
+const fmt=n=>Number(n).toLocaleString('zh-CN',{maximumFractionDigits:3});
+const midpoint=a=>{const b=[...a].sort((x,y)=>x-y);return (b[(b.length-1)>>1]+b[b.length>>1])/2};
+const esc=s=>String(s).replace(/[<>&"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const metric=(x,y)=>'<div class="metric"><strong>'+esc(x)+'</strong><span>'+esc(y)+'</span></div>';
+const note=s=>'<p class="caption">'+s+'</p>';
+const cell=r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>';
+function table(head,rows){
+ return '<table><thead><tr>'+head.map(x=>'<th>'+x+'</th>').join('')+
+ '</tr></thead><tbody>'+rows.map(cell).join('')+'</tbody></table>';
+}
+function controls(id,options,initial,render){
+ const g=get(id);
+ for(const [value,title] of options){
+   const b=document.createElement('button');
+   b.type='button';b.textContent=title;
+   b.addEventListener('click',()=>{
+     for(const c of g.children)c.setAttribute('aria-pressed',String(c===b));
+     render(value);
+   });
+   g.append(b);
+   if(value===initial)b.dataset.active='1';
+ }
+ g.querySelector('[data-active]').click();
+}
+const commit=Object.values(builds)[0]?.commit;
+get('stamp').textContent='0.3-dev / Full · '+(commit?commit.slice(0,10):'kernel')+' · '+cost.architecture;
+get('intro').innerHTML=metric(integer(data.public.cases),'公开输入')+metric(integer(data.public.edits),'随机编辑')+
+ metric(data.public.failures.length,'未解决的公开差异')+metric(large.rows.at(-1).bytes/1048576+' MiB','最大合成文档');
+const bar=(topic,values,unit)=>'<div><h3>'+topic+'</h3>'+
+ values.map((n,i)=>'<div class="row '+(i?'native':'ref')+'"><span><i style="width:'+
+ fixed(100*n/Math.max(...values,.0000001),3)+'%"></i></span><output>'+fixed(n,(n<1?3:2))+' '+unit+'</output></div>').join('')+'</div>';
+controls('cases',[['mixed','混排'],['prose','纯正文'],['note','短笔记'],['table','表格']],'mixed',fixture=>{
+ const t=key=>order.map(k=>summary[k][fixture+'_'+key+'_ms'].median);
+ const heap=(stage,type)=>order.map(k=>cost.heap[k][fixture][stage][type]/1048576);
+ const bytes=cost.heap.reference[fixture].bytes;
+ const peak=heap('parser','peak_bytes');
+ get('rounds').textContent=integer(bytes)+' B · '+cost.pairs.length+' 组交替 · 各 '+summary.native[fixture+'_document_ms'].n+' 次';
+ get('bars').innerHTML=bar('纯解析',t('parser'),'ms')+bar('文档构建',t('document'),'ms')+
+ bar('解析器临时堆峰值',peak,'MiB')+bar('文档构建堆峰值',heap('document','peak_bytes'),'MiB')+
+ bar('文档保留量',heap('document','result_bytes'),'MiB');
+ const [a,b]=t('document');
+ const change=(n,r)=>n<r?'低 '+fixed(100*(1-n/r),1)+'%':'高 '+fixed(100*(n/r-1),1)+'%';
+ const explain=document.createElement("p");
+ explain.style.alignSelf="center";
+ get("bars").append(explain);
+ explain.textContent='在这次样本中，Native 的解析器堆峰值比 Reference '+change(peak[1],peak[0])+'，完整构建中位数'+change(b,a)+'。';
+ get('observations').textContent=cost.pairs.map((p,i)=>Object.entries(p).map(([engine,rows])=>
+   '第 '+(i+1)+' 组 · '+engine+' · ns\n  parse  '+rows[fixture].parser.join('  ')+'\n  build  '+rows[fixture].document.join('  ')).join('\n')).join('\n\n');
+});
+const labels={paragraph:'普通段落',strong:'中文加粗',list:'任务列表',quote:'引用块',heading:'标题',newline:'插入换行',table:'带链接的表格行'};
+controls('editSwitch',[['time','耗时 µs'],['parsed_bytes','解析字节'],['peak_bytes','额外堆 KiB']],'time',key=>{
+ const rows=Object.entries(labels).map(([name,label])=>{
+   const r=order.map(k=>cost.replay[k].find(x=>x.case===name));
+   const value=o=>key==='time'?fixed(midpoint(o.ns)/1000):key==='peak_bytes'?fixed(o[key]/1024):integer(o[key]);
+   return [label,...r.map(value),...r.map(x=>integer(x.invalidated_blocks)),r.every(x=>x.fallback==='None')?'局部':'含回退'];
+ });
+ get('edits').innerHTML=table(['操作','Reference','Native','重算块 · R','重算块 · N','路径'],rows);
+});
+get('cold').innerHTML=order.map((k,i)=>{
+ const cold=cost.replay[k].find(x=>x.case==='cool');
+ return '<div class="panel"><h3 class="'+(i?'native':'ref')+'">'+names[i]+' · 2,048 次分散编辑</h3>'+
+ '<span class="num">'+fmt(cold.before_weight/1024)+' → '+fmt(cold.after_weight/1024)+' KiB</span>'+
+ note('冷态为全量重建的 '+fixed(cold.after_weight/cold.rebuilt_weight)+' 倍。分 '+cold.slices_ns.length+
+ ' 批整理，最慢一批 '+fmt(Math.max(...cold.slices_ns)/1e6)+' ms。')+'</div>';
+}).join('');
+get('cancel').innerHTML=table(['混排样本','Reference','Native'],[0,1].map(i=>[
+ (cost.cancellation.native[i].bytes>>20)+' MiB',...order.map(k=>cost.cancellation[k][i].samples.map(s=>s.response_us===undefined?'已完成':fmt(s.response_us/1000)).join(' / '))
+]));
+const size=n=>{let b=Math.round(n/1048576);let delta=n-b*1048576;return b+' MiB'+(delta===0?'':delta>0?' + 1 B':' − 1 B')};
+controls('sizes',large.rows.map((r,i)=>[i,size(r.bytes)]),large.rows.length-1,i=>{
+ const v=large.rows[i],p=v.windowed;
+ get('window').innerHTML='<div class="head"><h3>'+size(v.bytes)+' · '+(p?'窗口投影':'完整投影')+
+ '</h3><small>'+integer(v.verified_views)+' 次投影核对 · 已撤销并验证正文</small></div>'+
+ '<div class="counts">'+metric(fmt(v.first_us/1000)+' ms','首个可信区域')+metric(fmt(v.complete_us/1000)+' ms',p?'全局索引完成':'完整文档就绪')+
+ metric(fmt(v.edit_us)+' µs','等长局部修改')+metric(mb(v.held_bytes)+' MiB','派生结构保留量')+'</div>'+
+ note('一次修改解析 '+integer(v.edit_parsed)+' 字节。'+(p?'全局扫描建立 '+integer(v.checkpoints)+' 个检查点。三个位置切换视口各用 '+v.jump_us.map(fmt).join('、')+' µs。中部换行时重新扫描 '+integer(v.rechecked_bytes)+' 字节。':'本组没有创建稀疏检查点。'))+
+ (v.transition?note('另外插入一个汉字后跨过上限，切换耗时 '+fmt(v.transition.grow_us/1000)+' ms。撤销后重建完整投影用时 '+fmt(v.transition.shrink_us/1000)+' ms。'):'');
+});
+if(desktop){
+ controls('events',[['input','连续输入'],['scroll','滚动']],'scroll',event=>{
+  const series=order.map(k=>desktop.windows[k].flatMap(r=>r[event].us).map(us=>us/1000));
+  const ceiling=Math.ceil(Math.max(17,...series.flat())/5)*5;
+  const left=40,span=905;
+  const x=(i,n)=>left+span*i/(n-1),y=v=>188-v/ceiling*164;
+  let svg='';
+  for(let v=0;v<=ceiling;v+=ceiling/4){
+   svg+='<line x1="40" x2="945" y1="'+y(v)+'" y2="'+y(v)+'" stroke="#44443e"/><text x="32" y="'+(y(v)+4)+'" text-anchor="end" fill="#b4b4a9" font-size="12">'+fmt(v)+'</text>';
+  }
+  svg+='<path d="M40 '+y(16.7)+' H945" stroke="#aac896" fill="none" stroke-dasharray="6 5"/>'+
+   '<text x="945" text-anchor="end" y="'+(y(16.7)-6)+'" fill="#aac896" font-size="13">16.7 ms</text>';
+  series.forEach((raw,i)=>{
+   let pts=raw.map((n,j)=>x(j,raw.length)+','+y(n)).join(' ');
+   svg+='<polyline points="'+pts+'" stroke="'+(i?'#ED9C78':'#A6B7DF')+'" stroke-width="1.6" fill="none" opacity=".9"/>';
+  });
+  for(const j of [1,32,64,96,128])svg+='<text text-anchor="middle" x="'+x(j-1,series[0].length)+'" y="208" fill="#b4b4a9" font-size="12">'+j+'</text>';
+  get("chart").innerHTML=svg;
+  get("traceInfo").textContent='按采集顺序 · 每版 '+series[0].length+' 次 · ms';
+  get("times").innerHTML=table(['引擎','中位数','P95','最大值','超过 16.7 ms'],order.map((k,i)=>{
+    const m=summary[k][event+'_ms'];
+    return [names[i],fmt(m.median),fmt(m.p95),fmt(m.max),series[i].filter(v=>v>16.7).length];
+  }));
+ });
+ get("tabs").textContent='10 个标签各回访两轮。首次视口绘制耗时中位数为 Reference '+fmt(summary.reference.tab_paint_ms.median)+' ms、Native '+
+ fmt(summary.native.tab_paint_ms.median)+' ms。该指标不含标签分发与合成。';
+}else{get('viewport').hidden=true}
+get('verification').innerHTML=note('公开语料来自锁定发布包、项目合约、仓库文档与固定种子。每个状态都比较语法、导航、完整与增量文档和三种视图。'+
+ (data.local?'另有 '+integer(data.local.cases)+' 份本地只读样本，'+integer(data.local.unchanged)+' 份原件摘要一致。':'')+
+ (desktop?'四档缩放共比较 '+desktop.pixels.length+' 组视口，均逐像素相同。':''));
+get('images').innerHTML=table(['平台','参考版 MiB','自研版 MiB','差值 KiB'],Object.entries(builds).map(([host,build])=>{
+ const [a,b]=order.map(k=>build.engines[k].bytes);
+ return [esc(host),mb(a),mb(b),fmt((b-a)/1024)];
+}));
+get('raw').textContent=JSON.stringify(data,null,2);
+get('save').onclick=()=>{
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([get('raw').textContent+'\n'],{type:'application/json'}));
+ a.download='comparison.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+</script>
+</body>
+</html>

@@ -188,6 +188,51 @@ const data={
       "status": "部分采用",
       "finding": "保留 pulldown-cmark，复用连续文本定位相邻事件，扩大独立段落的局部重算范围。",
       "href": "text-editing.md#五重写-markdown-解析器能省多少"
+    },
+    {
+      "id": "md-local-work",
+      "topic": "markdown-edits",
+      "name": "一次按键为什么会让一整份文档重新解析",
+      "level": 3,
+      "status": "采用",
+      "finding": "先验证源码范围和块依赖，再更新局部语义。直接去掉方括号检查会漏掉表外引用。",
+      "href": "markdown-edits.md#一次按键为什么会让一整份文档重新解析"
+    },
+    {
+      "id": "md-page-retention",
+      "topic": "markdown-memory",
+      "name": "编辑了两千个段落，内存为什么涨了五倍",
+      "level": 2,
+      "status": "采用",
+      "finding": "热行展开，停止输入后压回不可见页。分散编辑的冷态估算与完整重建一致。",
+      "href": "markdown-memory.md#编辑了两千个段落内存为什么涨了五倍"
+    },
+    {
+      "id": "md-window-resume",
+      "topic": "markdown-resume",
+      "name": "如何让 Markdown 从任意位置恢复解析",
+      "level": 3,
+      "status": "试验",
+      "finding": "用可信容器边界和稀疏检查点在本地 Markdown 中恢复投影。100 MiB 临时笔记通过保存和重开检查。",
+      "href": "markdown-resume.md#如何让-markdown-从任意位置恢复解析"
+    },
+    {
+      "id": "md-independent",
+      "topic": "markdown-engine",
+      "name": "从 6,251 行解析器到 Strelitzia 自研内核",
+      "level": 3,
+      "status": "试验",
+      "finding": "独立解析器降低临时堆峰值，取消响应更快。混排完整构建仍慢，保留参考引擎为默认。",
+      "href": "markdown-engine.md#从-6251-行解析器到-strelitzia-自研内核"
+    },
+    {
+      "id": "md-four-way",
+      "topic": "markdown-validation",
+      "name": "两套 Markdown 引擎如何证明行为一致",
+      "level": 3,
+      "status": "采用",
+      "finding": "隔离进程核对事件、块、三模式投影和坐标。另用重构前的冻结结果与桌面像素检查共享层。",
+      "href": "markdown-validation.md#两套-markdown-引擎如何证明行为一致"
     }
   ],
   "gray": {

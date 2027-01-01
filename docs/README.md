@@ -12,6 +12,18 @@
 | [为什么更快的渲染反而让阅读更慢？](research/rendering.md) | 用户等的是第一张可读页，还是最后一个后台任务？ |
 | [如何在两分钟内发现一次性能退化](research/evaluation.md) | 两轮配对会有多少次把快慢方向看反？ |
 
+## 文档内核
+
+同一份 1 MiB 混排笔记，删掉最后一条链接，屏幕和索引能否同时变对？从下面的一个问题开始。需要复算时，用[对照实验说明](engineering/testing.md#markdown-双引擎)和[离线交互报告](performance/markdown-engine.html)。
+
+| 专题 | 可以复查的现象 |
+|---|---|
+| [一次按键为什么会让一整份文档重新解析](research/markdown-edits.md) | 标题修改只送入 37 字节，表格的一个括号却能扩大重算范围 |
+| [编辑了两千个段落，内存为什么涨了五倍](research/markdown-memory.md) | 同一段反复改与分散修改的保留量差异 |
+| [如何让 Markdown 从任意位置恢复解析](research/markdown-resume.md) | 检查点、跨区引用和 100 MiB 的可编辑视口 |
+| [从 6,251 行解析器到 Strelitzia 自研内核](research/markdown-engine.md) | 解析临时堆峰值下降，混排构建时间仍偏长 |
+| [两套 Markdown 引擎如何证明行为一致](research/markdown-validation.md) | 四路文档差分、三种视图与四档缩放的像素对照 |
+
 ## 阅读路线
 
 **第一次改代码**　[准备环境](engineering/development.md) → [从现象找代码](development.md) → [测试口径](engineering/testing.md) → [提交与发行](engineering/distribution.md)

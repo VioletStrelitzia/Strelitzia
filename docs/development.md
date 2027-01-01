@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | 引用跳错窗格、跨库无法定位 | [路径和别名](../crates/violet-workbench/src/citation.rs)、[窗口路由](../crates/violet-app/src/reading/citation.rs) | [使用说明](reading.md#在笔记和原书间跳转)、[阅读模型](internals/reading.md) |
 | 放大后出现空白、页图不释放 | [预读策略](../crates/violet-reader/src/viewport.rs)、[像素表示](../crates/violet-app/src/tex/surface.rs) | [裁剪实验](research/rendering.md)、[阅读器检查](../tools/lab/desktop.py) |
+| Markdown 语法或大文档窗口错位 | [公共事件](../crates/violet-markdown/src/lib.rs)、[原生扫描](../crates/violet-markdown-native/src/lib.rs)、[位置映射](../crates/violet-document/src/windowed.rs) | [四路差分](research/markdown-validation.md)、[编辑与视口](engineering/testing.md#markdown-双引擎) |
 | 选区、中文输入或撤销偏移 | [编辑内核](../crates/violet-core/src/lib.rs)、[平台输入](../crates/violet-app/src/input.rs) | [输入法](../tools/ime.mjs)、[保存](../tools/save.mjs) |
 | 搜到旧文本、替换中有文件过期 | [搜索范围](../crates/violet-workspace/src/review.rs)、[后台准备](../crates/violet-workspace/src/review/changes.rs)、[窗口提交](../crates/violet-app/src/review.rs) | [事务测试](../crates/violet-workspace/src/review/tests.rs)、[界面恢复](../tools/search.mjs)、[大目录](../benchmarks/workspace.mjs) |
 | 笔记链接、表格、代码符号错误 | [笔记目标](../crates/violet-document/src/notes.rs)、[写作命令](../crates/violet-document/src/writing.rs)、[代码投影](../crates/violet-document/src/code.rs) | [日常操作](../tools/daily.mjs)、[写作](../tools/authoring.mjs)、[代码](../tools/code.mjs) |

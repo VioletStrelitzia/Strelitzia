@@ -28,9 +28,19 @@ python3 -B tools/dev.py probe startup
 
 - `check --plan` 给出本次 Git 变化涉及的领域和桌面操作。检查包含暂存、未暂存及未跟踪文件。被编译进程序的样例和图标也属于输入。
 - `quick` 运行格式和相关小型测试。只改文档时检查内部链接和研究索引，不启动桌面。
-- `check` 默认 120 秒。文档、实验工具以外的变更再执行宿主测试、一次增量构建和一条关联的 Linux 桌面操作。混合改动优先阅读器，其次搜索、编辑、轨迹、数据。需要另一种操作时显式选择领域。
+- `check` 默认 120 秒。文档、实验工具以外的变更再执行宿主测试、一次增量构建和一条关联的 Linux 桌面操作。含 Markdown 内核改动时选 Markdown，其他混合改动优先阅读器，其次搜索、编辑、轨迹、数据。需要另一种操作时显式选择领域。
 - `probe startup` 需要同配置、不同摘要的最近验证程序。初次无基线时用 `prepare`。程序身份来自 Cargo 的编译产物消息，旧版 `dist/violet` 不参与自动选择。
 - 失败时查看屏幕输出和 `target/lab/last.json`。超时报告未完成。不要调大默认预算来掩盖一次依赖配置变化造成的冷构建。
+
+### 文档内核循环
+
+~~~sh
+python3 -B tools/dev.py quick markdown
+python3 -B tools/dev.py check markdown
+python3 -B tools/dev.py md-diff --quick
+~~~
+
+`quick markdown` 编译并测试两种解析器、块索引与冻结投影，再运行短差分。`check markdown` 增加一次默认宿主构建和隔离窗口操作，存在同配置基线时再做小规模交替比较。结果不稳定时不推进性能基线。体积、取消、四档缩放和 100 MiB 的独立入口见[专项检查](testing.md#markdown-双引擎)。
 
 ## 构建配置
 
@@ -38,6 +48,7 @@ python3 -B tools/dev.py probe startup
 |---|---|---|
 | 日常 | `python3 -B tools/dev.py check` | 增量开发，保留断言，普通 GPUI |
 | 小范围试用 | `cargo build --locked --profile trial -p violet-app` | 优化级别 2，关闭跨单元 LTO |
+| 双引擎试用 | `python3 -B tools/dev.py md-build` | 在当前系统的干净提交上先后生成两份隔离的 Full 程序，详见[试用交付](distribution.md#双引擎试用) |
 | Linux 发行候选 | `VIOLET_PUBLISH=0 sh tools/verify packed` | 平台补丁、紧凑语法表、ThinLTO、符号分离，跳过复制到 dist |
 | Windows | [平台说明](../windows.md#从源码构建) | 原生 MSVC 或显式选择交叉工具链 |
 

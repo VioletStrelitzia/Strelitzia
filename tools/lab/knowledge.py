@@ -18,6 +18,11 @@ INDEX = TOPICS / "catalog.toml"
 DASH = DOCS / "performance/dashboard.html"
 STATUSES = {"采用", "部分采用", "试验", "否决", "暂缓", "已替代"}
 DOC_AREAS = {
+    "markdown-edits",
+    "markdown-memory",
+    "markdown-resume",
+    "markdown-engine",
+    "markdown-validation",
     "rendering",
     "document-reading",
     "text-editing",
@@ -102,17 +107,48 @@ def validate_catalog(catalog):
             local(ROOT, argv[2])
             if argv[2] == "tools/dev.py":
                 require(
-                    argv[3] in ("doctor", "check", "replay", "probe", "quick", "reading-flow"),
+                    argv[3]
+                    in (
+                        "doctor",
+                        "check",
+                        "replay",
+                        "probe",
+                        "quick",
+                        "reading-flow",
+                        "md-diff",
+                        "md-replay",
+                        "md-large",
+                        "md-report",
+                    ),
                     f"Unknown action: {key}",
                 )
+                if argv[3].startswith("md-"):
+                    valid = {
+                        "md-diff": (["--ci", "--optimized"], "markdown.py#diff"),
+                        "md-replay": ([], "markdown.py#replay"),
+                        "md-report": (["--archived"], "md_report.py#report"),
+                        "md-large": ([], "md_large.py#large"),
+                    }
+                    flags, entry = valid[argv[3]]
+                    require(argv[4:] == flags, "Unrecognized arguments to " + key)
+                    source_symbol("tools/lab/" + entry)
                 if argv[3] == "reading-flow":
                     require(len(argv) == 4, "The public flow must use the local build")
                     source_symbol("tools/lab/reading_flow.py#verify")
-                if argv[3] == "check":
+                if argv[3] in ("check", "quick"):
                     require(
                         len(argv) == 5
                         and argv[4]
-                        in ("reader", "search", "edit", "trace", "data", "app", "workbench"),
+                        in (
+                            "reader",
+                            "search",
+                            "edit",
+                            "trace",
+                            "data",
+                            "app",
+                            "workbench",
+                            "markdown",
+                        ),
                         f"Unknown check: {key}",
                     )
         else:
@@ -193,7 +229,7 @@ def anchors(source):
 def links():
     checked = 0
     lookup = {}
-    docs = [*ROOT.glob("*.md"), *DOCS.rglob("*.md")]
+    docs = [*ROOT.glob("*.md"), *DOCS.rglob("*.md"), *(ROOT / "crates").rglob("*.md")]
     for file in docs:
         content = clean_md(file.read_text("utf-8"))
         links = re.findall(r"\]\(([^)\n]+)\)", content)
@@ -230,7 +266,7 @@ def render_index(catalog):
     out = [
         "# 研究地图 · Research atlas",
         "",
-        "[技术手册](../README.md) · [架构](../architecture.md) · [离线仪表板](../performance/dashboard.html) · [English](../engineering/english.md)",
+        "[技术手册](../README.md) · [架构](../architecture.md) · [离线仪表板](../performance/dashboard.html) · [双引擎对照](../performance/markdown-engine.html) · [English](../engineering/english.md)",
         "",
         "按问题维护专题。证据等级只说明验证走到了哪一步。每个结论的适用条件和复查理由见下方记录。",
         "",
@@ -320,7 +356,14 @@ def verify(write=False):
     payload = json.dumps(model(data), ensure_ascii=False, indent=2).replace("<", r"\u003c")
     template = (Path(__file__).parent / "dashboard.html").read_text("utf-8")
     require(template.count("@@LAB@@") == 1, "Missing dashboard slot")
-    outputs = {TOPICS / "README.md": render_index(data), DASH: template.replace("@@LAB@@", payload)}
+    from .md_report import ARCHIVED, html
+
+    kernel = html(json.loads(ARCHIVED.read_bytes()))
+    outputs = {
+        TOPICS / "README.md": render_index(data),
+        DASH: template.replace("@@LAB@@", payload),
+        DASH.with_name("markdown-engine.html"): kernel,
+    }
     for path, content in outputs.items():
         if write:
             path.parent.mkdir(exist_ok=True, parents=True)

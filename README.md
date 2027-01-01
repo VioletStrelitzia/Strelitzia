@@ -119,7 +119,9 @@
 
 ## 技术手册
 
-[系统架构](docs/architecture.md) · [五篇技术专题](docs/README.md) · [研究地图](docs/research/README.md) · [开发与验证](docs/engineering/development.md) · [离线实验台](docs/performance/README.md)
+[系统架构](docs/architecture.md) · [技术专题](docs/README.md) · [Markdown 内核](docs/README.md#文档内核) · [研究地图](docs/research/README.md) · [开发与验证](docs/engineering/development.md) · [离线实验台](docs/performance/README.md)
+
+**Markdown 试验**　两套独立引擎可以用笔记副本并排试读。自研版新增 20–100 MiB 本地笔记的窗口化阅读与编辑，试用设置和恢复稿与正式版分开。[结果和限制](docs/research/markdown-engine.md) · [复现命令](docs/engineering/testing.md#markdown-双引擎)
 
 **开发版预览**　把书和笔记放在两栏。选中原文或批注，按 `Ctrl+Alt+U` 插入摘录和来源。点开链接可以回到原书。没有可编辑笔记时会创建草稿。[操作与书库映射](docs/reading.md#在笔记和原书间跳转)
 
@@ -267,6 +269,8 @@ The 0.2.7 r2 executables measure **48.70 / 47.93 MiB** on Linux and **37.57 / 36
 ## Engineering
 
 [Architecture and quick checks](docs/engineering/english.md) · [Technical essays](docs/README.md) · [Research atlas](docs/research/README.md) · [Offline experiments](docs/performance/README.md)
+
+**Markdown trials**　Compare the default parser with an independent native implementation. The native trial keeps rich editing available for local Markdown files over 20 MiB through 100 MiB. Each trial has its own settings and recovery profile. [Results and instructions](docs/engineering/english.md#markdown-engines)
 
 **Preview from main**　Keep a book beside a Markdown note. Select a passage or annotation, then press **Ctrl+Alt+U** to insert a quotation and a link. Strelitzia creates an unsaved draft if needed. Follow the link to return to the source. The downloads above still point to 0.2.7 r2.
 
