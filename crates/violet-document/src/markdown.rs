@@ -27,7 +27,7 @@ pub(super) struct Indexer {
     cursor: source_lines::SourceLines,
 }
 impl Indexer {
-    pub fn see(&mut self, t: &Rope, s: &str, ev: &Event<'_>, r: &Range<usize>, top: bool) {
+    pub fn see(&mut self, t: &Rope, s: &Input<'_>, ev: &Event<'_>, r: &Range<usize>, top: bool) {
         if top && r.start < s.len() {
             let kind = match ev {
                 Event::Start(Tag::Paragraph) => K::Paragraph,

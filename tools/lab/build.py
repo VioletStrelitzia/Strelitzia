@@ -50,7 +50,7 @@ def environment():
     env.update(
         CARGO_TARGET_DIR=str(DEV),
         RUST_FONTCONFIG_DLOPEN="1",
-        CARGO_INCREMENTAL="1",
+        CARGO_INCREMENTAL="0" if env.get("GITHUB_ACTIONS") == "true" else "1",
         CARGO_NET_OFFLINE="true",
     )
     env.setdefault("CARGO_BUILD_JOBS", "4")
@@ -91,6 +91,18 @@ def affected(files):
             and "/" not in f
         ):
             areas.add("docs")
+        elif f.startswith(
+            (
+                "crates/violet-markdown",
+                "crates/violet-document/src/incremental",
+                "crates/violet-document/src/markdown",
+                "crates/violet-document/src/input",
+                "crates/violet-document/examples/md_",
+                "tools/lab/md_",
+                "tools/lab/markdown",
+            )
+        ):
+            areas.add("markdown")
         elif f.startswith(("tools/lab/", "benchmarks/", "tools/dev.py", ".github/")):
             areas.add("lab")
         elif any(
@@ -175,7 +187,15 @@ def space():
     }
     # Account for future profiles and private benchmark directories as well.
     known = {item.name for paths in groups.values() for item in paths}
-    protected = {"archives", "toolchains", "native", "cargo-home", "baselines", "r2", "startup"}
+    protected = {
+        "archives",
+        "toolchains",
+        "native",
+        "cargo-home",
+        "baselines",
+        "r2",
+        "startup",
+    }
     groups["other"] = (
         [p for p in TARGET.iterdir() if p.is_dir() and p.name not in known | protected]
         if TARGET.exists()
@@ -305,7 +325,8 @@ class Run:
                 now = resource.getrusage(resource.RUSAGE_CHILDREN)
                 stage.update(
                     child_cpu_s=round(
-                        (now.ru_utime + now.ru_stime) - (usage.ru_utime + usage.ru_stime), 3
+                        (now.ru_utime + now.ru_stime) - (usage.ru_utime + usage.ru_stime),
+                        3,
                     ),
                     read_blocks=now.ru_inblock - usage.ru_inblock,
                     written_blocks=now.ru_oublock - usage.ru_oublock,
@@ -361,6 +382,8 @@ class Run:
         driver = (
             [ROOT / "tools/lab/reading_flow.py", image]
             if area == "reading-flow"
+            else [ROOT / "tools/lab/md_desktop.py", image, "--events", "8", *opts]
+            if area == "markdown"
             else [ROOT / "tools/lab/desktop.py", image, area, *opts]
         )
         data = self.run(
@@ -410,7 +433,10 @@ def pin(binary, info):
         if green.exists():
             if prior.is_dir():
                 # Rotate only this tool's own two files, never an unknown directory tree.
-                if prior.is_symlink() or {p.name for p in prior.iterdir()} != {EXE, "image.json"}:
+                if prior.is_symlink() or {p.name for p in prior.iterdir()} != {
+                    EXE,
+                    "image.json",
+                }:
                     raise ValueError("Unexpected files in prior baseline")
                 (prior / EXE).unlink()
                 (prior / "image.json").unlink()

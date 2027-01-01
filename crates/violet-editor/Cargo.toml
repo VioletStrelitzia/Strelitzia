@@ -6,6 +6,7 @@ rust-version.workspace = true
 
 [features]
 default = ["md-reference"]
+md-native = ["violet-document/md-native"]
 md-reference = ["violet-document/md-reference"]
 
 [dependencies]

@@ -1,0 +1,340 @@
+//! Container prefixes are removed from line views, never from the document.
+//! Track both indentation columns (tabs) and physical offsets (links/carets).
+use super::source::spaces;
+use super::*;
+
+#[derive(Clone, Copy)]
+pub(crate) struct Marker {
+    pub number: Option<u64>,
+    pub width: usize,
+    kind: u8,
+}
+pub(crate) fn marker(t: &str) -> Option<Marker> {
+    let b = t.as_bytes();
+    let mut n = 0;
+    let number = if b.first()?.is_ascii_digit() {
+        n = b.iter().take(10).take_while(|v| v.is_ascii_digit()).count();
+        if n > 9 || !matches!(*b.get(n)?, b'.' | b')') {
+            return None;
+        }
+        Some(t[..n].parse().ok()?)
+    } else if matches!(b[0], b'-' | b'+' | b'*') {
+        None
+    } else {
+        return None;
+    };
+    let kind = b[n];
+    n += 1;
+    if b.len() > n && !matches!(b[n], b' ' | b'\t') {
+        return None;
+    }
+    Some(Marker {
+        number,
+        width: n,
+        kind,
+    })
+}
+
+fn task(src: &Source<'_>, head: &mut Line) -> Option<(bool, usize)> {
+    let t = head.raw(src);
+    let [b'[', v @ (b'x' | b'X' | b' ' | b'\t'), b']', tail @ ..] = t.as_bytes() else {
+        return None;
+    };
+    if !matches!(tail.first(), None | Some(b' ' | b'\t')) {
+        return None;
+    }
+    let a = head.a as usize;
+    head.advance(3);
+    *head = head.content(src).0;
+    Some((matches!(*v, b'x' | b'X'), a))
+}
+
+struct Item {
+    source: Range<usize>,
+    rows: Range<usize>,
+    task: Option<(bool, usize)>,
+}
+pub(super) struct Items {
+    lines: Rows,
+    items: std::vec::IntoIter<Item>,
+    scope: Scope,
+}
+
+// Lazy paragraph continuations are not permitted after a heading, a literal
+// block or a blank. Only a physical prefix can introduce a new nested block.
+#[derive(Default)]
+struct Tail {
+    paragraph: bool,
+    fence: Option<(u8, usize)>,
+    inside_list: bool,
+}
+impl Tail {
+    fn track(&mut self, src: &Source<'_>, row: Line) {
+        let (start, n) = row.content(src);
+        let text = start.raw(src);
+        let mut t = text.as_ref();
+        if let Some(delim) = self.fence {
+            if n < 4 && block::closes(t, delim) {
+                self.fence = None
+            }
+            return;
+        }
+        if t.is_empty() {
+            self.paragraph = false;
+            return;
+        }
+        if n >= 4 {
+            return;
+        }
+        while let Some(rest) = t.strip_prefix('>') {
+            t = rest.trim_start_matches(spaces)
+        }
+        if let Some(m) = marker(t)
+            && !block::rule(t)
+        {
+            self.inside_list = true;
+            t = t[m.width..].trim_start_matches(spaces);
+        }
+        self.fence = block::fence(t);
+        self.paragraph = !(t.is_empty()
+            || self.fence.is_some()
+            || block::heading(t).is_some()
+            || block::rule(t)
+            || (self.paragraph && block::underline(t).is_some())
+            || (t.starts_with('<') && html::block(t, self.paragraph).is_some()));
+    }
+    fn permits(&self, src: &Source<'_>, row: Line, list: bool) -> bool {
+        let (line, n) = row.content(src);
+        self.paragraph && (n >= 4 || !block::breaks(&line.raw(src), list))
+    }
+}
+impl<'a> Parser<'a, '_> {
+    pub(super) fn quote(&mut self, rows: Rows, scope: Scope, start: usize) {
+        let mut body: Vec<Line> = Vec::new();
+        let mut tail = Tail::default();
+        for &row in rows.iter() {
+            if self.check(body.len()) {
+                return;
+            }
+            let (mut head, cols) = row.content(&self.source);
+            if cols <= 3 && head.raw(&self.source).starts_with('>') {
+                head.advance(1);
+                let inside = head.dedent(&self.source, 1);
+                tail.track(&self.source, inside);
+                if let Some(header) = body.last()
+                    && !inside.blank(&self.source)
+                    && grid::alignment(&self.source, inside, &header.raw(&self.source)).is_some()
+                {
+                    tail.paragraph = false
+                }
+                body.push(inside)
+            } else if !row.blank(&self.source) && tail.permits(&self.source, row, true) {
+                body.push(row.lazy())
+            } else {
+                break;
+            }
+        }
+        let end = body.last().unwrap().after as usize;
+        self.resume(rows, body.len(), scope);
+        self.open(Tag::BlockQuote, start..end);
+        self.tasks
+            .push(Action::Blocks(Rows::from(body), scope.nested()))
+    }
+    pub(super) fn note(
+        &mut self,
+        rows: Rows,
+        scope: Scope,
+        mut first: Line,
+        name: String,
+        prefix: usize,
+    ) {
+        let a = first.a as usize;
+        if self.collect {
+            self.refs.add_note(&name)
+        }
+        first.advance(prefix);
+        first = first.content(&self.source).0;
+        let mut body = vec![first];
+        let mut tail = Tail::default();
+        tail.track(&self.source, first);
+        for &row in rows.iter().skip(1) {
+            if self.check(body.len()) {
+                return;
+            }
+            let (head, n) = row.content(&self.source);
+            let text = head.raw(&self.source);
+            if n < 4 && links::footnote(&text).is_some() {
+                break;
+            }
+            if n >= 4 || text.is_empty() {
+                let inside = row.dedent(&self.source, 4);
+                tail.track(&self.source, inside);
+                body.push(inside)
+            } else if tail.permits(&self.source, row, false) {
+                body.push(row.lazy())
+            } else {
+                break;
+            }
+        }
+        let mut end = body.last().unwrap().after as usize;
+        let cut = body[1..]
+            .iter()
+            .position(|l| links::footnote(&l.content(&self.source).0.raw(&self.source)).is_some())
+            .map(|i| i + 1);
+        if let Some(index) = cut {
+            let later = body.split_off(index);
+            end = later[0].content(&self.source).0.a as usize;
+            let used = index + later.len();
+            self.resume(rows, used, scope);
+            self.tasks.push(Action::Blocks(Rows::from(later), scope));
+        } else {
+            self.resume(rows, body.len(), scope)
+        }
+        if links::footnote(&first.raw(&self.source)).is_some() {
+            end = first.a as usize;
+            self.tasks.push(Action::Blocks(Rows::from(body), scope))
+        } else {
+            self.open(Tag::FootnoteDefinition(name.into()), a..end);
+            self.tasks
+                .push(Action::Blocks(Rows::from(body), scope.nested()));
+            return;
+        }
+        self.open(Tag::FootnoteDefinition(name.into()), a..end)
+    }
+    pub(super) fn list(&mut self, rows: Rows, scope: Scope, _start: usize, first: Marker) {
+        let mut body: Vec<Line> = Vec::new();
+        let mut items = Vec::new();
+        let mut loose = false;
+        let mut i = 0;
+        let mut separated = false;
+        while i < rows.len() {
+            if self.check(i) {
+                return;
+            }
+            let start = (rows[i].a as usize).saturating_sub(rows[i].pad as usize);
+            let (mut head, offset) = rows[i].content(&self.source);
+            let raw = head.raw(&self.source);
+            let Some(mark) = marker(&raw) else { break };
+            if offset > 3 || mark.kind != first.kind || block::rule(&raw) {
+                break;
+            }
+            if separated {
+                loose = true
+            }
+            head.advance(mark.width);
+            let (t, pad) = head.content(&self.source);
+            let padding = if pad > 4 || t.a == t.z { 1 } else { pad };
+            let indent = offset + mark.width + padding;
+            let mut lead = head.dedent(&self.source, padding);
+            let task_marker = task(&self.source, &mut lead);
+            let mut tail = Tail::default();
+            if task_marker.is_some() {
+                tail.paragraph = !lead.blank(&self.source)
+            } else {
+                tail.track(&self.source, lead)
+            }
+            let begin = body.len();
+            let empty = lead.blank(&self.source);
+            body.push(lead);
+            i += 1;
+            separated = false;
+            let mut end = lead.after;
+            let mut has_content = !empty;
+            while i < rows.len() {
+                if self.check(i) {
+                    return;
+                }
+                let row = rows[i];
+                if row.blank(&self.source) {
+                    separated = tail.fence.is_none();
+                    if !has_content {
+                        while i < rows.len() && rows[i].blank(&self.source) {
+                            i += 1
+                        }
+                        if i == rows.len() {
+                            end = rows[i - 1].after
+                        }
+                        break;
+                    }
+                    body.push(row.dedent(&self.source, indent));
+                    tail.paragraph = false;
+                } else if row.content(&self.source).1 >= indent {
+                    let inside = row.dedent(&self.source, indent);
+                    if separated && tail.fence.is_none() {
+                        let (plain, spaces) = inside.content(&self.source);
+                        if !tail.inside_list
+                            || (spaces < 2 && marker(&plain.raw(&self.source)).is_none())
+                        {
+                            loose = true
+                        }
+                    }
+                    has_content = true;
+                    separated = false;
+                    tail.track(&self.source, inside);
+                    body.push(inside);
+                } else if !separated && tail.permits(&self.source, row, true) {
+                    body.push(row.lazy())
+                } else {
+                    break;
+                }
+                end = row.after;
+                i += 1;
+            }
+            items.push(Item {
+                source: start..end as usize,
+                rows: begin..body.len(),
+                task: task_marker,
+            })
+        }
+        let mut z = rows[i - 1].after as usize;
+        if let Some(&next) = rows.get(i) {
+            let (line, pad) = next.content(&self.source);
+            let raw = line.raw(&self.source);
+            if pad <= 3 && marker(&raw).is_some() && !block::rule(&raw) {
+                z = next.a as usize
+            } else if pad <= 3 && !block::breaks(&raw, true) {
+                z = line.a as usize;
+                if raw.starts_with('[')
+                    && links::footnote(&raw).is_none()
+                    && let Some(skip) = self.definition(&rows[i..], line)
+                    && let Some(after) = rows.get(i + skip)
+                    && !after.blank(&self.source)
+                {
+                    z = after.content(&self.source).0.a as usize;
+                } else if raw.starts_with('[') && self.definition(&rows[i..], line).is_some() {
+                    z = rows[i - 1].after as usize
+                }
+            }
+        }
+        let range = items[0].source.start..z;
+        self.resume(rows, i, scope);
+        self.open(Tag::List(first.number), range);
+        self.tasks.push(Action::Items(Items {
+            lines: Rows::from(body),
+            items: items.into_iter(),
+            scope: Scope {
+                tight: !loose,
+                ..scope.nested()
+            },
+        }));
+    }
+    pub(super) fn item(&mut self, mut list: Items) {
+        let Some(item) = list.items.next() else {
+            return;
+        };
+        let body = list.lines.sub(item.rows);
+        let mut scope = list.scope;
+        scope.task = item.task;
+        if list.items.len() > 0 {
+            self.tasks.push(Action::Items(list))
+        }
+        self.open(Tag::Item, item.source);
+        if let Some((v, a)) = scope.task
+            && body[0].blank(&self.source)
+        {
+            self.emit(Event::TaskListMarker(v), a..a + 3);
+            scope.task = None;
+        }
+        self.tasks.push(Action::Blocks(body, scope));
+    }
+}

@@ -76,6 +76,15 @@ fn view(d: &Document, t: &Rope, detail: bool) -> [Value; 2] {
     let mut doc = Digest::new(detail);
     let mut vis = Digest::new(detail);
     doc.add(&format!("{:?} {:?}", d.outline, d.folds));
+    if let Some(blocks) = d.blocks() {
+        for i in 0..blocks.len() {
+            let b = blocks.get(i).unwrap();
+            doc.add(&format!(
+                "{:?} {:?} {:?} {:?} {:?} {:?} {}",
+                b.kind, b.source, b.lines, b.incoming, b.outgoing, b.dependencies, b.inline_links
+            ));
+        }
+    }
     let mut buf = String::new();
     for n in 0..t.len_lines() {
         let lr = line_range(t, n);
@@ -148,9 +157,8 @@ fn run(input: Input) -> Value {
         let s = t.to_string();
         let full = Document::markdown(&t, || false);
         let mut nav = Digest::new(input.detail);
-        for link in notes::links(&s) {
-            nav.add(&format!("{link:?}"))
-        }
+        let index = notes::SemanticIndex::from_rope(&t, &|| false).unwrap();
+        nav.add(&format!("{index:?}"));
         let f = view(&full, &t, input.detail);
         let i = view(&inc, &t, input.detail);
         results.push(json!({"syntax":syntax(&s,input.detail),"full":f,"incremental":i,"nav":nav.result(),"bytes":parsed}));
@@ -158,6 +166,17 @@ fn run(input: Input) -> Value {
     json!(results)
 }
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("--engine") {
+        println!(
+            "{}",
+            if cfg!(feature = "md-native") {
+                "native"
+            } else {
+                "reference"
+            }
+        );
+        return;
+    }
     for row in io::stdin().lock().lines() {
         let input: Input = serde_json::from_str(&row.unwrap()).expect("invalid test case");
         println!("{}", run(input));

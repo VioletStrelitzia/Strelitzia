@@ -740,7 +740,7 @@ fn main() {
     }
     if args.iter().any(|s| s == "--help" || s == "-h") {
         println!(
-            "Strelitzia {} {}\nUsage: violet [DIRECTORY | FILE[:LINE] | ssh://[user@]host[:port]/path]…\n  --font-license  Show the embedded Chinese font license\n  --modules       Check installed offline modules",
+            "Strelitzia {} {}\nUsage: violet [DIRECTORY | FILE[:LINE] | ssh://[user@]host[:port]/path]…\n  --markdown-engine  Show Markdown engine\n  --profile-name     Show storage profile\n  --font-license  Show the embedded Chinese font license\n  --modules       Check installed offline modules",
             env!("CARGO_PKG_VERSION"),
             modules::edition()
         );
@@ -753,7 +753,27 @@ fn main() {
         );
         return;
     }
+    let engine = if cfg!(feature = "md-native") {
+        "native"
+    } else {
+        "reference"
+    };
+    if args.iter().any(|s| s == "--markdown-engine") {
+        println!("{engine}");
+        return;
+    }
+    if args.iter().any(|s| s == "--profile-name") {
+        println!("{}", ws::profile_dir());
+        return;
+    }
     if args.iter().any(|s| s == "--version") {
+        if cfg!(any(feature = "md-trial", feature = "md-native")) {
+            println!(
+                "Strelitzia 0.3-dev (Markdown {engine}) {}",
+                modules::edition()
+            );
+            return;
+        }
         println!(
             "Strelitzia {} {}",
             env!("CARGO_PKG_VERSION"),
@@ -858,7 +878,7 @@ fn main() {
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 window_min_size: Some(size(px(520.), px(320.))),
-                app_id: Some("violet".into()),
+                app_id: Some(ws::profile_dir().into()),
                 #[cfg(windows)]
                 titlebar: Some(gpui::TitlebarOptions {
                     title: Some("Strelitzia".into()),

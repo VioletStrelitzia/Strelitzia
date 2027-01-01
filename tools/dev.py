@@ -26,7 +26,18 @@ from lab.build import (
     space,
 )
 
-AREAS = ("reader", "search", "edit", "trace", "data", "workbench", "app", "docs", "lab")
+AREAS = (
+    "reader",
+    "search",
+    "edit",
+    "trace",
+    "data",
+    "workbench",
+    "app",
+    "docs",
+    "lab",
+    "markdown",
+)
 LAB = TARGET / "lab"
 
 
@@ -47,7 +58,12 @@ def contracts(run, areas, full):
             "-p",
             "test_*.py",
         )
-        run.run("driver contracts", "node", "--test", *sorted(ROOT.glob("benchmarks/*.test.mjs")))
+        run.run(
+            "driver contracts",
+            "node",
+            "--test",
+            *sorted(ROOT.glob("benchmarks/*.test.mjs")),
+        )
     base = ["cargo", "test", "--locked", "--offline", "-q"]
     for pkg, required, case in [
         ("core", {"edit", "app"}, ""),
@@ -67,7 +83,41 @@ def contracts(run, areas, full):
                 *(["--no-default-features"] if pkg == "workspace" else []),
                 *([case] if case else []),
             )
-    if full and areas & {"reader", "workbench", "app", "search", "data", "trace", "edit"}:
+    if "markdown" in areas:
+        from lab import markdown
+
+        run.run(
+            "block and native contracts",
+            *base,
+            "-p",
+            "violet-markdown",
+            "-p",
+            "violet-markdown-native",
+            "--lib",
+        )
+        for engine in ("reference", "native"):
+            run.run(
+                "document " + engine,
+                *base,
+                "-p",
+                "violet-document",
+                "--no-default-features",
+                "--features",
+                "trajectory,md-" + engine,
+                "--lib",
+                "--test",
+                "frozen",
+            )
+        markdown.diff(run, quick=True)
+    if full and areas & {
+        "reader",
+        "workbench",
+        "app",
+        "search",
+        "data",
+        "trace",
+        "edit",
+    }:
         # The GUI executable has a separate harness. One target, never another release build.
         run.run("application contracts", *base, "-p", "violet-app", "--bin", "violet")
 
@@ -81,7 +131,12 @@ def verification(args):
     desktop = args.command in ("prepare", "probe") or (
         args.command == "check" and bool(areas - {"docs", "lab"})
     )
-    case = next((i for i in AREAS[:5] if i in areas), "startup" if "startup" in areas else "edit")
+    case = next(
+        (i for i in AREAS[:5] if i in areas),
+        "startup" if "startup" in areas else "edit",
+    )
+    if "markdown" in areas:
+        case = "markdown"
     print("Checks for", ", ".join(sorted(areas)), "·", len(files), "changed files")
     if args.plan:
         print("Desktop:", case if desktop else "none", "· budget", args.seconds, "seconds")
@@ -172,6 +227,8 @@ def main():
     md = sub.add_parser("md-diff")
     md.add_argument("--ci", action="store_true")
     md.add_argument("--quick", action="store_true")
+    md.add_argument("--local-vault", action="store_true")
+    md.add_argument("--minimize", metavar="PUBLIC_CASE")
     sub.add_parser("space").add_argument("--trim", action="store_true")
     flow = sub.add_parser(
         "reading-flow", help="Verify PDF and EPUB round trips on a private desktop"
@@ -204,9 +261,13 @@ def main():
         from lab import markdown
 
         if args.command == "md-replay":
-            markdown.replay(Run(), "reference")
+            run = Run()
+            for engine in ("reference", "native"):
+                markdown.replay(run, engine)
+        elif args.minimize:
+            markdown.shrink(Run(), args.minimize)
         else:
-            markdown.diff(Run(600 if args.ci else 120), args.quick, args.ci)
+            markdown.diff(Run(600 if args.ci else 120), args.quick, args.ci, args.local_vault)
     elif args.command == "reading-flow":
         run = Run()
         if not args.binary and space()["status"] == "over":
@@ -235,14 +296,25 @@ def main():
             print(f"{tool:12}", shutil.which(tool, path=env["PATH"]) or "absent")
         subprocess.run(["rustc", "-V"], env=env, check=True)
         subprocess.run(
-            ["cargo", "metadata", "--format-version", "1", "--no-deps", "--locked", "--offline"],
+            [
+                "cargo",
+                "metadata",
+                "--format-version",
+                "1",
+                "--no-deps",
+                "--locked",
+                "--offline",
+            ],
             env=env,
             stdout=subprocess.DEVNULL,
             check=True,
         )
         baseline_file = LAB / "baseline/green/image.json"
         if baseline_file.exists():
-            print("Last verified dev program", json.loads(baseline_file.read_bytes())["sha256"])
+            print(
+                "Last verified dev program",
+                json.loads(baseline_file.read_bytes())["sha256"],
+            )
         print(json.dumps(space()))
     elif args.command == "space":
         from lab.cache import trim
@@ -289,6 +361,12 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (RuntimeError, ValueError, OSError, subprocess.SubprocessError, KeyError) as error:
+    except (
+        RuntimeError,
+        ValueError,
+        OSError,
+        subprocess.SubprocessError,
+        KeyError,
+    ) as error:
         print("Verification stopped:", error, file=sys.stderr)
         raise SystemExit(2 if isinstance(error, TimeoutError) else 1)

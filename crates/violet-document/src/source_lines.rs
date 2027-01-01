@@ -1,4 +1,4 @@
-//! Reuse the contiguous Markdown input when events move to a nearby line.
+//! Reuse the current Markdown input leaf when events move to a nearby line.
 //! Out-of-order events and long jumps use the Rope's authoritative index.
 use violet_core::{Rope, flat_line_start};
 
@@ -11,7 +11,12 @@ pub(super) struct SourceLines {
 
 impl SourceLines {
     /// Locate a byte of an event in the same snapshot as `source`.
-    pub(super) fn at(&mut self, rope: &Rope, source: &str, byte: usize) -> (usize, usize, usize) {
+    pub(super) fn at(
+        &mut self,
+        rope: &Rope,
+        source: &super::Input<'_>,
+        byte: usize,
+    ) -> (usize, usize, usize) {
         debug_assert_eq!(source.len(), rope.len_bytes());
         debug_assert!(byte < source.len());
         if byte >= self.start && byte < self.end {
@@ -25,11 +30,11 @@ impl SourceLines {
             for _ in 0..4 {
                 self.line += usize::from(self.end != 0);
                 self.start = self.end;
-                let tail = &source[self.start..];
+                let tail = source.tail(self.start);
                 let sample = &tail[..tail.floor_char_boundary(LOOKAHEAD)];
                 let len = flat_line_start(sample, 1);
                 // The cut might split CRLF. Never infer a line boundary there.
-                if len == sample.len() && len < tail.len() {
+                if len == sample.len() && self.start + len < source.len() {
                     break;
                 }
                 self.end = self.start + len;
@@ -62,6 +67,7 @@ mod tests {
         ] {
             let rope = Rope::from_str(&s);
             let mut scan = SourceLines::default();
+            let input = crate::Input::new(&rope);
             let order = (0..s.len())
                 .step_by(37)
                 .chain((0..s.len()).rev().step_by(23))
@@ -69,7 +75,7 @@ mod tests {
             for b in order {
                 let n = rope.byte_to_line(b);
                 let expect = (n, rope.line_to_byte(n), rope.line_to_byte(n + 1));
-                assert_eq!(scan.at(&rope, &s, b), expect, "byte {b}");
+                assert_eq!(scan.at(&rope, &input, b), expect, "byte {b}");
             }
         }
     }

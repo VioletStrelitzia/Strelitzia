@@ -13,6 +13,8 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(violet_startup_plan)'] }
 
 [features]
 default = ["full", "md-reference"]
+md-native = ["violet-document/md-native","violet-editor/md-native","violet-workspace/native-profile"]
+md-trial = ["violet-workspace/trial-profile"]
 md-reference = ["violet-document/md-reference","violet-editor/md-reference"]
 full = ["violet-document/trajectory", "violet-workspace/ssh"]
 

@@ -12,13 +12,25 @@ case "$mode" in
     ;;
 esac
 edition=${VIOLET_EDITION:-full}
+engine=${VIOLET_MARKDOWN:-reference}
+case "$engine" in
+    reference|native) ;;
+    *) echo "VIOLET_MARKDOWN must be reference or native" >&2; exit 2 ;;
+esac
+trial=
+if [ "${VIOLET_MD_TRIAL:-0}" = 1 ] || [ "$engine" = native ]; then
+    trial=",md-trial"
+    if [ "${VIOLET_PUBLISH:-1}" != 0 ]; then
+        echo "Trial images require VIOLET_PUBLISH=0" >&2; exit 2
+    fi
+fi
 case "$edition" in
-    full) features= ;;
+    full) features="--no-default-features --features full,md-$engine$trial" ;;
     lite)
         sh tools/cargo-local build --release --locked --offline -p violet-trajectory-module -p violet-ssh-module
         VIOLET_MODULES=$(python3 -B tools/modules.py "$release_dir")
         export VIOLET_MODULES
-        features="--no-default-features --features md-reference" ;;
+        features="--no-default-features --features md-$engine$trial" ;;
     *) echo 'VIOLET_EDITION must be full or lite' >&2; exit 2 ;;
 esac
 # XIM used to enable fresh compile-time randomness in two Linux codegen
@@ -37,6 +49,9 @@ fi
 # workspace, including native backends, even after a local link-only run.
 if [ "${VIOLET_LINK_ONLY:-0}" != 1 ] || [ "${VIOLET_PUBLISH:-1}" = 1 ]; then
     sh tools/cargo-local test --release --workspace --locked --offline -q
+    if [ "$engine" = native ]; then
+        sh tools/cargo-local test --release --locked --offline -p violet-document --no-default-features --features trajectory,md-native --lib --test frozen -q
+    fi
 fi
 case "$mode" in
   packed|profiled)
@@ -86,6 +101,8 @@ case "$mode" in
     fi ;;
 esac
 "$binary" --version
+test "$("$binary" --markdown-engine)" = "$engine"
+if [ -n "$trial" ]; then test "$("$binary" --profile-name)" = "violet-md-$engine"; fi
 "$binary" --font-license | cmp - assets/fonts/OFL.txt
 node -e '
     const fs = require("node:fs");

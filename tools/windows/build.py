@@ -90,12 +90,18 @@ def main():
     parser.add_argument("--target", choices=(GNU, MSVC), default=MSVC if os.name == "nt" else GNU)
     parser.add_argument("--offline", action="store_true")
     parser.add_argument("--edition", choices=("full","lite"),default="full")
+    parser.add_argument("--markdown",choices=("reference","native"),default="reference")
+    parser.add_argument("--trial",action="store_true",help="Isolate settings, sessions and recovery data")
     parser.add_argument("--tests", action="store_true", help="Run native tests or cross-build test binaries")
     parser.add_argument("--certificate", help="Windows certificate-store thumbprint for SignTool")
     parser.add_argument("--timestamp-url", help="Optional RFC 3161 signing service")
     parser.add_argument("--package", action="store_true", help="Build the ZIP and per-user installer")
     parser.add_argument("--out", type=Path, default=ROOT / "dist")
     args = parser.parse_args()
+    if args.markdown=="native":
+        args.trial=True
+    if args.trial and args.package:
+        parser.error("Trial binaries may only be staged by the separate comparison builder")
     if args.timestamp_url and (not args.certificate or not args.timestamp_url.startswith("https://")):
         parser.error("Use --certificate and an HTTPS timestamp URL")
     if args.certificate and (not args.package or os.name!="nt"):
@@ -136,7 +142,8 @@ def main():
     cargo = ["cargo", "--config", str(config)]
     if os.getenv("VIOLET_INTERACTIVE", "1")=="1":
         cargo += ["--config", str(HERE.parent / "interactive.toml")]
-    edition = []
+    features = ["md-"+args.markdown] + (["md-trial"] if args.trial else []) + (["full"] if args.edition=="full" else [])
+    edition = ["--no-default-features","--features",",".join(features)]
     module_dir = None
     if args.edition == "lite":
         from modules import stage
@@ -148,9 +155,11 @@ def main():
                         "-p","violet-ssh-module",*flags],check=True,env=module_env)
         module_dir = stage(target_dir / args.target / "release", True)
         os.environ["VIOLET_MODULES"] = str(module_dir)
-        edition = ["--no-default-features","--features","md-reference"]
+
     if args.tests:
         cmd = [*cargo, "test", "--workspace", "--release", *flags]
+        if args.trial:
+            cmd=[*cargo,"test","-p","violet-app","--bin","violet","--release",*edition,*flags]
         if os.name == "nt":
             subprocess.run(cmd, check=True)
         else:

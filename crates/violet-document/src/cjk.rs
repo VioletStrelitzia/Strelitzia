@@ -27,25 +27,30 @@ impl Strong {
 
     // Only the two adjacent literal star events from the original source
     // can form a delimiter. Code, math and standard emphasis own their tokens.
-    pub(super) fn star(&mut self, s: &str, r: &Range<usize>, depth: usize) -> Option<Range<usize>> {
+    pub(super) fn star(
+        &mut self,
+        s: &super::Input<'_>,
+        r: &Range<usize>,
+        depth: usize,
+    ) -> Option<Range<usize>> {
         let previous = self.star.replace(r.start);
         let at = previous.filter(|at| at + 1 == r.start)?;
-        let before = &s[..at];
-        let after = &s[r.end..];
-        if before.ends_with('*')
-            || after.starts_with('*')
-            || before.bytes().rev().take_while(|b| *b == b'\\').count() % 2 != 0
-        {
+        let before = s.previous(at);
+        let right = s.char_at(r.end)?;
+        let mut slashes = 0;
+        while at > slashes && s.byte(at - slashes - 1) == b'\\' {
+            slashes += 1
+        }
+        if before == Some('*') || right == '*' || slashes % 2 != 0 {
             return None;
         }
-        let right = after.chars().next()?;
         if let Some((start, level)) = self.open {
             if depth != level {
                 return None;
             }
-            if han(right) && before.ends_with(punctuation) && at > start + 2 {
+            if han(right) && before.is_some_and(punctuation) && at > start + 2 {
                 self.open = None;
-                if r.end - start <= LONG_LINE_BYTES && !s[start..at].contains(['\n', '\r']) {
+                if r.end - start <= LONG_LINE_BYTES && !s.slice(start..at).contains(['\n', '\r']) {
                     return Some(start..r.end);
                 }
                 return None;

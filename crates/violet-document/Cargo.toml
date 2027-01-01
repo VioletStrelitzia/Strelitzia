@@ -6,6 +6,7 @@ rust-version.workspace = true
 
 [features]
 default = ["trajectory", "md-reference"]
+md-native = ["dep:violet-markdown-native"]
 md-reference = ["violet-markdown/reference"]
 trajectory = ["violet-records/trajectory"]
 
@@ -28,6 +29,7 @@ ratex-parser = {version="0.1.16",default-features=false}
 ratex-layout = {version="0.1.16",default-features=false}
 ratex-types = "0.1.16"
 violet-markdown.workspace = true
+violet-markdown-native = { workspace = true, optional = true }
 ratex-render = { version = "0.1.16", default-features = false, features = ["embed-fonts"] }
 tree-sitter = "0.27"
 tree-sitter-rust = "0.24"

@@ -1,0 +1,14 @@
+[package]
+name = "violet-markdown-native"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+violet-core.workspace = true
+violet-markdown.workspace = true
+memchr = "2"
+unicase = "2"
+
+[dev-dependencies]
+serde_json = "1"

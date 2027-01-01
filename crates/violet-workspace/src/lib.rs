@@ -26,7 +26,9 @@ use nucleo_matcher::{
 };
 #[cfg(windows)]
 pub use platform::winrt_path;
-pub use platform::{canonicalize, config_path, is_running_binary, private_dir, state_dir};
+pub use platform::{
+    canonicalize, config_path, is_running_binary, private_dir, profile_dir, state_dir,
+};
 pub use service::*;
 use std::{
     ffi::OsString,

@@ -57,7 +57,12 @@ struct InlineMark {
     link: u16,
 }
 
+// Two tag bits avoid retaining an expanded Row for every line with inline math.
+// The remaining 14 bits index the page-local UTF-8 payload arena.
 const NO_LINK: u16 = u16::MAX;
+const FORMULA: u16 = 1 << 15;
+const DISPLAY: u16 = 1 << 14;
+const SLOT: u16 = DISPLAY - 1;
 const _: () = assert!(size_of::<InlineMark>() <= 12);
 
 impl PageRows {
@@ -79,11 +84,15 @@ impl PageRows {
             || row.rule
             || row.group.is_some()
             || (row.marks.is_empty() && row.table.is_none())
-            || self.link_ends.len() + row.marks.len() > NO_LINK as usize
+            || self.link_ends.len() + row.marks.len() > SLOT as usize
             || row.marks.iter().any(|m| {
-                link_bytes += m.link.as_ref().map_or(0, |target| target.len());
+                match (&m.media, &m.link) {
+                    (Some(Media::Formula(value, _)), None) => link_bytes += value.len(),
+                    (None, Some(target)) => link_bytes += target.len(),
+                    (None, None) => (),
+                    _ => return true,
+                }
                 link_bytes > u16::MAX as usize
-                    || m.media.is_some()
                     || m.outer.start < base
                     || m.outer.end.saturating_sub(base) > u16::MAX as usize
                     || m.inner.start < m.outer.start
@@ -103,20 +112,39 @@ impl PageRows {
         }
         self.paragraphs |= 1 << line;
         let relative = |r: Range<usize>| (r.start - base) as u16..(r.end - base) as u16;
-        self.marks.extend(row.marks.into_iter().map(|m| InlineMark {
-            outer: relative(m.outer),
-            inner: relative(m.inner),
-            line,
-            ink: m.ink,
-            link: m.link.map_or(NO_LINK, |target| {
-                let slot = self.link_ends.len() as u16;
-                self.links.push_str(&target);
-                self.link_ends.push(self.links.len() as u16);
-                slot
-            }),
-        }));
+        self.marks.reserve(row.marks.len());
+        for m in row.marks {
+            let link = match (m.link, m.media) {
+                (Some(value), None) => self.payload(&value, 0),
+                (None, Some(Media::Formula(value, display))) => {
+                    self.payload(&value, FORMULA | if display { DISPLAY } else { 0 })
+                }
+                _ => NO_LINK,
+            };
+            self.marks.push(InlineMark {
+                outer: relative(m.outer),
+                inner: relative(m.inner),
+                line,
+                ink: m.ink,
+                link,
+            })
+        }
     }
-
+    fn payload(&mut self, value: &str, flags: u16) -> u16 {
+        let slot = self.link_ends.len() as u16;
+        self.links.push_str(value);
+        self.link_ends.push(self.links.len() as u16);
+        slot | flags
+    }
+    fn value(&self, code: u16) -> &str {
+        let slot = (code & SLOT) as usize;
+        let start = if slot == 0 {
+            0
+        } else {
+            self.link_ends[slot - 1]
+        };
+        &self.links[start as usize..self.link_ends[slot] as usize]
+    }
     fn table_at(&self, n: usize) -> Option<&Arc<Table>> {
         self.table.as_ref().filter(|t| t.lines.contains(&n))
     }
@@ -138,16 +166,10 @@ impl PageRows {
                 outer: absolute(&m.outer),
                 inner: absolute(&m.inner),
                 ink: m.ink,
-                link: (m.link != NO_LINK).then(|| {
-                    let slot = m.link as usize;
-                    let start = if slot == 0 {
-                        0
-                    } else {
-                        self.link_ends[slot - 1]
-                    };
-                    Arc::from(&self.links[start as usize..self.link_ends[slot] as usize])
-                }),
-                media: None,
+                link: (m.link != NO_LINK && m.link & FORMULA == 0)
+                    .then(|| Arc::from(self.value(m.link))),
+                media: (m.link != NO_LINK && m.link & FORMULA != 0)
+                    .then(|| Media::Formula(self.value(m.link).into(), m.link & DISPLAY != 0)),
             })
             .collect();
         Some(Row {
@@ -193,13 +215,7 @@ impl Rows {
         // Discard it only once per page, after all marks have been collected.
         for group in self.0.values_mut() {
             for page in Arc::make_mut(&mut group.pages).values_mut() {
-                let rows = Arc::make_mut(&mut page.rows);
-                if rows.blocks.is_empty() {
-                    rows.blocks = BTreeMap::new();
-                }
-                rows.marks.shrink_to_fit();
-                rows.links.shrink_to_fit();
-                rows.link_ends.shrink_to_fit();
+                Arc::make_mut(&mut page.rows).shrink();
             }
         }
     }
@@ -494,13 +510,35 @@ impl Document {
             row.table = Some(table.clone());
         }
         // Other rows only move by the byte delta, already applied by Pending::map.
+        let mut metadata = parsed.blocks()?.line(local)?;
+        if table.is_some() {
+            let links = |r: Option<&Row>| {
+                r.map_or(0, |v| v.marks.iter().filter(|m| m.link.is_some()).count()) as u16
+            };
+            let before = links(prior.as_ref());
+            let after = links(replacement.as_ref());
+            if block.inline_links == u16::MAX && before != after {
+                return None;
+            }
+            metadata = block.clone();
+            metadata.inline_links = block
+                .inline_links
+                .checked_sub(before)?
+                .saturating_add(after);
+            let flag = violet_markdown::Dependencies::LINK;
+            if metadata.inline_links == 0 {
+                metadata.dependencies.0 &= !flag
+            } else {
+                metadata.dependencies.0 |= flag
+            }
+        }
         let projection_unchanged = self.pending_row(text, n, pending) == replacement;
         let delta = pending.edits.iter().map(|e| e.2).sum();
         let mut document = self.share_markdown();
         document.rows.replace_piece(n, replacement, delta);
         let md = document.md.as_mut().unwrap();
         md.text = text.clone();
-        md.blocks = state.blocks.resized(block.ordinal, delta);
+        md.blocks = state.blocks.revised(block.ordinal, delta, 0, &metadata);
         if sampled {
             md.samples = md.samples.wrapping_add(1);
         }

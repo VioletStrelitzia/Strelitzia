@@ -13,9 +13,9 @@ pub struct Link {
 }
 
 pub fn links(text: &str) -> impl Iterator<Item = Link> + '_ {
-    events(text).filter_map(move |(event, range)| as_link(text, &event, range))
+    events(text).filter_map(move |(event, range)| as_link(&text[range.clone()], &event, range))
 }
-fn as_link(text: &str, event: &Event<'_>, range: Range<usize>) -> Option<Link> {
+fn as_link(raw: &str, event: &Event<'_>, range: Range<usize>) -> Option<Link> {
     let Event::Start(Tag::Link {
         link_type,
         dest_url,
@@ -24,7 +24,6 @@ fn as_link(text: &str, event: &Event<'_>, range: Range<usize>) -> Option<Link> {
     else {
         return None;
     };
-    let raw = &text[range.clone()];
     let wiki = matches!(link_type, LinkType::WikiLink { .. });
     let inline = *link_type == LinkType::Inline;
     if !wiki && !inline {
@@ -51,7 +50,7 @@ fn as_link(text: &str, event: &Event<'_>, range: Range<usize>) -> Option<Link> {
     })
 }
 
-#[derive(Default)]
+#[derive(Default, Debug)]
 pub struct SemanticIndex {
     pub links: Vec<Link>,
     pub headings: Vec<(Range<usize>, String, String)>,
@@ -63,15 +62,30 @@ pub struct SemanticIndex {
 }
 impl SemanticIndex {
     pub fn build(input: &str, stop: &impl Fn() -> bool) -> Option<Self> {
+        Self::collect(
+            events(input),
+            |r| std::borrow::Cow::Borrowed(&input[r]),
+            stop,
+        )
+    }
+    pub fn from_rope(rope: &violet_core::Rope, stop: &impl Fn() -> bool) -> Option<Self> {
+        let source = super::Input::new(rope);
+        Self::collect(source.events(stop), |r| source.slice(r), stop)
+    }
+    fn collect<'s>(
+        stream: impl Iterator<Item = violet_markdown::Spanned<'s>>,
+        slice: impl Fn(Range<usize>) -> std::borrow::Cow<'s, str>,
+        stop: &impl Fn() -> bool,
+    ) -> Option<Self> {
         let mut index = Self::default();
         let mut title = None;
-        for (i, (event, r)) in events(input).enumerate() {
+        for (i, (event, r)) in stream.enumerate() {
             if i % 256 == 0 && stop() {
                 return None;
             }
             match &event {
                 Event::Start(Tag::Link { link_type, .. }) => {
-                    if let Some(link) = as_link(input, &event, r.clone()) {
+                    if let Some(link) = as_link(&slice(r.clone()), &event, r.clone()) {
                         index.links.push(link);
                     }
                     if matches!(

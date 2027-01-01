@@ -43,3 +43,19 @@
 [围栏缓存](../../crates/violet-document/src/syntax/fences.rs)用语言、正文摘要和实际字节核对复用条件。块内高亮用相对位置，最近的一棵小语法树可以接收编辑。每个工作线程只保留有限个结果。长段落的折行只在来源文字、断行上下文和字形几何完全匹配时才沿用旧边界。复杂双向文本沿用平台字形顺序。
 
 工作区导航用磁盘身份、摘要和缓冲区版本核对语义缓存。每窗口上限 8 MiB，参与非活动资源的总预算。暂停检查先于文件读取。查找同一目标的不同锚点可以共用标题集合。
+
+### 双引擎开发
+
+默认主程序选择 `md-reference`。试用构建选择 `--no-default-features --features full,md-native`。在参考版额外指定 `md-trial` 即可使用独立试用配置。两个试用程序用 `--markdown-engine`、`--profile-name` 分别核对引擎和用户目录名。正式版的默认设置路径保持原样。
+
+[自研解析器](../../crates/violet-markdown-native/README.md) 把容器压在显式栈上。语法表仅覆盖字符实体和 Unicode 分类。两个独立探针各自计算完整与增量文档。驱动器核实各自的依赖、特性与程序摘要后，才发送同一份编辑历史。除了可见文字，还比较块的字节范围、行区间、链接计数、标题与脚注、光标进入和离开标记时的投影及位置映射。表格最后一个链接被删除时，计数必须归零。
+
+```sh
+python3 -B tools/dev.py quick markdown
+python3 -B tools/dev.py check markdown
+python3 -B tools/dev.py md-replay
+python3 -B tools/dev.py md-diff
+python3 -B tools/dev.py md-diff --ci
+```
+
+最后一条是阶段验收。日常快速检查使用 16 个种子，每个种子 32 步。两套探针共用启动和通信协议，不共享结果。用 `md-diff --minimize seed-3` 可缩减公开样本的语法或全量投影差异。本机笔记需显式设置 `STRELITZIA_VAULT`，运行 `python3 -B tools/dev.py md-diff --local-vault`。此路径不会从最近工作区推断，CI 也不读取它。抽样上限为 64 份及 32 MiB。每份只打开只读文件句柄，插入和逆操作在独立内存缓冲区执行，结束前逐份复查摘要。

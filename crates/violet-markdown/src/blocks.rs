@@ -45,6 +45,7 @@ pub struct Block {
     pub incoming: Checkpoint,
     pub outgoing: Checkpoint,
     pub dependencies: Dependencies,
+    pub inline_links: u16,
     pub revision: u32,
     pub ordinal: usize,
 }
@@ -53,6 +54,7 @@ struct Item {
     id: BlockId,
     kind: BlockKind,
     deps: Dependencies,
+    links: u16,
     enter: Checkpoint,
     exit: Checkpoint,
     rev: u32,
@@ -220,14 +222,20 @@ impl Node {
         let (a, b) = buf[..n].split_at(at as usize);
         (Some(Self::leaf(a)), Some(Self::leaf(b)))
     }
-    fn resize(self: &Arc<Self>, ordinal: u32, delta: isize, line_delta: isize) -> Arc<Self> {
+    fn resize(
+        self: &Arc<Self>,
+        ordinal: u32,
+        delta: isize,
+        line_delta: isize,
+        meta: Option<&Block>,
+    ) -> Arc<Self> {
         if let Body::Pair(l, r) = &self.body {
             if ordinal < l.sum.blocks {
-                return Self::pair(l.resize(ordinal, delta, line_delta), r.clone());
+                return Self::pair(l.resize(ordinal, delta, line_delta, meta), r.clone());
             }
             return Self::pair(
                 l.clone(),
-                r.resize(ordinal - l.sum.blocks, delta, line_delta),
+                r.resize(ordinal - l.sum.blocks, delta, line_delta, meta),
             );
         }
         let mut buf = [Span::default(); LEAF];
@@ -238,6 +246,12 @@ impl Node {
         let cur = &mut buf[ordinal as usize];
         cur.bytes = (cur.bytes as usize).saturating_add_signed(delta) as u32;
         cur.lines = (cur.lines as usize).saturating_add_signed(line_delta) as u32;
+        if let Some(updated) = meta {
+            cur.item.links = updated.inline_links;
+            cur.item.deps = updated.dependencies;
+            cur.item.enter = updated.incoming;
+            cur.item.exit = updated.outgoing;
+        }
         cur.item.rev = cur.item.rev.wrapping_add(1);
         Self::leaf(&buf[..n])
     }
@@ -292,6 +306,7 @@ impl BlockIndex {
                     incoming: e.enter,
                     outgoing: e.exit,
                     dependencies: e.deps,
+                    inline_links: e.links,
                     revision: e.rev,
                     source: pos.bytes as usize..after.bytes as usize,
                     lines: pos.lines as usize..after.lines as usize,
@@ -309,7 +324,16 @@ impl BlockIndex {
         Self(
             self.0
                 .as_ref()
-                .map(|root| root.resize(ordinal as u32, bytes, lines)),
+                .map(|root| root.resize(ordinal as u32, bytes, lines, None)),
+        )
+    }
+    /// Keep the identity and revision chain, but refresh semantic flags when
+    /// an edit adds or removes the final dependency of this container.
+    pub fn revised(&self, ordinal: usize, bytes: isize, lines: isize, meta: &Block) -> Self {
+        Self(
+            self.0
+                .as_ref()
+                .map(|root| root.resize(ordinal as u32, bytes, lines, Some(meta))),
         )
     }
     pub fn splice(&self, ordinals: Range<usize>, other: Self) -> Self {
@@ -359,6 +383,9 @@ impl Builder {
     }
     pub fn depend(&mut self, flags: u8) {
         if let Some((_, _, b)) = &mut self.pending {
+            if flags & Dependencies::LINK != 0 {
+                b.links = b.links.saturating_add(1)
+            }
             b.deps.0 |= flags;
         }
     }

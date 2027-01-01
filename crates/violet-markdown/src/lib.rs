@@ -1,7 +1,9 @@
 //! The workstation's Markdown boundary. Source ranges are always UTF-8 bytes.
 #![forbid(unsafe_code)]
 mod blocks;
+mod cursor;
 pub use blocks::{Block, BlockId, BlockIndex, BlockKind, Builder, Checkpoint, Dependencies};
+pub use cursor::Cursor;
 #[cfg(feature = "reference")]
 pub mod reference;
 use std::{borrow::Cow, ops::Range};

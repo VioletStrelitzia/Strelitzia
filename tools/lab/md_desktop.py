@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 from statistics import median
 
-from desktop import Window, work_counts, x
+from desktop import Window, work_counts, x, compare
 
 
 def measure(exe, count):
@@ -19,8 +19,12 @@ def measure(exe, count):
         d = Path(tmp)
         cache = d / "cache"
         cache.mkdir()
-        (d / "violet").mkdir()
-        (d / "violet/settings.toml").write_text(
+        profile = subprocess.check_output([exe, "--profile-name"], timeout=3, text=True).strip()
+        if profile not in ("violet", "violet-md-reference", "violet-md-native"):
+            raise ValueError("Unexpected state namespace")
+        settings = d / profile
+        settings.mkdir()
+        (settings / "settings.toml").write_text(
             'width="focus"\ntheme="dark"\nlanguage="zh-CN"\n', encoding="utf8"
         )
         unit = "## 观测笔记\n\n**说明。**普通中文 **行内** 文字。点击 [标题](#观测笔记)。\n\n- [ ] 记录\n\n"
@@ -46,7 +50,11 @@ def measure(exe, count):
                 pat = 'editor response kind="?' + kind + r'"? delta_us=(\d+)'
                 window.until(lambda: len(re.findall(pat, window.events)) >= count, timeout=5)
                 values = [int(x) for x in re.findall(pat, window.events)]
-                result = {"us": values, "median_us": median(values), "max_us": max(values)}
+                result = {
+                    "us": values,
+                    "median_us": median(values),
+                    "max_us": max(values),
+                }
                 if len(values) >= 120:
                     result["p95_us"] = sorted(values)[math.ceil(0.95 * len(values)) - 1]
                 return result
@@ -73,7 +81,18 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("exe", type=Path)
     p.add_argument("--events", type=int, default=120)
+    p.add_argument("--baseline", type=Path)
+    p.add_argument("--seconds", type=float, default=20)
     a = p.parse_args()
     if not os.getenv("DISPLAY") or "xvfb-run" not in os.environ.get("XAUTHORITY", ""):
         p.error("Use a private Xvfb display")
-    print(json.dumps(measure(a.exe.resolve(strict=True), a.events)))
+    result = measure(a.exe.resolve(strict=True), a.events)
+    if a.baseline:
+        with tempfile.TemporaryDirectory(prefix="strelitzia-md-pair-") as temp:
+            base = Path(temp)
+            cache = base / "cache"
+            cache.mkdir()
+            result["paired"] = compare(
+                a.exe, a.baseline, base, cache, time.monotonic() + a.seconds, "edit"
+            )
+    print(json.dumps(result))

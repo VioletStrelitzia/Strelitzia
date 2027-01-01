@@ -181,6 +181,20 @@ pub(crate) fn os_name(bytes: Vec<u8>) -> anyhow::Result<OsString> {
     }
 }
 
+/// Compiled into trials, so double-clicks, helper processes and CLI launches
+/// agree on the session, module, settings and recovery namespace.
+pub const fn profile_dir() -> &'static str {
+    if cfg!(feature = "native-profile") {
+        "violet-md-native"
+    } else if cfg!(feature = "trial-profile") {
+        "violet-md-reference"
+    } else if cfg!(windows) {
+        "Violet"
+    } else {
+        "violet"
+    }
+}
+
 #[cfg(windows)]
 fn user_folder(var: &str, fallback: &str) -> PathBuf {
     std::env::var_os(var)
@@ -191,7 +205,7 @@ fn user_folder(var: &str, fallback: &str) -> PathBuf {
                 .unwrap_or_else(std::env::temp_dir)
                 .join(fallback)
         })
-        .join("Violet")
+        .join(profile_dir())
 }
 
 pub fn state_dir() -> PathBuf {
@@ -206,7 +220,7 @@ pub fn state_dir() -> PathBuf {
             .unwrap_or_else(|| {
                 PathBuf::from(std::env::var_os("HOME").expect("HOME")).join(".local/state")
             })
-            .join("violet")
+            .join(profile_dir())
     }
 }
 
@@ -222,6 +236,7 @@ pub fn config_path() -> PathBuf {
             .unwrap_or_else(|| {
                 PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config")
             })
-            .join("violet/settings.toml")
+            .join(profile_dir())
+            .join("settings.toml")
     }
 }

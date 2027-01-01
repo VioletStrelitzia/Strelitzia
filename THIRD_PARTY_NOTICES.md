@@ -7,6 +7,7 @@ Third-party material keeps its original terms, including any code shown as conte
 - [Cargo.lock](Cargo.lock) identifies the Rust packages. The platform archives carry dependency details and applicable notices in `ThirdPartyNotices.txt`. Source distributions and local patches are also identified by the build scripts in [tools](tools/).
 - [Noto Sans CJK SC subsets](assets/fonts/OFL.txt) ship under the SIL Open Font License. System fonts used when rendering screenshots are not distributed with the project.
 - Credits for imported icon designs and additional dependencies can be found in [the supplementary notices](tools/windows/extra-licenses.txt). Earlier releases use the Lucide icon font. The interface symbols in 0.2.4 are drawn for Strelitzia.
+- The optional native Markdown trial includes [compact entity and Unicode lookup tables](crates/violet-markdown-native/tables/README.md). Their source, data transformations and notices live alongside the generated data.
 - Third-party product names identify file formats and interoperability. A fork should clearly distinguish itself from the project.
 
 When redistributing a package, include the project license and all accompanying notices.

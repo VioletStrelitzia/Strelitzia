@@ -5,6 +5,14 @@ mod cjk;
 pub mod code;
 pub mod data;
 mod incremental;
+mod input;
+use input::Input;
+#[cfg(all(feature = "md-native", feature = "md-reference"))]
+compile_error!(
+    "Select exactly one Markdown engine. Use --no-default-features when trying md-native."
+);
+#[cfg(not(any(feature = "md-native", feature = "md-reference")))]
+compile_error!("Select md-reference or md-native.");
 mod markdown;
 mod math;
 pub use violet_markdown::{Fallback, ParseDelta, ParseStats};
@@ -26,8 +34,11 @@ use std::{borrow::Cow, collections::BTreeMap, ops::Range, sync::Arc};
 pub use syntax::{declarations, supported};
 pub use table::{Alignment, Table};
 use violet_core::{Change, Rope, line_range};
+#[cfg(feature = "md-reference")]
 pub use violet_markdown::reference::events;
 use violet_markdown::{CodeBlockKind, Event, Tag, TagEnd};
+#[cfg(all(feature = "md-native", not(feature = "md-reference")))]
+pub use violet_markdown_native::events;
 
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
 pub enum Mode {
@@ -251,11 +262,6 @@ fn mark(range: Range<usize>, inner: Range<usize>, ink: Ink) -> Mark {
         media: None,
     }
 }
-fn trimmed_range(text: &str, r: Range<usize>) -> Range<usize> {
-    let end =
-        r.end - (text[r.clone()].len() - text[r.clone()].trim_end_matches(['\n', '\r']).len());
-    r.start..end
-}
 impl Document {
     pub fn mermaid(text: &Rope) -> Self {
         let mut doc = Self::default();
@@ -319,7 +325,7 @@ impl Document {
         cancelled: impl Fn() -> bool,
         mut progress: progressive::Progress<'_>,
     ) -> Self {
-        let source: Cow<'_, str> = rope.slice(..).into();
+        let source = Input::new(rope);
         let mut d = Self::default();
         let mut cjk = cjk::Strong::default();
         let mut index = markdown::Indexer::default();
@@ -330,7 +336,7 @@ impl Document {
         let mut depth = 0usize;
         let mut cursor = source_lines::SourceLines::default();
         let frontier = rope.line_to_byte(progress.visible.end.min(rope.len_lines()));
-        for (i, (mut ev, mut range)) in events(&source).enumerate() {
+        for (i, (mut ev, mut range)) in source.events(&cancelled).enumerate() {
             if i % 256 == 0 && cancelled() {
                 return Self::default();
             }
@@ -356,7 +362,7 @@ impl Document {
                     continue;
                 }
                 Event::Text(_) => {
-                    if range.len() != 1 || source.as_bytes()[range.start] != b'*' {
+                    if range.len() != 1 || source.byte(range.start) != b'*' {
                         continue;
                     }
                     let Some(outer) = cjk.star(&source, &range, depth) else {
@@ -395,7 +401,7 @@ impl Document {
             if range.is_empty() {
                 continue;
             }
-            let r = trimmed_range(&source, range);
+            let r = source.trimmed(range);
             if r.is_empty() {
                 continue;
             }
@@ -406,7 +412,29 @@ impl Document {
                 rope.byte_to_line(r.end - 1)
             };
             let lines = line..last + 1;
-            let raw = &source[r.clone()];
+            // Table, quote and fence ranges can span the entire file.
+            // Never materialize one just to inspect the opening delimiter.
+            let token = match ev {
+                Event::Start(Tag::Heading { .. }) => source.slice(r.clone()),
+                Event::End(TagEnd::Paragraph)
+                | Event::Start(
+                    Tag::Strong
+                    | Tag::Emphasis
+                    | Tag::Strikethrough
+                    | Tag::Link { .. }
+                    | Tag::Image { .. },
+                )
+                | Event::Code(_)
+                    if lines.len() == 1 && r.len() <= LONG_LINE_BYTES =>
+                {
+                    source.slice(r.clone())
+                }
+                Event::Start(Tag::CodeBlock(_)) => {
+                    source.slice(r.start..line_range(rope, line).end.max(r.start).min(r.end))
+                }
+                _ => Cow::Borrowed(""),
+            };
+            let raw = token.as_ref();
             match ev {
                 Event::End(TagEnd::Paragraph)
                     if depth == 0
@@ -447,7 +475,10 @@ impl Document {
                                         .marks
                                         .first()
                                         .map_or(end.start, |mark| mark.inner.start);
-                                    source[start..end.end].trim_start().starts_with(['`', '~'])
+                                    source
+                                        .slice(start..end.end)
+                                        .trim_start()
+                                        .starts_with(['`', '~'])
                                 }));
                     }
                     if let CodeBlockKind::Fenced(lang) = kind
@@ -468,14 +499,15 @@ impl Document {
                                 .chars()
                                 .take_while(|&c| c == opener)
                                 .count();
-                            let close = source[line_range(rope, last)].trim();
+                            let raw_end = source.slice(line_range(rope, last));
+                            let close = raw_end.trim();
                             if width >= 3
                                 && close.len() >= width
                                 && close.chars().all(|c| c == opener)
                             {
                                 Arc::make_mut(&mut d.diagrams).insert(
                                     line,
-                                    (last, Media::Diagram(source[content].trim().into())),
+                                    (last, Media::Diagram(source.slice(content).trim().into())),
                                 );
                             }
                             continue;
@@ -495,7 +527,7 @@ impl Document {
                         let row = d.rows.row_mut(n);
                         row.quote = true;
                         let lr = line_range(rope, n);
-                        let s = &source[lr.clone()];
+                        let s = source.slice(lr.clone());
                         if let Some(i) = s.find('>') {
                             let tail = s[i + 1..].trim_start();
                             row.marks.push(mark(
@@ -605,6 +637,9 @@ impl Document {
                 }
                 _ => {}
             }
+        }
+        if cancelled() {
+            return Self::default();
         }
         progress.highlight(&mut d, rope, &cancelled, &mut stats);
         d.rows.compact();

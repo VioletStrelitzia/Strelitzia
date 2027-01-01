@@ -6218,6 +6218,7 @@ dependencies = [
  "tree-sitter-yaml",
  "violet-core",
  "violet-markdown",
+ "violet-markdown-native",
  "violet-modules",
  "violet-records",
 ]
@@ -6245,6 +6246,17 @@ version = "0.2.7"
 dependencies = [
  "pulldown-cmark",
  "violet-core",
+]
+
+[[package]]
+name = "violet-markdown-native"
+version = "0.2.7"
+dependencies = [
+ "memchr",
+ "serde_json",
+ "unicase",
+ "violet-core",
+ "violet-markdown",
 ]
 
 [[package]]

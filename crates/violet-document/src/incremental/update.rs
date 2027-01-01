@@ -298,7 +298,7 @@ impl Document {
             blocks = blocks.resized_lines(tail, 0, -(extra as isize));
         }
         let updated = if count == 1 && blocks.len() == 1 {
-            state.blocks.resized_lines(first.ordinal, diff, line_delta)
+            state.blocks.revised(first.ordinal, diff, line_delta, &l)
         } else {
             state
                 .blocks

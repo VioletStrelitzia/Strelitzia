@@ -39,7 +39,7 @@ def gate():
     print("Both platforms verified at", sha)
 
 
-def smoke(exe, modules=None):
+def smoke(exe, modules=None, engine="reference", trial=False):
     with tempfile.TemporaryDirectory() as tmp:
         iso = {
             name: tmp
@@ -72,6 +72,15 @@ def smoke(exe, modules=None):
         edition = "Lite" if modules else "Full"
         if not invoke("--version").strip().endswith(edition):
             raise ValueError("Wrong binary selection")
+        if invoke("--markdown-engine").strip() != engine:
+            raise ValueError("Wrong Markdown engine")
+        profile = (
+            "violet-md-" + engine
+            if trial or engine == "native"
+            else ("Violet" if os.name == "nt" else "violet")
+        )
+        if invoke("--profile-name").strip() != profile:
+            raise ValueError("Unexpected state profile")
         if invoke("--font-license") != (ROOT / "assets/fonts/OFL.txt").read_text("utf-8"):
             raise ValueError("Missing font notice")
         if not modules:
@@ -123,6 +132,7 @@ def check_editions():
         run("node", "--test", *sorted(ROOT.glob("benchmarks/*.test.mjs")))
     run("cargo", "test", "--workspace", "--locked", "-q")
     editions(run, exe, windows)
+    run(sys.executable, "-B", "tools/dev.py", "md-diff", "--ci")
 
 
 def editions(run, exe, windows):
@@ -132,7 +142,7 @@ def editions(run, exe, windows):
         for name in ("trajectory", "ssh"):
             lib = f"violet_{name}.dll" if windows else f"libviolet_{name}.so"
             shutil.copyfile(exe.parent / lib, Path(tmp) / f"{name}.vmod")
-        run(
+        build = [
             "cargo",
             "build",
             "--locked",
@@ -141,10 +151,40 @@ def editions(run, exe, windows):
             "--bin",
             "violet",
             "--no-default-features",
-            "--features", "md-reference",
-            VIOLET_MODULES=tmp,
-        )
-        smoke(exe, Path(tmp))
+            "--features",
+        ]
+        for engine in ("reference", "native"):
+            run(*build, "md-" + engine, VIOLET_MODULES=tmp)
+            smoke(exe, Path(tmp), engine)
+        run(*build, "full,md-native,md-trial")
+        smoke(exe, engine="native", trial=True)
+    run(
+        "cargo",
+        "test",
+        "--locked",
+        "-q",
+        "-p",
+        "violet-document",
+        "--lib",
+        "--test",
+        "frozen",
+        "--no-default-features",
+        "--features",
+        "trajectory,md-native",
+    )
+    run(
+        "cargo",
+        "test",
+        "--locked",
+        "-q",
+        "-p",
+        "violet-app",
+        "--bin",
+        "violet",
+        "--no-default-features",
+        "--features",
+        "full,md-native,md-trial",
+    )
     run("cargo", "build", "--locked", "-p", "violet-app", "--bin", "violet")
     smoke(exe)
 

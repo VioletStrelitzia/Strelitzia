@@ -9,3 +9,4 @@
 *.ico binary
 *.zip binary
 *.vmod binary
+crates/violet-markdown-native/tables/*.bin binary

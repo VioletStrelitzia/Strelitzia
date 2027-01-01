@@ -53,10 +53,11 @@ def verify_exe(binary):
             raise ValueError("Local build path in release file")
 
 
-def dependencies(target):
+def dependencies(target, engine="reference"):
+    features=["--no-default-features","--features",f"violet-app/full,violet-app/md-{engine}"]
     meta = json.loads(subprocess.check_output(
         ["cargo", "metadata", "--locked", "--offline", "--format-version=1",
-         "--filter-platform", target], cwd=ROOT))
+         "--filter-platform",target,*features], cwd=ROOT))
     packages = {p["id"]: p for p in meta["packages"]}
     nodes = {n["id"]: n["deps"] for n in meta["resolve"]["nodes"]}
     pending = [p["id"] for p in packages.values() if p["name"] == "violet-app"]
@@ -71,7 +72,7 @@ def dependencies(target):
                   key=lambda p: (p["name"], p["version"]))
 
 
-def notices(target):
+def notices(target,engine="reference"):
     text = ["Strelitzia · Third-party notices", "",
             "Strelitzia uses local changes to GPUI, Ropey and Tree-sitter. The release can include",
             "offline trajectory and SSH extensions built from the same workspace.",
@@ -84,7 +85,7 @@ def notices(target):
                  "Patched dependencies are described in the accompanying build instructions.", ""]
     # Deduplicate license bodies across releases of the same crate.
     bodies = defaultdict(list)
-    for pkg in dependencies(target):
+    for pkg in dependencies(target,engine):
         name = pkg["name"]
         label = f"{name} {pkg['version']}"
         text.append(f"{label}    {pkg['license'] or 'see license file'}    {pkg['repository'] or ''}")
@@ -103,6 +104,10 @@ def notices(target):
                 bodies[message].append(label)
         if name == "winapi":
             bodies[(root / "LICENSE-MIT").read_text(encoding="utf-8").strip()].append("winapi-x86_64-pc-windows-gnu")
+    if engine=="native":
+        tables=ROOT/"crates/violet-markdown-native/tables"
+        for item in ("README.md","PYTHON-LICENSE.txt","UNICODE-LICENSE.txt"):
+            text.extend(["",(tables/item).read_text(encoding="utf-8")])
     text.extend(["", (HERE / "extra-licenses.txt").read_text(encoding="utf-8")])
     rust = Path(subprocess.check_output(["rustc", "--print", "sysroot"], text=True).strip())
     for filename in ["MIT.txt", "Apache-2.0.txt", "GCC-exception-3.1.txt", "GPL-3.0-or-later.txt"]:

@@ -1,0 +1,149 @@
+//! Resolve runs in one inline scope. Event slots already have their source
+//! coordinates. Enclosing emphasis is filled from the inside out.
+use super::*;
+
+#[derive(Clone, Copy)]
+pub(super) struct Run {
+    mark: u8,
+    open: bool,
+    close: bool,
+    original: usize,
+    left: usize,
+    pub(super) slot: usize,
+}
+impl Run {
+    fn accepts(self, v: Self) -> bool {
+        if self.mark != v.mark {
+            return false;
+        }
+        if self.mark == b'~' {
+            return self.original == v.original;
+        }
+        !((self.close || v.open)
+            && (v.original + self.original).is_multiple_of(3)
+            && !self.original.is_multiple_of(3))
+    }
+}
+fn flanking(left: Option<char>, right: Option<char>) -> bool {
+    right.is_some_and(|r| {
+        !r.is_whitespace()
+            && (!unicode::punctuation(r)
+                || left.is_none_or(|l| l.is_whitespace() || unicode::punctuation(l)))
+    })
+}
+impl<'a> Inline<'a, '_> {
+    pub(super) fn run(&mut self, a: usize) -> usize {
+        let t = self.text.value.as_ref();
+        let mark = t.as_bytes()[a];
+        let n = t.as_bytes()[a..].iter().take_while(|&&v| v == mark).count();
+        let z = a + n;
+        let before = t[..a].chars().next_back();
+        let after = t[z..].chars().next();
+        let (l, r) = (flanking(before, after), flanking(after, before));
+        let (open, close) = match mark {
+            b'_' => (
+                l && (!r || before.is_some_and(unicode::punctuation)),
+                r && (!l || after.is_some_and(unicode::punctuation)),
+            ),
+            b'~' if n == 1 => (
+                l && (!r || before.is_some_and(unicode::punctuation)),
+                (r && (!l || after.is_some_and(unicode::punctuation))) || before == Some('~'),
+            ),
+            b'~' if n == 2 => (
+                after.is_some_and(|c| !c.is_whitespace()),
+                r || before == Some('~'),
+            ),
+            b'~' if n > 2 => (false, false),
+            _ => (l, r),
+        };
+        if n > 2048 || (!open && !close && mark != b'*') {
+            self.plain(a, z);
+            return z;
+        }
+        if open || close {
+            self.runs.push(Run {
+                mark,
+                open,
+                close,
+                original: n,
+                left: n,
+                slot: self.out.len(),
+            })
+        }
+        let literal = match mark {
+            b'*' => "*",
+            b'~' => "~",
+            _ => "_",
+        };
+        let pos = self.text.locate(a);
+        for i in 0..n {
+            self.out
+                .push_back((Event::Text(Cow::Borrowed(literal)), pos + i..pos + i + 1))
+        }
+        z
+    }
+    pub(super) fn pair(&mut self, from: usize) {
+        if self.runs.len() <= from {
+            return;
+        }
+        let mut top = from;
+        // If no match exists for a given flank and run length modulo 3,
+        // later closers need not search the same stack prefix again.
+        let mut floor = [from; 18];
+        for i in from..self.runs.len() {
+            let mut cur = self.runs[i];
+            if cur.close {
+                let base = match cur.mark {
+                    b'*' => 0,
+                    b'_' => 6,
+                    _ => 12,
+                };
+                let key = base + 3 * usize::from(cur.open) + cur.original % 3;
+                while cur.left > 0 && top > from {
+                    let low = floor[key].min(top);
+                    let Some(pos) = (low..top).rev().find(|&k| self.runs[k].accepts(cur)) else {
+                        if cur.mark == b'~' {
+                            for unmatched in &mut self.runs[from..top] {
+                                if unmatched.mark == b'~' {
+                                    unmatched.mark = 0
+                                }
+                            }
+                        }
+                        floor[key] = top;
+                        break;
+                    };
+                    let left = &mut self.runs[pos];
+                    let n = 2.min(left.left).min(cur.left);
+                    let a = left.slot + left.left - n;
+                    let b = cur.slot + cur.original - cur.left;
+                    let span = self.out[a].1.start..self.out[b + n - 1].1.end;
+                    let tag = if cur.mark == b'~' {
+                        Tag::Strikethrough
+                    } else if n == 2 {
+                        Tag::Strong
+                    } else {
+                        Tag::Emphasis
+                    };
+                    self.out[b] = (Event::End(tag.end()), span.clone());
+                    self.out[a] = (Event::Start(tag), span);
+                    if n == 2 {
+                        self.out[a + 1] = empty();
+                        self.out[b + 1] = empty()
+                    }
+                    left.left -= n;
+                    cur.left -= n;
+                    top = pos + usize::from(left.left > 0);
+                    for f in &mut floor {
+                        *f = (*f).min(top)
+                    }
+                }
+            }
+            if cur.open && cur.left > 0 {
+                cur.slot += cur.original - cur.left;
+                self.runs[top] = cur;
+                top += 1;
+            }
+        }
+        self.runs.truncate(from)
+    }
+}

@@ -447,3 +447,83 @@ fn unstyled_last_line_and_batch_may_have_no_page() {
         );
     }
 }
+
+#[test]
+fn detached_page_compaction_tracks_offsets_after_newlines() {
+    let raw = "正文 [链接](note.md) 和 $x^2$，**结束**\n\n".repeat(138);
+    let original = Rope::from_str(&raw);
+    let stored = Document::markdown(&original, || false);
+    let (mut t, u) = changed(&original, &stored, original.line_to_byte(62) + 3, "\n");
+    let mut doc = u.document;
+    assert!(doc.rows.1.is_some());
+    for n in [8, 61 + 4, 145, 207] {
+        let at = t.line_to_byte(n) + 3;
+        let (more, u) = changed(&t, &doc, at, "甲");
+        assert_eq!(u.delta.stats.fallback_reason, Fallback::None);
+        t = more;
+        doc = u.document;
+    }
+    assert!(doc.hot_pages() >= 2);
+    assert!(doc.cold_slice(0..t.len_lines(), || false).is_none());
+    let before = doc.share_markdown();
+    while let Some(next) = doc.cold_slice(0..0, || false) {
+        assert!(next.hot_pages() < doc.hot_pages());
+        doc = next
+    }
+    assert_eq!(doc.hot_pages(), 0);
+    assert!(before.hot_pages() > 0);
+    let full = Document::markdown(&t, || false);
+    for i in 0..t.len_lines() {
+        for mode in [Mode::Live, Mode::Reading, Mode::Source] {
+            assert_eq!(
+                doc.line(&t, i, mode, None, 0),
+                full.line(&t, i, mode, None, 0)
+            );
+            assert_eq!(
+                doc.line(&t, i, mode, None, 0),
+                before.line(&t, i, mode, None, 0)
+            );
+        }
+    }
+    assert_eq!(
+        stored.line(&original, 62, Mode::Reading, None, 0).text,
+        format!("正文 链接 和 {OBJECT_ANCHOR}，结束")
+    );
+}
+
+#[test]
+fn deleting_last_inline_dependency_refreshes_the_index() {
+    for raw in [
+        "xx [a](link)\n\nnext",
+        "|a|b|\n|-|-|\n|x|[a](link)|\n\nnext",
+        "|a|b|\n|-|-|\n|x|[a](link)|\n|[b](two)|x|\n",
+    ] {
+        let mut t = Rope::from_str(raw);
+        let at = raw.find("[a]").unwrap();
+        let d = Document::markdown(&t, || false);
+        let prev = t.len_lines();
+        t.remove(at..at + 9);
+        t.insert(at, "中");
+        let mut p = Pending::default();
+        p.record(
+            &t,
+            prev,
+            &[Change {
+                range: at..at + 9,
+                inserted: 3,
+            }],
+        );
+        let delta = d.update_markdown(&t, &p, || false);
+        let full = Document::markdown(&t, || false);
+        let a = delta.document.blocks().unwrap().get(0).unwrap();
+        let b = full.blocks().unwrap().get(0).unwrap();
+        assert_eq!(
+            (a.dependencies, a.inline_links),
+            (b.dependencies, b.inline_links)
+        );
+        assert_eq!(
+            d.blocks().unwrap().get(0).unwrap().inline_links,
+            a.inline_links + 1
+        );
+    }
+}

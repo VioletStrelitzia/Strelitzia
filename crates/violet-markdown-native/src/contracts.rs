@@ -1,0 +1,135 @@
+use super::*;
+use std::cell::Cell;
+use violet_core::DocumentVersion;
+use violet_markdown::{ParseRequest, TextSnapshot};
+
+fn compare_source(text: &str) {
+    let mut t = Rope::from_str(text);
+    let mid = t.len_chars() / 2;
+    t.insert(mid, "中");
+    t.remove(mid..mid + 1);
+    let mut string = events(text);
+    let mut stack = vec![];
+    for e in rope_events(&t, &|| false) {
+        let (ev, r) = &e;
+        assert!(text.get(r.clone()).is_some(), "{r:?}");
+        match ev {
+            Event::Start(tag) => stack.push((tag.end(), r.clone())),
+            Event::End(tag) => assert_eq!(stack.pop(), Some((*tag, r.clone()))),
+            _ => (),
+        }
+        assert_eq!(Some(e), string.next());
+    }
+    assert!(stack.is_empty() && string.next().is_none())
+}
+
+#[test]
+fn rope_and_string_match_across_utf8_boundaries() {
+    let body = "**好？**接着写 *é* `a` $x$ ^^ \r\n> - ![图](a)\r\n\r\n[[卷#节|阅读]] &copy;  [甲][乙]\r\n\r\n[乙]: 页.md\n";
+    for n in (0..1024).step_by(7) {
+        compare_source(&format!("{}{}{}", "x".repeat(n), body, body.repeat(9)));
+    }
+}
+
+#[test]
+fn independently_balanced_scopes_and_terminal_ranges() {
+    for input in [
+        "> - item\n> # heading\n",
+        "[^a]: * a\n    * b\n    - c\n\nx [^a]\n",
+        "* foo\n  * bar\n\n  next\n",
+        "a\n---\n\n2. [x] 任务\n",
+        "  # abc \t\n",
+        "a\\\n| x | y |\n| --- | --- |\n| a\\|b | ```x``` |\n",
+        "[a\nb]: target \"title\"\n\n[a b]\n",
+        "![[] ]()]]\n",
+        "[[`|`*g*]]\n",
+        "~~~\r*js\r\n  body\r\n~~~",
+        "~~~\n末行",
+        "a~!~. a~~!~~.\n",
+        " * > nested\n    > `code`\n",
+        "<aside>\n# example\n</aside>\n\n<!-- x -->\n",
+    ] {
+        compare_source(input)
+    }
+    let list = events("> - a\n> > b\n")
+        .find(|e| matches!(e.0, Event::Start(Tag::List(None))))
+        .unwrap();
+    assert_eq!(list.1, 2..6);
+    let sample = "[^a]: * a\n    - b\n";
+    let list = events(sample)
+        .find(|e| matches!(e.0, Event::Start(Tag::List(None))))
+        .unwrap();
+    assert_eq!(list.1, 6..sample.rfind('-').unwrap());
+}
+
+#[test]
+fn delimiter_consumption_respects_braces_code_and_aliases() {
+    let text = "**a *b* `*`** [^x] [[note|*page*]] $\\text{内 $x$}$\n\n[^x]: done\n";
+    let mut tokens = events(text);
+    assert!(tokens.any(|(e, _)| matches!(e,Event::Code(t) if t=="*")));
+    assert!(tokens.any(|(e, _)| matches!(e,Event::FootnoteReference(t) if t=="x")));
+    assert!(
+        tokens.any(|(e, _)| matches!(e,Event::Start(Tag::Link{dest_url,..}) if dest_url=="note"))
+    );
+    assert!(tokens.any(|(e, _)| matches!(e,Event::InlineMath(t) if t=="\\text{内 $x$}")));
+    for (s, count) in [
+        (String::from("$}{$"), 0),
+        (format!("$x$ {} $}}{{$", "{".repeat(25)), 2),
+        (["$", &"{}".repeat(255), "{$"].concat(), 1),
+    ] {
+        assert_eq!(
+            events(&s)
+                .filter(|e| matches!(e.0, Event::InlineMath(_)))
+                .count(),
+            count
+        )
+    }
+}
+
+#[test]
+fn deep_containers_cannot_overflow_the_stack() {
+    compare_source(&format!("{} **末端**\n", "> ".repeat(1024)));
+    compare_source(&format!("{}x{}\n", "[".repeat(1024), "]".repeat(1024)));
+}
+
+#[test]
+fn stop_before_first_event_and_at_consumer_boundary() {
+    let snap = TextSnapshot {
+        version: DocumentVersion {
+            generation: 1,
+            revision: 2,
+        },
+        text: Rope::from_str(&"无换行".repeat(32768)),
+    };
+    let hits = Cell::new(0);
+    let request = ParseRequest {
+        snapshot: &snap,
+        changed: 0..0,
+        visible: 0..5,
+        ticket: 1,
+        cancel: &|| {
+            hits.set(hits.get() + 1);
+            hits.get() >= 4
+        },
+        scratch_limit: 16 << 20,
+        derived_limit: 32 << 20,
+    };
+    let mut count = 0;
+    let mut consumer = |_: Event<'_>, _: Range<usize>| {
+        count += 1;
+        false
+    };
+    assert!(!scan(&request, &mut consumer));
+    assert_eq!(count, 0);
+    let mut count = 0;
+    let mut consumer = |_: Event<'_>, _: Range<usize>| {
+        count += 1;
+        false
+    };
+    let live = ParseRequest {
+        cancel: &|| false,
+        ..request
+    };
+    assert!(!scan(&live, &mut consumer));
+    assert_eq!(count, 1)
+}

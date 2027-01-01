@@ -43,8 +43,7 @@ impl Semantics {
                 cache.bytes -= item.2;
             }
         }
-        let input: std::borrow::Cow<'_, str> = text.slice(..).into();
-        let value = Arc::new(notes::SemanticIndex::build(&input, &|| stop.stopped())?);
+        let value = Arc::new(notes::SemanticIndex::from_rope(text, &|| stop.stopped())?);
         let bytes = value.bytes() + source.path.capacity() + size_of::<search::Source>() + 80;
         if bytes <= LIMIT && !stop.stopped() {
             let mut cache = self.0.lock().ok()?;
