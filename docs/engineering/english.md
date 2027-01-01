@@ -62,7 +62,9 @@ The [first successful run on both systems](https://github.com/VioletStrelitzia/S
 
 ## Markdown engines
 
-The [development build](https://github.com/VioletStrelitzia/Strelitzia/tree/fb1c10f52399060ce5918793bc887608ed2ab259) offers two independent Full executables. Both use the same editor, fonts and document projections. The release default remains `md-reference`. A native host selects `md-native` and has no runtime dependency on pulldown-cmark. The reference trial adds `md-trial` to isolate user data. Use `--markdown-engine` and `--profile-name` to verify a binary before testing on copies. A manual save changes the opened file.
+Cargo builds on main now select `md-native`. Use `cargo run --locked -p violet-app --no-default-features --features full,md-reference,md-trial` for an isolated comparison. The installation and release scripts keep the reference parser. A change to the Cargo optimization profile does not change the engine.
+
+The [first dual-engine build](https://github.com/VioletStrelitzia/Strelitzia/tree/fb1c10f52399060ce5918793bc887608ed2ab259) offers two independent Full executables. Both use the same editor, fonts and document projections. The release default remains `md-reference`. A native host selects `md-native` and has no runtime dependency on pulldown-cmark. The reference trial adds `md-trial` to isolate user data. Use `--markdown-engine` and `--profile-name` to verify a binary before testing on copies. A manual save changes the opened file.
 
 ~~~mermaid
 flowchart LR
@@ -110,6 +112,20 @@ The native projector now borrows the parser's physical line boundaries when they
 | 256 KiB table, build and drop | 4.894 ms | 4.414 ms | 2.872 ms | 4.5 ms |
 
 The [four-program record](../measurements/2027-01-01-markdown-profile.json) contains all 24 observations per metric. One native parsing sample reached 5.093 ms. The other 23 met the goal. Both construction goals held for all 24 samples. Requested native heap peaked at 1.40 MiB during mixed document construction, down from 3.50 MiB. The returned document retained 0.98 MiB with either engine. The new Linux native Full executable is 205.25 KiB smaller. The previous and updated native applications matched across 12 Linux viewport comparisons. These are kernel timings and rendering checks. End-to-end latency on consumer Windows devices remains unmeasured.
+
+### Testing edits in local copies
+
+[A follow-up comparison](../research/markdown-validation.md#一次回车如何改变默认选择) found a case where a table inside a quote absorbed the next unprefixed line during editing. The container scanner now follows the table until its actual end. A quoted paragraph bounded by explicit blank quote lines can update independently after checking its structure and links. Switching tabs can retain numeric column widths with weak table identities. Links, samples and hit maps remain local to the active view.
+
+The [anonymous results](../measurements/2027-01-01-markdown-default.json) cover 64 UTF-8 notes, 110 cases and 352 edit steps. Every original digest matched after checking. Whole-corpus build and drop took a median 13.46 ms with native and 14.10 ms with reference after input preparation. The largest temporary parser heap request total was 56.9 KiB versus 988.9 KiB. Both engines retained the same estimated document weight. With 128 fast input events each, viewport callback P95 was 5.15 ms for native and 4.85 ms for reference. Fixed-cadence switching with clipboard checks was slower for native. Standalone switching without clipboard traffic had similar medians, 4.80 and 5.11 ms. These are Xvfb measurements. Further physical desktop and IME testing is required before changing release defaults.
+
+Set `STRELITZIA_VAULT` explicitly for the optional local commands. The differential and cost probes use in-memory copies. The Xvfb check edits disposable copies and verifies byte-exact restoration. No private logs or notes belong in the public tree.
+
+~~~sh
+python3 -B tools/dev.py md-diff --local-vault --boundaries
+python3 -B tools/dev.py md-profile --local-vault
+python3 -B tools/dev.py md-vault --current "$NATIVE" --baseline "$REFERENCE"
+~~~
 
 ### Reproduce the study
 

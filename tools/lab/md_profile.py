@@ -136,3 +136,98 @@ def profile(cpu, count, with_archived):
             ),
         )
     print("Raw samples and allocations · target/lab/markdown/profile/results.json")
+
+
+def local_profile(cpu, count):
+    """Run in-memory copies in paired order. No private files, titles or hashes in the record."""
+    import os
+    import subprocess
+
+    from .md_samples import PrivateCopies, local_vault
+
+    if os.getenv("GITHUB_ACTIONS"):
+        raise ValueError("Local profiling is unavailable in CI")
+    run = Run()
+    prefix = pin_cpu(cpu)
+    source = PrivateCopies(local_vault(), focused=True)
+    programs = {k: optimized(run, k, directory=DIRECTORY / "batch") for k in ENGINES}
+    order = list(ENGINES)
+    pairs = []
+    env = run.env.copy()
+    env.pop("STRELITZIA_VAULT", None)
+    payload = bytearray()
+    try:
+        for _, raw, _ in source.copies():
+            payload.extend(len(raw).to_bytes(4, "little"))
+            payload.extend(raw)
+        payload.extend(bytes(4))
+        for _ in range(count):
+            sample = {}
+            for k in order:
+                p = subprocess.run(
+                    [*prefix, programs[k], "--batch"],
+                    input=payload,
+                    env=env,
+                    capture_output=True,
+                    timeout=run.remaining(),
+                    check=True,
+                )
+                row = json.loads(p.stdout)
+                validate_batch(row, len(source.before), source.bytes)
+                sample[k] = row
+            pairs.append(sample)
+            order.reverse()
+    finally:
+        payload.clear()
+        source.verify()
+    report = {
+        "pairs": pairs,
+        "unchanged": source.checked,
+        "bytes": source.bytes,
+        "cpu": cpu,
+        "programs": {k: digest(f) for k, f in programs.items()},
+    }
+    save_report(DIRECTORY / "vault.json", report)
+    for name in ENGINES:
+        values = [p[name] for p in pairs]
+        print(
+            name,
+            *(
+                metric
+                + " "
+                + str(
+                    round(
+                        statistics.median(x for sample in values for x in sample[metric]) / 1e6, 3
+                    )
+                )
+                + " ms"
+                for metric in ("parser_ns", "document_ns")
+            ),
+            "peak B",
+            max(s["max_parser_bytes"] for s in values),
+        )
+    print(source.checked, "files verified · target/lab/markdown/profile/vault.json")
+
+
+def validate_batch(row, count, size):
+    expected = {
+        "bytes",
+        "documents",
+        "parser_ns",
+        "document_ns",
+        "max_parser_bytes",
+        "estimated_bytes",
+    }
+    if (
+        set(row) != expected
+        or row["documents"] != count
+        or row["bytes"] != size
+        or any(
+            len(row[k]) != 3 or any(type(t) is not int or t < 0 for t in row[k])
+            for k in ("parser_ns", "document_ns")
+        )
+        or any(
+            type(row[k]) is not int or row[k] < 0 for k in ("max_parser_bytes", "estimated_bytes")
+        )
+    ):
+        raise ValueError("Unexpected local batch output")

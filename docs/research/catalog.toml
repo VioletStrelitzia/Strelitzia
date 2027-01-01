@@ -280,7 +280,7 @@ name = "从 6,251 行解析器到 Strelitzia 自研内核"
 topic = "markdown-engine"
 level = 3
 status = "试验"
-finding = "首版试用的混排完整构建较慢。后续实测见构建分解，当前仍以参考引擎为默认。"
+finding = "首版试用的混排完整构建较慢。后续实测见构建分解。开发版已启用自研引擎，正式包保留参考引擎。"
 revisit = "混排构建和长期驻留都出现稳定优势，并通过更广泛的输入与桌面检查。"
 sources = ["https://docs.rs/crate/pulldown-cmark/0.13.6","https://spec.commonmark.org/0.31.2/","https://github.github.com/gfm/"]
 code = "crates/violet-markdown-native/src/lib.rs#Parser"
@@ -315,3 +315,17 @@ code = "tools/lab/markdown.py#compare"
 test = "crates/violet-markdown-native/src/contracts.rs#partial_edits_never_emit_unbalanced_or_out_of_bounds_tokens"
 command = "md_diff"
 evidence = "2027-01-01-markdown-engine.json#validation"
+
+[[study]]
+id = "md-default"
+name = "一次回车如何改变默认选择"
+topic = "markdown-validation"
+level = 3
+status = "部分采用"
+finding = "开发版默认自研。用长引用的中间编辑状态检验表格退出条件。发行脚本保留参考引擎。"
+revisit = "发现真实语义差异、选区错位，或在目标平台出现可重复的交互回退。"
+sources = ["https://github.com/VioletStrelitzia/Strelitzia/tree/b4d3fe0a840a590f75f4f0d47ebc8b2dc0983b80","https://github.github.com/gfm/"]
+code = "crates/violet-markdown-native/src/containers.rs#Tail"
+test = "crates/violet-markdown-native/src/contracts.rs#nested_tables_stop_at_the_first_missing_container_prefix"
+command = "md_quick"
+evidence = "2027-01-01-markdown-default.json#compatibility"

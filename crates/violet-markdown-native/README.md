@@ -2,12 +2,13 @@
 
 An independent, safe Rust parser for the Strelitzia Markdown dialect. It consumes
 a UTF-8 slice or an immutable Rope and emits the same byte-ranged events as
-[the document contract](../violet-markdown/src/lib.rs). The default desktop
-build continues to use the reference engine.
+[the document contract](../violet-markdown/src/lib.rs). Development builds use this parser by default.
+Release packaging still selects the reference engine.
 
 ```sh
 cargo run --locked -p violet-markdown-native --example md_events
-cargo build --locked -p violet-app --no-default-features --features full,md-native
+cargo build --locked -p violet-app
+cargo build --locked -p violet-app --no-default-features --features full,md-reference,md-trial
 python3 -B tools/dev.py quick markdown
 python3 -B tools/dev.py md-diff
 ```

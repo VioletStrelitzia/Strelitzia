@@ -1,5 +1,5 @@
-//! Synthetic Markdown work only. Run timing and heap accounting in separate processes.
-//! This example is never linked into the editor. No file input, font discovery or GPU.
+//! Synthetic fixtures, or an explicit, anonymous, length-prefixed stdin batch.
+//! The editor does not link this example. No path handling, fonts or GPU.
 use std::{hint::black_box, time::Instant};
 use violet_core::{Change, Rope};
 use violet_document::{Document, Mode, Pending, events};
@@ -150,6 +150,13 @@ fn insert(memory: bool, original: &str) {
 }
 
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("--batch") {
+        if stages::batch().is_err() {
+            eprintln!("Invalid or incomplete Markdown batch");
+            std::process::exit(2);
+        }
+        return;
+    }
     if std::env::args().nth(1).as_deref() == Some("--stages") {
         return stages::run();
     }

@@ -2,9 +2,11 @@
 
 ## 开发中 · 0.3 工作站
 
+- 开发构建默认采用自研 Markdown 引擎，正式打包路径继续使用参考引擎。修复嵌套表格在换行时误吞后文，减少长引用的重算和回访标签时的列宽测量。[真实笔记副本与采用依据](docs/research/markdown-validation.md#一次回车如何改变默认选择)
+
 - Markdown 现在复用行边界，把单行标记直接写入紧凑页。自研版减少跨叶片复制，参考版也从文档层优化中受益。新增 [`md-profile` 分段测量](docs/research/markdown-engine.md#为什么纯解析相近完整构建却更慢)，正式版默认引擎保持不变。
 
-- 新增独立 Markdown 解析器试用路径。默认继续使用 pulldown-cmark。自研版对超过 20 MiB、最大 100 MiB 的本地笔记只构建视口及邻近区域，保留完整原文和撤销。详见[五篇文档内核专题](docs/README.md#文档内核)。
+- 新增独立 Markdown 解析器试用路径。保留 pulldown-cmark 作为对照。自研版对超过 20 MiB、最大 100 MiB 的本地笔记只构建视口及邻近区域，保留完整原文和撤销。详见[五篇文档内核专题](docs/README.md#文档内核)。
 - Linux、Windows 各有两套隔离的 Full 试用程序。新增[四路差分与交互报告](docs/research/markdown-validation.md)，合入检查与正式发布保持分离。
 
 - 可见 Markdown 容器优先呈现，围栏高亮和笔记标题索引按需复用。保留旧语法树和折行边界时核对文字与位置。

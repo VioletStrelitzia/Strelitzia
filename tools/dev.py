@@ -229,6 +229,11 @@ def markdown_commands(sub):
     profile.add_argument("--cpu", type=int, help="Linux logical CPU for the probes")
     profile.add_argument("--pairs", type=int, choices=(2, 4), default=2)
     profile.add_argument(
+        "--local-vault",
+        action="store_true",
+        help="Measure ready private copies with aggregate counters only",
+    )
+    profile.add_argument(
         "--with-archived",
         action="store_true",
         help="Also time the two local probes matching the archived January baseline SHA-256s",
@@ -344,7 +349,14 @@ def main():
     elif args.command == "md-profile":
         from lab.md_profile import profile
 
-        profile(args.cpu, args.pairs, args.with_archived)
+        if args.local_vault:
+            if args.with_archived:
+                cli.error("Archived probes use synthetic input only")
+            from lab.md_profile import local_profile
+
+            local_profile(args.cpu, args.pairs)
+        else:
+            profile(args.cpu, args.pairs, args.with_archived)
     elif args.command == "md-report":
         from lab.md_report import report
 

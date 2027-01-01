@@ -34,6 +34,8 @@ python3 -B tools/dev.py probe startup
 
 ### 文档内核循环
 
+日常 `cargo build` 和 `cargo run` 使用 `md-native` 及独立的开发配置。需要复查排版时，运行 `cargo run --locked -p violet-app --no-default-features --features full,md-reference,md-trial`。`--release` 只控制编译配置。正式包的引擎与用户目录由[发行脚本](distribution.md#双引擎试用)单独选择。
+
 ~~~sh
 python3 -B tools/dev.py quick markdown
 python3 -B tools/dev.py check markdown

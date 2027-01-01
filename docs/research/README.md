@@ -29,6 +29,7 @@
 | [从 6,251 行解析器到 Strelitzia 自研内核](markdown-engine.md#从-6251-行解析器到-strelitzia-自研内核) | E3 | 试验 | `python3 -B tools/dev.py md-report --archived` |
 | [为什么纯解析相近，完整构建却更慢](markdown-engine.md#为什么纯解析相近完整构建却更慢) | E3 | 采用 | `python3 -B tools/dev.py md-profile` |
 | [两套 Markdown 引擎如何证明行为一致](markdown-validation.md#两套-markdown-引擎如何证明行为一致) | E3 | 采用 | `python3 -B tools/dev.py md-diff --ci --optimized` |
+| [一次回车如何改变默认选择](markdown-validation.md#一次回车如何改变默认选择) | E3 | 部分采用 | `python3 -B tools/dev.py quick markdown` |
 
 ## 从结论追到代码
 
@@ -142,7 +143,7 @@ GPUI 已保留布局节点。应用只刷新变化的投影和视口，组合输
 
 ### 从 6,251 行解析器到 Strelitzia 自研内核
 
-首版试用的混排完整构建较慢。后续实测见构建分解，当前仍以参考引擎为默认。 复查条件为混排构建和长期驻留都出现稳定优势，并通过更广泛的输入与桌面检查。
+首版试用的混排完整构建较慢。后续实测见构建分解。开发版已启用自研引擎，正式包保留参考引擎。 复查条件为混排构建和长期驻留都出现稳定优势，并通过更广泛的输入与桌面检查。
 
 [实现 · Parser](../../crates/violet-markdown-native/src/lib.rs) · [验证 · rope_and_string_match_across_utf8_boundaries](../../crates/violet-markdown-native/src/contracts.rs) · [记录 · summary](../measurements/2027-01-01-markdown-engine.json) · [来源 1](https://docs.rs/crate/pulldown-cmark/0.13.6) · [来源 2](https://spec.commonmark.org/0.31.2/) · [来源 3](https://github.github.com/gfm/)
 
@@ -157,6 +158,12 @@ GPUI 已保留布局节点。应用只刷新变化的投影和视口，组合输
 隔离进程核对事件、块、三模式投影和坐标。另用重构前的冻结结果与桌面像素检查共享层。 复查条件为遇到未匹配事件、悬空链接、错误映射或保存内容变化。
 
 [实现 · compare](../../tools/lab/markdown.py) · [验证 · partial_edits_never_emit_unbalanced_or_out_of_bounds_tokens](../../crates/violet-markdown-native/src/contracts.rs) · [记录 · validation](../measurements/2027-01-01-markdown-engine.json) · [来源 1](https://docs.rs/crate/pulldown-cmark/0.13.6) · [来源 2](https://github.com/VioletStrelitzia/Strelitzia/actions/runs/53122629740)
+
+### 一次回车如何改变默认选择
+
+开发版默认自研。用长引用的中间编辑状态检验表格退出条件。发行脚本保留参考引擎。 复查条件为发现真实语义差异、选区错位，或在目标平台出现可重复的交互回退。
+
+[实现 · Tail](../../crates/violet-markdown-native/src/containers.rs) · [验证 · nested_tables_stop_at_the_first_missing_container_prefix](../../crates/violet-markdown-native/src/contracts.rs) · [记录 · compatibility](../measurements/2027-01-01-markdown-default.json) · [来源 1](https://github.com/VioletStrelitzia/Strelitzia/tree/b4d3fe0a840a590f75f4f0d47ebc8b2dc0983b80) · [来源 2](https://github.github.com/gfm/)
 
 ---
 

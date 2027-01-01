@@ -23,6 +23,7 @@
 | [如何让 Markdown 从任意位置恢复解析](research/markdown-resume.md) | 检查点、跨区引用和 100 MiB 的可编辑视口 |
 | [从 6,251 行解析器到 Strelitzia 自研内核](research/markdown-engine.md) | 同一份笔记，为什么连续字符串和 Rope 的耗时不同 |
 | [为什么纯解析相近，完整构建却更慢](research/markdown-engine.md#为什么纯解析相近完整构建却更慢) | 追踪 120,344 个事件，分开复查行定位、临时分配与文档保留量 |
+| [一次回车如何改变默认选择](research/markdown-validation.md#一次回车如何改变默认选择) | 用真实笔记副本检查多行语法、输入延迟与十标签回访 |
 | [两套 Markdown 引擎如何证明行为一致](research/markdown-validation.md) | 四路文档差分、三种视图与四档缩放的像素对照 |
 
 ## 阅读路线

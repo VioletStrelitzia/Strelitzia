@@ -154,9 +154,42 @@ def edits(idx, count):
     return out
 
 
+def nested_tables():
+    """Cross container prefixes, table endings and unprefixed continuations."""
+    prefixes = [
+        ("> ", "> "),
+        ("> > ", "> > "),
+        ("- ", "  "),
+        ("1. ", "   "),
+        ("> - ", ">   "),
+        ("- > ", "  > "),
+    ]
+    suffixes = ["n", "|4|3|", " # n", "    indented", "|", "\n", "[x](x)", "*n*"]
+    for i, (first, next_line) in enumerate(prefixes):
+        rows = [
+            "",
+            "t",
+            "|th|yes|",
+            "c\n" + next_line + "t",
+            "|",
+            "\n" + next_line + "h",
+            "# hh",
+            "\u00a7" * 3,
+            "---",
+        ]
+        for j, suffix in enumerate(suffixes):
+            for k, row in enumerate(rows):
+                tail = next_line + row + "\n" if row else ""
+                yield (
+                    f"table-{i}-{j}-{k}",
+                    {"text": f"{first}a|b\n{next_line}-|-\n{tail}{suffix}\n"},
+                )
+
+
 def public(seeds=16, steps=32, quick=False):
     if not quick:
         yield from upstream()
+        yield from nested_tables()
     for n, s in enumerate(CASES):
         yield f"fixture-{n}", {"text": s}
     for n, s in enumerate(GUARDS):

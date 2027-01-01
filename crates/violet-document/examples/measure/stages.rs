@@ -99,3 +99,58 @@ pub(super) fn run() {
         );
     }
 }
+
+// Only anonymous aggregate counters cross stdout. The Rope and UTF-8 input
+// are ready before starting either clock. Warm and drop one document at a
+// time, so even the largest batch need not reside in the parser at once.
+pub(super) fn batch() -> std::io::Result<()> {
+    use std::io::{self, ErrorKind, Read};
+    let mut input = io::stdin().lock();
+    let mut size = [0u8; 4];
+    let mut count = 0usize;
+    let mut total = 0usize;
+    let mut max_temporary = 0usize;
+    let mut retained = 0usize;
+    let mut parse = [0u128; 3];
+    let mut document = [0u128; 3];
+    loop {
+        input.read_exact(&mut size)?;
+        let n = u32::from_le_bytes(size) as usize;
+        if n == 0 {
+            break;
+        }
+        if n > 20 << 20 || total + n > 32 << 20 || count == 64 {
+            return Err(ErrorKind::InvalidData.into());
+        }
+        let mut buf = vec![0; n];
+        input.read_exact(&mut buf)?;
+        let text = std::str::from_utf8(&buf).map_err(|_| ErrorKind::InvalidData)?;
+        let rope = Rope::from_str(text);
+        let scan = || consume(events(black_box(text)));
+        let build = || Document::markdown(black_box(&rope), || black_box(false));
+        black_box(scan());
+        retained += black_box(build()).reclaimable(n);
+        for (p, d) in parse.iter_mut().zip(&mut document) {
+            let t = Instant::now();
+            black_box(scan());
+            *p += t.elapsed().as_nanos();
+            let t = Instant::now();
+            drop(black_box(build()));
+            *d += t.elapsed().as_nanos();
+        }
+        // Syntax highlighters have their own long-lived caches. Only charge
+        // temporary parser allocations in the synchronous heap meter.
+        max_temporary = max_temporary.max(heap::sample(scan).0);
+        count += 1;
+        total += n;
+    }
+    if count == 0 || input.read(&mut size)? != 0 {
+        return Err(ErrorKind::InvalidData.into());
+    }
+    println!(
+        "{}",
+        serde_json::json!({"documents":count,"bytes":total,"parser_ns":parse,
+        "document_ns":document,"max_parser_bytes":max_temporary,"estimated_bytes":retained})
+    );
+    Ok(())
+}

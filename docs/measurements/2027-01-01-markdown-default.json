@@ -1,0 +1,412 @@
+{
+  "schema": 1,
+  "date": "2027-01-01",
+  "commit": "b4d3fe0a840a590f75f4f0d47ebc8b2dc0983b80",
+  "platform": "Linux x86_64, Xvfb software Vulkan",
+  "method": {
+    "private": "Aggregates only. Selected by size and relative path hash. No raw notes or per-note identifiers.",
+    "time": "Warm corpus sums in ns over the same 64 inputs, 4 alternating pairs and 3 observations per pair. Timed after the Rope and UTF-8 string are ready.",
+    "memory": "Largest single flat parser peak in requested Rust heap bytes. Derived weight is an estimate.",
+    "ui": "Microseconds to viewport paint callback on Xvfb. Fixed and spread delays are separate. No system IME or external pixel measurements.",
+    "comparison": "Reference and native at the same source. The before vs after experiment uses native only.",
+    "earlier_native": "88ab9089c8e3f1321297463b649d3d442d3b5fd2",
+    "cadence": "24 keys, 24 wheel events and 10 warm checked visits per process. Two processes per engine per cadence. Pure switch exercise uses 30 events per process, verified separately."
+  },
+  "default": {
+    "development": "native",
+    "release": "reference",
+    "trial_profiles": [
+      "violet-md-native",
+      "violet-md-reference"
+    ]
+  },
+  "compatibility": {
+    "private_documents": 64,
+    "bytes": 1398228,
+    "cases": 110,
+    "edits": 352,
+    "failures": 0,
+    "unchanged": 64,
+    "boundary_kinds": {
+      "quote": 2,
+      "list": 2,
+      "strong": 2,
+      "continuation": 2,
+      "heading": 2,
+      "tex": 1,
+      "formula": 2,
+      "wiki": 2,
+      "fence": 2,
+      "crlf": 2,
+      "table": 1,
+      "task": 2,
+      "delete_strong": 2,
+      "delete_list": 2,
+      "delete_join": 2,
+      "delete_heading": 2,
+      "delete_code": 2,
+      "delete_tex": 2,
+      "delete_display": 2,
+      "delete_alignment": 2,
+      "delete_wiki": 2,
+      "delete_fence": 2,
+      "delete_quote": 2,
+      "delete_task": 2
+    },
+    "old_quote_mismatches": 2,
+    "synthetic_table_transitions": {
+      "cases": 432,
+      "previous_mismatches": 157,
+      "mismatches": 0
+    }
+  },
+  "kernel": {
+    "native": {
+      "parser_ns": {
+        "n": 12,
+        "median": 6329333.0,
+        "min": 5988393,
+        "max": 6804998
+      },
+      "document_ns": {
+        "n": 12,
+        "median": 13463772.5,
+        "min": 12787798,
+        "max": 14117925
+      },
+      "peak_bytes": 58263,
+      "estimated_bytes": 2255364
+    },
+    "reference": {
+      "parser_ns": {
+        "n": 12,
+        "median": 6839507.0,
+        "min": 6428298,
+        "max": 7495680
+      },
+      "document_ns": {
+        "n": 12,
+        "median": 14095967.5,
+        "min": 13724238,
+        "max": 14745410
+      },
+      "peak_bytes": 1012648,
+      "estimated_bytes": 2255364
+    }
+  },
+  "desktop": {
+    "native": {
+      "fixed": {
+        "input": {
+          "n": 48,
+          "median": 7987.0,
+          "min": 1301,
+          "max": 9116
+        },
+        "scroll": {
+          "n": 48,
+          "median": 7001.0,
+          "min": 1663,
+          "max": 18713
+        },
+        "scroll_paint": {
+          "n": 48,
+          "median": 556.5,
+          "min": 139,
+          "max": 3529
+        },
+        "tab": {
+          "n": 20,
+          "median": 15991.0,
+          "min": 4230,
+          "max": 17953
+        },
+        "tab_paint": {
+          "n": 20,
+          "median": 573.0,
+          "min": 253,
+          "max": 2342
+        },
+        "tab_grids": 0,
+        "tab_shaped": 16,
+        "evictions": 0,
+        "tab_pss_bytes": 173201920.0
+      },
+      "spread": {
+        "input": {
+          "n": 48,
+          "median": 6798.0,
+          "min": 1315,
+          "max": 10953
+        },
+        "scroll": {
+          "n": 48,
+          "median": 9028.5,
+          "min": 918,
+          "max": 20066
+        },
+        "scroll_paint": {
+          "n": 48,
+          "median": 484.0,
+          "min": 150,
+          "max": 3794
+        },
+        "tab": {
+          "n": 20,
+          "median": 12310.0,
+          "min": 3376,
+          "max": 18178
+        },
+        "tab_paint": {
+          "n": 20,
+          "median": 571.0,
+          "min": 407,
+          "max": 1599
+        },
+        "tab_grids": 0,
+        "tab_shaped": 16,
+        "evictions": 0,
+        "tab_pss_bytes": 172857856.0
+      },
+      "continuous": {
+        "events": {
+          "n": 128,
+          "median": 3950.0,
+          "min": 918,
+          "max": 6206,
+          "p95": 5152
+        },
+        "paints": {
+          "n": 128,
+          "median": 325.5,
+          "min": 130,
+          "max": 533,
+          "p95": 466
+        },
+        "updates": 2,
+        "parsed_bytes": 158
+      },
+      "switch_only": {
+        "events": {
+          "n": 60,
+          "median": 4797.5,
+          "min": 2346,
+          "max": 6143
+        },
+        "paints": {
+          "n": 60,
+          "median": 535.5,
+          "min": 336,
+          "max": 879
+        },
+        "reparsed": 0,
+        "tab_grids": 0,
+        "shaped": 0,
+        "evictions": 0
+      }
+    },
+    "reference": {
+      "fixed": {
+        "input": {
+          "n": 48,
+          "median": 6193.0,
+          "min": 1176,
+          "max": 9636
+        },
+        "scroll": {
+          "n": 48,
+          "median": 6354.0,
+          "min": 1355,
+          "max": 19212
+        },
+        "scroll_paint": {
+          "n": 48,
+          "median": 454.0,
+          "min": 161,
+          "max": 4419
+        },
+        "tab": {
+          "n": 20,
+          "median": 8565.0,
+          "min": 2137,
+          "max": 18557
+        },
+        "tab_paint": {
+          "n": 20,
+          "median": 523.0,
+          "min": 222,
+          "max": 2338
+        },
+        "tab_grids": 0,
+        "tab_shaped": 16,
+        "evictions": 0,
+        "tab_pss_bytes": 172209664.0
+      },
+      "spread": {
+        "input": {
+          "n": 48,
+          "median": 6077.5,
+          "min": 1313,
+          "max": 10258
+        },
+        "scroll": {
+          "n": 48,
+          "median": 8730.0,
+          "min": 937,
+          "max": 16795
+        },
+        "scroll_paint": {
+          "n": 48,
+          "median": 569.0,
+          "min": 197,
+          "max": 3991
+        },
+        "tab": {
+          "n": 20,
+          "median": 11281.0,
+          "min": 4395,
+          "max": 18894
+        },
+        "tab_paint": {
+          "n": 20,
+          "median": 577.0,
+          "min": 408,
+          "max": 1518
+        },
+        "tab_grids": 0,
+        "tab_shaped": 16,
+        "evictions": 0,
+        "tab_pss_bytes": 172876800.0
+      },
+      "continuous": {
+        "events": {
+          "n": 128,
+          "median": 3863.0,
+          "min": 999,
+          "max": 6264,
+          "p95": 4848
+        },
+        "paints": {
+          "n": 128,
+          "median": 318.5,
+          "min": 137,
+          "max": 481,
+          "p95": 425
+        },
+        "updates": 2,
+        "parsed_bytes": 158
+      },
+      "switch_only": {
+        "events": {
+          "n": 60,
+          "median": 5110.5,
+          "min": 3576,
+          "max": 6379
+        },
+        "paints": {
+          "n": 60,
+          "median": 553.0,
+          "min": 328,
+          "max": 857
+        },
+        "reparsed": 0,
+        "tab_grids": 0,
+        "shaped": 0,
+        "evictions": 0
+      }
+    }
+  },
+  "upgrade": {
+    "before": {
+      "bytes_per_24_inputs": {
+        "n": 2,
+        "median": 306055.0,
+        "min": 306049,
+        "max": 306061
+      },
+      "updates_per_24_inputs": {
+        "n": 2,
+        "median": 17.0,
+        "min": 16,
+        "max": 18
+      },
+      "grid_measures_per_ten_tabs": {
+        "n": 2,
+        "median": 5.0,
+        "min": 5,
+        "max": 5
+      },
+      "ten_tab_paint_us": {
+        "n": 2,
+        "median": 14552.5,
+        "min": 13080,
+        "max": 16025
+      },
+      "input_us": {
+        "n": 48,
+        "median": 4324.0,
+        "min": 624,
+        "max": 9044
+      },
+      "scroll_us": {
+        "n": 48,
+        "median": 7888.0,
+        "min": 1584,
+        "max": 20222
+      }
+    },
+    "after": {
+      "bytes_per_24_inputs": {
+        "n": 2,
+        "median": 539.0,
+        "min": 504,
+        "max": 574
+      },
+      "updates_per_24_inputs": {
+        "n": 2,
+        "median": 18.5,
+        "min": 17,
+        "max": 20
+      },
+      "grid_measures_per_ten_tabs": {
+        "n": 2,
+        "median": 0.0,
+        "min": 0,
+        "max": 0
+      },
+      "ten_tab_paint_us": {
+        "n": 2,
+        "median": 6261.0,
+        "min": 5788,
+        "max": 6734
+      },
+      "input_us": {
+        "n": 48,
+        "median": 5603.5,
+        "min": 818,
+        "max": 10220
+      },
+      "scroll_us": {
+        "n": 48,
+        "median": 9887.0,
+        "min": 495,
+        "max": 18703
+      }
+    }
+  },
+  "linux_bytes": {
+    "reference": 50751744,
+    "native": 50839488
+  },
+  "additional_check": {
+    "note": "Separate follow-up after checked selections, not merged with standalone switch timing.",
+    "switches": 30,
+    "shaped": 22,
+    "introductory_baseline_scroll_us": {
+      "n": 24,
+      "median": 9053.0,
+      "min": 2226,
+      "max": 42633
+    }
+  }
+}

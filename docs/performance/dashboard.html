@@ -239,7 +239,7 @@ const data={
       "name": "从 6,251 行解析器到 Strelitzia 自研内核",
       "level": 3,
       "status": "试验",
-      "finding": "首版试用的混排完整构建较慢。后续实测见构建分解，当前仍以参考引擎为默认。",
+      "finding": "首版试用的混排完整构建较慢。后续实测见构建分解。开发版已启用自研引擎，正式包保留参考引擎。",
       "href": "markdown-engine.md#从-6251-行解析器到-strelitzia-自研内核"
     },
     {
@@ -259,6 +259,15 @@ const data={
       "status": "采用",
       "finding": "隔离进程核对事件、块、三模式投影和坐标。另用重构前的冻结结果与桌面像素检查共享层。",
       "href": "markdown-validation.md#两套-markdown-引擎如何证明行为一致"
+    },
+    {
+      "id": "md-default",
+      "topic": "markdown-validation",
+      "name": "一次回车如何改变默认选择",
+      "level": 3,
+      "status": "部分采用",
+      "finding": "开发版默认自研。用长引用的中间编辑状态检验表格退出条件。发行脚本保留参考引擎。",
+      "href": "markdown-validation.md#一次回车如何改变默认选择"
     }
   ],
   "gray": {

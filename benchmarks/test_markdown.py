@@ -16,7 +16,7 @@ from lab import md_report as report
 from lab import md_samples as samples
 from lab import md_trials as trials
 from lab import md_vault as vault
-from lab.md_corpus import edits
+from lab.md_corpus import edits, nested_tables
 
 
 class MarkdownEvidence(unittest.TestCase):
@@ -147,6 +147,31 @@ class MarkdownEvidence(unittest.TestCase):
             next(iter(source.before)).write_bytes(b"changed")
             with self.assertRaisesRegex(RuntimeError, "changed"):
                 source.verify()
+
+    def test_local_profile_accepts_only_aggregate_metrics(self):
+        row = {
+            "documents": 3,
+            "bytes": 165,
+            "max_parser_bytes": 74,
+            "estimated_bytes": 816,
+            "parser_ns": [4, 5, 8],
+            "document_ns": [10, 14, 18],
+        }
+        profile.validate_batch(row, 3, 165)
+        for change in (
+            {"path": "not-public"},
+            {"parser_ns": [12]},
+            {"bytes": 164},
+            {"max_parser_bytes": -1},
+        ):
+            with self.assertRaises(ValueError):
+                profile.validate_batch({**row, **change}, 3, 165)
+
+    def test_nested_table_corpus_has_distinct_cases(self):
+        rows = list(nested_tables())
+        self.assertEqual(len(rows), 432)
+        self.assertEqual(len(dict(rows)), len(rows))
+        self.assertEqual(len({v["text"] for _, v in rows}), len(rows))
 
     def test_boundary_edits_restore_every_sample_and_keep_notes_private(self):
         template = (

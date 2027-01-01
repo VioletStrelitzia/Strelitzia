@@ -17,6 +17,8 @@
 
 ## 双引擎试用
 
+普通 Cargo 构建和显式试用构建默认使用自研引擎。Linux `tools/verify` 的正式路径与 Windows `tools/windows/build.py --package` 继续选择参考版。发行合约显式检查相应的特性组合，不能从普通 Cargo 默认值推断发布引擎。两个平台都不允许把隔离试用程序当作正式包发布。
+
 试用程序用 `0.3-dev` 标记，保留正式的 crate 版本和兼容标识。主程序的 `--profile-name` 分别返回 `violet-md-reference` 与 `violet-md-native`。两个配置目录包含各自的设置、模块、会话和恢复稿。**手动保存会写入当前文件**，做对照时请用副本。
 
 在源码输入已经提交的工作目录里构建。 Linux 使用平台补丁、ThinLTO、紧凑表和独立的符号文件。Windows 由 [Windows x64 工作流](../../.github/workflows/markdown-trial.yml)在 MSVC 环境构建，检查嵌入字体、DPI 清单、D3D11 着色器、PE 结构及版本信息。该工作流只接受手动触发，附件保留五天。默认合入检查只运行验证，不会启动试用打包。

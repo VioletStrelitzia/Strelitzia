@@ -63,6 +63,22 @@ python3 -B tools/dev.py benchmark --full --current "$CURRENT" --baseline "$BASEL
 
 在同一提交依次完成[试用构建](distribution.md#双引擎试用)、`md-diff --ci --optimized`、`md-large` 和 `md-report --measure`，再执行 `python3 -B tools/dev.py md-report` 汇总。可选的桌面数据有对应的程序摘要。结果目录为 `dist/0.3-dev/markdown-engine`，平台子目录存在时会重新校验所有文件。既有文件来自另一提交时，应保留在原有独立目录，不要混合数据。
 
-`md-diff --local-vault` 仅在本机显式指定 `STRELITZIA_VAULT` 后运行。最多 64 份，总量最多 32 MiB。它不参加 CI。汇总时只有显式传入 `--include-local-counts` 才会写入匿名计数。公开记录仍需人工检查并登记摘要。
+本机私有语料需要显式指定 `STRELITZIA_VAULT`，不参加 CI。旧对照报告仅在传入 `--include-local-counts` 时纳入普通抽样的匿名计数。公开记录仍需人工检查并登记摘要。
 
 取消实验按三个时点请求停止，记录预计停止点到第一次检查以及返回的时间。桌面实验分别按两种顺序启动，每个程序每轮 64 个输入和 64 个滚动，合计每类 128 个事件。十标签检查单独记录回访的视口绘制和 PSS。细节见[差分说明](../research/markdown-validation.md)。
+
+## 真实笔记副本
+
+仅在本机设置 `STRELITZIA_VAULT`，值为笔记库的绝对路径。也可在忽略的 `target/local.toml` 中填写 `markdown_vault`。工具不会从历史会话寻找真实目录。所有命令均拒绝在 GitHub Actions 读取私人样本。
+
+~~~sh
+python3 -B tools/dev.py md-diff --local-vault --boundaries
+python3 -B tools/dev.py md-profile --local-vault --cpu 2 --pairs 4
+python3 -B tools/dev.py md-vault --current "$NATIVE" --baseline "$REFERENCE"
+python3 -B tools/dev.py md-vault --current "$NATIVE" --baseline "$REFERENCE" --fixed-intervals
+~~~
+
+- `md-diff --local-vault` 默认按大小分层。加 `--boundaries` 后使用优化探针，先选 32 份较长文本，余下按相对路径摘要排序，总计最多 64 份及 32 MiB。只用元数据排序，排除隐藏目录、符号链接与超限文件。输入和删除的每一步都会对照完整重算，最后的逆操作必须回到初始投影。检查额外编辑点时仅选取不超过 128 KiB 的样本，每个类别至多两份。结果仅保留计数、程序集摘要和匿名差异位置。
+- `md-profile --local-vault` 使用相同选样，默认两轮，计时之外准备输入。`--cpu` 仅用于 Linux，数字要在本机允许的逻辑核范围内。探针从标准输入逐份接收字节，只输出批次汇总。它不读取目录。单个文件上限 20 MiB。私有语料不能和旧的合成计时程序混用。
+- `md-vault` 是显式的 Linux 窗口检查。设置 `NATIVE`、`REFERENCE` 为可信的本机程序路径。省略 `--baseline` 只检查当前程序。工具需要可独立编辑、有空引用行隔开的短段落，以及十份内容不同、没有图片嵌入的笔记。找不到相应场景时终止并说明原因。每次在独立的临时工作区和 Xvfb 里打开新副本，检查按键、保存、撤销、滚动和标签身份。普通模式会改变输入节拍，并在支持记录标签命令的版本上再连续切换三圈。`--fixed-intervals` 用于复核固定节拍下的等待。
+- 结束时逐份重读原件并核对 SHA-256。结果保存在 `target/lab/markdown`，出错时也不要把本机目录或原始日志附到公开问题中。可复现的语法错误应另写合成反例。详见[默认引擎评估](../research/markdown-validation.md#一次回车如何改变默认选择)。
