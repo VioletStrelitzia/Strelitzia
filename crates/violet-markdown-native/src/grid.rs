@@ -4,19 +4,22 @@ use super::*;
 use source::spaces;
 fn cells(s: &str) -> impl Iterator<Item = Range<usize>> + '_ {
     let mut a = usize::from(s.starts_with('|'));
-    memchr::memchr_iter(b'|', s.as_bytes())
-        .chain(std::iter::once(s.len()))
-        .filter_map(move |i| {
-            if i < a || (i != s.len() && i > 0 && s.as_bytes()[i - 1] == b'\\') {
-                return None;
+    std::iter::from_fn(move || {
+        let mut i = a;
+        while i < s.len() {
+            i += memchr::memchr(b'|', &s.as_bytes()[i..]).unwrap_or(s.len() - i);
+            if i == s.len() || i == 0 || s.as_bytes()[i - 1] != b'\\' {
+                break;
             }
-            let r = a..i;
-            a = i + 1;
-            if i == s.len() && s[r.clone()].trim_matches(spaces).is_empty() {
-                return None;
-            }
-            Some(r)
-        })
+            i += 1;
+        }
+        if a >= s.len() {
+            return None;
+        }
+        let range = a..i;
+        a = i + 1;
+        (i != s.len() || !s[range.clone()].trim_matches(spaces).is_empty()).then_some(range)
+    })
 }
 pub(super) fn alignment(src: &Source<'_>, separator: Line, head: &str) -> Option<Vec<Alignment>> {
     if !head.contains('|') || head.bytes().rev().take_while(|v| *v == b'\\').count() % 2 == 1 {
@@ -99,7 +102,8 @@ impl<'a> Parser<'a, '_> {
             self.tasks.push(Action::Table(rows, cols, false))
         }
         let row = if head { Tag::TableHead } else { Tag::TableRow };
-        self.open(row, line.range());
+        let close = row.end();
+        self.emit(Event::Start(row), line.range());
         let raw = line.raw(&self.source);
         let mut spans = cells(&raw);
         let base = line.a as usize;
@@ -118,5 +122,6 @@ impl<'a> Parser<'a, '_> {
             }
             self.emit(Event::End(TagEnd::TableCell), span)
         }
+        self.emit(Event::End(close), line.range());
     }
 }

@@ -53,6 +53,53 @@ pub fn region_with_references<'a, 'c>(
     let refs = stream.refs.clone();
     (stream, refs)
 }
+
+/// Physical line boundaries are collected once, before container prefixes
+/// are stripped. Only share them with projections when the document's Rope
+/// (which *also* counts Unicode line separators) agrees on the break count.
+pub struct PhysicalLines(Arc<Vec<Line>>);
+impl PhysicalLines {
+    #[inline]
+    pub fn at(&self, byte: usize, hint: usize) -> Option<(usize, usize, usize)> {
+        let lines = self.0.as_slice();
+        let mut i = hint;
+        for _ in 0..4 {
+            let Some(line) = lines.get(i) else { break };
+            if byte < line.a as usize {
+                break;
+            }
+            if byte < line.after as usize {
+                return Some((i, line.a as usize, line.after as usize));
+            }
+            i += 1;
+        }
+        let i = lines.partition_point(|line| line.after as usize <= byte);
+        let l = lines.get(i)?;
+        Some((i, l.a as usize, l.after as usize))
+    }
+}
+
+/// Also lend the projector the parser's existing physical line table.
+/// The table is transient and is not part of a stored document snapshot.
+pub fn document_events<'a, 'c>(
+    text: &'a Rope,
+    stop: &'c dyn Fn() -> bool,
+    refs: Option<Arc<Definitions>>,
+) -> (
+    impl Iterator<Item = Spanned<'a>> + use<'a, 'c>,
+    Arc<Definitions>,
+    Option<PhysicalLines>,
+) {
+    let source = Source::Rope(violet_markdown::Cursor::new(text));
+    let lines = Rows::from(source.lines(stop));
+    // A trailing newline adds one empty Rope line, with no parser event.
+    let extra = usize::from(lines.last().is_none_or(|l| l.after > l.z));
+    let physical =
+        (lines.len() + extra == text.len_lines()).then(|| PhysicalLines(lines.data.clone()));
+    let stream = Parser::from_lines(source, stop, refs, lines);
+    let refs = stream.refs.clone();
+    (stream, refs, physical)
+}
 mod request;
 pub use request::{scan, scan_checked};
 // Jobs carry relative slices, so taking a subrange never moves following rows.
@@ -113,6 +160,7 @@ struct Parser<'a, 'c> {
     out: VecDeque<Spanned<'a>>,
     refs: Arc<Definitions>,
     scratch: inline::Scratch,
+    list_scratch: containers::Scratch,
     collect: bool,
     cancelled: bool,
 }
@@ -126,6 +174,14 @@ impl<'a, 'c> Parser<'a, 'c> {
         global: Option<Arc<Definitions>>,
     ) -> Self {
         let lines = Rows::from(source.lines(stop));
+        Self::from_lines(source, stop, global, lines)
+    }
+    fn from_lines(
+        source: Source<'a>,
+        stop: &'c dyn Fn() -> bool,
+        global: Option<Arc<Definitions>>,
+        lines: Rows,
+    ) -> Self {
         let local = global.is_none();
         let mut parser = Self {
             source,
@@ -134,6 +190,7 @@ impl<'a, 'c> Parser<'a, 'c> {
             out: VecDeque::new(),
             refs: global.unwrap_or_default(),
             scratch: Default::default(),
+            list_scratch: Default::default(),
             collect: false,
             cancelled: false,
         };
@@ -165,6 +222,7 @@ impl<'a, 'c> Parser<'a, 'c> {
             ));
         }
     }
+    #[inline]
     fn emit(&mut self, e: Event<'a>, r: Range<usize>) {
         if !self.collect {
             self.out.push_back((e, r))
@@ -182,31 +240,47 @@ impl<'a, 'c> Parser<'a, 'c> {
         }
         self.cancelled
     }
-}
-impl<'a> Iterator for Parser<'a, '_> {
-    type Item = Spanned<'a>;
-    fn next(&mut self) -> Option<Self::Item> {
-        loop {
-            if self.cancelled {
-                return None;
-            }
-            if let Some(ev) = self.out.pop_front() {
-                if matches!(ev.0,Event::Text(ref v) if v.is_empty()) {
-                    continue;
-                }
-                return Some(ev);
-            }
-            let job = self.tasks.pop()?;
+    // Keep task dispatch (and its large container stack frame) off the hot
+    // path. Most calls already have an event from the current inline batch.
+    #[inline(never)]
+    fn fill(&mut self) -> bool {
+        while self.out.is_empty() {
+            let Some(job) = self.tasks.pop() else {
+                return false;
+            };
             if self.check(0) {
-                return None;
+                return false;
             }
             match job {
                 Action::Blocks(lines, scope) => self.flow(lines, scope),
-                Action::End(end, r) => return Some((Event::End(end), r)),
+                Action::End(end, r) => self.emit(Event::End(end), r),
                 Action::Items(list) => self.item(list),
                 Action::Table(rows, cols, first) => self.grid_row(rows, cols, first),
                 Action::Literal(rows, indent, html) => self.literal(rows, indent, html),
             }
+            if self.cancelled {
+                return false;
+            }
+        }
+        true
+    }
+}
+impl<'a> Iterator for Parser<'a, '_> {
+    type Item = Spanned<'a>;
+    #[inline(always)]
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.cancelled {
+            return None;
+        }
+        loop {
+            if self.out.is_empty() && !self.fill() {
+                return None;
+            }
+            // Emphasis and WikiLink resolution can leave empty slots.
+            if !matches!(self.out.front(), Some((Event::Text(t), _)) if t.is_empty()) {
+                return self.out.pop_front();
+            }
+            self.out.pop_front();
         }
     }
 }

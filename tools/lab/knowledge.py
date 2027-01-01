@@ -117,6 +117,7 @@ def validate_catalog(catalog):
                         "reading-flow",
                         "md-diff",
                         "md-replay",
+                        "md-profile",
                         "md-large",
                         "md-report",
                     ),
@@ -126,6 +127,7 @@ def validate_catalog(catalog):
                     valid = {
                         "md-diff": (["--ci", "--optimized"], "markdown.py#diff"),
                         "md-replay": ([], "markdown.py#replay"),
+                        "md-profile": ([], "md_profile.py#profile"),
                         "md-report": (["--archived"], "md_report.py#report"),
                         "md-large": ([], "md_large.py#large"),
                     }

@@ -35,6 +35,7 @@ pub(super) struct Indexer {
     pub(super) cursor: source_lines::SourceLines,
 }
 impl Indexer {
+    #[inline]
     pub fn see(&mut self, t: &Rope, s: &Input<'_>, ev: &Event<'_>, r: &Range<usize>, top: bool) {
         if top && r.start < s.len() {
             let kind = match ev {

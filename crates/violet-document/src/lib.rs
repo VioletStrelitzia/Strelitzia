@@ -332,7 +332,7 @@ impl Document {
     fn full_markdown(rope: &Rope, cancelled: impl Fn() -> bool) -> Self {
         Self::parse_document(
             rope,
-            cancelled,
+            &cancelled,
             progressive::Progress {
                 visible: 0..0,
                 emit: None,
@@ -344,14 +344,18 @@ impl Document {
         )
     }
     // hygiene: allow-long(reason="One ordered stream assigns Markdown source ranges, container nesting and progress snapshots together.")
+    // One large event consumer for all callers. A distinct monomorphization
+    // per cancellation closure costs much more than a periodic indirect poll.
+    #[inline(never)]
     fn parse_document(
         rope: &Rope,
-        cancelled: impl Fn() -> bool,
+        cancelled: &dyn Fn() -> bool,
         mut progress: progressive::Progress<'_>,
     ) -> Self {
         let source = Input::for_document(rope, &progress);
         let mut d = Self::default();
         let mut cjk = cjk::Strong::default();
+        let mut inline = incremental::InlineRow::default();
         let mut index = markdown::Indexer::default();
         let mut stats = ParseStats {
             parsed_bytes: source.len(),
@@ -360,10 +364,14 @@ impl Document {
         let mut depth = 0usize;
         let frontier = rope.line_to_byte(progress.visible.end.min(rope.len_lines()));
         #[cfg(feature = "md-native")]
-        let (stream, definitions) =
-            violet_markdown_native::region_with_references(rope, &cancelled, source.refs.clone());
+        let (stream, definitions, physical) =
+            violet_markdown_native::document_events(rope, cancelled, source.refs.clone());
+        #[cfg(feature = "md-native")]
+        {
+            index.cursor.physical = physical;
+        }
         #[cfg(not(feature = "md-native"))]
-        let stream = source.events(&cancelled);
+        let stream = source.events(cancelled);
         for (i, (mut ev, mut range)) in stream.enumerate() {
             if i % 256 == 0 && cancelled() {
                 return Self::default();
@@ -382,10 +390,25 @@ impl Document {
             index.see(rope, &source, &ev, &range, top);
             let mut recovered = false;
             match ev {
-                Event::Start(_) => depth += 1,
-                Event::End(_) => {
+                Event::Start(ref tag) => {
+                    if (top
+                        && matches!(tag, Tag::Paragraph | Tag::Heading { .. } | Tag::BlockQuote))
+                        || (depth == 1 && matches!(tag, Tag::TableRow | Tag::Item))
+                    {
+                        inline.begin(&mut index.cursor, &source, range.clone(), depth);
+                    }
+                    depth += 1;
+                }
+                Event::End(end) => {
                     depth -= 1;
                     cjk.leave(depth);
+                    if inline.closes(depth) {
+                        inline.commit(&mut d.rows, &source, end);
+                        continue;
+                    }
+                    if depth != 0 && end == TagEnd::Paragraph {
+                        continue;
+                    }
                 }
                 Event::SoftBreak | Event::HardBreak => {
                     cjk = cjk::Strong::default();
@@ -467,11 +490,8 @@ impl Document {
             let raw = token.as_ref();
             match ev {
                 Event::End(TagEnd::Paragraph)
-                    if depth == 0
-                        && lines.len() == 1
-                        && incremental::paragraph_start(raw)
-                        && !raw.contains(['<', '|'])
-                        && d.rows.local_links(line, raw, r.start) =>
+                    if lines.len() == 1
+                        && Rows::independent_paragraph(d.rows.block(&line), raw, r.start) =>
                 {
                     d.rows.finish_paragraph(line, base);
                 }
@@ -481,7 +501,7 @@ impl Document {
                 Event::Start(Tag::Heading { level, .. }) => {
                     let body = raw.trim_start_matches('#').trim_start();
                     let start = r.end - body.len();
-                    let row = d.rows.row_mut(line);
+                    let row = inline.row(&mut d.rows, line);
                     row.heading = level;
                     row.marks.reserve_exact(1);
                     row.marks.push(mark(r.clone(), start..r.end, Ink::Strong));
@@ -495,7 +515,7 @@ impl Document {
                         Arc::make_mut(&mut d.folds).insert(line, last);
                     }
                     for n in lines.clone() {
-                        let row = d.rows.row_mut(n);
+                        let row = inline.row(&mut d.rows, n);
                         row.code = true;
                         row.group = Some(r.clone());
                         row.fence = fenced
@@ -555,7 +575,7 @@ impl Document {
                 }
                 Event::Start(Tag::BlockQuote) => {
                     for n in lines {
-                        let row = d.rows.row_mut(n);
+                        let row = inline.row(&mut d.rows, n);
                         row.quote = true;
                         let lr = if n == line {
                             source.trimmed(base..next)
@@ -583,7 +603,7 @@ impl Document {
                         return Self::default();
                     }
                 }
-                Event::Rule => d.rows.row_mut(line).rule = true,
+                Event::Rule => inline.row(&mut d.rows, line).rule = true,
                 Event::Start(Tag::Strong | Tag::Emphasis | Tag::Strikethrough)
                 | Event::Code(_)
                 | Event::Start(Tag::Link { .. } | Tag::Image { .. })
@@ -633,7 +653,7 @@ impl Document {
                         }
                         _ => {}
                     }
-                    let marks = &mut d.rows.row_mut(line).marks;
+                    let marks = &mut inline.row(&mut d.rows, line).marks;
                     if recovered
                         && marks
                             .last()
@@ -652,14 +672,11 @@ impl Document {
                         s.trim().into(),
                         matches!(ev, Event::DisplayMath(_)),
                     ));
-                    for n in lines {
-                        let row = d.rows.row_mut(n);
-                        if n == line {
-                            row.marks.push(m.clone())
-                        } else {
-                            row.group = Some(r.clone());
-                            row.separator = true;
-                        }
+                    inline.row(&mut d.rows, line).marks.push(m);
+                    for n in line + 1..lines.end {
+                        let row = inline.row(&mut d.rows, n);
+                        row.group = Some(r.clone());
+                        row.separator = true;
                     }
                 }
                 _ => {}
@@ -668,6 +685,8 @@ impl Document {
         if cancelled() {
             return Self::default();
         }
+        #[cfg(feature = "md-native")]
+        drop(index.cursor.physical.take());
         progress.highlight(&mut d, rope, &cancelled, &mut stats);
         d.rows.compact();
         let mut state = markdown::State::new(rope);

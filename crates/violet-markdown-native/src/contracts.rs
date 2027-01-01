@@ -242,3 +242,53 @@ fn partial_edits_never_emit_unbalanced_or_out_of_bounds_tokens() {
         assert!(stack.is_empty(), "{s:?}");
     }
 }
+
+#[test]
+fn physical_lines_match_random_access_and_refuse_unicode_only_breaks() {
+    for end in ["", "\n", "\r", "\r\n"] {
+        let s = format!("{}终{end}", "\n> 甲\r\n- [ ] 边界\r👩🏽‍🔬\r\n".repeat(87));
+        let t = Rope::from_str(&s);
+        let (stream, _, positions) = document_events(&t, &|| false, None);
+        let positions = positions.unwrap();
+        assert!(stream.eq(events(&s)));
+        let mut hint = usize::MAX;
+        for byte in (0..s.len())
+            .step_by(23)
+            .chain((0..s.len()).rev().step_by(17))
+        {
+            let n = t.byte_to_line(byte);
+            let expected = (n, t.line_to_byte(n), t.line_to_byte(n + 1));
+            assert_eq!(positions.at(byte, hint), Some(expected));
+            hint = n;
+        }
+        assert_eq!(positions.at(s.len(), hint), None);
+    }
+    for sep in ["\u{b}", "\u{c}", "\u{85}", "\u{2028}", "\u{2029}"] {
+        let t = Rope::from_str(&format!("甲{sep}乙\n丙"));
+        assert!(document_events(&t, &|| false, None).2.is_none());
+    }
+}
+
+#[test]
+fn inline_seams_and_flat_containers_keep_spans() {
+    let content = "## 章节 **问？**随后\r\n\r\n> 笔记 [[章#节|📖]] $P(x,y)$\r\n\r\n- [x] **好**\r\n- [ ] [[答|*甲*]]\r\n\r\n|列|值|\r\n|---|---|\r\n| a\\|b | [页](book.md) |\r\n|||\r\n";
+    for n in (800..1040).step_by(3) {
+        compare_source(&format!("{}\r\n\r\n{content}", " ".repeat(n)));
+    }
+    // Small lists run as a bounded batch. Larger ones use item continuations.
+    // Their event ranges must remain identical for every shared prefix item.
+    let item = "- [ ] [[笔记#节|标题]] 与 *注*\n";
+    let short = item.repeat(3);
+    let long = item.repeat(65);
+    let mut a = events(&short);
+    let mut b = events(&long);
+    for stream in [&mut a, &mut b] {
+        assert!(matches!(
+            stream.next(),
+            Some((Event::Start(Tag::List(_)), _))
+        ));
+    }
+    for event in a.take_while(|(e, _)| !matches!(e, Event::End(TagEnd::List(_)))) {
+        assert_eq!(Some(event), b.next());
+    }
+}

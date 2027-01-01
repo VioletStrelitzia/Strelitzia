@@ -50,6 +50,7 @@ fn skip(text: &[u8]) -> usize {
 
 struct Inline<'a, 'p> {
     text: Text<'a>,
+    source: &'p Source<'a>,
     out: &'p mut VecDeque<Spanned<'a>>,
     refs: &'p links::Definitions,
     stop: &'p dyn Fn() -> bool,
@@ -65,14 +66,27 @@ fn empty<'a>() -> Spanned<'a> {
     (Event::Text(Cow::Borrowed("")), 0..0)
 }
 impl<'a> Parser<'a, '_> {
-    pub(super) fn inlines(&mut self, lines: &[Line], cell: bool) {
-        self.span_text(lines, cell, false)
+    pub(super) fn single_text(&mut self, raw: Cow<'a, str>, span: Range<usize>, base: usize) {
+        if self.collect || span.is_empty() {
+            return;
+        }
+        let cut = span.start - base..span.end - base;
+        let value = match raw {
+            Cow::Borrowed(s) => Cow::Borrowed(&s[cut]),
+            Cow::Owned(mut s) => {
+                // Reuse the copy made for block classification at a Rope seam.
+                s.truncate(cut.end);
+                s.drain(..cut.start);
+                Cow::Owned(s)
+            }
+        };
+        self.tokens(Text::flat_text(value, span.start, false));
     }
-    pub(super) fn span_text(&mut self, lines: &[Line], cell: bool, heading: bool) {
+    pub(super) fn inlines(&mut self, lines: &[Line], cell: bool) {
         if self.collect {
             return;
         }
-        let text = Text::new(&self.source, lines, cell, heading);
+        let text = Text::new(&self.source, lines, cell);
         self.tokens(text);
     }
     pub(super) fn cell_content(&mut self, s: &Cow<'a, str>, base: usize, span: Range<usize>) {
@@ -85,7 +99,7 @@ impl<'a> Parser<'a, '_> {
             }
             let start = span.end - tail.len();
             if !word.contains('\\') {
-                self.tokens(Text::field(word, start));
+                self.tokens(Text::flat_text(Cow::Borrowed(word), start, true));
                 return;
             }
         }
@@ -114,6 +128,7 @@ impl<'a> Parser<'a, '_> {
         }
         let mut tokenizer = Inline {
             text,
+            source: &self.source,
             refs: &self.refs,
             out: &mut self.out,
             stop: self.stop,
@@ -139,49 +154,96 @@ impl<'a> Parser<'a, '_> {
     }
 }
 impl<'a> Inline<'a, '_> {
+    // A token in a stitched line often fits one of the original leaves.
+    // Never re-slice verbatim bytes after prefix or table escape removal.
+    #[inline]
+    fn part(&self, r: Range<usize>) -> Cow<'a, str> {
+        if let Cow::Borrowed(s) = &self.text.value {
+            return Cow::Borrowed(&s[r]);
+        }
+        if self.text.flat() {
+            let span = self.text.range(r);
+            self.source.get(span.start, span.end)
+        } else {
+            self.text.part(r)
+        }
+    }
     fn emit(&mut self, e: Event<'a>, r: Range<usize>) {
         let span = self.text.range(r);
         self.out.push_back((e, span))
     }
+    #[inline(always)]
     fn plain(&mut self, a: usize, z: usize) {
         if a >= z {
             return;
         }
+        if self.text.flat() {
+            let r = self.text.range(a..z);
+            self.out.push_back((Event::Text(self.part(a..z)), r));
+        } else {
+            self.mapped_text(a, z)
+        }
+    }
+    fn mapped_text(&mut self, a: usize, z: usize) {
         if self.text.cell {
             let mut left = a;
             for next in self.text.pieces(a, z) {
                 self.out.push_back((
-                    Event::Text(self.text.part(left..next)),
+                    Event::Text(self.part(left..next)),
                     self.text.range(left..next),
                 ));
                 left = next;
             }
         } else {
-            self.emit(Event::Text(self.text.part(a..z)), a..z)
+            self.emit(Event::Text(self.part(a..z)), a..z)
         }
     }
     fn direct_leaf(&mut self, at: usize) -> Option<usize> {
         if !self.brackets.is_empty() || self.wiki_pair.is_some() {
             return None;
         }
-        let label = at + 1;
+        if self.text.value.as_bytes().get(at + 1) == Some(&b'[') {
+            return self.wiki_leaf(at);
+        }
+        let (tag, label, z) = direct(&self.text.value, at)?;
+        self.emit(Event::Start(tag), at..z);
+        self.plain(label.start, label.end);
+        self.emit(Event::End(TagEnd::Link), at..z);
+        Some(z)
+    }
+    // Resolve plain, self-contained wiki targets before allocating provisional
+    // slots. Nested syntax, escapes and a second bar need the bracket stack.
+    fn wiki_leaf(&mut self, at: usize) -> Option<usize> {
         let b = self.text.value.as_bytes();
-        let end = label + skip(&b[label..(label + 512).min(b.len())]);
-        if b.get(end..end + 2) != Some(b"](") {
+        let a = at + 2;
+        let limit = b.len().min(a + 512);
+        let end = a + skip(&b[a..limit]);
+        if a == end {
             return None;
         }
-        let target = links::direct(&self.text.value, end + 1)?;
-        let z = end + 1 + target.extra;
+        let alias = b.get(end) == Some(&b'|');
+        let (lo, hi) = if alias {
+            let lo = end + 1;
+            (lo, lo + skip(b.get(lo..limit)?))
+        } else {
+            (a, end)
+        };
+        if b.get(hi..hi + 2) != Some(b"]]") {
+            return None;
+        }
+        let z = hi + 2;
         self.emit(
             Event::Start(Tag::Link {
-                link_type: target.kind,
-                dest_url: target.dest,
-                title: target.title,
+                link_type: LinkType::WikiLink { has_pothole: alias },
+                dest_url: self.part(a..end),
+                title: "".into(),
             }),
             at..z,
         );
-        self.plain(label, end);
+        self.plain(lo, hi);
         self.emit(Event::End(TagEnd::Link), at..z);
+        self.link_cutoff = z;
+        self.wiki_cutoff = z;
         Some(z)
     }
     fn linebreak(&mut self, start: usize, i: usize, slash: bool) -> usize {
@@ -271,10 +333,33 @@ impl<'a> Inline<'a, '_> {
     }
 }
 
+fn direct<'a>(text: &Cow<'a, str>, at: usize) -> Option<(Tag<'a>, Range<usize>, usize)> {
+    let label = at + 1;
+    let b = text.as_bytes();
+    let end = label + skip(&b[label..(label + 512).min(b.len())]);
+    if b.get(end..end + 2) != Some(b"](") {
+        return None;
+    }
+    let target = links::direct(text, end + 1)?;
+    Some((
+        Tag::Link {
+            link_type: target.kind,
+            dest_url: target.dest,
+            title: target.title,
+        },
+        label..end,
+        end + 1 + target.extra,
+    ))
+}
+
 // A complete, isolated, non-nested emphasis span has no ambiguous flanks.
 // Any other marker, escape, entity or whitespace edge uses the normal stack.
-fn leaf(s: &str) -> Option<(Tag<'static>, Range<usize>)> {
+fn leaf<'a>(s: &Cow<'a, str>) -> Option<(Tag<'a>, Range<usize>)> {
     let bytes = s.as_bytes();
+    if s.starts_with('[') && s.ends_with(')') {
+        let (tag, label, end) = direct(s, 0)?;
+        return (end == s.len()).then_some((tag, label));
+    }
     let &c @ (b'*' | b'_') = bytes.first()? else {
         return None;
     };

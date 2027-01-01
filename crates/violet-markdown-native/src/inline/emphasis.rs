@@ -83,7 +83,22 @@ impl<'a> Inline<'a, '_> {
         z
     }
     pub(super) fn pair(&mut self, from: usize) {
-        if self.runs.len() <= from {
+        // A lone opener has no possible partner. An isolated matching
+        // pair does not need the search floors used by the nested case.
+        if self.runs.len() <= from + 1 {
+            self.runs.truncate(from);
+            return;
+        }
+        if let [left, right] = self.runs[from..]
+            && left.open
+            && right.close
+            && left.accepts(right)
+            && left.left == right.left
+            && left.left <= 2
+        {
+            let n = left.left;
+            self.bind(left.slot, right.slot, n, right.mark);
+            self.runs.truncate(from);
             return;
         }
         let mut top = from;
@@ -112,27 +127,14 @@ impl<'a> Inline<'a, '_> {
                         floor[key] = top;
                         break;
                     };
-                    let left = &mut self.runs[pos];
+                    let left = self.runs[pos];
                     let n = 2.min(left.left).min(cur.left);
                     let a = left.slot + left.left - n;
                     let b = cur.slot + cur.original - cur.left;
-                    let span = self.out[a].1.start..self.out[b + n - 1].1.end;
-                    let tag = if cur.mark == b'~' {
-                        Tag::Strikethrough
-                    } else if n == 2 {
-                        Tag::Strong
-                    } else {
-                        Tag::Emphasis
-                    };
-                    self.out[b] = (Event::End(tag.end()), span.clone());
-                    self.out[a] = (Event::Start(tag), span);
-                    if n == 2 {
-                        self.out[a + 1] = empty();
-                        self.out[b + 1] = empty()
-                    }
-                    left.left -= n;
+                    self.bind(a, b, n, cur.mark);
+                    self.runs[pos].left -= n;
                     cur.left -= n;
-                    top = pos + usize::from(left.left > 0);
+                    top = pos + usize::from(left.left > n);
                     strikes = strikes.min(top);
                     for f in &mut floor {
                         *f = (*f).min(top)
@@ -146,5 +148,21 @@ impl<'a> Inline<'a, '_> {
             }
         }
         self.runs.truncate(from)
+    }
+    fn bind(&mut self, a: usize, b: usize, n: usize, mark: u8) {
+        let span = self.out[a].1.start..self.out[b + n - 1].1.end;
+        let tag = if mark == b'~' {
+            Tag::Strikethrough
+        } else if n == 2 {
+            Tag::Strong
+        } else {
+            Tag::Emphasis
+        };
+        self.out[b] = (Event::End(tag.end()), span.clone());
+        self.out[a] = (Event::Start(tag), span);
+        if n == 2 {
+            self.out[a + 1] = empty();
+            self.out[b + 1] = empty()
+        }
     }
 }

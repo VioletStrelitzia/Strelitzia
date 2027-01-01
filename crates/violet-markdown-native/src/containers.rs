@@ -36,23 +36,32 @@ pub(crate) fn marker(t: &str) -> Option<Marker> {
 }
 
 fn task(src: &Source<'_>, head: &mut Line) -> Option<(bool, usize)> {
-    let t = head.raw(src);
-    let [b'[', v @ (b'x' | b'X' | b' ' | b'\t'), b']', tail @ ..] = t.as_bytes() else {
-        return None;
-    };
-    if !matches!(tail.first(), None | Some(b' ' | b'\t')) {
+    let a = head.a as usize;
+    let n = (head.z - head.a) as usize;
+    if n < 3
+        || src.byte(a) != b'['
+        || src.byte(a + 2) != b']'
+        || n > 3 && !matches!(src.byte(a + 3), b' ' | b'\t')
+    {
         return None;
     }
-    let a = head.a as usize;
+    let v @ (b'x' | b'X' | b' ' | b'\t') = src.byte(a + 1) else {
+        return None;
+    };
     head.advance(3);
     *head = head.content(src).0;
-    Some((matches!(*v, b'x' | b'X'), a))
+    Some((matches!(v, b'x' | b'X'), a))
 }
 
 struct Item {
     source: Range<usize>,
     rows: Range<usize>,
     task: Option<(bool, usize)>,
+}
+#[derive(Default)]
+pub(super) struct Scratch {
+    lines: Vec<Line>,
+    items: Vec<Item>,
 }
 pub(super) struct Items {
     lines: Rows,
@@ -109,7 +118,44 @@ impl Tail {
     }
 }
 impl<'a> Parser<'a, '_> {
+    // A single line of ordinary text cannot open a nested block. A task
+    // marker already forces paragraph semantics on the first content line.
+    fn simple_body(&self, row: Line, task: bool) -> Option<Line> {
+        let (head, pad) = row.content(&self.source);
+        if head.a == head.z {
+            return None;
+        }
+        if !task
+            && (pad >= 4
+                || matches!(
+                    self.source.byte(head.a as usize),
+                    b'#' | b'`' | b'~' | b'*' | b'-' | b'+' | b'_' | b'>' | b'<' | b'[' | b'0'
+                        ..=b'9'
+                ))
+        {
+            return None;
+        }
+        Some(head)
+    }
     pub(super) fn quote(&mut self, rows: Rows, scope: Scope, start: usize) {
+        if rows.get(1).is_none_or(|l| l.a == l.z) {
+            let mut head = rows[0].content(&self.source).0;
+            head.advance(1);
+            let inside = head.dedent(&self.source, 1);
+            if let Some(line) = self.simple_body(inside, false) {
+                let span = start..head.after as usize;
+                self.emit(Event::Start(Tag::BlockQuote), span.clone());
+                self.single_paragraph(
+                    line,
+                    line.raw(&self.source),
+                    line.a as usize,
+                    scope.nested(),
+                );
+                self.emit(Event::End(TagEnd::BlockQuote), span);
+                self.resume(rows, 1, scope);
+                return;
+            }
+        }
         let mut body: Vec<Line> = Vec::new();
         let mut tail = Tail::default();
         for &row in rows.iter() {
@@ -202,8 +248,10 @@ impl<'a> Parser<'a, '_> {
         self.open(Tag::FootnoteDefinition(name.into()), a..end)
     }
     pub(super) fn list(&mut self, rows: Rows, scope: Scope, _start: usize, first: Marker) {
-        let mut body: Vec<Line> = Vec::new();
-        let mut items = Vec::new();
+        let Scratch {
+            lines: mut body,
+            mut items,
+        } = std::mem::take(&mut self.list_scratch);
         let mut loose = false;
         let mut i = 0;
         let mut separated = false;
@@ -308,23 +356,58 @@ impl<'a> Parser<'a, '_> {
         }
         let range = items[0].source.start..z;
         self.resume(rows, i, scope);
+        let inner = Scope {
+            tight: !loose,
+            ..scope.nested()
+        };
+        // Keep a short flat list in the current batch. No additional Arc or
+        // continuations for its items. Limit both line count and output size.
+        if body.len() <= 32
+            && range.len() <= 2048
+            && items.iter().all(|item| {
+                let part = &body[item.rows.clone()];
+                part[1..].iter().all(|l| l.a == l.z)
+                    && self.simple_body(part[0], item.task.is_some()).is_some()
+            })
+        {
+            if !self.collect {
+                self.emit(Event::Start(Tag::List(first.number)), range.clone());
+                for item in items.drain(..) {
+                    self.emit(Event::Start(Tag::Item), item.source.clone());
+                    let line = body[item.rows.start].content(&self.source).0;
+                    self.single_paragraph(
+                        line,
+                        line.raw(&self.source),
+                        line.a as usize,
+                        Scope {
+                            task: item.task,
+                            ..inner
+                        },
+                    );
+                    self.emit(Event::End(TagEnd::Item), item.source);
+                }
+                self.emit(Event::End(TagEnd::List(first.number.is_some())), range);
+            } else {
+                items.clear();
+            }
+            body.clear();
+            self.list_scratch = Scratch { lines: body, items };
+            return;
+        }
         self.open(Tag::List(first.number), range);
         self.tasks.push(Action::Items(Items {
             lines: Rows::from(body),
             items: items.into_iter(),
-            scope: Scope {
-                tight: !loose,
-                ..scope.nested()
-            },
+            scope: inner,
         }));
     }
     pub(super) fn item(&mut self, mut list: Items) {
         let Some(item) = list.items.next() else {
             return;
         };
-        let body = list.lines.sub(item.rows);
         let mut scope = list.scope;
         scope.task = item.task;
+        let body = list.lines.sub(item.rows);
         if list.items.len() > 0 {
             self.tasks.push(Action::Items(list))
         }

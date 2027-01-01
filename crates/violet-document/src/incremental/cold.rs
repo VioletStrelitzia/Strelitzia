@@ -28,6 +28,7 @@ impl PageRows {
         size_of::<Page>()
             + size_of::<Self>()
             + data
+            + self.styles.is_some() as usize * size_of::<[Style; PAGE]>()
             + self.blocks.len() * size_of::<Row>()
             + self.marks.capacity() * size_of::<InlineMark>()
             + self.links.capacity()
@@ -38,7 +39,7 @@ impl PageRows {
         let live = first.max(view.local.start)..(first + PAGE).min(view.local.end);
         for n in live {
             let i = (n - first) as u8;
-            if self.paragraphs & (1 << i) == 0 && !self.blocks.contains_key(&i) {
+            if self.packed & (1 << i) == 0 && !self.blocks.contains_key(&i) {
                 continue;
             }
             let base = t

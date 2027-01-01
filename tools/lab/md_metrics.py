@@ -53,15 +53,20 @@ def need_more(samples):
     return False
 
 
-def collect(cpu=None):
-    run = Run(235)
-    stamp = sources()
-    tools = {k: optimized(run, k) for k in ENGINES}
+def pin_cpu(cpu):
     prefix = []
     if cpu is not None:
         if not hasattr(os, "sched_getaffinity") or cpu not in os.sched_getaffinity(0):
             raise ValueError("Select an available Linux CPU or omit --cpu")
         prefix = ["taskset", "-c", str(cpu)]
+    return prefix
+
+
+def collect(cpu=None):
+    run = Run(235)
+    prefix = pin_cpu(cpu)
+    stamp = sources()
+    tools = {k: optimized(run, k) for k in ENGINES}
     summary = {
         "source_sha256": stamp,
         "cpu": cpu,

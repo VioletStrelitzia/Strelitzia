@@ -57,7 +57,7 @@ impl<'a> Inline<'a, '_> {
         if end <= start {
             return None;
         }
-        let dest = self.text.part(start..end);
+        let dest = self.part(start..end);
         let link_type = LinkType::WikiLink {
             has_pothole: pipe.is_some(),
         };

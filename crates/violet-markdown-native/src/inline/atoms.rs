@@ -20,7 +20,7 @@ impl<'a> Inline<'a, '_> {
                 let count = b[i..].iter().take_while(|&&c| c == b'`').count();
                 if count == width {
                     let end = i + width;
-                    let mut value = self.text.part(start..i);
+                    let mut value = self.part(start..i);
                     if value.contains(['\r', '\n']) {
                         value = Cow::Owned(value.replace(['\r', '\n'], " "))
                     }
@@ -71,7 +71,7 @@ impl<'a> Inline<'a, '_> {
                         return None;
                     }
                     let end = i + width;
-                    let t = self.text.part(a..i);
+                    let t = self.part(a..i);
 
                     self.emit(
                         if display {
@@ -93,7 +93,7 @@ impl<'a> Inline<'a, '_> {
         let t = &self.text.value[a..];
         if let Some((n, link_type)) = html::autolink(t) {
             let z = a + n;
-            let value = self.text.part(a + 1..z - 1);
+            let value = self.part(a + 1..z - 1);
             self.emit(
                 Event::Start(Tag::Link {
                     link_type,
@@ -107,7 +107,7 @@ impl<'a> Inline<'a, '_> {
             return Some(z);
         }
         let z = a + html::inline(t)?;
-        self.emit(Event::InlineHtml(self.text.part(a..z)), a..z);
+        self.emit(Event::InlineHtml(self.part(a..z)), a..z);
         Some(z)
     }
 }

@@ -215,6 +215,14 @@ def verification(args):
 
 def markdown_commands(sub):
     sub.add_parser("md-replay")
+    profile = sub.add_parser("md-profile", help="Bounded Markdown phase and allocation probe")
+    profile.add_argument("--cpu", type=int, help="Linux logical CPU for the probes")
+    profile.add_argument("--pairs", type=int, choices=(2, 4), default=2)
+    profile.add_argument(
+        "--with-archived",
+        action="store_true",
+        help="Also time the two local probes matching the archived January baseline SHA-256s",
+    )
     report = sub.add_parser("md-report")
     report.add_argument(
         "--measure",
@@ -309,6 +317,10 @@ def main():
             markdown.diff(
                 Run(600 if args.ci else 120), args.quick, args.ci, args.local_vault, args.optimized
             )
+    elif args.command == "md-profile":
+        from lab.md_profile import profile
+
+        profile(args.cpu, args.pairs, args.with_archived)
     elif args.command == "md-report":
         from lab.md_report import report
 

@@ -111,7 +111,7 @@ impl Document {
         }
         Self::parse_document(
             rope,
-            stop,
+            &stop,
             Progress {
                 visible,
                 emit: Some(&mut emit),

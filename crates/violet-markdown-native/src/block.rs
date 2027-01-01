@@ -83,6 +83,7 @@ impl<'a> Parser<'a, '_> {
         if rows.is_empty() {
             return;
         }
+        let raw_start = rows[0].a as usize;
         let raw = rows[0].raw(&self.source);
         let (head, spaces) = rows[0].trim(raw.as_bytes());
         let start = head.a as usize;
@@ -134,9 +135,11 @@ impl<'a> Parser<'a, '_> {
             end = end.trim_end_matches(' ');
             let body = end.trim_start_matches(source::spaces);
             self.resume(rows, 1, scope);
-            self.open(Tag::Heading { level }, head.range());
             let z = start + level as usize + end.len();
-            self.span_text(&[Line::new(z - body.len(), z, z)], false, true);
+            self.emit(Event::Start(Tag::Heading { level }), head.range());
+            let span = z - body.len()..z;
+            self.single_text(raw, span, raw_start);
+            self.emit(Event::End(TagEnd::Heading(level)), head.range());
             return;
         }
         if rule(s) {
@@ -172,13 +175,40 @@ impl<'a> Parser<'a, '_> {
                 return;
             }
         }
-        if rows.len() > 1
-            && let Some(align) = grid::alignment(&self.source, rows[1], s)
-        {
+        if rows.get(1).is_none_or(|l| l.a == l.z) {
+            self.single_paragraph(head, raw, raw_start, scope);
+            self.resume(rows, 1, scope);
+            return;
+        }
+        if let Some(align) = grid::alignment(&self.source, rows[1], s) {
             self.table(rows, scope, head, align);
             return;
         }
         self.paragraph(rows, head, scope)
+    }
+    // Called only after excluding block syntax and continuations. Retain
+    // the already read line across classification and tokenization.
+    pub(super) fn single_paragraph(
+        &mut self,
+        line: Line,
+        raw: Cow<'a, str>,
+        base: usize,
+        scope: Scope,
+    ) {
+        if self.collect {
+            return;
+        }
+        if !scope.tight {
+            self.emit(Event::Start(Tag::Paragraph), line.range());
+        }
+        if let Some((done, a)) = scope.task {
+            self.emit(Event::TaskListMarker(done), a..a + 3)
+        }
+        let end = base + raw.trim_end_matches(spaces).len();
+        self.single_text(raw, line.a as usize..end, base);
+        if !scope.tight {
+            self.emit(Event::End(TagEnd::Paragraph), line.range());
+        }
     }
     fn paragraph(&mut self, rows: Rows, first: Line, scope: Scope) {
         let mut n = 1;

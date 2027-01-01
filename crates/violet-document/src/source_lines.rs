@@ -7,10 +7,13 @@ pub(super) struct SourceLines {
     line: usize,
     start: usize,
     end: usize,
+    #[cfg(feature = "md-native")]
+    pub physical: Option<violet_markdown_native::PhysicalLines>,
 }
 
 impl SourceLines {
     /// Locate a byte of an event in the same snapshot as `source`.
+    #[inline]
     pub(super) fn at(
         &mut self,
         rope: &Rope,
@@ -23,6 +26,22 @@ impl SourceLines {
             return (self.line, self.start, self.end);
         }
 
+        #[cfg(feature = "md-native")]
+        if let Some(lines) = &self.physical
+            && let Some(hit) = lines.at(byte, self.line)
+        {
+            (self.line, self.start, self.end) = hit;
+            return hit;
+        }
+        self.lookup(rope, source, byte)
+    }
+
+    fn lookup(
+        &mut self,
+        rope: &Rope,
+        source: &super::Input<'_>,
+        byte: usize,
+    ) -> (usize, usize, usize) {
         // Most marks follow on the next line, sometimes after a blank line.
         // Cap both work and lookahead so a large code fence is cheap to skip.
         const LOOKAHEAD: usize = 1024;

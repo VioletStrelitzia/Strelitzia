@@ -568,3 +568,82 @@ fn checkpoint_restart_and_dependency_lookup_reuse_suffix() {
         );
     }
 }
+
+#[test]
+fn packed_styles_survive_edits_page_shifts_and_cooling() {
+    let src = format!(
+        "{}# 甲\n\n原文 **字**\n\n> ## 小节\n\n- [x] [[书#章|原文]]\n\n> **说明。**接下来\n\n# 乙\n",
+        "\n".repeat(PAGE - 1)
+    );
+    let t = Rope::from_str(&src);
+    let d = Document::markdown(&t, || false);
+    let quote = PAGE + 3;
+    let item = PAGE + 5;
+    for line in [PAGE - 1, quote, item, PAGE + 7] {
+        assert!(d.rows.block(&line).is_none(), "expanded {line}");
+    }
+    assert_eq!(d.rows.heading(PAGE - 1), 1);
+    assert_eq!(d.rows.heading(quote), 2);
+    let at = t.line_to_byte(quote);
+    let r = d.rows.projected(quote, at, 0).unwrap();
+    assert!(r.quote && r.heading == 2);
+    let link = d.rows.projected(item, t.line_to_byte(item), 0).unwrap();
+    assert_eq!(link.marks[0].link.as_deref(), Some("\0wiki书#章"));
+    let (edited, change) = changed(&t, &d, src.find("原文").unwrap(), "新");
+    let cold = change.document.cold_slice(0..0, || false).unwrap();
+    assert_eq!(cold.rows.heading(quote), 2);
+    assert!(
+        cold.rows
+            .projected(quote, edited.line_to_byte(quote), 0)
+            .unwrap()
+            .quote
+    );
+    let (shifted, moved) = changed(&edited, &cold, edited.line_to_byte(1), "\n");
+    assert_eq!(moved.document.rows.heading(quote + 1), 2);
+    assert!(
+        moved
+            .document
+            .rows
+            .projected(quote + 1, shifted.line_to_byte(quote + 1), 0)
+            .unwrap()
+            .quote
+    );
+    assert_eq!(d.rows.projected(quote, at, 0).unwrap(), r);
+}
+
+#[test]
+fn compact_rows_keep_table_identity_and_nonlocal_references() {
+    let s = "| A | B |\n|---|---|\n|[甲](a)| a\\|b |\n|||\n\n| C | D |\n|---|---|\n| [乙][ref] | ![图](p) |\n\n[ref]: second.md\n\n参见 [乙][ref]。\n";
+    let t = Rope::from_str(s);
+    let d = Document::markdown(&t, || false);
+    for (n, start) in [(2, 0), (3, 0), (7, 5)] {
+        let row = d.rows.projected(n, t.line_to_byte(n), 0).unwrap();
+        assert_eq!(row.table.unwrap().lines.start, start);
+    }
+    let second = d.rows.projected(7, t.line_to_byte(7), 0).unwrap();
+    assert!(
+        second
+            .marks
+            .iter()
+            .any(|m| m.link.as_deref() == Some("second.md"))
+    );
+    assert!(
+        second
+            .marks
+            .iter()
+            .any(|m| matches!(&m.media,Some(Media::Image(s)) if s=="p"))
+    );
+    let (edited, change) = changed(&t, &d, s.find("second.md").unwrap(), "new-");
+    let doc = &change.document;
+    for line in [7, 11] {
+        let row = doc
+            .rows
+            .projected(line, edited.line_to_byte(line), 0)
+            .unwrap();
+        assert!(
+            row.marks
+                .iter()
+                .any(|m| m.link.as_deref() == Some("new-second.md"))
+        );
+    }
+}

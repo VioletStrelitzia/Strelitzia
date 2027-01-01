@@ -16,10 +16,11 @@ impl<'a> Source<'a> {
             Self::Rope(s) => s.get(a..b),
         }
     }
-    pub fn len(&self) -> usize {
+    #[inline]
+    pub fn byte(&self, at: usize) -> u8 {
         match self {
-            Self::Str(s) => s.len(),
-            Self::Rope(s) => s.text.len_bytes(),
+            Self::Str(s) => s.as_bytes()[at],
+            Self::Rope(cursor) => cursor.byte(at),
         }
     }
     fn chunks(&self) -> impl Iterator<Item = &'a str> {
@@ -30,7 +31,14 @@ impl<'a> Source<'a> {
         a.into_iter().chain(b.into_iter().flatten())
     }
     pub fn lines(&self, stop: &dyn Fn() -> bool) -> Vec<Line> {
-        let mut lines = Vec::with_capacity((self.len() / 60).min(65536));
+        // Count LF in contiguous input with memchr's bulk counter. Sampling
+        // undercounts on heterogeneous notes, which can double the vector.
+        // CR-only files may still grow it. No capacity guess affects parsing.
+        let hint = match self {
+            Source::Rope(s) => s.text.len_lines(),
+            Source::Str(s) => memchr::memchr_iter(b'\n', s.as_bytes()).count() + 1,
+        };
+        let mut lines = Vec::with_capacity(hint.min(65_536));
         let mut pos = 0;
         let mut a = 0;
         let mut checked = 0;
@@ -79,10 +87,13 @@ pub(crate) struct Line {
     pub column: u16,
 }
 pub fn indent(bytes: &[u8], start: usize) -> (usize, usize) {
+    indent_of(bytes.iter().copied(), start)
+}
+fn indent_of(bytes: impl Iterator<Item = u8>, start: usize) -> (usize, usize) {
     let mut col = start;
     let mut n = 0;
     for b in bytes {
-        match *b {
+        match b {
             32 => col += 1,
             9 => col += 4 - col % 4,
             _ => break,
@@ -105,22 +116,20 @@ impl Line {
         src.get(self.a as usize, self.z as usize)
     }
     pub fn blank(&self, src: &Source<'_>) -> bool {
-        self.a == self.z
-            || (self.indented(src) && self.raw(src).trim_matches([' ', '\t']).is_empty())
+        self.a == self.z || (self.indented(src) && self.content(src).0.a == self.z)
     }
     fn indented(self, src: &Source<'_>) -> bool {
         if self.a >= self.z {
             return false;
         }
-        let p = self.a as usize;
-        let byte = match src {
-            Source::Str(s) => s.as_bytes()[p],
-            Source::Rope(cursor) => cursor.byte(p),
-        };
+        let byte = src.byte(self.a as usize);
         matches!(byte, b' ' | b'\t')
     }
     pub fn trim(self, bytes: &[u8]) -> (Self, usize) {
-        let (n, cols) = indent(bytes, self.column as usize + self.pad as usize);
+        self.trim_bytes(bytes.iter().copied())
+    }
+    fn trim_bytes(self, bytes: impl Iterator<Item = u8>) -> (Self, usize) {
+        let (n, cols) = indent_of(bytes, self.column as usize + self.pad as usize);
         let count = cols + self.pad as usize;
         let mut row = self;
         row.a += n as u32;
@@ -137,22 +146,19 @@ impl Line {
         self.pad -= take as u16;
         self.column = self.column.wrapping_add(take as u16);
         amount -= take;
-        if amount != 0 {
-            let raw = self.raw(src);
-            for b in raw.as_bytes() {
-                let step = match *b {
-                    32 => 1,
-                    9 => 4 - self.column as usize % 4,
-                    _ => break,
-                };
-                self.a += 1;
-                self.column = self.column.wrapping_add(amount.min(step) as u16);
-                if step >= amount {
-                    self.pad = (step - amount) as u16;
-                    break;
-                }
-                amount -= step;
+        while amount != 0 && self.a < self.z {
+            let step = match src.byte(self.a as usize) {
+                32 => 1,
+                9 => 4 - self.column as usize % 4,
+                _ => break,
+            };
+            self.a += 1;
+            self.column = self.column.wrapping_add(amount.min(step) as u16);
+            if step >= amount {
+                self.pad = (step - amount) as u16;
+                break;
             }
+            amount -= step;
         }
         self
     }
@@ -184,12 +190,13 @@ impl Line {
         if self.pad == 0 && !self.indented(src) {
             return (self, 0);
         }
-        self.trim(self.raw(src).as_bytes())
+        self.trim_bytes((self.a..self.z).map(|i| src.byte(i as usize)))
     }
     pub fn range(self) -> Range<usize> {
         self.a as usize..self.after as usize
     }
 }
+#[inline]
 pub fn subset<'a>(s: &Cow<'a, str>, r: Range<usize>) -> Cow<'a, str> {
     match s {
         Cow::Borrowed(v) => Cow::Borrowed(&v[r]),

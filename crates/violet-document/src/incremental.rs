@@ -1,7 +1,9 @@
 //! Share sparse pages between immutable parses. A page's byte shift applies to
 //! whole ranges, including groups whose beginnings are on a different page.
 use super::*;
+mod assemble;
 mod cold;
+pub(super) use assemble::InlineRow;
 mod pieces;
 mod update;
 use pieces::Piece;
@@ -37,14 +39,33 @@ struct Page {
 struct PageRows {
     blocks: BTreeMap<u8, Row>,
     // At most one table per page uses the compact representation. Keep
-    // additional tables, complex rows and all headings as full rows.
+    // additional tables and structural rows as full rows.
     table: Option<Arc<Table>>,
-    paragraphs: u128,
+    // Storage and edit eligibility are independent. A reference may be
+    // packed but cannot be reparsed without its external definitions.
+    packed: u128,
+    // Only pages containing a heading or a quote pay for this direct lookup.
+    styles: Option<Box<[Style; PAGE]>>,
     marks: Vec<InlineMark>,
     // Keep parsed destinations, including escapes and reference resolutions.
     // Packed pages only lose marks on edits; their link offsets stay immutable.
     links: String,
     link_ends: Vec<u16>,
+}
+
+#[derive(Default, Clone, Copy)]
+struct Style(u8);
+impl Style {
+    const QUOTE: u8 = 0x80;
+    fn new(row: &Row) -> Self {
+        Self(row.heading | if row.quote { Self::QUOTE } else { 0 })
+    }
+    fn heading(self) -> u8 {
+        self.0 & !Self::QUOTE
+    }
+    fn quote(self) -> bool {
+        self.0 & Self::QUOTE != 0
+    }
 }
 
 // All byte offsets are relative to the physical line, including indentation.
@@ -70,10 +91,18 @@ impl PageRows {
         let Some(row) = self.blocks.get(&line) else {
             return;
         };
-        let mut link_bytes = self.links.len();
-        if row.heading != 0
-            || row.quote
-            || row.code
+        if row.marks.is_empty() && row.table.is_none() || !self.fits(line, base, row) {
+            return;
+        }
+        let mut row = self.blocks.remove(&line).unwrap();
+        if self.table.is_none() {
+            self.table = row.table.take();
+        }
+        self.store(line, base, &row);
+    }
+
+    fn fits(&self, line: u8, base: usize, row: &Row) -> bool {
+        if row.code
             || row.fence
             || row
                 .table
@@ -83,9 +112,14 @@ impl PageRows {
             || row.separator
             || row.rule
             || row.group.is_some()
-            || (row.marks.is_empty() && row.table.is_none())
-            || self.link_ends.len() + row.marks.len() > SLOT as usize
-            || row.marks.iter().any(|m| {
+        {
+            return false;
+        }
+        let marks = &row.marks;
+        let mut link_bytes = self.links.len();
+        self.link_ends.len() + marks.len() <= SLOT as usize
+            && self.marks.last().is_none_or(|m| m.line < line)
+            && !marks.iter().any(|m| {
                 match (&m.media, &m.link) {
                     (Some(Media::Formula(value, _)), None) => link_bytes += value.len(),
                     (None, Some(target)) => link_bytes += target.len(),
@@ -99,31 +133,35 @@ impl PageRows {
                     || m.inner.end > m.outer.end
                     || m.inner.start > m.inner.end
             })
-        {
-            return;
+    }
+
+    fn style(&self, line: u8) -> Style {
+        self.styles
+            .as_ref()
+            .map_or(Style::default(), |s| s[line as usize])
+    }
+
+    fn store(&mut self, line: u8, base: usize, row: &Row) {
+        let marks = &row.marks;
+        let style = Style::new(row);
+        if style.0 != 0 {
+            self.styles
+                .get_or_insert_with(|| Box::new([Style::default(); PAGE]))[line as usize] = style;
         }
-        // Top-level paragraphs close in source order. Leave unusual cases expanded.
-        if self.marks.last().is_some_and(|m| m.line >= line) {
-            return;
-        }
-        let row = self.blocks.remove(&line).unwrap();
-        if self.table.is_none() {
-            self.table = row.table;
-        }
-        self.paragraphs |= 1 << line;
+        self.packed |= 1 << line;
         let relative = |r: Range<usize>| (r.start - base) as u16..(r.end - base) as u16;
-        self.marks.reserve(row.marks.len());
-        for m in row.marks {
-            let link = match (m.link, m.media) {
-                (Some(value), None) => self.payload(&value, 0),
+        self.marks.reserve(marks.len());
+        for m in marks {
+            let link = match (&m.link, &m.media) {
+                (Some(value), None) => self.payload(value, 0),
                 (None, Some(Media::Formula(value, display))) => {
-                    self.payload(&value, FORMULA | if display { DISPLAY } else { 0 })
+                    self.payload(value, FORMULA | if *display { DISPLAY } else { 0 })
                 }
                 _ => NO_LINK,
             };
             self.marks.push(InlineMark {
-                outer: relative(m.outer),
-                inner: relative(m.inner),
+                outer: relative(m.outer.clone()),
+                inner: relative(m.inner.clone()),
                 line,
                 ink: m.ink,
                 link,
@@ -151,7 +189,7 @@ impl PageRows {
 
     fn project(&self, n: usize, base: usize, shift: isize) -> Option<Row> {
         let line = (n % PAGE) as u8;
-        if self.paragraphs & (1 << line) == 0 {
+        if self.packed & (1 << line) == 0 {
             let mut row = self.blocks.get(&line)?.clone();
             row.shift(shift);
             return Some(row);
@@ -172,8 +210,11 @@ impl PageRows {
                     .then(|| Media::Formula(self.value(m.link).into(), m.link & DISPLAY != 0)),
             })
             .collect();
+        let style = self.style(line);
         Some(Row {
             marks,
+            heading: style.heading(),
+            quote: style.quote(),
             table: self.table_at(n).cloned(),
             ..Row::default()
         })
@@ -234,24 +275,28 @@ impl Rows {
         let group = self.0.entry(index / GROUP_PAGES).or_default();
         Arc::make_mut(&mut group.pages).entry(index).or_default()
     }
+    pub(super) fn independent_paragraph(row: Option<&Row>, raw: &str, start: usize) -> bool {
+        paragraph_start(raw)
+            && !raw.contains('<')
+            && !raw.contains('|')
+            && Self::inline_set(row, raw, start)
+    }
     // Only simple inline links are independent of definitions elsewhere. Check the
     // parser's actual spans, so references, footnotes and unmatched brackets fail closed.
-    pub(super) fn local_links(&self, line: usize, raw: &str, start: usize) -> bool {
-        Self::inline_set(self.block(&line), raw, start)
-    }
     fn inline_set(row: Option<&Row>, raw: &str, start: usize) -> bool {
-        let mut brackets = raw.match_indices(['[', ']']).peekable();
-        if brackets.peek().is_none() {
+        if !raw.contains('[') && !raw.contains(']') {
             return true;
         }
-        let Some(row) = row else {
-            return false;
-        };
+        let Some(row) = row else { return false };
+        let mut brackets = raw
+            .bytes()
+            .enumerate()
+            .filter(|(_, c)| matches!(c, b'[' | b']'));
         for link in row.marks.iter().filter(|m| m.link.is_some()) {
-            let Some((open, "[")) = brackets.next() else {
+            let Some((open, b'[')) = brackets.next() else {
                 return false;
             };
-            let Some((close, "]")) = brackets.next() else {
+            let Some((close, b']')) = brackets.next() else {
                 return false;
             };
             if start + open != link.outer.start
@@ -272,7 +317,7 @@ impl Rows {
         self.summed(Rows::len)
             + self
                 .pages()
-                .map(|p| p.rows.blocks.len() + p.rows.paragraphs.count_ones() as usize)
+                .map(|p| p.rows.blocks.len() + p.rows.packed.count_ones() as usize)
                 .sum::<usize>()
     }
     pub fn is_empty(&self) -> bool {
@@ -281,7 +326,7 @@ impl Rows {
             .is_none_or(|p| p.iter().all(|v| v.rows.is_empty()))
             && self
                 .pages()
-                .all(|p| p.rows.blocks.is_empty() && p.rows.paragraphs == 0)
+                .all(|p| p.rows.blocks.is_empty() && p.rows.packed == 0)
     }
     pub(super) fn storage_bytes(&self) -> usize {
         self.weight()
@@ -345,7 +390,7 @@ impl Rows {
             if let Some(row) = rows.blocks.get_mut(&at) {
                 row.table = Some(table);
             } else {
-                rows.paragraphs |= 1 << at;
+                rows.packed |= 1 << at;
                 return;
             }
         }
@@ -367,7 +412,17 @@ impl Rows {
         self.page(*line)?.0.rows.blocks.get(&((line % PAGE) as u8))
     }
     pub fn heading(&self, line: usize) -> u8 {
-        self.block(&line).map_or(0, |row| row.heading)
+        if let Some(p) = self.piece(line) {
+            return p.rows.heading(p.local(line));
+        }
+        let Some((page, _)) = self.page(line) else {
+            return 0;
+        };
+        let at = (line % PAGE) as u8;
+        if page.rows.packed & (1 << at) != 0 {
+            return page.rows.style(at).heading();
+        }
+        page.rows.blocks.get(&at).map_or(0, |row| row.heading)
     }
     pub(super) fn group_start(&self, line: usize) -> usize {
         if let Some(p) = self.piece(line) {
@@ -409,7 +464,7 @@ impl Rows {
         page.hot = true;
         let rows = Arc::make_mut(&mut page.rows);
         // Keep the edited row expanded until the next full parse.
-        rows.paragraphs &= !(1 << at);
+        rows.packed &= !(1 << at);
         rows.marks.retain(|m| m.line != at);
         let shift = group.shift + page.shift;
         for (&n, existing) in rows.blocks.iter_mut() {

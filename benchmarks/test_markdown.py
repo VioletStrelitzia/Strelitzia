@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
+from lab import md_profile as profile
 from lab import md_report as report
 from lab import md_samples as samples
 from lab import md_trials as trials
@@ -51,6 +52,61 @@ class MarkdownEvidence(unittest.TestCase):
         with self.assertRaises(ValueError):
             report.stats([float("nan")])
 
+    def test_profile_requires_complete_inputs_and_retains_outliers(self):
+        pairs = self.record["cost"]["pairs"]
+        summary = profile.summarize(pairs)
+        native = summary["native"]["mixed_document"]
+        self.assertEqual(native["n"], 24)
+        self.assertEqual(native["goal_ms"], 11)
+        self.assertEqual(
+            native["max"], self.record["summary"]["native"]["mixed_document_ms"]["max"]
+        )
+        self.assertNotIn("p95", native)
+        with self.assertRaises(ValueError):
+            profile.summarize(pairs[:1])
+        pairs[-1]["reference"]["table"]["bytes"] += 1
+        with self.assertRaises(ValueError):
+            profile.summarize(pairs)
+
+    def test_no_missing_or_out_of_order_profile_phase(self):
+        rows = [{"scene": "table", "bytes": 100, "events": 6, "leaves": 1, "check": 12}]
+        for k in ("flat", "rope", "document"):
+            rows.append(
+                {
+                    "stage": k,
+                    "build_drop_ns": [[11, 1]] * 6,
+                    "allocations": 1,
+                    "peak_bytes": 20,
+                    "result_bytes": 10,
+                }
+            )
+
+        def load():
+            return profile.decode(b"\n".join(json.dumps(r).encode() for r in rows), "table")
+
+        self.assertEqual(load()["document"]["allocations"], 1)
+        rows[1], rows[2] = rows[2], rows[1]
+        with self.assertRaises(ValueError):
+            load()
+        rows[1], rows[2] = rows[2], rows[1]
+        rows[3]["result_bytes"] = 32
+        with self.assertRaises(ValueError):
+            load()
+        rows.pop()
+        with self.assertRaises(ValueError):
+            load()
+
+    def test_profile_does_not_run_unidentified_archive_programs(self):
+        with tempfile.TemporaryDirectory() as folder:
+            here = Path(folder)
+            for k in profile.ENGINES:
+                (here / ("markdown_cost-" + k + profile.EXE)).write_bytes(b"stub")
+            with (
+                patch.object(profile, "RESULTS", here),
+                self.assertRaisesRegex(ValueError, "reviewed"),
+            ):
+                profile.baseline()
+
     def test_no_trial_extraction_without_matching_archive_and_inventory(self):
         with tempfile.TemporaryDirectory() as d:
             base = Path(d)
@@ -59,9 +115,11 @@ class MarkdownEvidence(unittest.TestCase):
                 archive.writestr("unexpected.txt", "unexpected")
             with self.assertRaisesRegex(ValueError, "digest"):
                 trials.import_windows(f, "0" * 64, base)
-            with patch.object(trials, "sources", return_value="x"):
-                with self.assertRaisesRegex(ValueError, "paths"):
-                    trials.import_windows(f, trials.digest(f), base)
+            with (
+                patch.object(trials, "sources", return_value="x"),
+                self.assertRaisesRegex(ValueError, "paths"),
+            ):
+                trials.import_windows(f, trials.digest(f), base)
             self.assertEqual(list(base.iterdir()), [f])
 
     def test_sample_uses_copies_under_both_caps(self):

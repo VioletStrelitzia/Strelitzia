@@ -7,6 +7,8 @@ use violet_markdown::Event;
 
 #[cfg(feature = "md-native")]
 mod measure;
+#[path = "measure/stages.rs"]
+mod stages;
 mod heap {
     use std::{
         alloc::{GlobalAlloc, Layout, System},
@@ -16,12 +18,14 @@ mod heap {
     struct Meter;
     static ENABLED: AtomicBool = AtomicBool::new(false);
     static LIVE: AtomicUsize = AtomicUsize::new(0);
+    static CALLS: AtomicUsize = AtomicUsize::new(0);
     static PEAK: AtomicUsize = AtomicUsize::new(0);
 
     #[global_allocator]
     static ALLOC: Meter = Meter;
 
     fn record(n: usize) {
+        CALLS.fetch_add(1, Relaxed);
         let total = LIVE.fetch_add(n, Relaxed) + n;
         PEAK.fetch_max(total, Relaxed);
     }
@@ -64,7 +68,12 @@ mod heap {
 
     // The one thread measures a single synchronous operation after warmup.
     // None of the closures can consume objects allocated outside this scope.
+    pub fn calls() -> usize {
+        CALLS.load(Relaxed)
+    }
+
     pub fn sample<T>(f: impl Fn() -> T) -> (usize, usize) {
+        CALLS.store(0, Relaxed);
         LIVE.store(0, Relaxed);
         PEAK.store(0, Relaxed);
         ENABLED.store(true, Relaxed);
@@ -141,6 +150,9 @@ fn insert(memory: bool, original: &str) {
 }
 
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("--stages") {
+        return stages::run();
+    }
     if std::env::args().nth(1).as_deref() == Some("--cancel") {
         return cancelled();
     }

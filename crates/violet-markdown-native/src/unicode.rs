@@ -7,6 +7,13 @@ pub fn punctuation(c: char) -> bool {
     if c.is_ascii() {
         return c.is_ascii_punctuation();
     }
+    // The unified ideograph range is one gap in the generated table.
+    if ('\u{4e00}'..='\u{9fff}').contains(&c) {
+        return false;
+    }
+    category(c)
+}
+fn category(c: char) -> bool {
     let code = c as u32;
     let (mut lo, mut hi) = (0, PUNCT.len() / 4);
     while lo < hi {
@@ -92,5 +99,6 @@ fn references_and_categories() {
     assert_eq!(decoded("A&amp;\\*&#x56db;"), "A&*四");
     assert_eq!(decoded("&NotEqualTilde;"), "≂̸");
     assert_eq!(decoded("&#0;"), "�");
+    assert!(('\u{4e00}'..='\u{9fff}').all(|c| !category(c)));
     assert!(punctuation('。') && punctuation('±') && !punctuation('甲'));
 }

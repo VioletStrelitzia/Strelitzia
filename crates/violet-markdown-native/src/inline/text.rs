@@ -14,25 +14,21 @@ pub(super) struct Text<'a> {
     map: Vec<Segment>,
 }
 impl<'a> Text<'a> {
-    pub fn field(value: &'a str, origin: usize) -> Self {
+    pub fn flat_text(value: Cow<'a, str>, origin: usize, cell: bool) -> Self {
         Self {
-            value: Cow::Borrowed(value),
+            value,
             origin,
-            cell: true,
+            cell,
             map: Vec::new(),
         }
     }
-    pub fn new(src: &Source<'a>, lines: &[Line], cell: bool, heading: bool) -> Self {
+    pub fn new(src: &Source<'a>, lines: &[Line], cell: bool) -> Self {
         let first = lines[0].content(src).0;
         let origin = first.a as usize;
         let mut map = Vec::new();
         let mut value = if lines.len() == 1 {
             let raw = first.raw(src);
-            let z = if heading {
-                raw.len()
-            } else {
-                raw.trim_end_matches(source::spaces).len()
-            };
+            let z = raw.trim_end_matches(source::spaces).len();
             if z == raw.len() {
                 raw
             } else {
@@ -98,6 +94,7 @@ impl<'a> Text<'a> {
         let seg = self.map[p - 1];
         seg.origin + at - seg.start
     }
+    #[inline]
     pub fn range(&self, r: Range<usize>) -> Range<usize> {
         if self.map.is_empty() {
             return self.origin + r.start..self.origin + r.end;

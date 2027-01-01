@@ -11,7 +11,7 @@ MIB = 1 << 20
 SIZES = (MIB, 10 * MIB, 20 * MIB - 1, 20 * MIB, 20 * MIB + 1, 50 * MIB, 100 * MIB - 1, 100 * MIB)
 
 
-def optimized(run, engine, name="markdown_cost"):
+def optimized(run, engine, name="markdown_cost", *, directory=None):
     ensure_budget()
     dest = TARGET / "packed"
     env = dict(
@@ -43,8 +43,9 @@ def optimized(run, engine, name="markdown_cost"):
         env=env,
     )
     built = dest / "release/examples" / (name + EXE)
-    RESULTS.mkdir(parents=True, exist_ok=True)
-    binary = RESULTS / (name + "-" + engine + EXE)
+    directory = RESULTS if directory is None else directory
+    directory.mkdir(parents=True, exist_ok=True)
+    binary = directory / (name + "-" + engine + EXE)
     if not binary.exists() or digest(built) != digest(binary):
         shutil.copy2(built, binary)
     if digest(binary) != digest(built):
@@ -68,14 +69,13 @@ def large(run, desktop=None):
             or r["verified_views"] < 378
         ):
             raise ValueError("Incomplete window check")
-        if r["windowed"]:
-            if (
-                r["scan_bytes"] != size
-                or r["truncated"]
-                or r["peak_bytes"] > 16 * MIB
-                or r["held_bytes"] > 32 * MIB
-            ):
-                raise ValueError("Incomplete window or budget overrun")
+        if r["windowed"] and (
+            r["scan_bytes"] != size
+            or r["truncated"]
+            or r["peak_bytes"] > 16 * MIB
+            or r["held_bytes"] > 32 * MIB
+        ):
+            raise ValueError("Incomplete window or budget overrun")
         rows.append(r)
         print({k: r[k] for k in ("bytes", "first_us", "complete_us", "edit_us", "peak_bytes")})
     result = {"profile": "optimized", "program": digest(binary), "rows": rows}
