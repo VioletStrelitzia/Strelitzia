@@ -1,6 +1,6 @@
 //! Immutable timeline snapshots. A validated string edit leaves record order,
 //! roles and links intact. Offsets in an edited snapshot are evaluated by page.
-use super::Event;
+use super::{Event, Span};
 use std::{
     ops::Index,
     sync::{Arc, OnceLock},
@@ -18,15 +18,21 @@ pub struct Events {
 struct Offsets {
     first: usize,
     // Coordinates refer to the document immediately before each change.
-    changes: Vec<(u32, i32)>,
+    changes: Vec<Shift>,
     pages: Vec<OnceLock<Box<[Event]>>>,
 }
+#[derive(Clone, Copy, Debug)]
+struct Shift {
+    body: Span,
+    delta: i32,
+}
+
 impl Offsets {
     fn adjust(&self, event: &mut Event) {
-        for &(end, delta) in &self.changes {
+        for &Shift { body, delta } in &self.changes {
             // A change has already been range checked against a <= 256 MiB
             // document, including inherited references to earlier records.
-            event.shift(end, delta).expect("validated source offset");
+            event.shift(body.b, delta).expect("validated source offset");
         }
     }
 }
@@ -90,18 +96,35 @@ impl Events {
     pub(super) fn moved(
         &self,
         first: usize,
-        end: u32,
+        body: Span,
         delta: i32,
-        stop: &impl Fn() -> bool,
+        stop: &dyn Fn() -> bool,
     ) -> Option<Self> {
+        if stop() {
+            return None;
+        }
         if delta == 0 {
             return Some(self.clone());
         }
         let mut changes = vec![];
+        let mut edit = Shift { body, delta };
         let mut start = first;
         let mut base = self.base.clone();
         if let Some(s) = &self.shifted {
-            if s.changes.len() >= MAX_CHANGES {
+            // update_line reproved every binding in the row and no other
+            // field can point inside this string. Adjacent edits to that
+            // same span therefore compose even when the first one shrank it.
+            if let Some(last) = s.changes.last()
+                && last.body.a == body.a
+                && last.body.b.checked_add_signed(last.delta) == Some(body.b)
+            {
+                start = start.min(s.first);
+                changes.extend_from_slice(&s.changes[..s.changes.len() - 1]);
+                edit = Shift {
+                    body: last.body,
+                    delta: last.delta.checked_add(delta)?,
+                };
+            } else if s.changes.len() >= MAX_CHANGES {
                 let mut data = Vec::with_capacity(self.len());
                 // Reading through self[i] would populate every lazy page of
                 // the old snapshot while also constructing the new full table.
@@ -122,7 +145,14 @@ impl Events {
                 changes.clone_from(&s.changes);
             }
         }
-        changes.push((end, delta));
+        if edit.delta != 0 {
+            changes.push(edit);
+        } else if changes.is_empty() {
+            return Some(Self {
+                base,
+                shifted: None,
+            });
+        }
         let pages = (0..base.len().div_ceil(PAGE))
             .map(|_| OnceLock::new())
             .collect();
@@ -138,7 +168,7 @@ impl Events {
     pub fn storage_bytes(&self) -> usize {
         self.base.capacity() * size_of::<Event>()
             + self.shifted.as_ref().map_or(0, |s| {
-                s.changes.capacity() * size_of::<(u32, i32)>()
+                s.changes.capacity() * size_of::<Shift>()
                     + s.pages.capacity() * size_of::<OnceLock<Box<[Event]>>>()
                     + s.pages
                         .iter()
@@ -194,7 +224,63 @@ impl<'a> IntoIterator for &'a Events {
 #[cfg(all(test, feature = "trajectory"))]
 mod tests {
     use super::*;
-    use violet_records::{Kind, Role, Span};
+    use violet_records::{Kind, Role};
+    #[test]
+    fn repeated_edits_compose_offsets_without_materializing_history() {
+        let mut original = Events::default();
+        for i in 0..PAGE * 4 {
+            let start = (i * 100) as u32;
+            original.building().push(Event {
+                role: Role::User,
+                turn: 1,
+                record: i as u32,
+                pair: None,
+                kind: Kind::String,
+                start,
+                body: Span {
+                    a: start + 20,
+                    b: start + 30,
+                },
+                name: Span { a: 1, b: 10 },
+                link: Span {
+                    a: start + 40,
+                    b: start + 55,
+                },
+                time: Default::default(),
+                single_line: true,
+                fallback: false,
+            });
+        }
+        let mut active = original.clone();
+        let mut reference = original.base.as_ref().clone();
+        let index = PAGE + 14;
+        for change in [-5, 3, 1, 1].into_iter().cycle().take(64) {
+            let body = reference[index].body;
+            for e in &mut reference[index..] {
+                e.shift(body.b, change).unwrap();
+            }
+            let before = active.clone();
+            active = active.moved(index, body, change, &|| false).unwrap();
+            assert!(Arc::ptr_eq(&active.base, &original.base));
+            assert!(active.shifted.as_ref().is_none_or(|s| s.changes.len() == 1));
+            assert_eq!(before[index].body, body);
+            for i in [0, index - 1, index, index + 1, PAGE * 3] {
+                assert_eq!(active[i], reference[i]);
+            }
+        }
+        assert!(active.shifted.is_none());
+        assert_eq!(active, original);
+        let first = active
+            .moved(index, active[index].body, 3, &|| false)
+            .unwrap();
+        let second = first
+            .moved(index + 1, first[index + 1].body, -3, &|| false)
+            .unwrap();
+        assert_eq!(second.shifted.as_ref().unwrap().changes.len(), 2);
+        assert_ne!(second[index], original[index]);
+        assert_eq!(second[index + 2], original[index + 2]);
+    }
+
     #[test]
     fn flattening_offsets_does_not_populate_the_prior_snapshot() {
         let e = Event {
@@ -214,11 +300,11 @@ mod tests {
         let mut events = Events::default();
         events.building().resize(PAGE * 4, e);
         for _ in 0..MAX_CHANGES {
-            events = events.moved(0, 1, 2, &|| false).unwrap();
+            events = events.moved(0, Span { a: 0, b: 1 }, 2, &|| false).unwrap();
         }
         let before = events.storage_bytes();
-        assert!(events.moved(0, 1, 1, &|| true).is_none());
-        let fresh = events.moved(0, 1, 1, &|| false).unwrap();
+        assert!(events.moved(0, Span { a: 0, b: 1 }, 1, &|| true).is_none());
+        let fresh = events.moved(0, Span { a: 0, b: 1 }, 1, &|| false).unwrap();
         assert_eq!(events.storage_bytes(), before);
         assert_eq!(fresh[PAGE * 3].start, 1000 + 2 * MAX_CHANGES as u32 + 1);
         assert_eq!(events[PAGE * 3].start, 1000 + 2 * MAX_CHANGES as u32);

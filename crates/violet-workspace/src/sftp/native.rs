@@ -88,12 +88,28 @@ fn run_with_limit<T>(
     work: impl Future<Output = Result<T>>,
 ) -> Result<T> {
     ensure!(!token.stopped(), "Cancelled");
+    // Erase the polling type before constructing the timeout and select
+    // futures. Each SFTP operation still owns its output and borrow scope.
     complete(runtime, async {
-        tokio::select! {
-            result = tokio::time::timeout(Duration::from_secs(secs),work) => result.context("SSH timeout")?,
-            _ = async {while !token.stopped(){tokio::time::sleep(Duration::from_millis(80)).await}} => bail!("Cancelled"),
+        let mut result = None;
+        {
+            let task = std::pin::pin!(async { result = Some(work.await) });
+            // On timeout the borrowed task must also be dropped under Tokio.
+            drive_request(token, secs, task).await?;
         }
+        result.expect("completed SFTP request has an output")
     })
+}
+
+async fn drive_request(
+    token: &dyn Stop,
+    secs: u64,
+    task: std::pin::Pin<&mut dyn Future<Output = ()>>,
+) -> Result<()> {
+    tokio::select! {
+        result=tokio::time::timeout(Duration::from_secs(secs),task)=>result.context("SSH timeout"),
+        _=async {while !token.stopped(){tokio::time::sleep(Duration::from_millis(80)).await}} => bail!("Cancelled"),
+    }
 }
 
 // Do not forward server banners or arbitrary stderr to the UI. Only

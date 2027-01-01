@@ -221,6 +221,15 @@ impl Document {
         structured: bool,
         cancelled: impl Fn() -> bool,
     ) -> Self {
+        Self::template_view(template, text, previous, structured, &cancelled)
+    }
+    fn template_view(
+        template: Template,
+        text: &Rope,
+        previous: Option<(&Self, &Pending)>,
+        structured: bool,
+        cancelled: &dyn Fn() -> bool,
+    ) -> Self {
         let mut doc = Self::default();
         if let Format::Delimited(sep) = template.format {
             if structured {
@@ -232,10 +241,10 @@ impl Document {
                             text,
                             sep,
                             template.header,
-                            &cancelled,
+                            cancelled,
                         )
                     })
-                    .map_or_else(|| Table::parse(text, sep, template.header, &cancelled), Ok);
+                    .map_or_else(|| Table::parse(text, sep, template.header, cancelled), Ok);
                 doc.set_data(text, result.map(Model::Grid));
             }
             return doc;
@@ -245,17 +254,17 @@ impl Document {
             let mut doc = if text.len_bytes() <= 64 << 10 && template.format == Format::Json {
                 Self::code(lang, text, previous, &cancelled)
             } else {
-                JsonSource::scan(text, &cancelled)
+                JsonSource::scan(text, cancelled)
             };
             if structured && !cancelled() {
                 doc.set_data(
                     text,
-                    Tree::json(template.format, text, &cancelled).map(Model::Outline),
+                    Tree::json(template.format, text, cancelled).map(Model::Outline),
                 );
             }
             return doc;
         }
-        if !tree::within_budget(text, &cancelled) {
+        if !tree::within_budget(text, cancelled) {
             if structured {
                 doc.data = Some(Box::new(Err(Issue::Limit)));
             }
@@ -267,7 +276,7 @@ impl Document {
                 .syntax
                 .as_ref()
                 .ok_or(Issue::Invalid(0))
-                .and_then(|s| Tree::parse(template.format, s.tree.root_node(), &cancelled))
+                .and_then(|s| Tree::parse(template.format, s.tree.root_node(), cancelled))
                 .map(Model::Outline);
             doc.set_data(text, model);
         }

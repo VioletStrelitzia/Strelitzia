@@ -46,7 +46,7 @@ impl Table {
         text: &Rope,
         separator: u8,
         header: bool,
-        cancelled: &impl Fn() -> bool,
+        cancelled: &dyn Fn() -> bool,
     ) -> Option<Self> {
         let Model::Grid(old) = &prior.model else {
             return None;
@@ -112,7 +112,7 @@ impl Table {
         text: &Rope,
         separator: u8,
         header: bool,
-        cancelled: &impl Fn() -> bool,
+        cancelled: &dyn Fn() -> bool,
     ) -> Result<Self, Issue> {
         if text.len_bytes() == 0 {
             return Err(Issue::Empty);

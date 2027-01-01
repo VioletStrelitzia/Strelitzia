@@ -1,9 +1,12 @@
 //! Inline high-precedence tokens are recognized left-to-right. Runs are
 //! resolved only when their bracket scope is known.
 use super::*;
+pub(super) const WIDE: usize = 16 << 10;
 mod atoms;
 mod brackets;
 mod emphasis;
+mod spool;
+pub(super) use spool::Spool;
 mod text;
 use source::spaces;
 use text::Text;
@@ -52,7 +55,8 @@ fn skip(text: &[u8]) -> usize {
 struct Inline<'a, 'p> {
     text: Text<'a>,
     source: &'p Source<'a>,
-    out: &'p mut VecDeque<Spanned<'a>>,
+    out: spool::Queue<'p, 'a>,
+    future: Future,
     refs: &'p links::Definitions,
     key: &'p mut String,
     projecting: bool,
@@ -70,8 +74,44 @@ struct Inline<'a, 'p> {
 pub(super) struct Pending<'a> {
     text: Text<'a>,
     at: usize,
+    future: Future,
     ticks: atoms::Ticks,
     math: Option<atoms::MathScope>,
+}
+// A single, memoized negative proof per marker and paragraph. A raw
+// marker is only a possibility (it could be escaped or inside code).
+#[derive(Default, Clone, Copy)]
+struct Future {
+    last: [Option<usize>; 4],
+    literal_pipes: bool,
+}
+impl Future {
+    fn remains(&mut self, text: &[u8], at: usize, mark: u8, stop: &dyn Fn() -> bool) -> bool {
+        let ix = match mark {
+            b']' => 0,
+            b'*' => 1,
+            b'_' => 2,
+            b'~' => 3,
+            _ => unreachable!(),
+        };
+        if let Some(end) = self.last[ix] {
+            return end > at;
+        }
+        let mut end = text.len();
+        while end > at {
+            if stop() {
+                return true;
+            }
+            let start = at.max(end.saturating_sub(8192));
+            if let Some(i) = memchr::memrchr(mark, &text[start..end]) {
+                self.last[ix] = Some(start + i + 1);
+                return true;
+            }
+            end = start;
+        }
+        self.last[ix] = Some(at);
+        false
+    }
 }
 enum Step {
     Done,
@@ -142,7 +182,11 @@ impl<'a> Parser<'a, '_> {
                 Cow::Owned(s)
             }
         };
-        self.flat_tokens(value, span.start, false);
+        if span.len() >= WIDE {
+            self.batch(Text::flat_text(value, span.start, false), 0, 128, None)
+        } else {
+            self.flat_tokens(value, span.start, false);
+        }
     }
     pub(super) fn inlines(&mut self, lines: &[Line], cell: bool) {
         if self.collect {
@@ -234,7 +278,8 @@ impl<'a> Parser<'a, '_> {
             refs: &self.refs,
             key: &mut self.scratch.key,
             projecting: self.projecting,
-            out: &mut self.out,
+            out: spool::Queue::new(&mut self.out),
+            future: Future::default(),
             stop: self.stop,
             runs: std::mem::take(&mut self.scratch.runs),
             brackets: std::mem::take(&mut self.scratch.brackets),
@@ -245,6 +290,7 @@ impl<'a> Parser<'a, '_> {
             math_scope: None,
         };
         let start = if let Some(state) = prior.as_mut() {
+            tokenizer.future = state.future;
             tokenizer.math_scope = state.math;
             tokenizer.ticks = std::mem::take(&mut state.ticks);
             state.at
@@ -257,6 +303,7 @@ impl<'a> Parser<'a, '_> {
                 let next = Pending {
                     text: tokenizer.text,
                     at,
+                    future: tokenizer.future,
                     ticks: tokenizer.ticks,
                     math: tokenizer.math_scope,
                 };
@@ -269,6 +316,12 @@ impl<'a> Parser<'a, '_> {
                 self.tasks.push(Action::Inline(state));
             }
             Step::Done => (),
+        }
+        if let Some(tail) = tokenizer.out.tail
+            && !self.cancelled
+        {
+            debug_assert!(self.replay.is_none());
+            self.replay = Some(tail);
         }
         if tokenizer.runs.capacity() <= 1024 {
             tokenizer.runs.clear();
@@ -299,18 +352,24 @@ impl<'a> Inline<'a, '_> {
     }
     fn emit(&mut self, e: Event<'a>, r: Range<usize>) {
         let span = self.text.range(r);
-        self.out.push_back((e, span))
+        if self.out.tail.is_some() {
+            match e {
+                Event::SoftBreak if self.out.store(span.clone(), spool::Kind::Soft) => return,
+                Event::HardBreak if self.out.store(span.clone(), spool::Kind::Hard) => return,
+                _ => (),
+            }
+        }
+        self.out.push((e, span), false)
     }
     #[inline(always)]
     fn plain(&mut self, a: usize, z: usize) {
         if a >= z {
             return;
         }
-        // Unresolved brackets may still need these slots when a WikiLink
-        // alias closes. Outside them the projector reads ordinary bytes
-        // through the source range and only examines single stars.
+        // The opening bracket reserves its own slot. Only a pending wiki
+        // alias can still inspect the rest of this label. Ordinary text is
+        // read from the Rope, except single stars used for CJK recovery.
         if self.projecting
-            && self.brackets.is_empty()
             && self.wiki_pair.is_none()
             && (z - a != 1 || self.text.value.as_bytes()[a] != b'*')
         {
@@ -319,11 +378,17 @@ impl<'a> Inline<'a, '_> {
         if self.text.cell && !self.text.flat() {
             let mut left = a;
             for right in self.text.pieces(a, z) {
-                self.out.push_back(self.literal(left, right));
+                self.out.push(self.literal(left, right), true);
                 left = right;
             }
         } else {
-            self.out.push_back(self.literal(a, z));
+            if self.out.tail.is_some() {
+                let span = self.text.range(a..z);
+                if span.len() == z - a && self.out.store(span, spool::Kind::Text) {
+                    return;
+                }
+            }
+            self.out.push(self.literal(a, z), true);
         }
     }
     #[inline]
@@ -401,11 +466,33 @@ impl<'a> Inline<'a, '_> {
         }
         next
     }
+    fn checkpoint(&mut self, at: usize) -> bool {
+        let text = self.text.value.as_bytes();
+        if !self.brackets.is_empty() || self.wiki_pair.is_some() {
+            if self.future.remains(text, at, b']', self.stop) {
+                return false;
+            }
+            // The opening tokens are already literal. Preserve pipe token
+            // boundaries even when no actual closer remains.
+            self.future.literal_pipes = true;
+        }
+        self.sealed() || self.no_partner(at)
+    }
     fn scan(&mut self, mut i: usize, mut a: usize, mut threshold: usize) -> Step {
         let mut budget = a + 8192;
         while i < self.text.value.len() {
             if i >= budget {
                 budget = i + 8192;
+                if threshold != usize::MAX && self.out.len() >= 256 {
+                    if i == a && self.out.len() >= threshold {
+                        if self.checkpoint(i) {
+                            self.pair(0);
+                            return Step::More(i);
+                        }
+                        threshold = self.out.len().saturating_mul(2);
+                    }
+                    self.out.defer();
+                }
                 if (self.stop)() {
                     return Step::Cancel;
                 }
@@ -422,10 +509,11 @@ impl<'a> Inline<'a, '_> {
                 i = self.linebreak(a, i + usize::from(slash), slash);
                 a = i;
                 if self.out.len() >= threshold && i < self.text.value.len() {
-                    if self.brackets.is_empty() && self.wiki_pair.is_none() && self.sealed() {
+                    if self.checkpoint(i) {
                         self.pair(0);
                         return Step::More(i);
                     }
+                    self.out.defer();
                     // An open span may consume the entire paragraph. Double the
                     // interval so failed checks cannot turn into quadratic work.
                     threshold = self.out.len().saturating_mul(2);
@@ -433,13 +521,21 @@ impl<'a> Inline<'a, '_> {
                 continue;
             }
             if c == b'!' && next != Some(b'[')
-                || c == b'|' && self.brackets.is_empty() && self.wiki_pair.is_none()
+                || c == b'|'
+                    && !self.future.literal_pipes
+                    && self.brackets.is_empty()
+                    && self.wiki_pair.is_none()
             {
                 i += 1;
                 continue;
             }
             self.plain(a, i);
             let done = match c {
+                b'[' | b'!' if self.future.literal_pipes => {
+                    let z = i + 1 + usize::from(c == b'!');
+                    self.plain(i, z);
+                    Some(z)
+                }
                 b'\\' if next.is_some_and(|b| b.is_ascii_punctuation()) => {
                     self.plain(i + 1, i + 2);
                     Some(i + 2)

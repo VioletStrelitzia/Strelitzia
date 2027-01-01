@@ -7,8 +7,9 @@ pub(super) struct Run {
     mark: u8,
     open: bool,
     close: bool,
-    original: usize,
-    left: usize,
+    // Longer runs are unconditionally literal (see run below).
+    original: u16,
+    left: u16,
     pub(super) slot: usize,
 }
 impl Run {
@@ -65,8 +66,8 @@ impl<'a> Inline<'a, '_> {
                 mark,
                 open,
                 close,
-                original: n,
-                left: n,
+                original: n as u16,
+                left: n as u16,
                 slot: self.out.len(),
             })
         }
@@ -77,8 +78,10 @@ impl<'a> Inline<'a, '_> {
         };
         let pos = self.text.locate(a);
         for i in 0..n {
-            self.out
-                .push_back((Event::Text(Cow::Borrowed(literal)), pos + i..pos + i + 1))
+            self.out.push(
+                (Event::Text(Cow::Borrowed(literal)), pos + i..pos + i + 1),
+                true,
+            )
         }
         z
     }
@@ -97,6 +100,35 @@ impl<'a> Inline<'a, '_> {
             })
     }
 
+    pub(super) fn no_partner(&mut self, at: usize) -> bool {
+        let mut depth = 0;
+        let mut marks = [0usize; 16];
+        for (idx, item) in self.runs.iter().enumerate() {
+            if item.close && depth > 0 {
+                let left = self.runs[marks[depth - 1]];
+                if left.left != item.left || !left.accepts(*item) {
+                    return self.runs.iter().filter(|r| r.open).all(|r| {
+                        !self
+                            .future
+                            .remains(self.text.value.as_bytes(), at, r.mark, self.stop)
+                    });
+                }
+                depth -= 1;
+            } else if item.open {
+                if depth == marks.len() {
+                    return false;
+                }
+                marks[depth] = idx;
+                depth += 1;
+            }
+        }
+        marks[..depth].iter().all(|&j| {
+            !self
+                .future
+                .remains(self.text.value.as_bytes(), at, self.runs[j].mark, self.stop)
+        })
+    }
+
     pub(super) fn pair(&mut self, from: usize) {
         // A lone opener has no possible partner. An isolated matching
         // pair does not need the search floors used by the nested case.
@@ -112,7 +144,7 @@ impl<'a> Inline<'a, '_> {
             && left.left <= 2
         {
             let n = left.left;
-            self.bind(left.slot, right.slot, n, right.mark);
+            self.bind(left.slot, right.slot, usize::from(n), right.mark);
             self.runs.truncate(from);
             return;
         }
@@ -129,7 +161,7 @@ impl<'a> Inline<'a, '_> {
                     b'_' => 6,
                     _ => 12,
                 };
-                let key = base + 3 * usize::from(cur.open) + cur.original % 3;
+                let key = base + 3 * usize::from(cur.open) + usize::from(cur.original % 3);
                 while cur.left > 0 && top > from {
                     let mut low = floor[key].min(top);
                     if cur.mark == b'~' {
@@ -144,9 +176,9 @@ impl<'a> Inline<'a, '_> {
                     };
                     let left = self.runs[pos];
                     let n = 2.min(left.left).min(cur.left);
-                    let a = left.slot + left.left - n;
-                    let b = cur.slot + cur.original - cur.left;
-                    self.bind(a, b, n, cur.mark);
+                    let a = left.slot + usize::from(left.left - n);
+                    let b = cur.slot + usize::from(cur.original - cur.left);
+                    self.bind(a, b, usize::from(n), cur.mark);
                     self.runs[pos].left -= n;
                     cur.left -= n;
                     top = pos + usize::from(left.left > n);
@@ -157,7 +189,7 @@ impl<'a> Inline<'a, '_> {
                 }
             }
             if cur.open && cur.left > 0 {
-                cur.slot += cur.original - cur.left;
+                cur.slot += usize::from(cur.original - cur.left);
                 self.runs[top] = cur;
                 top += 1;
             }
@@ -165,7 +197,7 @@ impl<'a> Inline<'a, '_> {
         self.runs.truncate(from)
     }
     fn bind(&mut self, a: usize, b: usize, n: usize, mark: u8) {
-        let span = self.out[a].1.start..self.out[b + n - 1].1.end;
+        let span = self.out.range(a).start..self.out.range(b + n - 1).end;
         let tag = if mark == b'~' {
             Tag::Strikethrough
         } else if n == 2 {
@@ -173,11 +205,11 @@ impl<'a> Inline<'a, '_> {
         } else {
             Tag::Emphasis
         };
-        self.out[b] = (Event::End(tag.end()), span.clone());
-        self.out[a] = (Event::Start(tag), span);
+        self.out.set(b, (Event::End(tag.end()), span.clone()));
+        self.out.set(a, (Event::Start(tag), span));
         if n == 2 {
-            self.out[a + 1] = empty();
-            self.out[b + 1] = empty()
+            self.out.set(a + 1, empty());
+            self.out.set(b + 1, empty())
         }
     }
 }

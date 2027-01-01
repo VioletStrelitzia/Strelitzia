@@ -37,6 +37,10 @@
 | [一次退格应该删掉几个字节](text-editing.md#七一次退格应该删掉几个字节) | E3 | 采用 | `python3 -B tools/dev.py text-kernel --extended` |
 | [收拢被反复编译的循环](binary-size.md#收拢被反复编译的循环) | E3 | 采用 | `cargo test --locked -p violet-workspace --lib shared_runtime_preserves_borrowed_results_timeout_and_cancellation` |
 | [一列日期需要一个完整的历法库吗](binary-size.md#一列日期需要一个完整的历法库吗) | E2 | 采用 | `cargo test --locked -p violet-document --lib exhaust_calendar_against_previous_date_arithmetic -- --ignored` |
+| [后台结果回来，是否需要排整屏](text-editing.md#八后台结果回来是否需要排整屏) | E3 | 采用 | `cargo test --locked -p violet-editor --lib viewport::` |
+| [一个迟迟不闭合的左括号](markdown-engine.md#一个迟迟不闭合的左括号) | E2 | 部分采用 | `cargo run --locked --release -p violet-document --example markdown_cost -- --scopes` |
+| [连续改一个字段会搬动多少事件](search.md#连续改一个字段会搬动多少事件) | E2 | 采用 | `cargo run --locked --release -p violet-document --example markdown_cost -- --records` |
+| [搜索「统学」为什么还能找到「统计学」](search.md#搜索统学为什么还能找到统计学) | E2 | 采用 | `cargo run --locked --release -p violet-workspace --no-default-features --example review_cost` |
 
 ## 从结论追到代码
 
@@ -213,6 +217,30 @@ X11 按需提前刷新。嵌套 Wayland 未见可信单次加速。两条路径�
 在固定的 19 字节缓冲区内完成 Excel 序号显示，两套起算日逐日对照 Jiff。 复查条件为需要负日期、通用日历或自定义格式时重新判断显示边界。
 
 [实现 · display](../../crates/violet-document/src/sheets/office/serial.rs) · [验证 · exhaust_calendar_against_previous_date_arithmetic](../../crates/violet-document/src/sheets/office/serial.rs) · [记录 · kernel](../measurements/2027-01-02-text-kernel.json) · [来源 1](https://support.microsoft.com/en-us/office/date-systems-in-excel-e7fe7167-48a9-4b96-bb53-5612a800b487) · [来源 2](https://learn.microsoft.com/en-us/troubleshoot/microsoft-365-apps/excel/wrongly-assumes-1900-is-leap-year)
+
+### 后台结果回来，是否需要排整屏
+
+匹配相邻版本和受影响行，保留其余行的投影。长段落只在几何和断行依据都能验证时复用前缀。 复查条件为字体回退、断行规则、表格命中发生变化或实测刷新范围变大。
+
+[实现 · accept_local_parse](../../crates/violet-editor/src/viewport/cache.rs) · [验证 · local_replacement_keeps_unrelated_rows_and_rebases_their_hit_maps](../../crates/violet-editor/src/viewport/cache.rs) · [记录 · desktop](../measurements/2027-01-02-layout-search.json) · [来源 1](https://www.unicode.org/reports/tr14/) · [来源 2](https://xi-editor.io/docs/rope_science_12.html)
+
+### 一个迟迟不闭合的左括号
+
+验证未闭合作用域的后缀，无法提前定论时保留紧凑槽。延迟闭合仍有解包成本。 复查条件为持续跨段强调或超宽行成为主要延迟来源。
+
+[实现 · Spool](../../crates/violet-markdown-native/src/inline/spool.rs) · [验证 · late_closure_preserves_clipped_aliases_raw_text_normalized_atoms_and_offsets](../../crates/violet-markdown-native/src/inline/tests.rs) · [记录 · scopes](../measurements/2027-01-02-layout-search.json) · [来源 1](https://spec.commonmark.org/0.31.2/#links) · [来源 2](https://spec.commonmark.org/0.31.2/#emphasis-and-strong-emphasis)
+
+### 连续改一个字段会搬动多少事件
+
+按已验证的字段边界合并位移。宽记录只在当前字段选择时建立带冲突检查的临时目录。 复查条件为交替修改不同字段占多数，或出现反复触发慢路径的协议。
+
+[实现 · moved](../../crates/violet-document/src/data/trajectory/events.rs) · [验证 · repeated_edits_compose_offsets_without_materializing_history](../../crates/violet-document/src/data/trajectory/events.rs) · [记录 · records](../measurements/2027-01-02-layout-search.json) · [来源 1](https://www.rfc-editor.org/rfc/rfc8259#section-4) · [来源 2](https://jsonlines.org/)
+
+### 搜索「统学」为什么还能找到「统计学」
+
+用汉字顺序筛除不可能的候选，榜单沿用既有分数。磁盘与内存缓冲区共用跨块行扫描。 复查条件为模糊匹配器版本、Unicode 折叠或 Rope 分行合约变化。
+
+[实现 · path_scorer](../../crates/violet-workspace/src/lib.rs) · [验证 · han_filter_and_fast_graphemes_preserve_path_scores](../../crates/violet-workspace/src/lib.rs) · [记录 · search](../measurements/2027-01-02-layout-search.json) · [来源 1](https://docs.rs/nucleo-matcher/0.3.1/nucleo_matcher/pattern/struct.Pattern.html) · [来源 2](https://docs.rs/memchr/2.8.4/memchr/memmem/struct.Finder.html)
 
 ---
 

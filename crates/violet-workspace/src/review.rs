@@ -115,10 +115,26 @@ pub struct Query {
 pub struct Pattern {
     query: Query,
     captures: bool,
-    re: Regex,
+    engine: Engine,
     include: GlobSet,
     exclude: GlobSet,
 }
+enum Engine {
+    Literal(Box<memchr::memmem::Finder<'static>>),
+    Regular(Regex),
+}
+impl Engine {
+    fn first(&self, text: &str, start: usize) -> Option<Range<usize>> {
+        match self {
+            Self::Literal(finder) => {
+                let i = start + finder.find(&text.as_bytes()[start..])?;
+                Some(i..i + finder.needle().len())
+            }
+            Self::Regular(re) => re.find_at(text, start).map(|m| m.range()),
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct Report {
     pub local_opens: usize,
@@ -153,24 +169,41 @@ impl Query {
                     .is_none_or(|s| !s.contains(['\0', '\n', '\r']) && s.len() <= OUTPUT_LIMIT),
             "Enter a single line without NUL"
         );
-        let mut pattern = if self.regex {
-            self.needle.clone()
+        // Case-insensitive literal Han text has no Unicode fold alternatives.
+        // Keep full regex semantics for words, captures and other alphabets.
+        let exact = self.exact_case
+            || self.needle.chars().all(|c| {
+                crate::basic_han(c)
+                    || c.is_ascii_digit()
+                    || c.is_ascii_punctuation()
+                    || c == ' '
+                    || matches!(c, '\u{3000}'..='\u{301f}')
+            });
+        let engine = if !self.regex && !self.word && exact {
+            Engine::Literal(Box::new(
+                memchr::memmem::Finder::new(self.needle.as_bytes()).into_owned(),
+            ))
         } else {
-            regex::escape(&self.needle)
+            let mut pattern = if self.regex {
+                self.needle.clone()
+            } else {
+                regex::escape(&self.needle)
+            };
+            if self.word {
+                pattern = format!(r"\b{{start-half}}(?:{pattern})\b{{end-half}}")
+            }
+            let re = RegexBuilder::new(&pattern)
+                .case_insensitive(!self.exact_case)
+                .size_limit(4 << 20)
+                .build()?;
+            Engine::Regular(re)
         };
-        if self.word {
-            pattern = format!(r"\b{{start-half}}(?:{pattern})\b{{end-half}}")
-        }
-        let re = RegexBuilder::new(&pattern)
-            .case_insensitive(!self.exact_case)
-            .size_limit(4 << 20)
-            .build()?;
         Ok(Pattern {
             include: globs(&self.include)?,
             exclude: globs(&self.exclude)?,
             captures: self.regex && self.replacement.as_ref().is_some_and(|s| s.contains('$')),
             query: self,
-            re,
+            engine,
         })
     }
 }
@@ -325,7 +358,7 @@ impl<'a> Scan<'a> {
                 None => return,
             },
         };
-        let Some(found) = self.pattern.re.find(&name) else {
+        let Some(found) = self.pattern.engine.first(&name, 0) else {
             return;
         };
         if self.report.names == LIMIT {
@@ -335,7 +368,7 @@ impl<'a> Scan<'a> {
         }
         self.names.push(NameHit {
             path: path.to_owned(),
-            preview: snippet(&name, found.range(), None),
+            preview: snippet(&name, found, None),
         });
         self.report.names += 1;
         if self.report.names == 1 || self.names.len() == 64 {
@@ -389,26 +422,7 @@ impl<'a> Scan<'a> {
             writable: disk.is_some_and(|d| d.0),
         });
         let mut m = self.matcher(src.writable);
-        let mut offset = 0;
-        for (n, line) in doc.text.lines().enumerate() {
-            if m.done() {
-                break;
-            }
-            if line.len_bytes() > LINE_LIMIT + 3 {
-                m.skipped += 1;
-            } else {
-                let raw: Cow<'_, str> = line.into();
-                m.line(
-                    raw.trim_end_matches([
-                        '\n', '\r', '\u{85}', '\u{2028}', '\u{2029}', '\x0b', '\x0c',
-                    ]),
-                    offset,
-                    doc.base_line + n + 1,
-                    &mut |hit| self.push(&src, hit),
-                )?;
-            }
-            offset += line.len_bytes();
-        }
+        m.rope(&doc.text, doc.base_line, &mut |hit| self.push(&src, hit))?;
         self.finish(m);
         Ok(())
     }

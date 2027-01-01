@@ -343,7 +343,7 @@ impl Rows {
         &mut self,
         table: Arc<Table>,
         top: bool,
-        cancelled: &impl Fn() -> bool,
+        cancelled: &dyn Fn() -> bool,
     ) -> bool {
         let mut n = table.lines.start;
         while n < table.lines.end {
@@ -541,7 +541,7 @@ impl Document {
         &self,
         text: &Rope,
         pending: &Pending,
-        cancelled: &impl Fn() -> bool,
+        cancelled: &dyn Fn() -> bool,
     ) -> Option<MarkdownUpdate> {
         let (prefix, suffix) = pending.unchanged?;
         let n = pending.single_line()?;

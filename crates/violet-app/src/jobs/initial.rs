@@ -116,6 +116,7 @@ impl Index {
                 revision: 0,
                 document: Arc::new(doc),
                 projection_unchanged: false,
+                refresh: None,
                 rebuild_us: now.elapsed().as_micros() as u64,
             });
         }

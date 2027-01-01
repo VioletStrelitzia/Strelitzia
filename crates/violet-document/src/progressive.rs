@@ -36,7 +36,7 @@ impl Progress<'_> {
         &mut self,
         d: &mut Document,
         t: &Rope,
-        stop: &impl Fn() -> bool,
+        stop: &dyn Fn() -> bool,
         stats: &mut ParseStats,
     ) {
         if self.jobs.is_empty() {

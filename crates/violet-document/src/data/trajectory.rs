@@ -63,7 +63,7 @@ impl Timeline {
         t: &Rope,
         format: Format,
         schema: &Schema,
-        cancelled: &impl Fn() -> bool,
+        cancelled: &dyn Fn() -> bool,
     ) -> Result<Self, Issue> {
         Self::scan(t, format, schema, cancelled)?.finish(t, cancelled)
     }
@@ -72,7 +72,7 @@ impl Timeline {
         t: &Rope,
         format: Format,
         schema: &Schema,
-        cancelled: &impl Fn() -> bool,
+        cancelled: &dyn Fn() -> bool,
     ) -> Result<Self, Issue> {
         // A common JSONL record contributes one event. Bound the initial
         // allocation for sparse, malformed or whitespace-heavy inputs.
@@ -133,7 +133,7 @@ impl Timeline {
         )?;
         Ok(timeline)
     }
-    fn finish(mut self, t: &Rope, cancelled: &impl Fn() -> bool) -> Result<Self, Issue> {
+    fn finish(mut self, t: &Rope, cancelled: &dyn Fn() -> bool) -> Result<Self, Issue> {
         if self.events.is_empty() {
             return Err(Issue::Empty);
         }
@@ -141,7 +141,7 @@ impl Timeline {
         self.events.building().shrink_to_fit();
         Ok(self)
     }
-    fn associate(&mut self, t: &Rope, cancelled: &impl Fn() -> bool) -> Result<(), Issue> {
+    fn associate(&mut self, t: &Rope, cancelled: &dyn Fn() -> bool) -> Result<(), Issue> {
         let events = self.events.building();
         let mut pending: HashMap<Cow<'_, str>, Option<usize>> = HashMap::new();
         let mut allocated = 0;
@@ -221,8 +221,18 @@ impl Document {
         source_visible: bool,
         cancelled: impl Fn() -> bool + Sync,
     ) -> Self {
+        Self::trajectory_view(format, text, schema, previous, source_visible, &cancelled)
+    }
+    fn trajectory_view(
+        format: Format,
+        text: &Rope,
+        schema: &Schema,
+        previous: Option<(&Self, &super::Pending)>,
+        source_visible: bool,
+        cancelled: &(dyn Fn() -> bool + Sync),
+    ) -> Self {
         let mut doc = if source_visible && format != Format::JsonLines {
-            JsonSource::scan(text, &cancelled)
+            JsonSource::scan(text, cancelled)
         } else {
             Self::default()
         };
@@ -233,7 +243,7 @@ impl Document {
                     return None;
                 }
                 if format == Format::JsonLines {
-                    Timeline::update_line(snapshot, pending, text, schema, &cancelled)
+                    Timeline::update_line(snapshot, pending, text, schema, cancelled)
                 } else if text.is_instance(&snapshot.source)
                     && let Model::Timeline(t) = &snapshot.model
                 {
@@ -245,7 +255,7 @@ impl Document {
             doc.set_data(
                 text,
                 incremental
-                    .map_or_else(|| Timeline::index(text, format, schema, &cancelled), Ok)
+                    .map_or_else(|| Timeline::index(text, format, schema, cancelled), Ok)
                     .map(Model::Timeline),
             );
             if source_visible && format == Format::JsonLines && !cancelled() {
@@ -253,7 +263,7 @@ impl Document {
                     doc.json = Some(Box::new(JsonSource::lines(text)));
                 } else {
                     // Incomplete input has no verified anchors.
-                    let full = JsonSource::scan(text, &cancelled);
+                    let full = JsonSource::scan(text, cancelled);
                     doc.json = full.json;
                     doc.folds = full.folds;
                 }

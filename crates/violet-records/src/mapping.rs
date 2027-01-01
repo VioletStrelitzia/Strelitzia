@@ -21,11 +21,16 @@ impl<'a> Record<'a> {
         timeline: &mut Batch<'_>,
         cancelled: &dyn Fn() -> bool,
     ) -> Result<(), Issue> {
+        let mut fields = Fields {
+            record: self,
+            index: None,
+        };
         if let Some(row) = streamed {
-            return self.append(row, schema, timeline);
+            return fields.append(row, schema, timeline);
         }
         let Some(container) = schema.records.iter().find_map(|p| {
-            self.select(0, p)
+            fields
+                .select(0, p)
                 .filter(|&i| p == "$" || self.entries[i].kind == Kind::List)
         }) else {
             return Err(Issue::Invalid(self.entries[0].range().start));
@@ -34,7 +39,7 @@ impl<'a> Record<'a> {
             if cancelled() {
                 return Err(Issue::Cancelled);
             }
-            self.append(row, schema, timeline)?;
+            fields.append(row, schema, timeline)?;
         }
         Ok(())
     }
@@ -73,30 +78,117 @@ impl<'a> Record<'a> {
             .into_iter()
             .chain(self.nodes(index).take(if array { usize::MAX } else { 0 }))
     }
+}
+
+// Record selectors frequently probe the same wide object for absent or
+// alternative field names. Use a stack directory only at that node. A
+// bucket is a candidate, never proof of equality. Escaped keys and
+// collisions keep the original first-duplicate semantics.
+struct Keys {
+    row: usize,
+    slots: [u32; 64],
+}
+fn bucket(key: &[u8]) -> usize {
+    match key {
+        [] => 0,
+        [first, ..] => {
+            (usize::from(*first) * 23 ^ usize::from(key[key.len() - 1]) * 7 ^ key.len()) & 63
+        }
+    }
+}
+
+impl Keys {
+    fn prepare(record: &Record<'_>, row: usize) -> Option<Self> {
+        let root = &record.entries[row];
+        if root.kind != Kind::Map
+            || root.children < if record.fragment.is_some() { 8 } else { 3 }
+            || root.children > 512
+        {
+            return None;
+        }
+        let mut slots = [0; 64];
+        for index in record.nodes(row) {
+            let key = record.entries[index].key()?;
+            // Schema paths are validated to at most 128 UTF-8 bytes.
+            if key.len() > 512 {
+                return None;
+            }
+            let remote;
+            let raw = match record.local(key.clone()) {
+                Some(raw) => raw,
+                None => {
+                    remote = (record.read)(key)?;
+                    &remote
+                }
+            };
+            if raw.contains('\\') {
+                return None;
+            }
+            let target = &mut slots[bucket(&raw.as_bytes()[1..raw.len() - 1])];
+            *target = if *target == 0 { index as u32 } else { NONE };
+        }
+        Some(Self { row, slots })
+    }
+}
+
+struct Fields<'r, 'a> {
+    record: &'r Record<'a>,
+    index: Option<Keys>,
+}
+impl<'a> std::ops::Deref for Fields<'_, 'a> {
+    type Target = Record<'a>;
+    fn deref(&self) -> &Self::Target {
+        self.record
+    }
+}
+impl Fields<'_, '_> {
+    fn named(&self, i: usize, key: &str) -> bool {
+        let Some(r) = self.entries[i].key() else {
+            return false;
+        };
+        if r.len() < key.len() + 2 {
+            return false;
+        }
+        let raw;
+        let s = match self.local(r.clone()) {
+            Some(s) => s,
+            None if r.len() <= 512 => {
+                let Some(t) = (self.read)(r) else {
+                    return false;
+                };
+                raw = t;
+                &raw
+            }
+            _ => return false,
+        };
+        if s.len() == key.len() + 2 {
+            return &s.as_bytes()[1..s.len() - 1] == key.as_bytes();
+        }
+        s.len() <= 512
+            && s.contains('\\')
+            && serde_json::from_str::<String>(s).is_ok_and(|t| t == key)
+    }
     fn select(&self, mut node: usize, path: &str) -> Option<usize> {
         if path == "$" {
             return Some(node);
         }
         for key in path.split('.') {
-            node = self.nodes(node).find(|&i| {
-                let Some(r) = self.entries[i].key() else {
-                    return false;
-                };
-                if let Some(raw) = self.local(r.clone()) {
-                    return &raw[1..raw.len() - 1] == key
-                        || (raw.len() <= 512
-                            && raw.contains('\\')
-                            && serde_json::from_str::<String>(raw).is_ok_and(|s| s == key));
+            if let Some(index) = &self.index
+                && node == index.row
+            {
+                match index.slots[bucket(key.as_bytes())] {
+                    0 => return None,
+                    NONE => (),
+                    i => {
+                        if !self.named(i as usize, key) {
+                            return None;
+                        }
+                        node = i as usize;
+                        continue;
+                    }
                 }
-                if r.len() > 512 || r.len() < key.len() + 2 {
-                    return false;
-                }
-                (self.read)(r).is_some_and(|v| {
-                    &v[1..v.len() - 1] == key
-                        || (v.contains('\\')
-                            && serde_json::from_str::<String>(&v).is_ok_and(|s| s == key))
-                })
-            })?
+            }
+            node = self.nodes(node).find(|&i| self.named(i, key))?
         }
         Some(node)
     }
@@ -150,7 +242,13 @@ impl<'a> Record<'a> {
         self.label(span)
             .is_some_and(|s| values.iter().any(|v| v == &*s))
     }
-    fn append(&self, row: usize, schema: &Schema, timeline: &mut Batch<'_>) -> Result<(), Issue> {
+    fn append(
+        &mut self,
+        row: usize,
+        schema: &Schema,
+        timeline: &mut Batch<'_>,
+    ) -> Result<(), Issue> {
+        self.index = Keys::prepare(self.record, row);
         let base = timeline.events.len();
         let role = self.role(row, &schema.role, schema).unwrap_or(Role::Event);
         let time = self.span(self.first(row, &schema.time));
@@ -255,5 +353,105 @@ impl<'a> Record<'a> {
             e.turn = timeline.turns;
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::Cell;
+    fn with_keys(keys: &[&str], local: bool, check: impl FnOnce(&Record<'_>, &Cell<usize>)) {
+        let mut raw = String::from("{");
+        let mut entries = vec![Entry {
+            key_start: NONE,
+            key_end: 0,
+            start: 0,
+            end: 0,
+            parent: NONE,
+            next: 1 + keys.len() as u32,
+            children: keys.len() as u32,
+            depth: 0,
+            kind: Kind::Map,
+        }];
+        for (i, k) in keys.iter().enumerate() {
+            if i > 0 {
+                raw.push(',');
+            }
+            let key_start = raw.len() as u32;
+            raw.push('"');
+            raw.push_str(k);
+            raw.push('"');
+            let key_end = raw.len() as u32;
+            raw.push_str(":0");
+            entries.push(Entry {
+                key_start,
+                key_end,
+                start: key_end + 1,
+                end: key_end + 2,
+                parent: 0,
+                next: 2 + i as u32,
+                children: 0,
+                depth: 1,
+                kind: Kind::Number,
+            });
+        }
+        raw.push('}');
+        entries[0].end = raw.len() as u32;
+        let reads = Cell::new(0usize);
+        let read = |r: Range<usize>| {
+            reads.set(reads.get() + 1);
+            raw.get(r).map(str::to_string)
+        };
+        check(
+            &Record {
+                entries: &entries,
+                read: &read,
+                lines: true,
+                offset: 0,
+                fragment: local.then_some(Cow::Borrowed(&raw)),
+            },
+            &reads,
+        );
+    }
+    #[test]
+    fn bucket_is_only_a_hint_duplicate_escape_and_collision_semantics_survive() {
+        let mut keys = vec!["", "abx", "acx", "acx", "甲", "乙", "time", "中间值"];
+        for local in [false, true] {
+            with_keys(&keys, local, |record, _| {
+                assert_eq!(bucket(b"abx"), bucket(b"acx"));
+                let fields = Fields {
+                    record,
+                    index: Keys::prepare(record, 0),
+                };
+                assert!(fields.index.is_some());
+                assert_eq!(fields.select(0, "acx"), Some(3));
+                assert_eq!(fields.select(0, "adx"), None);
+                assert_eq!(fields.select(0, "中间值"), Some(8));
+            });
+        }
+        keys.insert(0, r"t\u0069me");
+        with_keys(&keys, true, |record, _| {
+            let fields = Fields {
+                record,
+                index: Keys::prepare(record, 0),
+            };
+            assert!(fields.index.is_none());
+            assert_eq!(fields.select(0, "time"), Some(1));
+        });
+    }
+
+    #[test]
+    fn missing_candidates_do_not_reread_each_field_over_the_module_boundary() {
+        let keys = ["abc", "abd", "abe", "abf", "abg", "abh", "abi", "abj"];
+        with_keys(&keys, false, |record, reads| {
+            let fields = Fields {
+                record,
+                index: Keys::prepare(record, 0),
+            };
+            for _ in 0..16 {
+                assert_eq!(fields.select(0, "role"), None);
+            }
+            assert_eq!(reads.get(), keys.len());
+        });
     }
 }

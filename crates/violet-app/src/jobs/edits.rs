@@ -71,6 +71,7 @@ impl Violet {
                 .iter()
                 .any(|p| p.path == path && p.mode != Mode::Source);
         let previous = file.doc.clone();
+        let epoch = file.parsed;
         let pending = file.pending.clone();
         let token = Cancel::default();
         file.parse = ParseState::Running(token.clone());
@@ -110,6 +111,7 @@ impl Violet {
             }
             let started = Instant::now();
             let mut projection_unchanged = false;
+            let mut refresh = None;
             let parsed = match analysis {
                 Analysis::Plain => return,
                 Analysis::Mermaid => Document::mermaid(&text),
@@ -207,6 +209,7 @@ impl Violet {
                     }
                     super::markdown::trace(generation, update.delta.stats);
                     projection_unchanged = update.projection_unchanged;
+                    refresh = super::markdown::refresh(epoch, &pending, &update);
                     update.document
                 }
                 Analysis::Code(language) => {
@@ -226,6 +229,7 @@ impl Violet {
                     revision,
                     document: Arc::new(parsed),
                     projection_unchanged,
+                    refresh,
                     rebuild_us: started.elapsed().as_micros() as u64,
                 });
             }

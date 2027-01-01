@@ -2,6 +2,10 @@
 schema = 1
 
 [commands]
+long_scopes = "cargo run --locked --release -p violet-document --example markdown_cost -- --scopes"
+record_edit = "cargo run --locked --release -p violet-document --example markdown_cost -- --records"
+path_ranking = "cargo run --locked --release -p violet-workspace --no-default-features --example review_cost"
+viewport = "cargo test --locked -p violet-editor --lib viewport::"
 md_quick = "python3 -B tools/dev.py quick markdown"
 text_kernel = "python3 -B tools/dev.py text-kernel --extended"
 sftp_runtime = "cargo test --locked -p violet-workspace --lib shared_runtime_preserves_borrowed_results_timeout_and_cancellation"
@@ -432,3 +436,59 @@ code = "crates/violet-document/src/sheets/office/serial.rs#display"
 test = "crates/violet-document/src/sheets/office/serial.rs#exhaust_calendar_against_previous_date_arithmetic"
 command = "excel_serials"
 evidence = "2027-01-02-text-kernel.json#kernel"
+
+[[study]]
+id = "local-projection"
+name = "后台结果回来，是否需要排整屏"
+topic = "text-editing"
+status = "采用"
+level = 3
+finding = "匹配相邻版本和受影响行，保留其余行的投影。长段落只在几何和断行依据都能验证时复用前缀。"
+revisit = "字体回退、断行规则、表格命中发生变化或实测刷新范围变大。"
+sources = ["https://www.unicode.org/reports/tr14/", "https://xi-editor.io/docs/rope_science_12.html"]
+code = "crates/violet-editor/src/viewport/cache.rs#accept_local_parse"
+test = "crates/violet-editor/src/viewport/cache.rs#local_replacement_keeps_unrelated_rows_and_rebases_their_hit_maps"
+command = "viewport"
+evidence = "2027-01-02-layout-search.json#desktop"
+
+[[study]]
+id = "open-delimiters"
+name = "一个迟迟不闭合的左括号"
+topic = "markdown-engine"
+status = "部分采用"
+level = 2
+finding = "验证未闭合作用域的后缀，无法提前定论时保留紧凑槽。延迟闭合仍有解包成本。"
+revisit = "持续跨段强调或超宽行成为主要延迟来源。"
+sources = ["https://spec.commonmark.org/0.31.2/#links","https://spec.commonmark.org/0.31.2/#emphasis-and-strong-emphasis"]
+code = "crates/violet-markdown-native/src/inline/spool.rs#Spool"
+test = "crates/violet-markdown-native/src/inline/tests.rs#late_closure_preserves_clipped_aliases_raw_text_normalized_atoms_and_offsets"
+command = "long_scopes"
+evidence = "2027-01-02-layout-search.json#scopes"
+
+[[study]]
+id = "record-fields"
+name = "连续改一个字段会搬动多少事件"
+topic = "search"
+level = 2
+status = "采用"
+finding = "按已验证的字段边界合并位移。宽记录只在当前字段选择时建立带冲突检查的临时目录。"
+revisit = "交替修改不同字段占多数，或出现反复触发慢路径的协议。"
+sources = ["https://www.rfc-editor.org/rfc/rfc8259#section-4","https://jsonlines.org/"]
+code = "crates/violet-document/src/data/trajectory/events.rs#moved"
+test = "crates/violet-document/src/data/trajectory/events.rs#repeated_edits_compose_offsets_without_materializing_history"
+command = "record_edit"
+evidence = "2027-01-02-layout-search.json#records"
+
+[[study]]
+id = "han-paths"
+name = "搜索「统学」为什么还能找到「统计学」"
+topic = "search"
+level = 2
+status = "采用"
+finding = "用汉字顺序筛除不可能的候选，榜单沿用既有分数。磁盘与内存缓冲区共用跨块行扫描。"
+revisit = "模糊匹配器版本、Unicode 折叠或 Rope 分行合约变化。"
+sources = ["https://docs.rs/nucleo-matcher/0.3.1/nucleo_matcher/pattern/struct.Pattern.html","https://docs.rs/memchr/2.8.4/memchr/memmem/struct.Finder.html"]
+code = "crates/violet-workspace/src/lib.rs#path_scorer"
+test = "crates/violet-workspace/src/lib.rs#han_filter_and_fast_graphemes_preserve_path_scores"
+command = "path_ranking"
+evidence = "2027-01-02-layout-search.json#search"

@@ -69,7 +69,7 @@ fn advance(old: &Recent, new: &str) -> Option<Tree> {
 pub(crate) fn paint(
     language: &str,
     text: &str,
-    stop: &impl Fn() -> bool,
+    stop: &dyn Fn() -> bool,
     work: &mut usize,
 ) -> Option<Arc<[Span]>> {
     let g = grammar(language)?;

@@ -138,8 +138,14 @@ impl<'a> Parser<'a, '_> {
             let z = start + level as usize + end.len();
             self.emit(Event::Start(Tag::Heading { level }), head.range());
             let span = z - body.len()..z;
-            self.single_text(raw, span, raw_start);
-            self.emit(Event::End(TagEnd::Heading(level)), head.range());
+            if span.len() >= inline::WIDE {
+                self.tasks
+                    .push(Action::End(TagEnd::Heading(level), head.range()));
+                self.single_text(raw, span, raw_start);
+            } else {
+                self.single_text(raw, span, raw_start);
+                self.emit(Event::End(TagEnd::Heading(level)), head.range());
+            }
             return;
         }
         if rule(s) {
@@ -176,8 +182,8 @@ impl<'a> Parser<'a, '_> {
             }
         }
         if rows.get(1).is_none_or(|l| l.a == l.z) {
-            self.single_paragraph(head, raw, raw_start, scope);
             self.resume(rows, 1, scope);
+            self.single_paragraph(head, raw, raw_start, scope);
             return;
         }
         if let Some(align) = grid::alignment(&self.source, rows[1], s) {
@@ -205,7 +211,16 @@ impl<'a> Parser<'a, '_> {
             self.emit(Event::TaskListMarker(done), a..a + 3)
         }
         let end = base + raw.trim_end_matches(spaces).len();
-        self.single_text(raw, line.a as usize..end, base);
+        let span = line.a as usize..end;
+        if span.len() >= inline::WIDE {
+            if !scope.tight {
+                self.tasks
+                    .push(Action::End(TagEnd::Paragraph, line.range()));
+            }
+            self.single_text(raw, span, base);
+            return;
+        }
+        self.single_text(raw, span, base);
         if !scope.tight {
             self.emit(Event::End(TagEnd::Paragraph), line.range());
         }
@@ -258,7 +273,7 @@ impl<'a> Parser<'a, '_> {
             if let Some((done, a)) = scope.task {
                 self.emit(Event::TaskListMarker(done), a..a + 3)
             }
-            if n >= 16 {
+            if n >= 16 || r.len() >= inline::WIDE {
                 let lines = rows.sub(0..n);
                 self.resume(rows, count, scope);
                 if let Some(t) = tag {

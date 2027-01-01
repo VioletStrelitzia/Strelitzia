@@ -138,6 +138,42 @@ fn tab_history_is_bounded_by_both_count_and_bytes() {
 }
 
 impl Viewport {
+    /// Admit a parsed replacement whose source line identities did not move.
+    /// Never advance an unrelated epoch, a skipped edit or an IME preview.
+    pub fn accept_local_parse(&mut self, revision: u64, parsed: u64, dirty: Range<usize>) {
+        let cache = &mut self.cache;
+        let Some((old, stamp, mode)) = cache.epoch else {
+            return;
+        };
+        if stamp != parsed
+            || parsed == 0
+            || dirty.is_empty()
+            || cache.preedit_start.is_some()
+            || (old != revision && old.wrapping_add(1) != revision)
+        {
+            return;
+        }
+        // Iterate over the smaller of the dirty interval and the slot ring.
+        if dirty.len() < PROJECTION_SLOTS {
+            for n in dirty {
+                cache.invalidate_row(n);
+            }
+        } else {
+            for slot in &mut cache.projections {
+                if slot.as_ref().is_some_and(|p| dirty.contains(&p.line))
+                    && let Some(old) = slot.take()
+                {
+                    cache.projected_bytes -= old.bytes;
+                }
+            }
+        }
+        cache.epoch = Some((revision, parsed + 1, mode));
+    }
+
+    pub fn projected_rows(&self) -> usize {
+        self.cache.projected
+    }
+
     pub fn layout_bytes(&self) -> usize {
         self.cache.layout_bytes
             + self.cache.projected_bytes
@@ -189,13 +225,24 @@ pub(super) struct LayoutCache {
     projected_bytes: usize,
     layout_bytes: usize,
     pub shaped: usize,
+    projected: usize,
     timed: bool,
     pub layout_time: std::time::Duration,
 }
 
 impl LayoutCache {
+    fn invalidate_row(&mut self, n: usize) {
+        if let Some(slot) = self.projections.get_mut(n % PROJECTION_SLOTS)
+            && slot.as_ref().is_some_and(|prior| prior.line == n)
+            && let Some(old) = slot.take()
+        {
+            self.projected_bytes -= old.bytes;
+        }
+    }
+
     pub fn begin(&mut self, page: &Page<'_>, scale: f32) -> bool {
         self.shaped = 0;
+        self.projected = 0;
         static TIMED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
         self.timed = *TIMED.get_or_init(|| std::env::var_os("VIOLET_INTERACTION_TRACE").is_some());
         self.layout_time = std::time::Duration::ZERO;
@@ -213,12 +260,7 @@ impl LayoutCache {
                 && let Some(dirty) = page.pending.dirty_rows()
             {
                 for n in dirty {
-                    if let Some(slot) = self.projections.get_mut(n % PROJECTION_SLOTS)
-                        && slot.as_ref().is_some_and(|prior| prior.line == n)
-                        && let Some(old) = slot.take()
-                    {
-                        self.projected_bytes -= old.bytes;
-                    }
+                    self.invalidate_row(n);
                 }
             } else {
                 self.projections.clear();
@@ -247,7 +289,8 @@ impl LayoutCache {
         cur: usize,
         col: usize,
     ) -> Arc<Projection> {
-        let build = || {
+        let mut build = || {
+            self.projected += 1;
             Arc::new(
                 page.doc
                     .project(page.text, n, page.mode, active, col, page.pending),
@@ -395,5 +438,129 @@ impl LayoutCache {
             });
         }
         Some(line)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use violet_core::Change;
+    use violet_document::{Fallback, Pending};
+
+    fn page<'a>(
+        text: &'a Rope,
+        doc: &'a Document,
+        pending: &'a Pending,
+        fonts: &'a Fonts,
+    ) -> Page<'a> {
+        Page {
+            annotations: &[],
+            first_line: 0,
+            revision: 1,
+            parsed: 1,
+            text,
+            doc,
+            pending,
+            mode: Mode::Reading,
+            path: Path::new("sample.md"),
+            selections: &[],
+            selecting: false,
+            focus: true,
+            theme: Theme::load(true),
+            fonts,
+            marked: None,
+            highlight: None,
+        }
+    }
+
+    fn collect(cache: &mut LayoutCache, p: &Page<'_>) -> Vec<Arc<Projection>> {
+        cache.begin(p, 1.);
+        (0..p.text.len_lines())
+            .map(|n| cache.project(p, n, p.text.line_to_byte(n), None, 0, 0))
+            .collect()
+    }
+
+    #[test]
+    fn local_replacement_keeps_unrelated_rows_and_rebases_their_hit_maps() {
+        let fonts = Fonts::new(&Default::default(), &[]);
+        let empty = Pending::default();
+        for paint_pending in [false, true] {
+            for (middle, insert) in [
+                ("## 记号", " *x*"),
+                ("**注**", "与 $y$"),
+                ("> 引用", "🪶"),
+                ("|甲|乙|\n|--|--|\n|三|四|", "条"),
+            ] {
+                let raw = format!(
+                    "# 头部\n\n{middle}\n\n后面的 [链接](next.md) 与 $P(x,y)$。\n\n|a|b|\n|--|--|\n|[a](b)|**乙**|\n"
+                );
+                let mut text = Rope::from_str(&raw);
+                let mut view = Viewport::default();
+                let doc = Document::markdown(&text, || false);
+                let initial = collect(&mut view.cache, &page(&text, &doc, &empty, &fonts));
+                let at = raw.find(middle).unwrap() + middle.trim_end_matches('|').len();
+                let mut pending = Pending::default();
+                text.insert(text.byte_to_char(at), insert);
+                pending.record(
+                    &text,
+                    initial.len(),
+                    &[Change {
+                        range: at..at,
+                        inserted: insert.len(),
+                    }],
+                );
+                let update = doc.update_markdown(&text, &pending, || false);
+                assert_eq!(update.delta.stats.fallback_reason, Fallback::None);
+                if paint_pending {
+                    let mut p = page(&text, &doc, &pending, &fonts);
+                    p.revision += 1;
+                    collect(&mut view.cache, &p);
+                }
+                let dirty = update.delta.changed;
+                assert_eq!(dirty, update.delta.previous);
+                view.accept_local_parse(2, 1, dirty.clone());
+                let mut p = page(&text, &update.document, &empty, &fonts);
+                p.revision = 2;
+                p.parsed = 2;
+                let after = collect(&mut view.cache, &p);
+                assert_eq!(view.projected_rows(), dirty.len());
+                assert!(Arc::ptr_eq(&initial[0], &after[0]));
+                let full = Document::markdown(&text, || false);
+                for (n, projection) in after.iter().enumerate() {
+                    assert_eq!(
+                        **projection,
+                        full.line(&text, n, Mode::Reading, None, 0),
+                        "{middle} row {n}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn old_epochs_ime_and_slot_collisions_cannot_validate_unrelated_content() {
+        let mut view = Viewport::default();
+        let c = &mut view.cache;
+        let old = (1, 3, Mode::Live);
+        c.epoch = Some(old);
+        c.projections.push(Some(Projected {
+            line: PROJECTION_SLOTS,
+            line_start: 400,
+            col: 0,
+            active: None,
+            content: Arc::default(),
+            bytes: 512,
+        }));
+        c.projected_bytes = 512;
+        view.accept_local_parse(3, 3, 0..256);
+        view.accept_local_parse(2, 2, 0..256);
+        view.cache.preedit_start = Some(0);
+        view.accept_local_parse(2, 3, 0..256);
+        assert_eq!(view.cache.epoch, Some(old));
+        view.cache.preedit_start = None;
+        view.accept_local_parse(2, 3, 0..1);
+        assert_eq!(view.cache.projected_bytes, 512);
+        view.accept_local_parse(2, 4, 1..usize::MAX);
+        assert_eq!(view.cache.projected_bytes, 0);
     }
 }

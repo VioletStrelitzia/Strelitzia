@@ -127,3 +127,17 @@ cargo test --locked -p violet-document --lib exhaust_calendar_against_previous_d
 4. 维护者显式执行 `python3 -B tools/text_tables.py --fetch` 才会在缺文件时下载 Unicode 18 数据。校验后可离线执行 `python3 -B tools/text_tables.py` 逐字节验证。`--write` 仅供人工审查过的数据升级。
 
 [短测原始记录](../measurements/2027-01-02-text-kernel.json) · [源码与数据来源](../../crates/violet-markdown-native/tables/README.md)
+
+## 长段落、轨迹与中文检索
+
+~~~sh
+cargo test --locked -p violet-editor --lib viewport::
+cargo test --locked -p violet-markdown-native --lib inline::
+cargo run --locked --release -p violet-document --example markdown_cost -- --scopes
+cargo run --locked --release -p violet-document --example markdown_cost -- --records
+cargo run --locked --release -p violet-workspace --no-default-features --example review_cost
+~~~
+
+前两条比较位置、命中、排版及语义。后三条使用固定生成的内容，只输出匿名数字。测试分配的轮次与计时分离。宽对象的 64 个额外字段、连续 32 次编辑、16,384 条路径和各种特殊换行都可以从仓库现有源码重建。冷缓存机器不应为了反复修改一处文本而执行整组发行构建。
+
+[原始读数](../measurements/2027-01-02-layout-search.json)以 Linux 调优配置采集。基准侧将对应的新增示例命令带回旧实现，调优参数见 [interactive.toml](../../tools/interactive.toml)。两侧固定到同一个逻辑核，每次预热一次后采集四个计时，按 AB、BA 顺序轮换两或四对。每次取中位数，然后比较各次中位数的中位数。正文和测试生成器不计入解析临时堆峰值。常规命令用于复查结果和数量级。请保持构建参数相同再作计时对照。

@@ -427,3 +427,83 @@ fn directory_snapshot_never_reuses_contents_or_paused_entries() -> Result<()> {
     );
     Ok(())
 }
+
+#[test]
+fn open_rope_and_literal_paths_match_line_reference_across_utf8_seams() -> Result<()> {
+    let mut body = String::from("\r\n");
+    for i in 0..512 {
+        let br = [
+            "\n", "\r\n", "\u{85}", "\x0b", "\x0c", "\u{2029}", "\u{2028}", "\r",
+        ][i % 8];
+        body.push_str(&format!(
+            "📷 {}“甲”统计统计 ABC Kß测量？{i}{br}",
+            "甲乙丙".repeat(i % 27)
+        ));
+    }
+    let text = Rope::from_str(&body);
+    let open = [(
+        PathBuf::from("sample.md"),
+        OpenText {
+            text: text.clone(),
+            version: Version {
+                generation: 1,
+                revision: 2,
+            },
+            hash: [0; 32],
+            base_line: 73,
+            dirty: true,
+            writable: false,
+        },
+    )];
+    for (needle, exact_case, word, regex) in [
+        ("统计", false, false, false),
+        ("测量？", true, false, false),
+        ("A", true, false, false),
+        ("k", false, false, false),
+        ("ABC", false, true, false),
+        ("^|统计|$", false, false, true),
+        ("(?P<word>甲乙)丙$", false, false, true),
+    ] {
+        let query = Query {
+            needle: needle.into(),
+            exact_case,
+            word,
+            regex,
+            only_open: true,
+            ..Default::default()
+        };
+        let mut expression = if regex {
+            needle.to_string()
+        } else {
+            regex::escape(needle)
+        };
+        if word {
+            expression = format!(r"\b{{start-half}}(?:{expression})\b{{end-half}}");
+        }
+        let re = RegexBuilder::new(&expression)
+            .case_insensitive(!exact_case)
+            .build()?;
+        let mut expected = vec![];
+        let mut offset = 0;
+        for (i, piece) in text.lines().enumerate() {
+            let row = piece.to_string();
+            let literal = row
+                .trim_end_matches(['\n', '\r', '\u{85}', '\u{2028}', '\u{2029}', '\x0b', '\x0c']);
+            for m in re.find_iter(literal) {
+                expected.push((
+                    offset + m.start()..offset + m.end(),
+                    i + 74,
+                    literal[..m.start()].chars().count() + 1,
+                ));
+            }
+            offset += row.len();
+        }
+        let (_, hits) = run(query, Path::new("."), &open)?;
+        let actual = hits
+            .into_iter()
+            .map(|hit| (hit.location.range, hit.location.line, hit.location.column))
+            .collect::<Vec<_>>();
+        assert_eq!(actual, expected, "{needle}");
+    }
+    Ok(())
+}

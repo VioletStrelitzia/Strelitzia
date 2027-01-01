@@ -11,7 +11,7 @@ impl Timeline {
         pending: &Pending,
         t: &Rope,
         schema: &Schema,
-        cancelled: &impl Fn() -> bool,
+        cancelled: &dyn Fn() -> bool,
     ) -> Option<Self> {
         let Model::Timeline(old) = &prior.model else {
             return None;
@@ -45,7 +45,13 @@ impl Timeline {
         {
             return None;
         }
-        serde_json::from_str::<String>(&raw.to_string()).ok()?;
+        // The row parser below already validates controls, quote balance
+        // and the exact new body span. Only escaped strings also need
+        // serde's surrogate-pair validation before reusing a timeline.
+        if raw.chunks().any(|chunk| chunk.contains('\\')) {
+            let value: std::borrow::Cow<'_, str> = raw.into();
+            serde_json::from_str::<String>(&value).ok()?;
+        }
         let line = line_range(t, t.byte_to_line(span.start));
         if line.start > event.start as usize || line.end < end || line.len() > 1 << 20 {
             return None;
@@ -70,7 +76,7 @@ impl Timeline {
             prior.matches_local(local, offset, event.body, delta)?;
         }
         let mut next = old.clone();
-        next.events = old.events.moved(first, event.body.b, delta, cancelled)?;
+        next.events = old.events.moved(first, event.body, delta, cancelled)?;
         Some(next)
     }
 }

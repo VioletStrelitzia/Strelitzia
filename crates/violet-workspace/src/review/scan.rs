@@ -1,6 +1,6 @@
 //! Bound local reads independently of file size. File matches are provisional
 //! until the *entire* byte stream passes validation and has a digest.
-use super::{Cancel, Digest, LINE_LIMIT, Pattern, Scan, Snippet, Source, expand, snippet};
+use super::{Cancel, Digest, Engine, LINE_LIMIT, Pattern, Scan, Snippet, Source, expand, snippet};
 use crate::{
     EDIT_LIMIT, archive_name, platform,
     storage::{UTF8_BOM, utf8_boundary},
@@ -42,6 +42,30 @@ impl Matches<'_> {
         self.limited || self.stop.stopped()
     }
 
+    // Feed the same physical-line machine as a file. A leaf can split
+    // a search phrase, but only the incomplete line needs a scratch copy.
+    pub fn rope(
+        &mut self,
+        text: &violet_core::Rope,
+        base_line: usize,
+        emit: &mut dyn FnMut(Occurrence),
+    ) -> Result<()> {
+        let mut state = Lines {
+            number: base_line,
+            ..Default::default()
+        };
+        let mut tail = String::new();
+        let mut chunks = text.chunks().peekable();
+        loop {
+            let part = chunks.next().unwrap_or_default();
+            let last = chunks.peek().is_none();
+            state.feed(part, last, &mut tail, self, emit)?;
+            if last || self.done() {
+                return Ok(());
+            }
+        }
+    }
+
     pub fn line(
         &mut self,
         text: &str,
@@ -57,57 +81,65 @@ impl Matches<'_> {
         let q = &pattern.query;
         let mut start = 0;
         let mut column = 1;
-        let mut collect =
-            |m: regex::Match<'_>, caps: Option<&regex::Captures<'_>>| -> Result<bool> {
-                if self.stop.stopped() {
-                    return Ok(false);
-                }
-                if self.slots == 0 {
-                    self.limited = true;
-                    return Ok(false);
-                }
-                self.slots -= 1;
-                let r = m.range();
-                column += text[start..r.start].chars().count();
-                start = r.start;
-                let replacement = if let Some(value) = &q.replacement {
-                    let value = match caps {
-                        Some(caps) => Cow::Owned(expand(value, caps, self.remaining)?),
-                        None => Cow::Borrowed(value.as_str()),
-                    };
-                    ensure!(value.len() <= self.remaining, "Replacement exceeds 16 MiB");
-                    self.remaining -= value.len();
-                    (self.writable && m.as_str() != value).then(|| value.into_owned())
-                } else {
-                    None
+        let mut collect = |r: Range<usize>, caps: Option<&regex::Captures<'_>>| -> Result<bool> {
+            if self.stop.stopped() {
+                return Ok(false);
+            }
+            if self.slots == 0 {
+                self.limited = true;
+                return Ok(false);
+            }
+            self.slots -= 1;
+            column += text[start..r.start].chars().count();
+            start = r.start;
+            let replacement = if let Some(value) = &q.replacement {
+                let value = match caps {
+                    Some(caps) => Cow::Owned(expand(value, caps, self.remaining)?),
+                    None => Cow::Borrowed(value.as_str()),
                 };
-                emit(Occurrence {
-                    range: base + r.start..base + r.end,
-                    line,
-                    column,
-                    preview: snippet(text, r.clone(), None),
-                    changed: replacement
-                        .as_ref()
-                        .map(|repl| snippet(text, r, Some(repl))),
-                    replacement,
-                });
-                Ok(true)
+                ensure!(value.len() <= self.remaining, "Replacement exceeds 16 MiB");
+                self.remaining -= value.len();
+                (self.writable && text[r.clone()] != *value).then(|| value.into_owned())
+            } else {
+                None
             };
+            emit(Occurrence {
+                range: base + r.start..base + r.end,
+                line,
+                column,
+                preview: snippet(text, r.clone(), None),
+                changed: replacement
+                    .as_ref()
+                    .map(|repl| snippet(text, r, Some(repl))),
+                replacement,
+            });
+            Ok(true)
+        };
         // Captures allocate per line, even on a miss. Only the replacement
         // syntax needs them. Keep regex's own empty-match iteration semantics.
-        if pattern.captures {
-            if !pattern.re.is_match(text) {
-                return Ok(());
-            }
-            for caps in pattern.re.captures_iter(text) {
-                if !collect(caps.get(0).unwrap(), Some(&caps))? {
-                    break;
+        match &pattern.engine {
+            Engine::Literal(finder) => {
+                for i in finder.find_iter(text.as_bytes()) {
+                    if !collect(i..i + finder.needle().len(), None)? {
+                        break;
+                    }
                 }
             }
-        } else {
-            for m in pattern.re.find_iter(text) {
-                if !collect(m, None)? {
-                    break;
+            Engine::Regular(re) if pattern.captures => {
+                if !re.is_match(text) {
+                    return Ok(());
+                }
+                for caps in re.captures_iter(text) {
+                    if !collect(caps.get(0).unwrap().range(), Some(&caps))? {
+                        break;
+                    }
+                }
+            }
+            Engine::Regular(re) => {
+                for m in re.find_iter(text) {
+                    if !collect(m.range(), None)? {
+                        break;
+                    }
                 }
             }
         }
@@ -158,9 +190,9 @@ impl Lines {
                     candidate = Some(
                         matches
                             .pattern
-                            .re
-                            .find_at(input, begin)
-                            .map_or(usize::MAX, |m| m.start()),
+                            .engine
+                            .first(input, begin)
+                            .map_or(usize::MAX, |m| m.start),
                     );
                 }
                 if candidate.is_none_or(|i| i < end) {
@@ -176,7 +208,12 @@ impl Lines {
             Ok(true)
         };
         if memchr::memchr2(0x0b, 0x0c, bytes).is_none()
-            && memchr::memchr2(0xc2, 0xe2, bytes).is_none()
+            && !memchr::memchr2_iter(0xc2, 0xe2, bytes).any(|i| {
+                matches!(
+                    &bytes[i..],
+                    [0xc2, 0x85, ..] | [0xe2, 0x80, 0xa8 | 0xa9, ..]
+                )
+            })
         {
             for i in memchr::memchr2_iter(b'\r', b'\n', bytes) {
                 let crlf = bytes[i] == b'\r' && bytes.get(i + 1) == Some(&b'\n');
@@ -301,7 +338,7 @@ impl Scan<'_> {
             self.report.skipped += 1;
             return Ok(());
         }
-        if !self.pattern.query.regex && !self.pattern.re.is_match(text) {
+        if !self.pattern.query.regex && self.pattern.engine.first(text, 0).is_none() {
             return Ok(());
         }
         let src = Arc::new(Source {

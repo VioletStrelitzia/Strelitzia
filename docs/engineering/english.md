@@ -210,3 +210,28 @@ cargo test --locked -p violet-document --lib exhaust_calendar_against_previous_d
 [Raw measurements](../measurements/2027-01-02-text-kernel.json) include two paired rounds for the new fixtures, the earlier unsuccessful variants, four rounds on the familiar input groups and aggregate timings on disposable copies. Full construction of the 1 MiB mixed fixture moved from 8.21 to 7.53 ms. Parsing alone remained close to 3.8 ms. After a warm scrolling pass with the application pinned to the same four cores, the median dispatch-to-paint callback went from 0.918 to 0.978 ms. Both runs reused all shaped rows. There is no demonstrated scrolling speedup.
 
 The Linux Full image went from 50,754,208 to 50,115,232 bytes. The main size saving came from sharing expensive traversal, syntax and scheduler routines across callers. The image size excludes the debug link and does not measure process residency.
+
+## Local redraws, long scopes and workspace scans
+
+A completed single-row edit can supply a proven invalidation interval. Each pane checks the document epoch, the pending line identities and the absence of preedit before reusing projections. A late edit can reuse a shaped prefix only at a confirmed overflow with the same glyphs, coordinates and segmentation context.
+
+~~~mermaid
+flowchart LR
+    Change["Edit and pending rows"] --> Check["Same identities and epoch?"]
+    Check -->|Yes| Rows["Replace affected projections"]
+    Check -->|No| Full["Rebuild visible projection"]
+    Rows --> Wrap["Validate shaping and prior breaks"]
+    Wrap --> Hit["Rebind current hit regions"]
+    Full --> Hit
+~~~
+
+The native scanner keeps unresolved inline positions in compact slots. A far closing delimiter can still require linear storage and additional replay time. A trajectory edit composes shifts only after the whole record and field boundaries agree. A Han subsequence can reject impossible path candidates. Remaining paths use the original ranker. Open text and disk blocks share a line scanner.
+
+~~~sh
+cargo test --locked -p violet-editor --lib viewport::
+cargo run --locked --release -p violet-document --example markdown_cost -- --scopes
+cargo run --locked --release -p violet-document --example markdown_cost -- --records
+cargo run --locked --release -p violet-workspace --no-default-features --example review_cost
+~~~
+
+[Paired readings and rejected trade-offs](../measurements/2027-01-02-layout-search.json) include the higher cost of a link closing at the end of a long paragraph. The two private desktop runs changed direction across pairs. They establish correctness and work counts only.

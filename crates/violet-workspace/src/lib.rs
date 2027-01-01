@@ -172,6 +172,53 @@ fn quick_label(roots: &[PathBuf], root: &Path, path: &Path) -> String {
         .into_owned()
 }
 
+fn basic_han(c: char) -> bool {
+    matches!(c,'\u{3400}'..='\u{4dbf}'|'\u{4e00}'..='\u{9fff}')
+}
+
+// Smart case folding and accent removal cannot create a Han scalar. For
+// a single positive atom, its Han characters must occur in source order,
+// even if letters, combining marks or directory names appear in between.
+fn required_han(needle: &str) -> Vec<char> {
+    if needle
+        .chars()
+        .all(|c| basic_han(c) || c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-'))
+    {
+        needle.chars().filter(|&c| basic_han(c)).take(8).collect()
+    } else {
+        Vec::new()
+    }
+}
+fn ordered(mut name: &str, required: &[char]) -> bool {
+    for &c in required {
+        let Some(i) = name.find(c) else {
+            return false;
+        };
+        name = &name[i + c.len_utf8()..];
+    }
+    true
+}
+
+fn path_units<'a>(name: &'a str, buf: &'a mut Vec<char>) -> Utf32Str<'a> {
+    if name.is_ascii() {
+        return Utf32Str::Ascii(name.as_bytes());
+    }
+    buf.clear();
+    // Each scalar in this subset is a complete grapheme. Use the locked
+    // matcher's full segmentation for any other scalar, including VS/ZWJ.
+    for c in name.chars() {
+        if !(c.is_ascii_graphic()
+            || c == ' '
+            || basic_han(c)
+            || matches!(c,'\u{3000}'..='\u{301f}'|'\u{ff01}'..='\u{ff5e}'))
+        {
+            return Utf32Str::new(name, buf);
+        }
+        buf.push(c);
+    }
+    Utf32Str::Unicode(buf)
+}
+
 fn path_scorer(needle: &str) -> impl FnMut(Option<&Path>, &str) -> Option<u32> + use<> {
     let needle = needle
         .strip_prefix("./")
@@ -179,7 +226,8 @@ fn path_scorer(needle: &str) -> impl FnMut(Option<&Path>, &str) -> Option<u32> +
         .unwrap_or(needle);
     let needle = needle.replace(['/', '\\'], std::path::MAIN_SEPARATOR_STR);
     let pattern = Pattern::parse(&needle, CaseMatching::Smart, Normalization::Smart);
-    let mut matcher = Matcher::new(Config::DEFAULT.match_paths());
+    let required = required_han(&needle);
+    let mut matcher = None;
     let mut scratch = vec![];
     move |root, name| {
         // An explicit repository prefix also works for nested roots. Parse
@@ -196,12 +244,18 @@ fn path_scorer(needle: &str) -> impl FnMut(Option<&Path>, &str) -> Option<u32> +
         if name.eq_ignore_ascii_case(&needle) {
             return Some(u32::MAX - 1 - u32::from(name != needle));
         }
+        if !ordered(name, &required) {
+            return None;
+        }
         if let Some(base) = name.rsplit(std::path::MAIN_SEPARATOR).next()
             && base.eq_ignore_ascii_case(&needle)
         {
             return Some(u32::MAX - 3 - u32::from(base != needle));
         }
-        pattern.score(Utf32Str::new(name, &mut scratch), &mut matcher)
+        pattern.score(
+            path_units(name, &mut scratch),
+            matcher.get_or_insert_with(|| Matcher::new(Config::DEFAULT.match_paths())),
+        )
     }
 }
 
@@ -312,10 +366,10 @@ impl Workspace {
         &mut self,
         root: &Path,
         token: &Cancel,
-        visit: impl FnMut(&mut Self, &Path) -> Result<bool>,
+        mut visit: impl FnMut(&mut Self, &Path) -> Result<bool>,
     ) -> Result<bool> {
         if let Some(paths) = self.paths.clone() {
-            paths.visit(self, root, token, visit)
+            paths.visit(self, root, token, &mut visit)
         } else {
             self.walk(root, token, visit)
         }
@@ -474,5 +528,58 @@ mod tests {
         fs::create_dir(&linked).unwrap();
         fs::write(linked.join(".git"), "gitdir: ../.git\n").unwrap();
         assert_eq!(repo_root(&linked), Some(linked));
+    }
+}
+
+#[test]
+fn han_filter_and_fast_graphemes_preserve_path_scores() {
+    let paths = [
+        "目录/热力学与统计学.md",
+        "统计观测与测量.md",
+        "目/统/计/测/量.笔记",
+        "系统统计（修订中）.md",
+        "统\u{fe0f}计.md",
+        "一起看📈🧑🏿‍🚀.md",
+        "E\u{301}léphant.txt",
+        "汉语 mixed Case_01—📖.tex",
+        "ひらがな-統計。",
+        "ASCII",
+        "中\u{301}统计.csv",
+        "A统1计.md",
+        "abc/İ.K",
+        "数学/观测 春.md",
+        "人\u{200d}人",
+        "中文/第1章 甲乙.书",
+    ];
+    let mut scratch = Vec::new();
+    let mut matcher = Matcher::new(Config::DEFAULT.match_paths());
+    for query in [
+        "统学",
+        "统计",
+        "汉",
+        "中m1",
+        "*统",
+        "观测 春",
+        "!观测",
+        "'测量",
+        "^目",
+        "数$",
+        "i",
+        "#1",
+        "é",
+        "E",
+        "C_01",
+        "1统",
+        "A1",
+        "统计2",
+        "中A.文",
+        "统统",
+    ] {
+        let pattern = Pattern::parse(query, CaseMatching::Smart, Normalization::Smart);
+        let mut score = path_scorer(query);
+        for name in paths {
+            let expected = pattern.score(Utf32Str::new(name, &mut scratch), &mut matcher);
+            assert_eq!(score(None, name), expected, "{query} {name}");
+        }
     }
 }

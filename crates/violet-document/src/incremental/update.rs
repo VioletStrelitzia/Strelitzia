@@ -138,7 +138,7 @@ impl Document {
         &self,
         text: &Rope,
         edits: &[Change],
-        stop: &impl Fn() -> bool,
+        stop: &dyn Fn() -> bool,
     ) -> Option<MarkdownUpdate> {
         let state = self.md.as_deref()?;
         let mut old = state.text.clone();
@@ -212,7 +212,7 @@ impl Document {
         &self,
         text: &Rope,
         pending: &Pending,
-        stop: &impl Fn() -> bool,
+        stop: &dyn Fn() -> bool,
     ) -> Result<MarkdownUpdate, Fallback> {
         let state = self.md.as_deref().ok_or(Fallback::Initial)?;
         let (prefix, suffix) = pending.unchanged.ok_or(Fallback::Batch)?;
@@ -330,7 +330,7 @@ impl Document {
         &self,
         text: &Rope,
         pending: &Pending,
-        stop: &impl Fn() -> bool,
+        stop: &dyn Fn() -> bool,
     ) -> Result<MarkdownUpdate, Fallback> {
         let state = self.md.as_ref().ok_or(Fallback::Initial)?;
         let (prefix, suffix) = pending.unchanged.ok_or(Fallback::Batch)?;

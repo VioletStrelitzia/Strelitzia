@@ -188,6 +188,7 @@ struct Parser<'a, 'c> {
     stop: &'c dyn Fn() -> bool,
     tasks: Vec<Action<'a>>,
     out: VecDeque<Spanned<'a>>,
+    replay: Option<Box<inline::Spool<'a>>>,
     refs: Arc<Definitions>,
     scratch: inline::Scratch,
     list_scratch: containers::Scratch,
@@ -219,6 +220,7 @@ impl<'a, 'c> Parser<'a, 'c> {
             stop,
             tasks: vec![],
             out: VecDeque::new(),
+            replay: None,
             refs: global.unwrap_or_default(),
             scratch: Default::default(),
             list_scratch: Default::default(),
@@ -276,7 +278,7 @@ impl<'a, 'c> Parser<'a, 'c> {
     // path. Most calls already have an event from the current inline batch.
     #[inline(never)]
     fn fill(&mut self) -> bool {
-        while self.out.is_empty() {
+        while self.out.is_empty() && self.replay.is_none() {
             let Some(job) = self.tasks.pop() else {
                 return false;
             };
@@ -307,8 +309,21 @@ impl<'a> Iterator for Parser<'a, '_> {
             return None;
         }
         loop {
-            if self.out.is_empty() && !self.fill() {
-                return None;
+            if self.out.is_empty() {
+                if self.replay.is_some() {
+                    if let Some(item) = self.replay_one() {
+                        return Some(item);
+                    }
+                    if self.cancelled {
+                        return None;
+                    }
+                }
+                if !self.fill() {
+                    return None;
+                }
+                if self.out.is_empty() {
+                    continue;
+                }
             }
             // Emphasis and WikiLink resolution can leave empty slots.
             if !matches!(self.out.front(), Some((Event::Text(t), _)) if t.is_empty()) {

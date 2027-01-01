@@ -151,6 +151,13 @@ fn insert(memory: bool, original: &str) {
 }
 
 fn main() {
+    #[cfg(feature = "trajectory")]
+    if std::env::args().nth(1).as_deref() == Some("--records") {
+        return kernel::records();
+    }
+    if std::env::args().nth(1).as_deref() == Some("--scopes") {
+        return kernel::scopes();
+    }
     if std::env::args().nth(1).as_deref() == Some("--sheet") {
         return kernel::sheet();
     }

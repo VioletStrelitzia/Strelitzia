@@ -190,3 +190,89 @@ pub(super) fn sheet() {
         [page.rows, page.columns, page.text.len_bytes()]
     })
 }
+
+/// An unmatched opener, late closure and nested pairs exercise distinct
+/// proof obligations. Keep this extra run outside the routine kernel screen.
+pub(super) fn scopes() {
+    let body = "文字 | 内联 $x$，第二行有 `code`。 \n".repeat(4096);
+    for (name, start, end) in [
+        ("open-image", "前言 ![说明 ", "未完"),
+        ("open-strong", "前言 **说明 ", "未完"),
+        ("late-link", "前言 [说明 ", "收尾](guide.md)"),
+        ("late-strong", "前言 **说明 ", "收尾**"),
+    ] {
+        markdown(name, &format!("{start}{body}{end}"));
+    }
+    markdown(
+        "nested",
+        &"标题 **甲 *乙* 丙**  [书目](ref.md) \n".repeat(4096),
+    );
+    markdown("literal", &"公式 [ 未关闭 (参数 * _ 结束 \n".repeat(4096));
+}
+
+#[cfg(feature = "trajectory")]
+pub(super) fn records() {
+    use violet_document::data::{
+        Format, Model,
+        trajectory::{Schema, Timeline},
+    };
+    let schema:Schema=serde_json::from_str(r#"{
+        "title":"Demo", "records":["$"],"role":["role","message.role"],
+        "name":["tool.name","message.name"], "link":["tool.id","message.call_id"],
+        "time":["time","created"],"parts":[
+            {"path":"message.content","body":["text","$"],"role":["role"],"name":["name"],"link":["id"]},
+            {"path":"content","body":["$"]}
+        ]
+    }"#).unwrap();
+    for (name,line) in [
+        ("small",r#"{"role":"user","content":"中文测试"}"#.to_string()),
+        ("nested",r#"{"type":"turn","index":1,"meta":{"run":0},"source":"desktop","active":true,"cache":null,"created":123,"message":{"role":"assistant","name":"demo","content":[{"text":"正文🪶"},{"text":"第二行"}]}}"#.to_string()),
+        ("wide",format!(r#"{{{}"message":{{"role":"assistant","content":"正文"}}}}"#,(0..64).map(|n|format!("\"extra{n}\":{n},")).collect::<String>()))
+    ]{
+        let text=(line.as_str().to_owned()+"\n").repeat(4096);
+        let src=Rope::from_str(&text);
+        observe(name,"schema",&text,||{
+            let t=Timeline::parse(&src,Format::JsonLines,&schema,&||false).unwrap();
+            [t.records as usize,t.events.len(),t.events.last().unwrap().body.b as usize]
+        })
+    }
+    let text = "{\"role\":\"user\",\"content\":\"甲\"}\n".repeat(8192);
+    let source = Rope::from_str(&text);
+    let initial =
+        Document::for_trajectory(Format::JsonLines, &source, &schema, None, false, || false);
+    let at = text.find('甲').unwrap();
+    observe("typing", "same_field_32", &text, || {
+        let mut input = source.clone();
+        let mut latest = None;
+        for _ in 0..32 {
+            let mut pending = Pending::default();
+            let n = input.len_lines();
+            input.insert(input.byte_to_char(at), "中");
+            pending.record(
+                &input,
+                n,
+                &[Change {
+                    range: at..at,
+                    inserted: 3,
+                }],
+            );
+            latest = Some(Document::for_trajectory(
+                Format::JsonLines,
+                &input,
+                &schema,
+                Some((latest.as_ref().unwrap_or(&initial), &pending)),
+                false,
+                || false,
+            ));
+        }
+        let d = latest.unwrap();
+        let Model::Timeline(t) = &d.snapshot().unwrap().model else {
+            panic!()
+        };
+        [
+            t.events.len(),
+            t.events[0].body.b as usize,
+            t.events.last().unwrap().body.b as usize,
+        ]
+    })
+}

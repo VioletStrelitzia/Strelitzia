@@ -223,7 +223,7 @@ impl Violet {
                             &paused,
                             &open,
                             &token,
-                            |items| {
+                            &mut |items| {
                                 let _ = out.send_blocking(Event::Review(id, Reply::Batch(items)));
                             },
                         )

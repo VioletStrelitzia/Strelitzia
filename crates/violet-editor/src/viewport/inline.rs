@@ -391,26 +391,38 @@ fn wrap(
     indent: Pixels,
     prior: Option<(&Projection, &RowLayout)>,
 ) {
-    let suffix = prior.and_then(|(old, row)| stable::suffix(old, row, p, layout, indent));
+    let resume = prior.and_then(|(old, row)| stable::resume(old, row, p, layout, width, indent));
+    let suffix = prior
+        .filter(|_| resume.is_none())
+        .and_then(|(old, row)| stable::suffix(old, row, p, layout, indent));
+    let (run_start, glyph_start, base, mut start) = resume.unwrap_or((0, 0, 0, px(0.)));
     let text = p.text.as_str();
     let mut parts = p.parts.iter().peekable();
     let line = &layout.unwrapped_layout;
     let segmenter = LineSegmenter::new_for_non_complex_scripts(Default::default());
-    let mut breaks = segmenter.segment_str(text).peekable();
-    let mut clusters = grapheme_starts(text).peekable();
+    let mut breaks = segmenter
+        .segment_str(&text[base..])
+        .map(|i| base + i)
+        .peekable();
+    let mut clusters = grapheme_starts(&text[base..]).map(|i| base + i).peekable();
     let mut glyphs = line
         .runs
         .iter()
         .enumerate()
+        .skip(run_start)
         .flat_map(|(run_ix, run)| {
             run.glyphs
                 .iter()
                 .enumerate()
+                .skip(if run_ix == run_start { glyph_start } else { 0 })
                 .map(move |(glyph_ix, glyph)| (WrapBoundary { run_ix, glyph_ix }, glyph))
         })
         .peekable();
-    let mut start = px(0.);
-    let mut limit = width;
+    let mut limit = if resume.is_some() {
+        width - indent
+    } else {
+        width
+    };
     let mut candidate = None;
     let mut cluster = None;
     while let Some((at, glyph)) = glyphs.next() {

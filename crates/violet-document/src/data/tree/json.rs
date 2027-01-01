@@ -102,7 +102,7 @@ impl Tree {
     pub(in crate::data) fn json(
         format: Format,
         text: &Rope,
-        cancelled: &impl Fn() -> bool,
+        cancelled: &dyn Fn() -> bool,
     ) -> Result<Self> {
         Self::read_json(format, text, cancelled, &[], None)
     }
@@ -112,7 +112,7 @@ impl Tree {
     pub(in crate::data) fn read_json<'v>(
         format: Format,
         text: &Rope,
-        cancelled: &impl Fn() -> bool,
+        cancelled: &dyn Fn() -> bool,
         paths: &[String],
         visit: Option<&'v mut Visit<'v>>,
     ) -> Result<Self> {

@@ -1,6 +1,22 @@
 //! A cool result replaces only its exact source snapshot. A concurrent edit
 //! cancels it immediately, even if the replacement parse is still debouncing.
 use super::*;
+// Only a single stable row can certify that every line outside the
+// reparsed container has kept its identity and source mapping.
+pub(super) fn refresh(
+    epoch: u64,
+    pending: &violet_document::Pending,
+    update: &violet_document::MarkdownUpdate,
+) -> Option<(u64, std::ops::Range<usize>)> {
+    let delta = &update.delta;
+    (!update.projection_unchanged
+        && epoch != 0
+        && delta.stats.fallback_reason == violet_document::Fallback::None
+        && delta.previous == delta.changed
+        && delta.changed.contains(&pending.single_line()?))
+    .then(|| (epoch, delta.changed.clone()))
+}
+
 pub fn trace(owner: u64, s: violet_document::ParseStats) {
     static ACTIVE: OnceLock<bool> = OnceLock::new();
     if *ACTIVE.get_or_init(|| std::env::var_os("VIOLET_WORK_EVENTS").is_some()) {

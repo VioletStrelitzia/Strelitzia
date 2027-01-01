@@ -487,6 +487,7 @@ impl Violet {
                             paint_us = started.elapsed().as_micros(),
                             composing = receive && v.ime.is_some(),
                             layout_us = pane.view.layout_time().as_micros(),
+                            work_projections = pane.view.projected_rows(),
                             "viewport"
                         );
                     }

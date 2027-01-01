@@ -178,7 +178,9 @@ impl<'a> Parser<'a, '_> {
             let mut head = rows[0].content(&self.source).0;
             head.advance(1);
             let inside = head.dedent(&self.source, 1);
-            if let Some(line) = self.simple_body(inside, false) {
+            if let Some(line) = self.simple_body(inside, false)
+                && line.range().len() < inline::WIDE
+            {
                 let span = start..head.after as usize;
                 self.emit(Event::Start(Tag::BlockQuote), span.clone());
                 self.single_paragraph(

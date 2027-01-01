@@ -156,7 +156,7 @@ pub fn scan(
     paused: &ws::PausedFolders,
     open: &[(PathBuf, OpenText)],
     stop: &Cancel,
-    mut emit: impl FnMut(Vec<SearchHit>),
+    emit: &mut dyn FnMut(Vec<SearchHit>),
 ) -> Result<Report> {
     let code = matches!(req, Request::Symbols(..));
     let inventory =
@@ -393,7 +393,7 @@ impl Violet {
             libraries: self.config.libraries.clone(),
         };
         r.busy = self.jobs.submit(false, move |out| {
-            let result = scan(cache, &req, &roots, &paused, &open, &token, |items| {
+            let result = scan(cache, &req, &roots, &paused, &open, &token, &mut |items| {
                 let _ = out.send_blocking(Event::Review(id, Reply::Batch(items)));
             })
             .map_err(|e| e.to_string());
@@ -542,7 +542,7 @@ mod tests {
                 &Default::default(),
                 &[],
                 &Cancel::default(),
-                |b| hits.extend(b),
+                &mut |b| hits.extend(b),
             )?;
             Ok(hits)
         };

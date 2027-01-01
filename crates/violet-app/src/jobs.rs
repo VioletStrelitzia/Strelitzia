@@ -106,6 +106,7 @@ pub enum Event {
         revision: u64,
         document: Arc<Document>,
         projection_unchanged: bool,
+        refresh: Option<(u64, std::ops::Range<usize>)>,
         rebuild_us: u64,
     },
     Cooled(markdown::Cooled),
@@ -279,7 +280,10 @@ impl Jobs {
                 job(&mut ws::Workspace::new(child_environment), out)
             });
         }
-        let queue = self.remote[high as usize].get_or_init(|| {
+        self.remote_queue(high).try_send(Box::new(job)).is_ok()
+    }
+    fn remote_queue(&self, high: bool) -> &mpsc::SyncSender<FileJob> {
+        self.remote[high as usize].get_or_init(|| {
             let (tx, rx) = mpsc::sync_channel::<FileJob>(24);
             let out = self.out.clone();
             let mut files = self
@@ -302,8 +306,7 @@ impl Jobs {
                 })
                 .expect("remote worker");
             tx
-        });
-        queue.try_send(Box::new(job)).is_ok()
+        })
     }
     pub(super) fn input_started(&self) {
         if let Some(low) = self.low.get() {
@@ -311,9 +314,12 @@ impl Jobs {
         }
     }
     pub fn submit(&self, high: bool, job: impl FnOnce(&Sender<Event>) + Send + 'static) -> bool {
+        self.enqueue(high, Box::new(job))
+    }
+    fn enqueue(&self, high: bool, job: Job) -> bool {
         let q = if high { &self.high } else { &self.low };
         q.get_or_init(|| queue::Queue::new(high))
-            .submit(Box::new(job), &self.out)
+            .submit(job, &self.out)
     }
 }
 
@@ -527,6 +533,7 @@ impl Violet {
                 revision,
                 document,
                 projection_unchanged,
+                refresh,
                 rebuild_us,
             } => {
                 if self.first_trace.as_ref().is_some_and(|(p, _)| *p == path) {
@@ -554,6 +561,14 @@ impl Violet {
                     d.cache_weight = weight;
                     d.rebuild_us = rebuild_us;
                     if !projection_unchanged {
+                        if let Some((previous, dirty)) = refresh
+                            && d.parsed == previous
+                        {
+                            for pane in self.panes.iter_mut().filter(|p| p.path == path) {
+                                pane.view
+                                    .accept_local_parse(revision, previous, dirty.clone());
+                            }
+                        }
                         d.parsed += 1;
                     }
                     d.pending = Default::default();

@@ -109,3 +109,122 @@ fn unbroken_spans_borrow_while_crossings_keep_removed_bytes_out() {
         }
     }
 }
+
+#[test]
+fn no_future_closer_keeps_events_streaming_instead_of_buffering_a_paragraph() {
+    for head in [
+        "前言 [",
+        "正文 ![",
+        "段落 [[",
+        "前言 _a",
+        "开头 **甲",
+        "开头 ~~甲",
+        "开头 ",
+    ] {
+        let body = if head == "开头 " {
+            "嵌套 **甲 *乙* 结尾** 与 $y$ 和 |a| \r\n"
+        } else {
+            "继续 | 分隔 值与 $x$ 和 `a`。  \n"
+        };
+        let src = format!("{head}\n{}终点", body.repeat(384));
+        check_paragraph(&src, false);
+        let mut parser = Parser::new(Source::Str(&src), &|| false);
+        let _ = parser.next();
+        assert!(
+            matches!(parser.tasks.last(), Some(Action::Inline(_))),
+            "{head}"
+        );
+        assert!(parser.out.len() < 160);
+    }
+}
+
+#[test]
+fn late_closure_preserves_clipped_aliases_raw_text_normalized_atoms_and_offsets() {
+    for (start, finish) in [
+        ("一个 **甲", "乙**"),
+        ("未完 [说明", "结束](ref)"),
+        ("图片 ![说明", "结束](ref)"),
+        ("未完 [[说明", "| 结尾]]"),
+        ("段落 _说明", "结束_"),
+    ] {
+        for atom in [
+            " *局部强调* ` a ` ``x`` \\* 和 &acE; | &lt; | $$ab$$",
+            " `第一行\n第二行` $a\nb$ <br/> <https://example.org/>",
+            " [[`别|名`]] [[**别|名**]] [[目标|*斜体*]]",
+            " [^k] 和 **a _bc_ d** ~~x~~ &NotEqualTilde; [其他](url)",
+            " [**a**][XX] # 😀 \\\r\n\\_A\\_ &amp;",
+        ] {
+            let src = format!(
+                "{start}\n{}{atom}\n{}{finish}",
+                "内容 $x$ | 文字 `a`\n".repeat(90),
+                "下一行\n".repeat(48)
+            );
+            check_paragraph(&src, false);
+            let quote = src
+                .lines()
+                .map(|l| format!("> {l}"))
+                .collect::<Vec<_>>()
+                .join("\r\n");
+            check_paragraph(&quote, true);
+            let rope = Rope::from_str(&src);
+            assert_eq!(
+                events(&src).collect::<Vec<_>>(),
+                rope_events(&rope, &|| false).collect::<Vec<_>>()
+            );
+        }
+    }
+}
+
+#[test]
+fn a_far_closer_drains_in_small_cancelable_batches() {
+    let requested = std::cell::Cell::new(false);
+    let stop = || requested.get();
+    let src = format!(
+        "开始 **项目\n{}结束**",
+        "内联 `x`，文字 $y$。\n".repeat(4096)
+    );
+    let mut parser = Parser::new(Source::Str(&src), &stop);
+    parser.next().unwrap();
+    assert!(parser.replay.is_some());
+    assert!(parser.out.len() < 160);
+    assert!(parser.by_ref().take(170).count() == 170);
+    requested.set(true);
+    assert!(parser.by_ref().count() < 128);
+    assert!(parser.cancelled);
+}
+
+#[test]
+fn wide_atx_quote_and_plain_rows_deliver_before_siblings() {
+    assert!(size_of::<brackets::Bracket>() <= 16);
+    assert!(size_of::<emphasis::Run>() <= 16);
+    for (head, tail) in [
+        ("# ", TagEnd::Heading(1)),
+        ("> ", TagEnd::BlockQuote),
+        ("", TagEnd::Paragraph),
+        ("- ", TagEnd::List(false)),
+    ] {
+        let src = format!(
+            "{head}开头 **甲{}乙**\n\n## 后一节\n",
+            "甲 `x` $y$ [Z](x) ".repeat(1200)
+        );
+        let mut parser = Parser::new(Source::Str(&src), &|| false);
+        parser.next().unwrap();
+        assert!(parser.out.len() < 4096);
+        let mut last = None;
+        let mut links = 0;
+        let mut saw_next = false;
+        for (event, range) in parser {
+            if event == Event::Start(Tag::Heading { level: 2 }) {
+                assert_eq!(last, Some(Event::End(tail)));
+                saw_next = true;
+            }
+            if matches!(event, Event::Start(Tag::Link { .. })) {
+                assert_eq!(&src[range], "[Z](x)");
+                links += 1;
+            }
+            last = Some(event)
+        }
+        assert!(saw_next);
+        assert_eq!(links, 1200);
+    }
+}

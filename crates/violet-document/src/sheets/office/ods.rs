@@ -9,7 +9,7 @@ pub(super) fn names(
     cancel: &dyn Fn() -> bool,
 ) -> Result<()> {
     let mut depth = 0usize;
-    walk(zip, id, cancel, |tag, step| {
+    walk(zip, id, cancel, &mut |tag, step| {
         match (tag, step) {
             (b"table", Step::Start(s)) => {
                 depth += 1;
@@ -43,7 +43,7 @@ pub(super) fn read(
     let mut in_text = false;
     let mut row_open = false;
     let mut annotation = false;
-    walk(zip, id, cancel, |tag, step| {
+    walk(zip, id, cancel, &mut |tag, step| {
         match (tag, step) {
             (b"table", Step::Start(_)) => depth += 1,
             (b"table", Step::End) => {

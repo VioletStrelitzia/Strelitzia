@@ -64,7 +64,7 @@ fn walk(
     zip: &Archive,
     i: usize,
     cancel: &dyn Fn() -> bool,
-    mut visit: impl FnMut(&[u8], Step<'_>) -> Result<bool>,
+    visit: &mut dyn FnMut(&[u8], Step<'_>) -> Result<bool>,
 ) -> Result<()> {
     zip.stream(i, MAX_XML, |stream, _| {
         // Cap a single malformed XML token before it can grow the scratch buffer.
@@ -131,7 +131,7 @@ fn string_table(zip: &Archive, cancel: &dyn Fn() -> bool) -> Result<Pool> {
     let mut take = false;
     let mut phonetic = false;
     let mut in_item = false;
-    walk(zip, i, cancel, |tag, step| {
+    walk(zip, i, cancel, &mut |tag, step| {
         match (tag, step) {
             (b"si", Step::Start(_)) => in_item = true,
             (b"rPh", Step::Start(_)) => phonetic = true,
@@ -267,7 +267,7 @@ impl Office {
         let mut in_table = false;
         let mut in_row = false;
         let mut phonetic = false;
-        walk(&self.zip, self.members[index], cancel, |tag, step| {
+        walk(&self.zip, self.members[index], cancel, &mut |tag, step| {
             match (tag, step) {
                 (b"sheetData", Step::Start(_)) => in_table = true,
                 (b"sheetData", Step::End) => in_table = false,

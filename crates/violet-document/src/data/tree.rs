@@ -98,7 +98,7 @@ impl Tree {
     pub(super) fn parse(
         format: Format,
         root: Node<'_>,
-        cancelled: &impl Fn() -> bool,
+        cancelled: &dyn Fn() -> bool,
     ) -> Result<Self, Issue> {
         if root.has_error() {
             let mut node = root;
@@ -127,7 +127,7 @@ impl Tree {
         depth: u8,
         parent: u32,
         ordinal: u32,
-        cancelled: &impl Fn() -> bool,
+        cancelled: &dyn Fn() -> bool,
     ) -> Result<(), Issue> {
         if depth > MAX_DEPTH || self.entries.len() >= MAX_NODES {
             return Err(Issue::Limit);
@@ -177,7 +177,7 @@ impl Tree {
 
 /// Bound the transient syntax tree as well as the final projection. Dense
 /// collections of tiny tokens cost much more than their source file.
-pub(super) fn within_budget(text: &Rope, cancelled: &impl Fn() -> bool) -> bool {
+pub(super) fn within_budget(text: &Rope, cancelled: &dyn Fn() -> bool) -> bool {
     if text.len_bytes() > 2 << 20 || text.len_lines() > MAX_NODES {
         return false;
     }

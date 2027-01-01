@@ -81,7 +81,7 @@ impl PathCache {
         workspace: &mut Workspace,
         root: &Path,
         cancel: &Cancel,
-        mut callback: impl FnMut(&mut Workspace, &Path) -> Result<bool>,
+        callback: &mut dyn FnMut(&mut Workspace, &Path) -> Result<bool>,
     ) -> Result<bool> {
         if workspace.paused.blocks(root) {
             return Ok(true);
@@ -155,13 +155,13 @@ impl PathCache {
         fs: &mut Workspace,
         root: &Path,
         stop: &Cancel,
-        mut visit: impl FnMut(&mut Workspace, &Path) -> Result<bool>,
+        visit: &mut dyn FnMut(&mut Workspace, &Path) -> Result<bool>,
     ) -> Result<bool> {
         if remote(root) {
             return fs.walk(root, stop, visit);
         }
         let mut full = PathBuf::new();
-        self.relative(fs, root, stop, |ctx, relative| {
+        self.relative(fs, root, stop, &mut |ctx, relative| {
             full.clear();
             full.push(root);
             full.push(relative);
@@ -226,7 +226,7 @@ impl PathCache {
                     *worst = (key, root, relative.into());
                 }
             };
-            self.relative(workspace, root, cancel, |_, path| {
+            self.relative(workspace, root, cancel, &mut |_, path| {
                 rank(path);
                 Ok(true)
             })?;

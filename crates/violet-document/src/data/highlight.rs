@@ -117,7 +117,7 @@ impl JsonSource {
         state
     }
 
-    pub(super) fn scan(text: &Rope, cancelled: &impl Fn() -> bool) -> Document {
+    pub(super) fn scan(text: &Rope, cancelled: &dyn Fn() -> bool) -> Document {
         let mut doc = Document::default();
         let mut chunks = Vec::with_capacity(text.len_bytes() / 960 + 1);
         let mut state = State::default();

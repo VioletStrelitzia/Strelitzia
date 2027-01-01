@@ -22,7 +22,7 @@ impl Timeline {
         text: &Rope,
         format: Format,
         schema: &Schema,
-        cancel: &(impl Fn() -> bool + Sync),
+        cancel: &(dyn Fn() -> bool + Sync),
     ) -> Result<Self, Issue> {
         // Many short records spend most of their time in schema selection.
         // Keep sparse files on one worker until the byte threshold is met.
@@ -45,7 +45,7 @@ impl Timeline {
     fn split_lines(
         text: &Rope,
         schema: &Schema,
-        cancel: &(impl Fn() -> bool + Sync),
+        cancel: &(dyn Fn() -> bool + Sync),
     ) -> Option<Result<Self, Issue>> {
         // Rope also recognizes Unicode line separators inside JSON strings.
         // Only an actual LF terminator is a safe physical record boundary.
@@ -91,7 +91,7 @@ impl Timeline {
     fn merge(
         text: &Rope,
         schema: &Schema,
-        cancel: &impl Fn() -> bool,
+        cancel: &dyn Fn() -> bool,
         cuts: Vec<usize>,
         parts: Vec<Result<Self, Issue>>,
     ) -> Result<Self, Issue> {

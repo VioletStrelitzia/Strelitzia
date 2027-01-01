@@ -20,6 +20,17 @@ impl<'a> Inline<'a, '_> {
                 let count = b[i..].iter().take_while(|&&c| c == b'`').count();
                 if count == width {
                     let end = i + width;
+                    if self.out.tail.is_some() && width == 1 {
+                        let raw = &s[start..i];
+                        let r = self.text.range(at..end);
+                        if r.len() == end - at
+                            && !(raw.starts_with(' ') && raw.ends_with(' '))
+                            && !raw.contains(['\n', '\r'])
+                            && self.out.store(r, spool::Kind::Code)
+                        {
+                            return end;
+                        }
+                    }
                     let mut value = self.part(start..i);
                     if value.contains(['\r', '\n']) {
                         value = Cow::Owned(value.replace(['\r', '\n'], " "))
@@ -71,6 +82,17 @@ impl<'a> Inline<'a, '_> {
                         return None;
                     }
                     let end = i + width;
+                    if self.out.tail.is_some() {
+                        let r = self.text.range(at..end);
+                        let k = if display {
+                            spool::Kind::Display
+                        } else {
+                            spool::Kind::Math
+                        };
+                        if r.len() == end - at && self.out.store(r, k) {
+                            return Some(end);
+                        }
+                    }
                     let t = self.part(a..i);
 
                     self.emit(
