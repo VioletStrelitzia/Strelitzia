@@ -178,3 +178,28 @@ python3 -B tools/test-page-profile.py
 [配套构建](../../tools/page_profile.py)校验锁定包，组合 GPUI 图像类型、平台着色器与应用特性。普通 Cargo 构建保留 BGRA。使用外部 `GPUI_SHADERS_DIR` 时无法核对预编译程序的采样约定，同样保留 BGRA。调试配套构建时可在启动前设置 `VIOLET_PDF_BGRA=1`，单独对照四通道路径。
 
 Linux 检查包括图集插入、同一资源复用和显式释放，以及两次应用窗口操作。手工改用 Intel 时可在独立 Xvfb 中对已构建的试用程序运行 [page_surfaces.py](../../tools/lab/page_surfaces.py)，加 `--intel --scale 1.25`。只有合成样本会读取桌面像素，探针拒绝普通桌面。Windows 用 WARP 执行与正式管线相同的两段 HLSL 并读回输出。两种检查都不能替代真机显存与设备恢复试验。详见[结果和负对照](../research/rendering.md#从灰度缓存到纹理)。
+
+## 共享字体栈
+
+Linux 离线检查只需要已缓存的锁定依赖。`test-font-profile.py` 展开两种发行配置的正常依赖，并检查一次故意更换摘要的候选会被拒绝。`test-page-profile.py` 在 Linux 上还会编译配套的调优依赖，核对图集、旋转页、真实窗口与图表。
+
+~~~sh
+python3 -B tools/test-font-profile.py
+~~~
+
+要复现[成品对照](../research/binary-size.md#文字只有一行为什么要带三套字体表读取器)，使用同一源码、同一编译器与目标目录。仅第一次设置 `VIOLET_SHARE_SHAPING=0`。以下显式实验需要两次链接，使用独立的试用配置。Xvfb 比较另需 Python Pillow、ImageMagick、xdotool 和 xclip。
+
+~~~sh
+export CARGO_TARGET_DIR="$PWD/target/packed" VIOLET_MD_TRIAL=1
+export VIOLET_LINK_ONLY=1 VIOLET_PUBLISH=0 VIOLET_EDITION=full
+pair=$(mktemp -d)
+VIOLET_SHARE_SHAPING=0 sh tools/verify packed
+cp "$CARGO_TARGET_DIR/release/violet" "$pair/control"
+VIOLET_SHARE_SHAPING=1 sh tools/verify packed
+trial="$CARGO_TARGET_DIR/release/violet"
+python3 -B tools/lab/font_equivalence.py "$pair/control" "$trial"
+xvfb-run -a -s '-screen 0 2660x1860x24 -nolisten tcp' python3 -B tools/lab/md_visual.py "$pair/control" "$trial"
+xvfb-run -a -s '-screen 0 2660x1860x24 -nolisten tcp' python3 -B tools/lab/font_equivalence.py --desktop "$pair/control" "$trial"
+~~~
+
+窗口观察用 `md_latency.measure` 保持帧调度启用，每轮依次输入六次、滚动六次并验证保存内容。X11 软件 Vulkan 对照次序为 ABBA、BAAB，嵌套 Weston 与 Intel Vulkan 用 ABBA。额外的桌面观测留给显式实验。

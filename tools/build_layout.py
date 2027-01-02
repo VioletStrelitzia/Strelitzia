@@ -118,6 +118,10 @@ def prepare(root, platform, target, recorded):
     import page_profile
 
     config = page_profile.prepare(config, windows=platform == "windows")
+    if platform == "linux":
+        import font_profile
+
+        config = font_profile.prepare(config)
     arrange(root, target, config, recorded)
 
 

@@ -1,6 +1,7 @@
 """Check the paired image type and shader on each native CI host."""
 
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -15,7 +16,14 @@ def main():
     if os.getenv("GPUI_SHADERS_DIR") or os.getenv("VIOLET_PDF_BGRA"):
         raise RuntimeError("Use the native shader compiler and default surface format")
     target = Path(os.getenv("CARGO_TARGET_DIR", ROOT / "target")).resolve()
-    config = prepare(windows=windows)
+    if windows:
+        config = prepare(windows=True)
+    else:
+        import font_profile
+        import gpui
+
+        subprocess.run([sys.executable, "-B", "tools/test-font-profile.py"], check=True)
+        config = font_profile.prepare(prepare(gpui.prepare()))
 
     def cargo(action, *flags, **env):
         subprocess.run(
@@ -39,7 +47,17 @@ def main():
             cargo("test", "-p", "violet-app", "--test", "reader_windows",
                   "--", "--ignored", "--nocapture", STRELITZIA_SHADER_TEST=shaders)
     else:
-        cargo("build", "-p", "violet-app", "--bin", "violet")
+        with tempfile.TemporaryDirectory() as stage:
+            executable = target / "debug/violet"
+            baseline = Path(stage) / "stock"
+            subprocess.run(["cargo", "build", "--locked", "--offline", "-p",
+                            "violet-app", "--bin", "violet"], check=True)
+            shutil.copy2(executable, baseline)
+            cargo("test", "-p", "violet-app", "--bin", "violet", "rotated_tiles",
+                  "--", "--ignored")
+            cargo("build", "-p", "violet-app", "--bin", "violet")
+            subprocess.run([sys.executable, "-B", "tools/lab/font_equivalence.py",
+                            baseline, executable], check=True)
         subprocess.run(
             ["xvfb-run", "-a", "-s", "-screen 0 1440x1000x24 -noreset -nolisten tcp",
              sys.executable, "-B", "tools/lab/page_surfaces.py", target / "debug/violet"],

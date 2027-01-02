@@ -43,6 +43,7 @@ def sources():
         "tools/windows/build.py",
         "tools/gpui.py",
         "tools/page_profile.py",
+        "tools/font_profile.py",
         "tools/rope_profile.py",
         "tools/grammar_tables.py",
         "tools/desktop_profile.py",

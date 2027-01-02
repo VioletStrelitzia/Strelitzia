@@ -73,6 +73,8 @@ Mesa 软件 Vulkan 的 100% 与 Intel Vulkan 的 100%、125%、150% 各比较五
 python3 -B tools/test-page-profile.py
 ~~~
 
+[Windows Server 2025 实际检查](https://github.com/VioletStrelitzia/Strelitzia/actions/runs/53220565057/job/164809923945)用 SDK 编译应用的 HLSL 顶点和像素着色器，再用 D3D11 WARP 核对 256 级亮度与着色对照。单独的 R8 读回和系统 PDF 直接绘制也通过了。
+
 [构建约束和回退](../engineering/testing.md#页面单通道显示)覆盖原生编译与外部着色器。设备丢失后重建、不同色彩空间及消费级 Windows 显卡仍须另测。
 
 <a id="win-surface"></a>

@@ -48,6 +48,7 @@
 | [搜索词增长以后，还有哪些页必须再读](document-reading.md#六搜索词增长以后还有哪些页必须再读) | E3 | 采用 | `python3 -B tools/dev.py reading-flow` |
 | [两块重叠裁剪的采样反例](rendering.md#只补一条新露出的区域为什么有时拼不回来) | E2 | 否决 | `python3 -B benchmarks/pdf_pages.py --mask-overlap` |
 | [末行才闭合，何时能交付第一个标记](markdown-engine.md#末行才闭合何时能交付第一个标记) | E2 | 采用 | `cargo run --locked --release -p violet-document --example markdown_cost -- --scopes --delivery` |
+| [让正文和图表共享字体栈](binary-size.md#文字只有一行为什么要带三套字体表读取器) | E3 | 部分采用 | `python3 -B tools/test-font-profile.py` |
 
 ## 从结论追到代码
 
@@ -290,6 +291,12 @@ X11 按需提前刷新。嵌套 Wayland 未见可信单次加速。两条路径�
 独立尾部闭符可提前交付，真实的换行事件允许紧凑存储物理行。跨界语法保留常规配对。 复查条件为扩大可提前闭合的语法范围或改变行内屏蔽与分隔符规则。
 
 [实现 · terminal](../../crates/violet-markdown-native/src/inline/terminal.rs) · [验证 · a_certified_terminal_delivers_without_spooling_and_keeps_ranges](../../crates/violet-markdown-native/src/inline/tests.rs) · [记录 · stages](../measurements/2027-01-02-scope-streaming.json) · [来源 1](https://spec.commonmark.org/0.31.2/#emphasis-and-strong-emphasis) · [来源 2](https://spec.commonmark.org/0.31.2/#links)
+
+### 让正文和图表共享字体栈
+
+Linux 调优 Full 省 989,184 B。24 组窗口和 12 组图表对照一致。短测没有证实输入或滚动提速。 复查条件为升级字体、字形光栅库或 SVG 解析器时，复查四条依赖边、字形和混排换行。
+
+[实现 · verify](../../tools/font_profile.py) · [验证 · main](../../tools/test-font-profile.py) · [记录 · programs](../measurements/2027-01-02-font-stack.json) · [来源 1](https://docs.rs/crate/cosmic-text/0.19.0/source/src/shape.rs) · [来源 2](https://docs.rs/crate/harfrust/0.12.0/source/src/hb/face.rs) · [来源 3](https://docs.rs/crate/swash/0.2.11/source/Cargo.toml) · [来源 4](https://docs.rs/crate/usvg/0.49.0/source/src/text/layout.rs)
 
 ---
 

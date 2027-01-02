@@ -6,6 +6,7 @@ Third-party material keeps its original terms, including any code shown as conte
 
 - [Cargo.lock](Cargo.lock) identifies the Rust packages. The platform archives carry dependency details and applicable notices in `ThirdPartyNotices.txt`. Source distributions and local patches are also identified by the build scripts in [tools](tools/).
 - [GPUI](tools/gray-image.patch) and its [WGPU](tools/gray-wgpu.patch) and [D3D11](tools/windows/gray-d3d.patch) renderer patches target the 0.3.0 sources pinned in the lockfile. The builds apply these patches to private copies and retain the packages' original notices.
+- [Linux shaping changes](tools/shaping.patch) adapt cosmic-text 0.19.0 and usvg 0.49.0 to versions already present in the workspace. The [font profile](tools/font_profile.py) records each substitution.
 - [Noto Sans CJK SC subsets](assets/fonts/OFL.txt) ship under the SIL Open Font License. System fonts used when rendering screenshots are not distributed with the project.
 - Credits for imported icon designs and additional dependencies can be found in [the supplementary notices](tools/windows/extra-licenses.txt). Earlier releases use the Lucide icon font. The interface symbols in 0.2.4 are drawn for Strelitzia.
 - The application includes [entity and Unicode tables](crates/violet-markdown-native/tables/README.md) for rendering, case folding and grapheme boundaries. The Unicode notice also covers the derived official test data.

@@ -2,6 +2,7 @@
 schema = 1
 
 [commands]
+font_stack = "python3 -B tools/test-font-profile.py"
 page_surface = "python3 -B tools/test-page-profile.py"
 scope_delivery = "cargo run --locked --release -p violet-document --example markdown_cost -- --scopes --delivery"
 formula_pixels = "cargo run --locked --release -p violet-document --example markdown_cost -- --formula"
@@ -597,3 +598,17 @@ code = "crates/violet-markdown-native/src/inline/terminal.rs#terminal"
 test = "crates/violet-markdown-native/src/inline/tests.rs#a_certified_terminal_delivers_without_spooling_and_keeps_ranges"
 command = "scope_delivery"
 evidence = "2027-01-02-scope-streaming.json#stages"
+
+[[study]]
+id = "shared-font-stack"
+name = "让正文和图表共享字体栈"
+topic = "binary-size"
+level = 3
+status = "部分采用"
+finding = "Linux 调优 Full 省 989,184 B。24 组窗口和 12 组图表对照一致。短测没有证实输入或滚动提速。"
+revisit = "升级字体、字形光栅库或 SVG 解析器时，复查四条依赖边、字形和混排换行。"
+sources = ["https://docs.rs/crate/cosmic-text/0.19.0/source/src/shape.rs","https://docs.rs/crate/harfrust/0.12.0/source/src/hb/face.rs","https://docs.rs/crate/swash/0.2.11/source/Cargo.toml","https://docs.rs/crate/usvg/0.49.0/source/src/text/layout.rs"]
+code = "tools/font_profile.py#verify"
+test = "tools/test-font-profile.py#main"
+command = "font_stack"
+evidence = "2027-01-02-font-stack.json#programs"

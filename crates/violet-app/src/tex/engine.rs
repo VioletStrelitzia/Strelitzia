@@ -515,7 +515,11 @@ mod tests {
                 &Cancel::default(),
             )?;
             let rgb = |image: &Bitmap, x: u32, y: u32| {
-                let i = 4 * (image.w as usize * y as usize + x as usize);
+                let index = image.w as usize * y as usize + x as usize;
+                if let Some(gray) = Bitmap::gray_samples(&image.image) {
+                    return [gray[index]; 3];
+                }
+                let i = 4 * index;
                 let bytes = image.image.as_bytes(0).unwrap();
                 [bytes[i], bytes[i + 1], bytes[i + 2]]
             };
@@ -525,16 +529,9 @@ mod tests {
             let plane = violet_reader::text::WordPlane::infer(word.aspect, [base.w, base.h]);
             let [left_x, top_y, right, bottom] = plane.map(word.coords);
             let mut black = 0;
-            for (i, pixel) in base
-                .image
-                .as_bytes(0)
-                .unwrap()
-                .as_chunks::<4>()
-                .0
-                .iter()
-                .enumerate()
-            {
-                if pixel[..3].iter().all(|v| *v < 40) {
+            for i in 0..(w as usize * h as usize) {
+                let pixel = rgb(&base, i as u32 % w, i as u32 / w);
+                if pixel.iter().all(|v| *v < 40) {
                     let x = (i % w as usize) as f32;
                     let y = (i / w as usize) as f32;
                     assert!(
@@ -581,7 +578,10 @@ mod tests {
         };
         let image = pdf.render_tile(page, crop, &Cancel::default())?;
         assert_eq!((image.w, image.h), (640., 768.));
-        assert!(image.image.as_bytes(0).unwrap().iter().any(|v| *v < 128));
+        let data = Bitmap::gray_samples(&image.image)
+            .or_else(|| image.image.as_bytes(0))
+            .expect("valid tile");
+        assert!(data.iter().any(|v| *v < 128));
         let broken = Rope::from_str(
             "\\documentclass{article}\n\\begin{document}\n\\invalidcommand\n\\end{document}",
         );

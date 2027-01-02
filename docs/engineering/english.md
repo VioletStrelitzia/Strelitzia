@@ -286,3 +286,13 @@ python3 -B tools/test-page-profile.py
 ~~~
 
 Run after fetching the locked dependencies. Linux uses Xvfb, Mesa Vulkan and Poppler. Windows uses the SDK shader compiler and D3D11 WARP. The [application study](../measurements/2027-01-02-page-surface.json) pairs the same executable with and without `VIOLET_PDF_BGRA=1`. All twenty synthetic Linux crops agreed exactly. The first gray payload fell from 4,377,600 to 1,094,400 bytes. Mixed pages retain color. These counters do not measure committed video memory or frame latency.
+
+## One Linux shaping stack
+
+The tuned Linux build shares HarfRust 0.12, Skrifa 0.44, read-fonts 0.41 and fontdb 0.23 across the editor, SVG and raster consumers. An offline graph check restricts the four substitutions. Windows keeps its existing system text backend.
+
+~~~sh
+python3 -B tools/test-font-profile.py
+~~~
+
+[Full and Lite checks](../../tools/test-font-profile.py) include a changed-checksum rejection. The [paired Full builds](../measurements/2027-01-02-font-stack.json) differed by 989,184 bytes. All 24 synthetic desktop crops and 12 diagram pairs agreed. Short input and scroll comparisons were mixed. See the [build and replay commands](testing.md#共享字体栈).
