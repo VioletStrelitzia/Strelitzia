@@ -34,6 +34,42 @@ impl PackedPage {
     pub fn structure(&self) -> PageStructure {
         self.structure
     }
+    pub(super) fn is_gray(&self) -> bool {
+        self.structure.color == 0 && self.structure.alpha == 0
+    }
+    pub(super) fn expand_gray(&self) -> Vec<u8> {
+        assert!(self.is_gray());
+        let mut dst = vec![255; self.len];
+        let mut data = &self.data[..];
+        for row in dst.chunks_mut(N) {
+            let kind = data[0];
+            data = &data[1..];
+            match kind {
+                PAPER => continue,
+                SOLID => {
+                    row.fill(data[0]);
+                    data = &data[4..];
+                }
+                GRAY => {
+                    row.copy_from_slice(&data[..row.len()]);
+                    data = &data[row.len()..];
+                }
+                INK => {
+                    let mut bits = u64::from_le_bytes(data[..8].try_into().unwrap());
+                    data = &data[8..];
+                    while bits != 0 {
+                        row[bits.trailing_zeros() as usize] = data[0];
+                        data = &data[1..];
+                        bits &= bits - 1;
+                    }
+                }
+                _ => unreachable!("only opaque gray packets"),
+            }
+        }
+        debug_assert!(data.is_empty());
+        dst
+    }
+
     pub fn expand(&self) -> Vec<u8> {
         // A white destination already represents every omitted sample.
         let mut dst = vec![255; self.len * 4];

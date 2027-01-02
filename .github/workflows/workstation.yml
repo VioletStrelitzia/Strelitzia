@@ -70,9 +70,8 @@ jobs:
           cargo test --locked --offline -p violet-app --bin violet rotated_tiles -- --ignored
           cargo test --locked --offline -p violet-app --test indirect reader_gray8 -- --ignored --nocapture
           xvfb-run -a -s '-screen 0 1440x1000x24 -noreset -nolisten tcp' env DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent-strelitzia-bus python -B tools/lab/desktop.py "$CARGO_TARGET_DIR/debug/violet" reader
-      - name: Windows D3D11 and PDF surface
-        if: runner.os == 'Windows'
-        run: cargo test --locked --offline -p violet-app --test reader_windows -- --ignored --nocapture
+      - name: Paired page shaders, Linux window or Windows D3D11 and PDF surface
+        run: python -B tools/test-page-profile.py
   gate:
     name: release-checks
     runs-on: ubuntu-24.04

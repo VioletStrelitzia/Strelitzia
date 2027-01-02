@@ -312,6 +312,50 @@ impl Bitmap {
         Self::wrap_bgra(data, ratio)
     }
 
+    /// Only the paired GPUI and shader overrides accept single-channel
+    /// images. Keep a same-binary BGRA comparison for driver diagnosis.
+    pub fn gray_images() -> bool {
+        static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        cfg!(violet_gray_images)
+            && *ENABLED.get_or_init(|| {
+                std::env::var_os("VIOLET_PDF_BGRA").as_deref() != Some(std::ffi::OsStr::new("1"))
+            })
+    }
+
+    pub fn gray_samples(image: &RenderImage) -> Option<&[u8]> {
+        #[cfg(violet_gray_images)]
+        {
+            image.gray8_bytes()
+        }
+        #[cfg(not(violet_gray_images))]
+        {
+            let _ = image;
+            None
+        }
+    }
+
+    pub fn from_gray8(width: u32, height: u32, bytes: Vec<u8>) -> Result<Self> {
+        ensure!(
+            width > 0
+                && height > 0
+                && u64::from(width) * u64::from(height) == bytes.len() as u64
+                && bytes.len() as u64 <= PREVIEW_PIXELS,
+            "Invalid Gray8 raster"
+        );
+        #[cfg(violet_gray_images)]
+        if Self::gray_images() {
+            return Ok(Self {
+                w: width as f32,
+                h: height as f32,
+                formula: None,
+                bytes: bytes.len(),
+                image: Arc::new(RenderImage::opaque_gray8(width, height, bytes)?),
+            });
+        }
+        let bgra = bytes.into_iter().flat_map(|v| [v, v, v, 255]).collect();
+        Self::from_bgra8(width, height, bgra)
+    }
+
     /// Accept the final opaque PDF pixel buffer without a second full-page copy.
     pub fn from_bgra8(width: u32, height: u32, bytes: Vec<u8>) -> Result<Self> {
         ensure!(
@@ -605,4 +649,72 @@ fn inline_formulas_share_only_compatible_rasters() {
         );
         assert_eq!(group.image.frame_count(), 1);
     }
+}
+
+#[test]
+fn gray8_rejects_bad_shapes_and_owns_its_visible_payload() -> Result<()> {
+    assert!(Bitmap::from_gray8(4, 3, vec![7; 11]).is_err());
+    assert!(Bitmap::from_gray8(0, 1, vec![]).is_err());
+    let data: Vec<u8> = (0..=255).collect();
+    let src = data.as_ptr();
+    let bitmap = Bitmap::from_gray8(16, 16, data)?;
+    assert_eq!(bitmap.image.frame_count(), 1);
+    assert_eq!(bitmap.image.size(0), gpui::size(16u32.into(), 16u32.into()));
+    let one = Bitmap::gray_samples(&bitmap.image);
+    if Bitmap::gray_images() {
+        assert_eq!(one.unwrap().as_ptr(), src);
+        assert_eq!(bitmap.raster_bytes(), 256);
+        assert!(bitmap.image.as_bytes(0).is_none());
+    } else {
+        assert_eq!(bitmap.raster_bytes(), 1024);
+        assert!(one.is_none());
+        for (i, p) in bitmap
+            .image
+            .as_bytes(0)
+            .unwrap()
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .enumerate()
+        {
+            let v = i as u8;
+            assert_eq!(*p, [v, v, v, 255]);
+        }
+    }
+    Ok(())
+}
+
+#[cfg(all(test, violet_gray_images))]
+#[test]
+fn gray8_atlas_separates_image_storage_and_reuses_and_releases_tiles() -> Result<()> {
+    use gpui::{AtlasKey, AtlasState, AtlasTextureKind, HeadlessAtlasBackend, RenderImageParams};
+    use std::borrow::Cow;
+    let image = RenderImage::opaque_gray8(35, 67, vec![127; 35 * 67])?;
+    let params = RenderImageParams {
+        image_id: image.id,
+        frame_index: 0,
+    };
+    let key = AtlasKey::GrayImage(params);
+    let mut state = AtlasState::<HeadlessAtlasBackend>::default();
+    let invalidated = state.glyphs_invalidated_flag();
+    for _ in 0..3 {
+        let tile = state
+            .get_or_insert_with(key.clone(), &mut || {
+                Ok(Some((
+                    image.size(0),
+                    Cow::Borrowed(image.gray8_bytes().unwrap()),
+                )))
+            })?
+            .unwrap();
+        assert_eq!(tile.texture_id.kind, AtlasTextureKind::Monochrome);
+        assert_eq!(state.texture_bytes(tile.texture_id), 35 * 67);
+        let cached = state
+            .get_or_insert_with(key.clone(), &mut || panic!("duplicate upload"))?
+            .unwrap();
+        assert_eq!(cached.texture_id, tile.texture_id);
+        state.remove(&key);
+        assert_eq!(state.texture_bytes(tile.texture_id), 0);
+        assert!(!invalidated.take());
+    }
+    Ok(())
 }

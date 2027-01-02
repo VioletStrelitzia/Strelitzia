@@ -1,0 +1,226 @@
+--- a/gpui/src/assets.rs
++++ b/gpui/src/assets.rs
+@@ -39,13 +39,14 @@
+     pub frame_index: usize,
+ }
+
+-/// A cached and processed image, in BGRA format
++/// A cached BGRA animation or single opaque 8-bit luminance image.
+ pub struct RenderImage {
+     /// The ID associated with this image
+     pub id: ImageId,
+     /// The scale factor of this image on render.
+     pub(crate) scale_factor: f32,
+     data: SmallVec<[Frame; 1]>,
++    luma: Option<Box<(Size<DevicePixels>, Vec<u8>)>>,
+ }
+
+ impl PartialEq for RenderImage {
+@@ -65,10 +66,28 @@
+             id: ImageId(NEXT_ID.fetch_add(1, SeqCst)),
+             scale_factor: 1.0,
+             data: data.into(),
++            luma: None,
+         }
+     }
+
+-    /// Convert this image into a byte slice.
++    /// A single opaque grayscale frame. Its samples are luminance, not alpha coverage.
++    pub fn opaque_gray8(width: u32, height: u32, pixels: Vec<u8>) -> Result<Self> {
++        anyhow::ensure!(
++            width > 0 && height > 0 && width <= i32::MAX as u32 && height <= i32::MAX as u32
++                && u64::from(width) * u64::from(height) == pixels.len() as u64,
++            "Invalid Gray8 image"
++        );
++        let mut out = Self::new(SmallVec::<[Frame; 1]>::new());
++        out.luma = Some(Box::new((size(width.into(), height.into()), pixels)));
++        Ok(out)
++    }
++
++    /// Borrow the single-channel payload. BGRA access stays type-specific.
++    pub fn gray8_bytes(&self) -> Option<&[u8]> {
++        self.luma.as_deref().map(|(_, bytes)| bytes.as_slice())
++    }
++
++    /// Convert a BGRA frame into a byte slice.
+     pub fn as_bytes(&self, frame_index: usize) -> Option<&[u8]> {
+         self.data
+             .get(frame_index)
+@@ -77,6 +96,9 @@
+
+     /// Get the size of this image, in pixels.
+     pub fn size(&self, frame_index: usize) -> Size<DevicePixels> {
++        if frame_index == 0 && let Some((dims, _)) = self.luma.as_deref() {
++            return *dims;
++        }
+         self.data
+             .get(frame_index)
+             .map(|frame| {
+@@ -102,7 +124,7 @@
+
+     /// Get the number of frames for this image.
+     pub fn frame_count(&self) -> usize {
+-        self.data.len()
++        self.data.len() + usize::from(self.luma.is_some())
+     }
+ }
+
+--- a/gpui/src/platform.rs
++++ b/gpui/src/platform.rs
+@@ -1877,9 +1877,14 @@
+     Glyph(RenderGlyphParams),
+     Svg(RenderSvgParams),
+     Image(RenderImageParams),
++    GrayImage(RenderImageParams),
+ }
+
+ impl AtlasKey {
++    pub(crate) fn image_key(params: RenderImageParams, luma: bool) -> Self {
++        if luma { Self::GrayImage(params) } else { Self::Image(params) }
++    }
++
+     /// Returns the texture kind for this atlas key.
+     pub fn texture_kind(&self) -> AtlasTextureKind {
+         match self {
+@@ -1892,7 +1897,7 @@
+                     AtlasTextureKind::Monochrome
+                 }
+             }
+-            AtlasKey::Svg(_) => AtlasTextureKind::Monochrome,
++            AtlasKey::Svg(_) | AtlasKey::GrayImage(_) => AtlasTextureKind::Monochrome,
+             AtlasKey::Image(_) => AtlasTextureKind::Polychrome,
+         }
+     }
+@@ -2019,7 +2024,8 @@
+                 let Some((size, bytes)) = build()? else {
+                     return Ok(None);
+                 };
+-                let is_image = matches!(entry.key(), AtlasKey::Image(_));
++                // Keep images out of glyph and SVG atlases even when both use R8.
++                let is_image = matches!(entry.key(), AtlasKey::Image(_) | AtlasKey::GrayImage(_));
+                 let tile =
+                     self.backend
+                         .insert(entry.key().texture_kind(), is_image, size, &bytes)?;
+--- a/gpui/src/window.rs
++++ b/gpui/src/window.rs
+@@ -1242,6 +1242,12 @@
+     inactive_keys: Vec<RenderImageParams>,
+ }
+
++impl ResidentImageTile {
++    fn key(&self, params: RenderImageParams) -> AtlasKey {
++        AtlasKey::image_key(params, self.texture_id.kind == crate::AtlasTextureKind::Monochrome)
++    }
++}
++
+ struct WindowImageAtlasCache {
+     frame_counter: u64,
+     max_inactive_bytes: usize,
+@@ -1305,7 +1311,7 @@
+                 }
+             } else {
+                 self.resident_tiles.remove(&params);
+-                sprite_atlas.remove(&AtlasKey::from(params));
++                sprite_atlas.remove(&AtlasKey::image_key(params, data.gray8_bytes().is_some()));
+             }
+         }
+         self.prune_dead_live_images();
+@@ -1338,7 +1344,7 @@
+                 .get(&params.image_id)
+                 .is_some_and(|weak| weak.strong_count() == 0);
+             if tile.evict_when_inactive || image_dropped {
+-                sprite_atlas.remove(&AtlasKey::from(*params));
++                sprite_atlas.remove(&tile.key(*params));
+                 return false;
+             }
+             has_inactive = true;
+@@ -1387,8 +1393,9 @@
+                         break;
+                     }
+                     for params in keys {
+-                        self.resident_tiles.remove(&params);
+-                        sprite_atlas.remove(&AtlasKey::from(params));
++                        if let Some(tile) = self.resident_tiles.remove(&params) {
++                            sprite_atlas.remove(&tile.key(params));
++                        }
+                     }
+                     total_inactive_bytes = total_inactive_bytes.saturating_sub(retained_bytes);
+                 }
+@@ -1412,7 +1419,7 @@
+             return;
+         }
+         let live_images = &self.live_images;
+-        self.resident_tiles.retain(|params, _| {
++        self.resident_tiles.retain(|params, tile| {
+             let image_dropped = live_images
+                 .get(&params.image_id)
+                 .is_some_and(|weak| weak.strong_count() == 0);
+@@ -1420,7 +1427,7 @@
+             {
+                 return true;
+             }
+-            sprite_atlas.remove(&AtlasKey::from(*params));
++            sprite_atlas.remove(&tile.key(*params));
+             false
+         });
+         self.prune_dead_live_images();
+@@ -4231,7 +4238,7 @@
+                 self.sprite_atlas.remove_where(&mut |key| match key {
+                     AtlasKey::Glyph(params) => params.scale_factor != scale_factor,
+                     AtlasKey::Svg(_) => true,
+-                    AtlasKey::Image(_) => false,
++                    AtlasKey::Image(_) | AtlasKey::GrayImage(_) => false,
+                 });
+                 self.sprite_atlas.take_glyphs_invalidated();
+                 self.glyph_cache.clear();
+@@ -5938,17 +5945,18 @@
+             frame_index,
+         };
+         let frame_size = data.size(frame_index);
++        let gray = data.gray8_bytes().filter(|_| frame_index == 0);
+         let tile_bytes = (frame_size.width.0.max(0) as usize)
+             .saturating_mul(frame_size.height.0.max(0) as usize)
+-            .saturating_mul(4);
++            .saturating_mul(if gray.is_some() { 1 } else { 4 });
+
+         let tile = self
+             .sprite_atlas
+-            .get_or_insert_with(AtlasKey::from(params), &mut || {
++            .get_or_insert_with(AtlasKey::image_key(params, gray.is_some()), &mut || {
+                 Ok(Some((
+                     frame_size,
+                     Cow::Borrowed(
+-                        data.as_bytes(frame_index)
++                        gray.or_else(|| data.as_bytes(frame_index))
+                             .expect("It's the caller's job to pass a valid frame index"),
+                     ),
+                 )))
+@@ -6084,11 +6092,9 @@
+     #[cfg(any(test, feature = "test-support"))]
+     #[expect(missing_docs)]
+     pub fn has_image_frame_atlas_entry(&self, image_id: ImageId, frame_index: usize) -> bool {
+-        self.sprite_atlas
+-            .contains(&AtlasKey::from(RenderImageParams {
+-                image_id,
+-                frame_index,
+-            }))
++        let params = RenderImageParams { image_id, frame_index };
++        self.sprite_atlas.contains(&AtlasKey::Image(params))
++            || self.sprite_atlas.contains(&AtlasKey::GrayImage(params))
+     }
+
+     /// Returns whether every frame of an image is present in the sprite atlas.
+@@ -6096,12 +6102,6 @@
+     pub fn has_image_atlas_entry(&self, data: &RenderImage) -> bool {
+         data.frame_count() > 0
+             && (0..data.frame_count()).all(|frame_index| {
+-                self.sprite_atlas.contains(
+-                    &RenderImageParams {
+-                        image_id: data.id,
+-                        frame_index,
+-                    }
+-                    .into(),
+-                )
++                self.has_image_frame_atlas_entry(data.id, frame_index)
+             })
+     }

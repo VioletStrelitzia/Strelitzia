@@ -122,7 +122,14 @@ fn raster(
     // stdout. Reap the process even if the pipe or header is malformed.
     if std::env::var_os("VIOLET_PDF_RENDERER").as_deref() != Some(std::ffi::OsStr::new("cairo"))
         && let Ok(frame) = stream::pipe(command("pdftoppm").arg(path), stop, |out| {
-            Ok(pixels::decode(out, expected, compact)?)
+            let request = if compact {
+                pixels::Request::Prefetch
+            } else if Bitmap::gray_images() {
+                pixels::Request::PreferGray
+            } else {
+                pixels::Request::Color
+            };
+            Ok(pixels::decode_surface(out, expected, request)?)
         })
     {
         return PageImage::from_frame(frame);

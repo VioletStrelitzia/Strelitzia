@@ -51,6 +51,27 @@ def _serialize(objects):
     return bytes(buf)
 
 
+def surface_fixture():
+    """Odd edges, all gray levels, thin paths and a separate tinted neighbor."""
+    def stream(data, extra=""):
+        return f"<< /Length {len(data)} {extra} >>\nstream\n".encode() + data + b"\nendstream"
+
+    paper = b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 487 641] "
+    return _serialize([
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 >>",
+        paper + b"/Resources << /XObject << /G 6 0 R >> >> /Contents 7 0 R >>",
+        paper + b"/Resources << >> /Contents 8 0 R >>",
+        paper + b"/Resources << >> /Contents 9 0 R >>",
+        stream(zlib.compress(bytes(range(256)) * 256), "/Type /XObject /Subtype /Image "
+               "/Width 256 /Height 256 /BitsPerComponent 8 /ColorSpace /DeviceGray /Filter /FlateDecode"),
+        stream(b"q 487 0 0 641 0 0 cm /G Do Q"),
+        stream(b"0.05 g 48 32 m 120 530 l 420 580 l 340 85 l h f "
+               b"1 G 0.8 w 10 10 m 462 612 l S"),
+        stream(b"0.75 g 20 20 447 601 re f 0.8 0.25 0.1 rg 210 170 100 132 re f"),
+    ])
+
+
 def frame(pipe):
     if pipe.readline(64) != b"P6\n":
         raise ValueError("Expected P6")

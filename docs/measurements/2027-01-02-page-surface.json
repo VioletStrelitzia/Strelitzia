@@ -1,0 +1,308 @@
+{
+ "schema": 1,
+ "host": "Linux x86-64, tuned native Full trial, rustc 1.100.1, Poppler 26.01.0, isolated X11",
+ "executable": {
+  "sha256": "c072195ac6c21d5a329f380c505b382bd5f9a1317ecae0e7d61f36f4a38b7bfa",
+  "bytes": 49207264,
+  "stage": "before removing .gnu_debuglink, same executable in both arms"
+ },
+ "units": "Bytes of completed application pixel buffers accepted for display. Page and detail bytes are counted separately. Request totals can differ with scheduling. No driver, allocator or VRAM accounting.",
+ "view": {
+  "input": "benchmarks/pdf_pages.py#surface_fixture",
+  "protocol": "Single pair per device and scale. Before forces BGRA. After uses Gray8 where all pixels qualify. Hash is BGR of an 820x530 X11 crop after settling. Only synthetic pixels are captured.",
+  "observations": [
+   {
+    "driver": "lvp",
+    "scale": 1.0,
+    "before": {
+     "pdf_decode": 7,
+     "base_bytes": 4377600,
+     "texture_requests": 3,
+     "page_upload_bytes": 13249536,
+     "page_gray_bytes": 0,
+     "prefetch_bytes": 1554019,
+     "detail_bytes": 20268864,
+     "detail_gray_bytes": 0,
+     "expanded": 2
+    },
+    "after": {
+     "pdf_decode": 7,
+     "base_bytes": 1094400,
+     "texture_requests": 3,
+     "page_upload_bytes": 6683136,
+     "page_gray_bytes": 2188800,
+     "prefetch_bytes": 1554019,
+     "detail_bytes": 5067216,
+     "detail_gray_bytes": 5067216,
+     "expanded": 2
+    },
+    "images": {
+     "gradient": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "ca86246fd5ed2d8e65ff2d5ad46d33884bea702384480eec55ab7ba0f47cf11e"
+     },
+     "detail": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "e0cbafaa8d294f188df9c5b33085e33c4a9df370070558e09c0e4047a411c1fa"
+     },
+     "vector": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "d5c2d3377966fa91e75f08336bbb06c4d779a5828524004cefd9ec04abfda983"
+     },
+     "color": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "1bea9347601778141555d0cde8fad4d2dae949438a9a66b74b4237b57e534dab"
+     },
+     "revisit": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "d5c2d3377966fa91e75f08336bbb06c4d779a5828524004cefd9ec04abfda983"
+     }
+    }
+   },
+   {
+    "driver": "intel",
+    "scale": 1.0,
+    "before": {
+     "pdf_decode": 8,
+     "base_bytes": 4377600,
+     "texture_requests": 3,
+     "page_upload_bytes": 13249536,
+     "page_gray_bytes": 0,
+     "prefetch_bytes": 1554019,
+     "detail_bytes": 13454144,
+     "detail_gray_bytes": 0,
+     "expanded": 2
+    },
+    "after": {
+     "pdf_decode": 8,
+     "base_bytes": 1094400,
+     "texture_requests": 3,
+     "page_upload_bytes": 6683136,
+     "page_gray_bytes": 2188800,
+     "prefetch_bytes": 1554019,
+     "detail_bytes": 5067216,
+     "detail_gray_bytes": 5067216,
+     "expanded": 2
+    },
+    "images": {
+     "gradient": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "ca86246fd5ed2d8e65ff2d5ad46d33884bea702384480eec55ab7ba0f47cf11e"
+     },
+     "detail": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "e0cbafaa8d294f188df9c5b33085e33c4a9df370070558e09c0e4047a411c1fa"
+     },
+     "vector": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "d5c2d3377966fa91e75f08336bbb06c4d779a5828524004cefd9ec04abfda983"
+     },
+     "color": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "1bea9347601778141555d0cde8fad4d2dae949438a9a66b74b4237b57e534dab"
+     },
+     "revisit": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "d5c2d3377966fa91e75f08336bbb06c4d779a5828524004cefd9ec04abfda983"
+     }
+    }
+   },
+   {
+    "driver": "intel",
+    "scale": 1.25,
+    "before": {
+     "pdf_decode": 7,
+     "base_bytes": 4377600,
+     "texture_requests": 4,
+     "page_upload_bytes": 16828416,
+     "page_gray_bytes": 0,
+     "prefetch_bytes": 1423427,
+     "detail_bytes": 8076288,
+     "detail_gray_bytes": 0,
+     "expanded": 3
+    },
+    "after": {
+     "pdf_decode": 7,
+     "base_bytes": 1094400,
+     "texture_requests": 4,
+     "page_upload_bytes": 7234560,
+     "page_gray_bytes": 3197952,
+     "prefetch_bytes": 1423427,
+     "detail_bytes": 3634048,
+     "detail_gray_bytes": 3634048,
+     "expanded": 2
+    },
+    "images": {
+     "gradient": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "a9f8bc3dc4d0a75aba2daf24a4333097fdee961329bb5964aa17b62e47065ea0"
+     },
+     "detail": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "1b55bbd33b3deccdc7c70f4a782458a6e25a0448c01c33139fc1808a3028bd35"
+     },
+     "vector": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "76d4d5eceb7c490be7f459600064e24da1f7294da876bb95d1f6f40d9955d60a"
+     },
+     "color": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "5f58d1f82de110f0172f9e08d5bd201bbd64b01357336c011cb215119fe91ba3"
+     },
+     "revisit": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "76d4d5eceb7c490be7f459600064e24da1f7294da876bb95d1f6f40d9955d60a"
+     }
+    }
+   },
+   {
+    "driver": "intel",
+    "scale": 1.5,
+    "before": {
+     "pdf_decode": 7,
+     "base_bytes": 4377600,
+     "texture_requests": 3,
+     "page_upload_bytes": 12791808,
+     "page_gray_bytes": 0,
+     "prefetch_bytes": 1423427,
+     "detail_bytes": 13005312,
+     "detail_gray_bytes": 0,
+     "expanded": 2
+    },
+    "after": {
+     "pdf_decode": 7,
+     "base_bytes": 1094400,
+     "texture_requests": 3,
+     "page_upload_bytes": 6225408,
+     "page_gray_bytes": 2188800,
+     "prefetch_bytes": 1423427,
+     "detail_bytes": 1729280,
+     "detail_gray_bytes": 1729280,
+     "expanded": 2
+    },
+    "images": {
+     "gradient": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "9b8df5b95fa790cca9fe0c7f558c3e94d5935ae92980a8b8a068cacfeaf3054e"
+     },
+     "detail": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "cc873646d60ce668ccf7ddcccba3b880d369ad7a80df6475346bdf6eb055ee64"
+     },
+     "vector": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "c4da67ad5d9ae861ea0c64a488d3806ce92dba5bb1e592b4b4cb7ebd5b4fe5f3"
+     },
+     "color": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "344c90ce8ffd596d6a7bd75d459228049e673f2b754d77454a23b42220000238"
+     },
+     "revisit": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "c4da67ad5d9ae861ea0c64a488d3806ce92dba5bb1e592b4b4cb7ebd5b4fe5f3"
+     }
+    }
+   }
+  ]
+ },
+ "books": {
+  "input": "Aggregates only, three local copies. Original and copy digests compared after each block. No screen capture.",
+  "protocol": "A forces BGRA, B permits R8, Intel Vulkan. Three single-book pairs then one three-tab pair per block. Median process PSS of the three books sampled once each at page 9 with neighbor ready. Each scrolls 14 ticks then zooms, pans and resets. Tabs switch six times. No latency inference.",
+  "observations": [
+   {
+    "order": "ABBAABBA",
+    "A": {
+     "page9_pss_median_kib": 137665,
+     "pdf_decode": 42,
+     "texture_requests": 33,
+     "page_upload_bytes": 122924552,
+     "page_gray_bytes": 0,
+     "detail_bytes": 22589952,
+     "detail_gray_bytes": 0,
+     "page_seams": 6,
+     "restored_of_six": 4,
+     "tab_upload_bytes": 23318400
+    },
+    "B": {
+     "page9_pss_median_kib": 126647,
+     "pdf_decode": 42,
+     "texture_requests": 33,
+     "page_upload_bytes": 56993482,
+     "page_gray_bytes": 22172170,
+     "detail_bytes": 5646080,
+     "detail_gray_bytes": 5646080,
+     "page_seams": 6,
+     "restored_of_six": 4,
+     "tab_upload_bytes": 23318400
+    }
+   },
+   {
+    "order": "BAABBAAB",
+    "A": {
+     "page9_pss_median_kib": 132457,
+     "pdf_decode": 42,
+     "texture_requests": 33,
+     "page_upload_bytes": 122944328,
+     "page_gray_bytes": 0,
+     "detail_bytes": 22589952,
+     "detail_gray_bytes": 0,
+     "page_seams": 6,
+     "restored_of_six": 4,
+     "tab_upload_bytes": 23318400
+    },
+    "B": {
+     "page9_pss_median_kib": 128034,
+     "pdf_decode": 42,
+     "texture_requests": 33,
+     "page_upload_bytes": 57406614,
+     "page_gray_bytes": 22264662,
+     "detail_bytes": 5647488,
+     "detail_gray_bytes": 5647488,
+     "page_seams": 6,
+     "restored_of_six": 4,
+     "tab_upload_bytes": 23318400
+    }
+   }
+  ]
+ }
+}

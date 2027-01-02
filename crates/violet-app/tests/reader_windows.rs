@@ -200,3 +200,162 @@ fn first_page_on_a_dxgi_surface() -> Result<()> {
     );
     Ok(())
 }
+
+/// Run the exact GPUI image vertex and pixel shaders on WARP, including
+/// the ordinary color path next to the one-channel path.
+#[test]
+#[ignore = "set STRELITZIA_SHADER_TEST through tools/test-page-profile.py"]
+fn reader_gray8_image_shader_preserves_luminance_and_tint() -> Result<()> {
+    let Some(directory) = std::env::var_os("STRELITZIA_SHADER_TEST") else {
+        eprintln!("The packaged image-shader contract runs through tools/test-page-profile.py");
+        return Ok(());
+    };
+    assert!(violet_editor::Bitmap::gray_images());
+    let root = std::path::PathBuf::from(directory);
+    let vs = std::fs::read(root.join("image-vs.cso")).unwrap();
+    let ps = std::fs::read(root.join("image-ps.cso")).unwrap();
+    for mono in [true, false] {
+        let actual = paint_image(&vs, &ps, mono)?;
+        let expected: Vec<u8> = (0u8..=255)
+            .flat_map(|c| {
+                if mono {
+                    [c, c, c, 255]
+                } else {
+                    [c, 48, 255 - c, 255]
+                }
+            })
+            .collect();
+        assert_eq!(actual, expected);
+    }
+    Ok(())
+}
+
+fn words(device: &ID3D11Device, src: &[u32], structured: bool) -> Result<ID3D11Buffer> {
+    let len = std::mem::size_of_val(src) as u32;
+    let desc = D3D11_BUFFER_DESC {
+        ByteWidth: len,
+        Usage: D3D11_USAGE_DEFAULT,
+        BindFlags: if structured {
+            D3D11_BIND_SHADER_RESOURCE
+        } else {
+            D3D11_BIND_CONSTANT_BUFFER
+        }
+        .0 as u32,
+        MiscFlags: if structured {
+            D3D11_RESOURCE_MISC_BUFFER_STRUCTURED.0 as u32
+        } else {
+            0
+        },
+        StructureByteStride: if structured { len } else { 0 },
+        ..Default::default()
+    };
+    let data = D3D11_SUBRESOURCE_DATA {
+        pSysMem: src.as_ptr().cast(),
+        ..Default::default()
+    };
+    let mut buf = None;
+    // SAFETY: only initialized words are exposed during this synchronous call.
+    unsafe {
+        device.CreateBuffer(&desc, Some(&data), Some(&mut buf))?;
+    }
+    Ok(buf.unwrap())
+}
+
+fn paint_image(vs: &[u8], ps: &[u8], mono: bool) -> Result<Vec<u8>> {
+    use windows::Win32::Graphics::Direct3D::D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP;
+    let (device, ctx) = warp()?;
+    let samples: Vec<u8> = if mono {
+        (0..=255).collect()
+    } else {
+        (0..=255).flat_map(|c| [c, 48, 255 - c, 255]).collect()
+    };
+    let source = D3D11_TEXTURE2D_DESC {
+        Width: 16,
+        Height: 16,
+        MipLevels: 1,
+        ArraySize: 1,
+        Format: if mono {
+            DXGI_FORMAT_R8_UNORM
+        } else {
+            DXGI_FORMAT_R8G8B8A8_UNORM
+        },
+        SampleDesc: DXGI_SAMPLE_DESC {
+            Count: 1,
+            Quality: 0,
+        },
+        BindFlags: D3D11_BIND_SHADER_RESOURCE.0 as u32,
+        ..Default::default()
+    };
+    let target = D3D11_TEXTURE2D_DESC {
+        BindFlags: D3D11_BIND_RENDER_TARGET.0 as u32,
+        Format: DXGI_FORMAT_R8G8B8A8_UNORM,
+        ..source
+    };
+    let texels = D3D11_SUBRESOURCE_DATA {
+        pSysMem: samples.as_ptr().cast(),
+        SysMemPitch: if mono { 16 } else { 64 },
+        ..Default::default()
+    };
+    let sampler = D3D11_SAMPLER_DESC {
+        Filter: D3D11_FILTER_MIN_MAG_MIP_LINEAR,
+        AddressU: D3D11_TEXTURE_ADDRESS_CLAMP,
+        AddressV: D3D11_TEXTURE_ADDRESS_CLAMP,
+        AddressW: D3D11_TEXTURE_ADDRESS_CLAMP,
+        MaxAnisotropy: 1,
+        MaxLOD: f32::MAX,
+        ComparisonFunc: D3D11_COMPARISON_NEVER,
+        ..Default::default()
+    };
+    // Shader layout in 32-bit words. Both tile and content mask cover
+    // the whole 16x16 target. No per-glyph transfer is appropriate here.
+    let mut globals = [0; 12];
+    globals[4..6].fill(16f32.to_bits());
+    let mut sprite = [0; 24];
+    sprite[3] = if mono { 0 } else { 1 };
+    sprite[8..10].fill(16);
+    sprite[11] = 1f32.to_bits();
+    sprite[14..16].fill(16f32.to_bits());
+    sprite[18..20].fill(16f32.to_bits());
+    let constants = [
+        Some(words(&device, &globals, false)?),
+        Some(words(&device, &[0; 4], false)?),
+    ];
+    let instance = words(&device, &sprite, true)?;
+    let (mut input, mut output) = (None, None);
+    let (mut input_view, mut output_view, mut sprite_view) = (None, None, None);
+    let (mut sampler_state, mut vertex, mut pixel) = (None, None, None);
+    // SAFETY: one complete structured instance, fixed-size buffers and
+    // textures, and bytecode from fxc for the matching shader stages.
+    // All owning objects stay alive until the synchronous readback.
+    unsafe {
+        device.CreateTexture2D(&source, Some(&texels), Some(&mut input))?;
+        device.CreateTexture2D(&target, None, Some(&mut output))?;
+        let src = input.unwrap();
+        let dest = output.unwrap();
+        device.CreateShaderResourceView(&src, None, Some(&mut input_view))?;
+        device.CreateShaderResourceView(&instance, None, Some(&mut sprite_view))?;
+        device.CreateRenderTargetView(&dest, None, Some(&mut output_view))?;
+        device.CreateSamplerState(&sampler, Some(&mut sampler_state))?;
+        device.CreateVertexShader(vs, None, Some(&mut vertex))?;
+        device.CreatePixelShader(ps, None, Some(&mut pixel))?;
+        let resources = [input_view, sprite_view];
+        ctx.VSSetShader(vertex.as_ref().unwrap(), None);
+        ctx.PSSetShader(pixel.as_ref().unwrap(), None);
+        ctx.VSSetConstantBuffers(0, Some(&constants));
+        ctx.PSSetConstantBuffers(0, Some(&constants));
+        ctx.VSSetShaderResources(0, Some(&resources));
+        ctx.PSSetShaderResources(0, Some(&resources));
+        ctx.PSSetSamplers(0, Some(&[sampler_state]));
+        ctx.IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+        ctx.RSSetViewports(Some(&[D3D11_VIEWPORT {
+            Width: 16.,
+            Height: 16.,
+            MaxDepth: 1.,
+            ..Default::default()
+        }]));
+        ctx.OMSetRenderTargets(Some(&[output_view]), None);
+        ctx.DrawInstanced(4, 1, 0, 0);
+        ctx.OMSetRenderTargets(None, None);
+        readback(&device, &ctx, &dest, &target, 4)
+    }
+}

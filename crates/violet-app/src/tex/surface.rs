@@ -35,6 +35,10 @@ pub(crate) struct Cooling {
 impl Cooling {
     pub fn run(mut self) -> Self {
         self.result = self.owner.upgrade().and_then(|image| {
+            if let Some(gray) = Bitmap::gray_samples(&image) {
+                let cold = pixels::PagePixels::compact_gray(gray.to_vec());
+                return (cold.bytes() < gray.len()).then_some(cold);
+            }
             let data = image.as_bytes(0)?;
             match self.traits {
                 PageTraits::OpaqueGray => {
@@ -55,7 +59,7 @@ impl PageImage {
         let Storage::Display(image) = &self.storage else {
             return None;
         };
-        (image.raster_bytes() >= 256 << 10).then(|| Cooling {
+        (self.w * self.h >= 65536.).then(|| Cooling {
             owner: Arc::downgrade(&image.image),
             traits: self.traits,
             result: None,
@@ -111,6 +115,11 @@ impl PageImage {
             Storage::Cold(pixels::PagePixels::compact_gray(pixels::gray_channel(
                 bytes,
             )))
+        } else if traits == PageTraits::OpaqueGray && Bitmap::gray_images() {
+            Storage::Display(
+                Bitmap::from_gray8(w as u32, h as u32, pixels::gray_channel(bytes))
+                    .expect("validated PDF dimensions"),
+            )
         } else if compact && let Some(page) = pixels::compact(bytes, traits) {
             Storage::Cold(page)
         } else {
@@ -148,16 +157,21 @@ impl PageImage {
     /// Expand on a render worker when a speculative page becomes urgent.
     /// No texture is charged until the UI actually draws it.
     pub fn prepare(&mut self) {
-        if let Storage::Cold(page) = &self.storage {
-            let bytes = match page {
-                pixels::PagePixels::Gray8(v) => pixels::expand(v),
-                pixels::PagePixels::Packed(p) => p.expand(),
-                pixels::PagePixels::Bgra8(_) => unreachable!("upload-ready page stored cold"),
-            };
-            let bitmap = Bitmap::from_bgra8(self.w as u32, self.h as u32, bytes)
-                .expect("validated page dimensions");
+        if let Storage::Cold(page) = &mut self.storage {
+            let gray = Bitmap::gray_images();
+            let expanded = !gray || matches!(page, pixels::PagePixels::Packed(_));
+            let ready =
+                std::mem::replace(page, pixels::PagePixels::Gray8(Vec::new())).into_surface(gray);
+            let (w, h) = (self.w as u32, self.h as u32);
+            let bitmap = match ready {
+                pixels::Surface::Gray8(bytes) => Bitmap::from_gray8(w, h, bytes),
+                pixels::Surface::Bgra8(bytes) => Bitmap::from_bgra8(w, h, bytes),
+            }
+            .expect("validated page dimensions");
             self.storage = Storage::Display(bitmap);
-            tracing::info!(work_expanded = 1, "PDF packet page expanded");
+            if expanded {
+                tracing::info!(work_expanded = 1, "PDF packet page expanded");
+            }
         }
     }
 
@@ -165,7 +179,15 @@ impl PageImage {
         self.prepare();
         if !self.submitted {
             self.submitted = true;
-            tracing::info!(work_texture_requests = 1, "Request PDF texture");
+            if let Storage::Display(bitmap) = &self.storage {
+                tracing::info!(
+                    work_texture_requests = 1,
+                    work_page_upload_bytes = bitmap.raster_bytes(),
+                    work_page_gray_bytes =
+                        Bitmap::gray_samples(&bitmap.image).map_or(0, <[u8]>::len),
+                    "Request PDF texture"
+                );
+            }
         }
         match &self.storage {
             Storage::Display(b) => b,
@@ -243,14 +265,20 @@ mod tests {
         let mut result = a.candidate().unwrap().run();
         assert!(a.try_install(&mut result));
         assert_eq!(a.raster_bytes(), 1024);
-        assert_eq!(a.display().image.as_bytes(0).unwrap(), bytes);
+        let shown = &a.display().image;
+        if Bitmap::gray_images() {
+            assert_eq!(Bitmap::gray_samples(shown), Some(&bytes[..256 * 256]));
+        } else {
+            assert_eq!(shown.as_bytes(0).unwrap(), bytes);
+        }
         let mut b = PageImage::native(image()?, false);
         let mut stale = b.candidate().unwrap();
         b.shrink_gray();
         assert_eq!(b.raster_bytes(), 256 * 256);
+        drop(b);
         stale = stale.run();
         assert!(stale.result.is_none());
-        assert!(!b.try_install(&mut stale));
+        assert!(!a.try_install(&mut stale));
         Ok(())
     }
 
@@ -262,10 +290,16 @@ mod tests {
         page.prepare();
         assert_eq!(page.upload_bytes(), 0);
         let display = page.display().image.clone();
-        assert_eq!(page.upload_bytes(), 8);
-        assert_eq!(page.raster_bytes(), 8);
+        let expected = if Bitmap::gray_images() { 2 } else { 8 };
+        assert_eq!(page.upload_bytes(), expected);
+        assert_eq!(page.raster_bytes(), expected);
         assert!(std::sync::Arc::ptr_eq(&display, &page.display().image));
-        assert_eq!(display.as_bytes(0).unwrap(), raw);
+        if Bitmap::gray_images() {
+            assert_eq!(Bitmap::gray_samples(&display), Some(&[12u8, 128][..]));
+            assert!(display.as_bytes(0).is_none());
+        } else {
+            assert_eq!(display.as_bytes(0).unwrap(), raw);
+        }
         let mixed = PageImage::native(Bitmap::from_bgra8(1, 1, vec![12, 12, 12, 199])?, true);
         assert_eq!(mixed.raster_bytes(), 4);
         Ok(())

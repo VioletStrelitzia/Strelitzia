@@ -13,6 +13,12 @@ pub enum PageTraits {
     ColorOrAlpha,
 }
 
+/// Proven grayscale samples may be uploaded directly on capable renderers.
+pub enum Surface {
+    Gray8(Vec<u8>),
+    Bgra8(Vec<u8>),
+}
+
 pub enum PagePixels {
     Gray8(Vec<u8>),
     Bgra8(Vec<u8>),
@@ -37,6 +43,13 @@ impl PagePixels {
         }
     }
 
+    pub fn into_surface(self, luma: bool) -> Surface {
+        match self {
+            Self::Gray8(bytes) if luma => Surface::Gray8(bytes),
+            Self::Packed(p) if luma && p.is_gray() => Surface::Gray8(p.expand_gray()),
+            page => Surface::Bgra8(page.into_bgra()),
+        }
+    }
     pub fn into_bgra(self) -> Vec<u8> {
         match self {
             Self::Gray8(bytes) => expand(&bytes),
@@ -78,6 +91,32 @@ fn invalid() -> io::Error {
 
 /// Only accept pdftoppm's three-line header. Do not trim whitespace from pixel data.
 pub fn decode(input: impl Read, expected: Option<[u32; 2]>, compact: bool) -> io::Result<Frame> {
+    decode_surface(
+        input,
+        expected,
+        if compact {
+            Request::Prefetch
+        } else {
+            Request::Color
+        },
+    )
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Request {
+    Color,
+    /// A single colored pixel still promotes the entire visible surface.
+    PreferGray,
+    /// Offscreen data may stay in the smaller CPU-only representation.
+    Prefetch,
+}
+
+pub fn decode_surface(
+    input: impl Read,
+    expected: Option<[u32; 2]>,
+    request: Request,
+) -> io::Result<Frame> {
+    let compact = request == Request::Prefetch;
     let mut stream = BufReader::with_capacity(256, input);
     let mut header = String::new();
     let mut head = stream.by_ref().take(64);
@@ -107,7 +146,7 @@ pub fn decode(input: impl Read, expected: Option<[u32; 2]>, compact: bool) -> io
     }
     let count = (width * height) as usize;
     // For the first visible page, convert straight into the upload buffer.
-    let mut pixels = if compact {
+    let mut pixels = if request != Request::Color {
         PagePixels::Gray8(Vec::with_capacity(count))
     } else {
         PagePixels::Bgra8(vec![0; count * 4])
@@ -130,7 +169,7 @@ pub fn decode(input: impl Read, expected: Option<[u32; 2]>, compact: bool) -> io
                 gray.extend(src.iter().map(|p| p[0]));
                 continue;
             }
-            if count >= packets::MIN_PIXELS {
+            if compact && count >= packets::MIN_PIXELS {
                 let mut builder = packets::Builder::new(count);
                 builder.gray_slice(gray);
                 builder.feed(src);
@@ -166,7 +205,7 @@ pub fn decode(input: impl Read, expected: Option<[u32; 2]>, compact: bool) -> io
     }
     pixels = match (mixed, pixels) {
         (Some(pack), _) => PagePixels::Packed(pack.finish().0),
-        (_, PagePixels::Gray8(v)) => PagePixels::compact_gray(v),
+        (_, PagePixels::Gray8(v)) if compact => PagePixels::compact_gray(v),
         (_, page) => page,
     };
     let traits = if achromatic {
@@ -243,4 +282,51 @@ mod tests {
         }
         assert!(decode(&b"P6\n1 1\n255\nabc"[..], Some([2, 1]), false).is_err());
     }
+}
+
+#[test]
+fn gray8_device_path_preserves_samples_and_rejects_a_single_tint() {
+    let (w, h) = (511, 193);
+    for mark in [None, Some(0), Some(4095), Some(4096), Some(w * h - 1)] {
+        let mut data = format!("P6\n{w} {h}\n255\n").into_bytes();
+        let mut original = Vec::new();
+        for i in 0..w * h {
+            let c = if i < 256 || i % 5 == 0 { i as u8 } else { 255 };
+            let red = c ^ u8::from(mark == Some(i));
+            data.extend_from_slice(&[red, c, c]);
+            original.extend_from_slice(&[c, c, red, 255]);
+        }
+        for request in [Request::PreferGray, Request::Prefetch] {
+            let surface = decode_surface(&data[..], None, request)
+                .unwrap()
+                .pixels
+                .into_surface(true);
+            match surface {
+                Surface::Gray8(gray) => {
+                    assert!(mark.is_none());
+                    assert_eq!(gray.len(), w * h);
+                    assert!(expand(&gray) == original);
+                }
+                Surface::Bgra8(bytes) => {
+                    assert!(mark.is_some());
+                    assert!(bytes == original);
+                }
+            }
+        }
+        let all = decode_surface(&data[..], None, Request::Prefetch).unwrap();
+        assert!(matches!(all.pixels.into_surface(false),Surface::Bgra8(bytes) if bytes==original));
+    }
+    let mut alpha = [100u8, 100, 100, 255].repeat(1 << 16);
+    alpha[129] = 100;
+    alpha[131] = 254;
+    let mixed = compact(&alpha, classify(&alpha)).unwrap();
+    assert!(matches!(mixed.into_surface(true),Surface::Bgra8(bytes) if bytes==alpha));
+    let mut dense = vec![12; 1 << 16];
+    for (i, b) in dense[4096..6551].iter_mut().enumerate() {
+        *b = i as u8;
+    }
+    assert!(
+        matches!(PagePixels::compact_gray(dense.clone()).into_surface(true),
+        Surface::Gray8(bytes) if bytes==dense)
+    );
 }

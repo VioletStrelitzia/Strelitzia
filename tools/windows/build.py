@@ -117,6 +117,8 @@ def main():
     config = prepare(target_dir, registry)
     config = rope_profile.tune(config, registry, int(os.getenv("VIOLET_ROPE_BYTES","1024")),
                                os.getenv("VIOLET_SHARE_LEAVES","1")=="1")
+    import page_profile
+    config = page_profile.prepare(config, windows=True)
     # Encode individual flags so paths with spaces (notably Windows user
     # profiles) stay intact. Do not ship the build user's absolute paths.
     key = "CARGO_TARGET_" + args.target.upper().replace("-", "_") + "_RUSTFLAGS"

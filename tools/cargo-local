@@ -25,6 +25,7 @@ if [ "${VIOLET_TUNED_GPUI:-0}" = 1 ]; then
     if [ "${VIOLET_DESKTOP_TRIM:-1}" = 1 ]; then
         config=$(python3 -B tools/desktop_profile.py "$config")
     fi
+    config=$(python3 -B tools/page_profile.py "$config")
     if [ "${VIOLET_INTERACTIVE:-1}" = 1 ]; then
         set -- --config "$PWD/tools/interactive.toml" "$@"
     fi

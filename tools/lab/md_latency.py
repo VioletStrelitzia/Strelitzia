@@ -16,7 +16,6 @@ from pathlib import Path
 
 from desktop import storage_profile, x
 from frame_samples import stages, summary
-from PIL import Image, ImageChops
 
 mono = time.monotonic_ns
 
@@ -91,6 +90,8 @@ def init():
 
 
 def phase(sample, rect, before):
+    from PIL import Image, ImageChops
+
     # Score the largest stable change from start to end, not a cursor blink.
     shape = rect[2:]
     pic = lambda buf: Image.frombytes("RGB", shape, buf, "raw", "BGRX")

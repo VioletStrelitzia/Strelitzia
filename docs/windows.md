@@ -265,6 +265,8 @@ python -B tools/windows/build.py --target x86_64-pc-windows-msvc --edition full 
 python -B tools/windows/build.py --target x86_64-pc-windows-msvc --edition lite --package
 ```
 
+0.3 开发构建在原生 SDK 编译着色器时启用 [Gray8 图像和 D3D11 采样](../tools/windows/gray-d3d.patch)。`GPUI_SHADERS_DIR` 指向外部预编译文件时，构建器保留原有 BGRA 格式，避免把亮度通道误画成红色。原生验证入口见[测试说明](engineering/testing.md#页面单通道显示)。
+
 **本次使用 Linux 交叉构建**，需要 MinGW-w64 的 x64 C/C++ 工具、资源编译器和 Rust Windows GNU 目标。`GPUI_SHADERS_DIR` 指向同版本 `gpui_renderer_d3d11` 的 16 个已编译着色器。可使用 Windows 构建的 `OUT_DIR`，也可按下列 PowerShell 示例用 Windows SDK 编译。输入文件取自锁定版本的 `src/shaders.hlsl`，命令在其所在目录执行。
 
 ```powershell

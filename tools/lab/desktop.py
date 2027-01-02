@@ -34,7 +34,7 @@ def x(*args):
 
 
 class Window:
-    def __init__(self, exe, directory, files, cache, scale=None):
+    def __init__(self, exe, directory, files, cache, scale=None, *, bgra=False, driver=None):
         self.base = directory
         self.events = ""
         self.log = (directory / "trace").open("w+b", buffering=0)
@@ -55,8 +55,14 @@ class Window:
         env["VIOLET_WORK_EVENTS"] = "1"
         if scale is not None:
             env["GPUI_X11_SCALE_FACTOR"] = str(scale)
-        env["LIBGL_ALWAYS_SOFTWARE"] = "1"
-        icd = next(Path("/usr/share/vulkan/icd.d").glob("lvp_icd*.json"), None)
+        if bgra:
+            env["VIOLET_PDF_BGRA"] = "1"
+        if driver is None:
+            env["LIBGL_ALWAYS_SOFTWARE"] = "1"
+            icd = next(Path("/usr/share/vulkan/icd.d").glob("lvp_icd*.json"), None)
+        else:
+            env.pop("LIBGL_ALWAYS_SOFTWARE", None)
+            icd = driver
         if icd:
             env["VK_DRIVER_FILES"] = str(icd)
         self.start = time.monotonic()

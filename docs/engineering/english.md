@@ -276,3 +276,13 @@ cargo test --locked -p violet-markdown-native --lib inline::
 ~~~
 
 [Paired evidence](../measurements/2027-01-02-scope-streaming.json) separates iterator setup, the next interval to the first inline event and remaining consumption. The 4,096-line terminal strong case went from 1.70 to 0.97 ms for the full build. Peak temporary plus retained output allocations dropped from 2.30 to 0.39 MB. A closer competing with markers inside code remains a conservative case. These times exclude window rendering.
+
+## Opaque grayscale pages in the image atlas
+
+The tuned application now accepts an opaque, single-channel image in the color draw pass. The shader replicates the red sample to RGB and sets alpha to one before applying the ordinary clip and opacity. A gray page uses a distinct image key and its own lifetime, even though the format is shared with glyph masks. A single tinted pixel or a nonopaque alpha value keeps full color. Stock Cargo builds and unknown precompiled Windows shaders keep the BGRA path.
+
+~~~sh
+python3 -B tools/test-page-profile.py
+~~~
+
+Run after fetching the locked dependencies. Linux uses Xvfb, Mesa Vulkan and Poppler. Windows uses the SDK shader compiler and D3D11 WARP. The [application study](../measurements/2027-01-02-page-surface.json) pairs the same executable with and without `VIOLET_PDF_BGRA=1`. All twenty synthetic Linux crops agreed exactly. The first gray payload fell from 4,377,600 to 1,094,400 bytes. Mixed pages retain color. These counters do not measure committed video memory or frame latency.

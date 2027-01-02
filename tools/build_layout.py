@@ -115,6 +115,9 @@ def prepare(root, platform, target, recorded):
         import desktop_profile
 
         config = desktop_profile.prepare(config)
+    import page_profile
+
+    config = page_profile.prepare(config, windows=platform == "windows")
     arrange(root, target, config, recorded)
 
 

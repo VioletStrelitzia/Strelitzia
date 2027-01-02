@@ -153,6 +153,12 @@ impl Tiles {
         }
         match result {
             Ok(image) => {
+                tracing::info!(
+                    work_detail_bytes = image.raster_bytes(),
+                    work_detail_gray_bytes =
+                        Bitmap::gray_samples(&image.image).map_or(0, <[u8]>::len),
+                    "Detail surface"
+                );
                 self.admit(key, image, |old| {
                     let _ = w.drop_image(old.image);
                 });

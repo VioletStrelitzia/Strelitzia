@@ -14,7 +14,7 @@
 | [中文文字层与位置回映](document-reading.md#二从连续汉字回到原文) | E3 | 采用 | `python3 -B tools/dev.py check reader` |
 | [把书页带进另一台电脑上的笔记](document-reading.md#批注如何跟着笔记迁移) | E3 | 采用 | `python3 -B tools/dev.py reading-flow` |
 | [PDFium 渐进式渲染接口](document-reading.md#三边缘的-872-个差异) | E2 | 试验 | `cargo run --locked -p violet-reader --example pdfium_probe -- <LIBPDFIUM>` |
-| [R8 单通道纹理](rendering.md#从灰度缓存到纹理) | E2 | 试验 | `cargo test --locked -p violet-app --test indirect reader_gray8 -- --ignored --nocapture` |
+| [R8 单通道纹理](rendering.md#从灰度缓存到纹理) | E3 | 部分采用 | `python3 -B tools/test-page-profile.py` |
 | [Windows 直接图形表面](rendering.md#windows-上少一次往返) | E2 | 试验 | `cargo test --locked -p violet-app --test reader_windows -- --ignored --nocapture` |
 | [跨帧布局与输入](text-editing.md#二一帧里到底做了什么) | E2 | 部分采用 | `python3 -B tools/dev.py check edit` |
 | [扫描与回访的缓存淘汰策略](caching.md) | E2 | 试验 | `python3 -B tools/dev.py replay` |
@@ -89,9 +89,9 @@
 
 ### R8 单通道纹理
 
-离屏验证 256 级灰度和不透明度，应用仍在显示时转换成 BGRA。 复查条件为GPUI 普通图像支持独立亮度纹理，并能验证跨平台裁剪与设备恢复。
+配套着色器可以直接采样不透明灰度页。合成首页从 4,377,600 B 降到 1,094,400 B，四组 Linux 窗口对照共 20 个裁剪的 RGB 相同。 复查条件为更换图集、着色器编译器或颜色空间时复查。Windows 真机驻留和设备恢复单列。
 
-[实现 · expand](../../crates/violet-reader/src/pixels.rs) · [验证 · reader_gray8_samples_are_opaque](../../crates/violet-app/tests/indirect.rs) · [记录 · gray](../measurements/2026-12-31-reading-research.json) · [来源 1](https://github.com/linebender/vello/blob/main/ARCHITECTURE.md) · [来源 2](https://docs.rs/wgpu/latest/wgpu/enum.TextureFormat.html)
+[实现 · decode_surface](../../crates/violet-reader/src/pixels.rs) · [验证 · gray8_device_path_preserves_samples_and_rejects_a_single_tint](../../crates/violet-reader/src/pixels.rs) · [记录 · view](../measurements/2027-01-02-page-surface.json) · [来源 1](https://docs.rs/crate/gpui/0.3.0/source/src/platform.rs) · [来源 2](https://docs.rs/wgpu/latest/wgpu/enum.TextureFormat.html)
 
 ### Windows 直接图形表面
 

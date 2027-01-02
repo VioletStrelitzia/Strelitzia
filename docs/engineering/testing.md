@@ -166,3 +166,15 @@ python3 -B tools/dev.py reading-flow
 ~~~
 
 `pixel_cost --stdin` 也能接收一张本机 P6 帧。只在显式的本机实验中使用，最大边长 2,048。禁止把私人图像、书名、绝对路径和按书逐项的原始结果写入公开清单。测量程序的输入输出、文件系统缓存、系统 PDF 后端、显示回调和外部可见像素属于不同的计量环节。
+
+## 页面单通道显示
+
+先按本页的主机依赖准备 Rust、Python 3.12、Git 和锁定包。在 Linux 准备 Xvfb、XTest、xdotool、Mesa Vulkan 和 Poppler，在 Windows 将 `GPUI_FXC_PATH` 指向原生 Windows SDK 的 fxc.exe。先用 `cargo fetch --locked` 填充本机缓存，后续命令离线运行。
+
+~~~sh
+python3 -B tools/test-page-profile.py
+~~~
+
+[配套构建](../../tools/page_profile.py)校验锁定包，组合 GPUI 图像类型、平台着色器与应用特性。普通 Cargo 构建保留 BGRA。使用外部 `GPUI_SHADERS_DIR` 时无法核对预编译程序的采样约定，同样保留 BGRA。调试配套构建时可在启动前设置 `VIOLET_PDF_BGRA=1`，单独对照四通道路径。
+
+Linux 检查包括图集插入、同一资源复用和显式释放，以及两次应用窗口操作。手工改用 Intel 时可在独立 Xvfb 中对已构建的试用程序运行 [page_surfaces.py](../../tools/lab/page_surfaces.py)，加 `--intel --scale 1.25`。只有合成样本会读取桌面像素，探针拒绝普通桌面。Windows 用 WARP 执行与正式管线相同的两段 HLSL 并读回输出。两种检查都不能替代真机显存与设备恢复试验。详见[结果和负对照](../research/rendering.md#从灰度缓存到纹理)。

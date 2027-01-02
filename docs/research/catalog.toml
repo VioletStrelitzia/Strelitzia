@@ -2,6 +2,7 @@
 schema = 1
 
 [commands]
+page_surface = "python3 -B tools/test-page-profile.py"
 scope_delivery = "cargo run --locked --release -p violet-document --example markdown_cost -- --scopes --delivery"
 formula_pixels = "cargo run --locked --release -p violet-document --example markdown_cost -- --formula"
 clock_pressure = "cargo test --locked -p violet-core --lib clock::"
@@ -124,15 +125,15 @@ evidence = "2026-12-31-reading-research.json#crop"
 id = "r8-upload"
 name = "R8 单通道纹理"
 topic = "rendering"
-level = 2
-status = "试验"
-finding = "离屏验证 256 级灰度和不透明度，应用仍在显示时转换成 BGRA。"
-revisit = "GPUI 普通图像支持独立亮度纹理，并能验证跨平台裁剪与设备恢复。"
-sources = ["https://github.com/linebender/vello/blob/main/ARCHITECTURE.md","https://docs.rs/wgpu/latest/wgpu/enum.TextureFormat.html"]
-code = "crates/violet-reader/src/pixels.rs#expand"
-test = "crates/violet-app/tests/indirect.rs#reader_gray8_samples_are_opaque"
-command = "gpu"
-evidence = "2026-12-31-reading-research.json#gray"
+level = 3
+status = "部分采用"
+finding = "配套着色器可以直接采样不透明灰度页。合成首页从 4,377,600 B 降到 1,094,400 B，四组 Linux 窗口对照共 20 个裁剪的 RGB 相同。"
+revisit = "更换图集、着色器编译器或颜色空间时复查。Windows 真机驻留和设备恢复单列。"
+sources = ["https://docs.rs/crate/gpui/0.3.0/source/src/platform.rs", "https://docs.rs/wgpu/latest/wgpu/enum.TextureFormat.html"]
+code = "crates/violet-reader/src/pixels.rs#decode_surface"
+test = "crates/violet-reader/src/pixels.rs#gray8_device_path_preserves_samples_and_rejects_a_single_tint"
+command = "page_surface"
+evidence = "2027-01-02-page-surface.json#view"
 
 [[study]]
 id = "win-surface"
