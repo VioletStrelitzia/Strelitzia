@@ -2,6 +2,7 @@
 schema = 1
 
 [commands]
+action_tables = "python3 -B tools/test-tables.py"
 preview_buffers = "cargo test --locked -p violet-editor --lib media::raster"
 font_stack = "python3 -B tools/test-font-profile.py"
 page_surface = "python3 -B tools/test-page-profile.py"
@@ -641,3 +642,17 @@ code = "tools/jpeg_profile.py#prepare"
 test = "crates/violet-editor/src/media/raster/tests.rs#gray_jpeg_in_a_tiff_strip_and_rgb_jpeg_in_svg_keep_their_pixels"
 command = "page_surface"
 evidence = "2027-01-02-image-storage.json#sizes"
+
+[[study]]
+id = "action-palettes"
+name = "把语法动作和位置分开保存"
+topic = "binary-size"
+level = 3
+status = "采用"
+finding = "九套稠密表从 1,421,880 B 降到 578,992 B。七套大表的稠密状态前瞻枚举短测耗时降约 13% 至 26%。完整解析与增量编辑时间接近。"
+revisit = "语法或运行时升级、选择器超出一字节、偏移超出两字节、解析或编辑出现可重复回退时重验。"
+sources = ["https://docs.rs/crate/tree-sitter/0.27.3/source/src/language.h","https://docs.rs/crate/tree-sitter/0.27.3/source/src/language.c"]
+code = "tools/grammar_tables.py#dense_palette"
+test = "tools/test-tables.py#palette_boundaries"
+command = "action_tables"
+evidence = "2027-01-02-action-tables.json#table"

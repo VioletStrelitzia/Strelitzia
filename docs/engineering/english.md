@@ -307,3 +307,14 @@ python3 -B tools/test-page-profile.py
 ~~~
 
 The [study](../measurements/2027-01-02-image-storage.json) includes a failed attempt to merge generic JPEG reader types, corrected by using three concrete entry points inside the pinned library. Full CPU copy counts and process residency are separate measurements. See the [desktop commands](testing.md#图片预览与上传).
+
+## Sharing dense grammar actions
+
+The tuned build groups symbol columns only when they agree in every dense state. Each state points to a byte template and a separate action array. The iterator visits original symbols in their original order and skips zero slots. Tiny tables keep direct lookup.
+
+~~~sh
+python3 -B tools/test-tables.py
+python3 -B tools/test-parsers.py
+~~~
+
+The [paired measurements](../measurements/2027-01-02-action-tables.json) cover all nine grammars. Dense tables shrink from 1,421,880 to 578,992 bytes. The Linux Full executable is 46,863,264 bytes (44.69 MiB), including its Chinese fonts. Full and incremental parsing timings stayed close. The improvement in exhaustive lookahead enumeration is specific to that operation. See [commands for the previous generator and timing inputs](testing.md#语法动作表验证).

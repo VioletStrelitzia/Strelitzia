@@ -59,6 +59,10 @@ jobs:
             target/dev/debug/.fingerprint
             target/dev/debug/build
           key: native-v1-${{ matrix.os }}-rust-1.100.1-${{ hashFiles('Cargo.lock', '**/Cargo.toml', 'tools/*.patch', 'tools/windows/*.patch') }}
+          # Keep deterministic checks after a patch changes. Cargo will
+          # re-fingerprint the changed packages and retain unchanged crates.
+          restore-keys: |
+            native-v1-${{ matrix.os }}-rust-1.100.1-
           lookup-only: false
       - name: Test native host, data safety and both editions
         run: python -B tools/lab/native.py
@@ -70,7 +74,12 @@ jobs:
           cargo test --locked --offline -p violet-app --bin violet rotated_tiles -- --ignored
           cargo test --locked --offline -p violet-app --test indirect reader_gray8 -- --ignored --nocapture
           xvfb-run -a -s '-screen 0 1440x1000x24 -noreset -nolisten tcp' env DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent-strelitzia-bus python -B tools/lab/desktop.py "$CARGO_TARGET_DIR/debug/violet" reader
-      - name: Paired page shaders, Linux window or Windows D3D11 and PDF surface
+      - name: Exhaustive action tables and incremental grammar checks
+        if: runner.os == 'Linux'
+        run: |
+          python -B tools/test-tables.py
+          python -B tools/test-parsers.py
+      - name: Paired image and syntax backends on the native host
         run: python -B tools/test-page-profile.py
   gate:
     name: release-checks

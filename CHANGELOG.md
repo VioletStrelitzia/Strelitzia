@@ -2,6 +2,8 @@
 
 ## 开发中 · 0.3 工作站
 
+- 九套代码语法改进了静态查表，保留原语法和错误恢复。Linux x64 Full 试用程序约 44.69 MiB，这一数字包含内嵌中文字库。[表结构、反例和逐轮数据](docs/research/binary-size.md#把语法动作和位置分开保存)
+
 - 照片和书籍插图切换主题后复用已有图像。减少普通预览的中间像素和 Linux 上传副本，统一 JPEG 读取入口。[内存对照](docs/research/rendering.md#一张照片要复制几次) · [体积反例](docs/research/binary-size.md#相同的类型为什么仍有两份代码)
 
 - Linux 调优构建让正文、字形绘制和图表共用字体依赖，保留完整的内嵌中文字体。[成品体积和外部像素观测](docs/research/binary-size.md#文件减小与滚动延迟是两项结论)

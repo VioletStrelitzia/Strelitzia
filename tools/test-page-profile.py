@@ -6,9 +6,22 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import tomllib
 
 import jpeg_profile
 from page_profile import ROOT, prepare
+
+
+def image_shader(config, windows):
+    # The final Cargo config can sit below several independent overlays.
+    # Follow the active package path, never guess from the last patch's cwd.
+    packages = tomllib.loads(config.read_text("utf-8"))["patch"]["crates-io"]
+    renderer = "gpui_renderer_d3d11" if windows else "gpui_renderer_wgpu"
+    filename = "shaders.hlsl" if windows else "shaders.wgsl"
+    source = Path(packages[renderer]["path"]) / "src" / filename
+    if "input.luma" not in source.read_text("utf-8"):
+        raise ValueError(f"Missing luminance sampling in {renderer}")
+    return source
 
 
 def main():
@@ -18,7 +31,10 @@ def main():
         raise RuntimeError("Use the native shader compiler and default surface format")
     target = Path(os.getenv("CARGO_TARGET_DIR", ROOT / "target")).resolve()
     if windows:
-        config = prepare(windows=True)
+        from windows import build
+
+        home = Path(os.getenv("CARGO_HOME", Path.home() / ".cargo"))
+        config = prepare(build.prepare(target, home / "registry/cache"), windows=True)
     else:
         import font_profile
         import gpui
@@ -27,6 +43,7 @@ def main():
         config = font_profile.prepare(prepare(gpui.prepare()))
 
     config = jpeg_profile.prepare(config)
+    source = image_shader(config, windows)
 
     def cargo(action, *flags, **env):
         subprocess.run(
@@ -34,12 +51,12 @@ def main():
             env={**os.environ, **env}, check=True,
         )
 
+    cargo("test", "-p", "violet-document", "--lib", "syntax::")
     cargo("test", "-p", "violet-editor", "-p", "violet-app", "--lib", "--bins", "gray")
     if windows:
         # Read back both paths from the production vertex/fragment pair. Use
         # the release optimization flags even when the Rust host is debug.
         with tempfile.TemporaryDirectory() as shaders:
-            source = config.parent / "gpui_renderer_d3d11/src/shaders.hlsl"
             for suffix, stage in (("vs", "vertex"), ("ps", "fragment")):
                 output = Path(shaders) / f"image-{suffix}.cso"
                 subprocess.run(

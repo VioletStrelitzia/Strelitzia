@@ -31,11 +31,12 @@ int main(void) {
         for (unsigned j=0;j<width;++j) {
             uint16_t expected;
             if (fread(&expected,2,1,stdin)!=1) return 3;
-            if (ts_language_lookup(&lang,i,j)!=expected) return 4;
+            if (ts_language_lookup(&lang,i,j)!=expected ||
+                ts_language_has_actions(&lang,i,j)!=(expected!=0)) return 4;
             if (expected!=0 && (!ts_lookahead_iterator__next(&cursor)||
                  cursor.symbol!=j||cursor.table_value!=expected)) return 5;
         }
-        if (ts_lookahead_iterator__next(&cursor)) return 6;
+        if (ts_lookahead_iterator__next(&cursor) || ts_lookahead_iterator__next(&cursor)) return 6;
     }
     // The original sparse table remains the reference for hits, misses,
     // exact group ordering and the final end-of-iteration sentinel.
@@ -69,6 +70,32 @@ int main(void) {
 """
 
 
+def palette_boundaries(runner):
+    # The second and fourth columns are identical in the first two rows
+    # but different in the third. No row prefix is proof of equivalence.
+    cases = [
+        [[0] * 17, [65535] * 17],
+        [[51, 20, 51, 20, 0], [11, 12, 11, 12, 0], [7, 8, 7, 9, 9]],
+        [list(range(256)), [0] + list(range(65535, 65280, -1))],
+        [[(i + j) % 13 for j in range(527)] for i in range(37)],
+    ]
+    for matrix in cases:
+        rows = [array.array("H", r) for r in matrix]
+        values, _, _, _ = grammar_tables.dense_palette(rows)
+        head = f"{len(rows)} {len(rows[0])} 1 {len(values)}\n".encode()
+        # One empty sparse state with two u16 counts and two u32 offsets.
+        tail = b"1 1 1 0\n" + bytes(12)
+        raw = b"".join(r.tobytes() for r in rows)
+        subprocess.run([runner], input=head + values.tobytes() + raw + tail, check=True)
+    try:
+        grammar_tables.dense_palette([array.array("H", range(1, 257))])
+    except ValueError as error:
+        if "255 actions" not in str(error):
+            raise
+    else:
+        raise ValueError("A selector wider than eight bits was silently truncated")
+
+
 def main():
     root = gpui.prepare().parent
     tree = root / "tree-sitter"
@@ -96,6 +123,7 @@ def main():
             input=PROBE.encode(),
             check=True,
         )
+        palette_boundaries(runner)
         for name, data in report.items():
             (pkg,) = (p for p in lock if p["name"] == name)
             folder = name + "-" + pkg["version"]

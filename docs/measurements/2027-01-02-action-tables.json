@@ -1,0 +1,3427 @@
+{
+ "schema": 1,
+ "host": "Linux x86-64 Full, ThinLTO, same application profile. Rust 1.100.1. Isolated table benchmark uses the system C compiler 15.2.0 at -Os on a single CPU.",
+ "images": {
+  "baseline": {
+   "bytes": 49156192,
+   "sha256": "6bb215871170d332f34996e7a2571110459a8bf5fd277dae96871403e6685e4c",
+   "sections": {
+    ".rodata": 16190416,
+    ".gcc_except_table": 1152424,
+    ".eh_frame": 3095420,
+    ".text": 26599953
+   }
+  },
+  "before": {
+   "bytes": 47704480,
+   "sha256": "44ff36a03692b44d774d1561df6333ee42c75ecdc65e7fc0bb04f186112c9eed",
+   "sections": {
+    ".rodata": 16073040,
+    ".gcc_except_table": 1134748,
+    ".eh_frame": 2982168,
+    ".text": 25536593
+   }
+  },
+  "after": {
+   "bytes": 46863264,
+   "sha256": "e6c3565abad4dc30290589e975cd53822463474f9c5e47c0bb3202d26cc5cec5",
+   "sections": {
+    ".rodata": 15230160,
+    ".gcc_except_table": 1134896,
+    ".eh_frame": 2982684,
+    ".text": 25537553
+   }
+  },
+  "change_bytes": 841216
+ },
+ "table": {
+  "summary": {
+   "before": 1421880,
+   "packed": 578992,
+   "sparse_packed": 937788,
+   "bytes": 7107684
+  },
+  "grammars": {
+   "codebook-tree-sitter-latex": {
+    "bytes": 3082758,
+    "packed": 148896,
+    "states": 2531,
+    "symbols": 609,
+    "sha256": "882622ab0f4307b811fe4eb805bf1438248833434fcafd54830d84029431afb8",
+    "column_classes": 193,
+    "encoding": "palette",
+    "palettes": 1216,
+    "templates": 277,
+    "sparse_states": 2000,
+    "sparse_bytes": 54638,
+    "sparse_packed": 37432,
+    "before": 518218
+   },
+   "tree-sitter-bash": {
+    "bytes": 292880,
+    "packed": 58396,
+    "states": 523,
+    "symbols": 280,
+    "sha256": "63aa2bab9dbcd5a4b1e88d4f422148ecc9bbbdfb65e98fe113bb538697b8ed56",
+    "column_classes": 104,
+    "encoding": "palette",
+    "palettes": 521,
+    "templates": 56,
+    "sparse_states": 7048,
+    "sparse_bytes": 658342,
+    "sparse_packed": 287576,
+    "before": 64716
+   },
+   "tree-sitter-c": {
+    "bytes": 327600,
+    "packed": 30816,
+    "states": 455,
+    "symbols": 360,
+    "sha256": "5e9988d09a780efba25308f975d929b1934179ca8ea4f6425c85f21a86787f3a",
+    "column_classes": 127,
+    "encoding": "palette",
+    "palettes": 321,
+    "templates": 74,
+    "sparse_states": 1560,
+    "sparse_bytes": 138652,
+    "sparse_packed": 69606,
+    "before": 79362
+   },
+   "tree-sitter-cpp": {
+    "bytes": 2498472,
+    "packed": 206960,
+    "states": 2322,
+    "symbols": 538,
+    "sha256": "21f3a4a28b7775284c94ac6fb6067b10a89a3726cde0287d0a1e9c76e36d58fa",
+    "column_classes": 234,
+    "encoding": "palette",
+    "palettes": 1638,
+    "templates": 357,
+    "sparse_states": 6315,
+    "sparse_bytes": 597320,
+    "sparse_packed": 290218,
+    "before": 494664
+   },
+   "tree-sitter-json": {
+    "bytes": 350,
+    "packed": 350,
+    "states": 7,
+    "symbols": 25,
+    "sha256": "8a1625c4245c75c704656999aafd0084318bdd30070c1aa875c22cc413ed6237",
+    "column_classes": 14,
+    "encoding": "plain",
+    "palettes": 7,
+    "templates": 5,
+    "sparse_states": 25,
+    "sparse_bytes": 820,
+    "sparse_packed": 542,
+    "before": 350
+   },
+   "tree-sitter-python": {
+    "bytes": 100640,
+    "packed": 22084,
+    "states": 185,
+    "symbols": 272,
+    "sha256": "5a8cee0bdd0dd2475a53505db4108318a660754d33f258a81e81f8f59dbe8135",
+    "column_classes": 88,
+    "encoding": "palette",
+    "palettes": 182,
+    "templates": 51,
+    "sparse_states": 2601,
+    "sparse_bytes": 246176,
+    "sparse_packed": 112350,
+    "before": 19698
+   },
+   "tree-sitter-rust": {
+    "bytes": 746928,
+    "packed": 94414,
+    "states": 1064,
+    "symbols": 351,
+    "sha256": "c2d2839dc649aa92192fe8da2d083b6bfc4fa0395fd6592180d6205106d3ab29",
+    "column_classes": 154,
+    "encoding": "palette",
+    "palettes": 1064,
+    "templates": 151,
+    "sparse_states": 2761,
+    "sparse_bytes": 215110,
+    "sparse_packed": 100850,
+    "before": 222336
+   },
+   "tree-sitter-toml-ng": {
+    "bytes": 264,
+    "packed": 264,
+    "states": 2,
+    "symbols": 66,
+    "sha256": "3791e389fcbceff2b0d131aefb7d90dacdc6a1a81eca87b3db66bd9433338ba8",
+    "column_classes": 16,
+    "encoding": "plain",
+    "palettes": 2,
+    "templates": 2,
+    "sparse_states": 150,
+    "sparse_bytes": 7130,
+    "sparse_packed": 4560,
+    "before": 264
+   },
+   "tree-sitter-yaml": {
+    "bytes": 57792,
+    "packed": 16812,
+    "states": 96,
+    "symbols": 301,
+    "sha256": "7ea811ea1175f04b7c71ac85ec4ac37845e944bff3375d5e405c066f2e974407",
+    "column_classes": 162,
+    "encoding": "palette",
+    "palettes": 96,
+    "templates": 28,
+    "sparse_states": 1483,
+    "sparse_bytes": 60574,
+    "sparse_packed": 34654,
+    "before": 22272
+   }
+  },
+  "original": "Pinned Tree-sitter 0.27.3 plus nine locked grammar archives. Before uses interned 16-element blocks. Both retain the same ordered sparse encoding. All table sizes in bytes."
+ },
+ "correctness": {
+  "cells": {
+   "grammars": 9,
+   "sparse_states": 23943,
+   "sparse_cells": 9284001,
+   "sparse_input_bytes": 1978762,
+   "sparse_packed_bytes": 937788,
+   "states": 7185,
+   "cells": 3553842,
+   "input_bytes": 7107684,
+   "packed_bytes": 578992
+  },
+  "parsers": {
+   "bash": {
+    "digest": "7527ff5fe67abdf592dfc414a952dabb76706b28ce237420748de3faabbcdcc8",
+    "lookaheads": 241530,
+    "states": 7571
+   },
+   "c": {
+    "digest": "60fe0aa19d7b757742911fc4d5ce5569719f4c5746dbf428c29a672347cb99cf",
+    "lookaheads": 87289,
+    "states": 2015
+   },
+   "cpp": {
+    "digest": "80f7236fd949af839515013768881111c3b5d09d533cbba44c8ecdc693b17c27",
+    "lookaheads": 420398,
+    "states": 8637
+   },
+   "json": {
+    "digest": "5a42f143fa03c42cef0627fa86aac079ee71cf885fcbd5e1c4dfd8c2eecf0300",
+    "lookaheads": 265,
+    "states": 32
+   },
+   "latex": {
+    "digest": "97182e82ca709692ebe834434880c078067b8fb3c313726ed37b3baf69c69c65",
+    "lookaheads": 890529,
+    "states": 4531
+   },
+   "python": {
+    "digest": "02c75c327e9b0f792cf560b7a3df546c3ceb1d5c25f45fd5e901928c1985d339",
+    "lookaheads": 88718,
+    "states": 2786
+   },
+   "rust": {
+    "digest": "79cffdfa8602f16153a50e43944bf589b02e57d9e9ae19564aed1b0444b15e8a",
+    "lookaheads": 160234,
+    "states": 3825
+   },
+   "toml": {
+    "digest": "ec3bad5d502cc6247131de8192e127abfbc35b98395bc19f8f8a954ce9b31d7c",
+    "lookaheads": 1451,
+    "states": 152
+   },
+   "yaml": {
+    "digest": "c90b7e128dd26f11c4d956e97c309f467de51d32f0f68e709501fe81f8829c22",
+    "lookaheads": 23263,
+    "states": 1579
+   }
+  },
+  "transitions": 1913677,
+  "desktop": [
+   {
+    "scale": 1,
+    "mode": "reading",
+    "pixels": 937584,
+    "sha256": "13ca9074954f36eccd80b12b36abbc22b0b85668ff6b4aa88bf15e01c615976a",
+    "mismatches": 0
+   },
+   {
+    "scale": 1,
+    "mode": "live",
+    "pixels": 937584,
+    "sha256": "6e23d67db3c0c080cd21c964862c497f6916ccc28d31ac9db2b08adda832a1f4",
+    "mismatches": 0
+   },
+   {
+    "scale": 1,
+    "mode": "source",
+    "pixels": 937584,
+    "sha256": "1352f34c530faa1164ea9f40ecbebe7cfeeb71124a5b327ce39ab70986b5f36a",
+    "mismatches": 0
+   },
+   {
+    "scale": 1.25,
+    "mode": "reading",
+    "pixels": 1465167,
+    "sha256": "d261078447f1ed98a8feedb654535d335bac7759ea145fc2f40a45635556d697",
+    "mismatches": 0
+   },
+   {
+    "scale": 1.25,
+    "mode": "live",
+    "pixels": 1465167,
+    "sha256": "0313a4647c27b5df2ad950eb9dd3b01b1ae6e7bc8730f9df4f0ddb9ae12e2e35",
+    "mismatches": 0
+   },
+   {
+    "scale": 1.25,
+    "mode": "source",
+    "pixels": 1465167,
+    "sha256": "f32f332a34e9f3e7131dbb758230ef6c55a5eec92d599b5f12e078f526972f76",
+    "mismatches": 0
+   },
+   {
+    "scale": 1.5,
+    "mode": "reading",
+    "pixels": 2109564,
+    "sha256": "215441aded78140cefb4e20d4d826ce15d2ffce5cdfba1e34df02532cd38d6fa",
+    "mismatches": 0
+   },
+   {
+    "scale": 1.5,
+    "mode": "live",
+    "pixels": 2109564,
+    "sha256": "540af6eff97a48168969b40f406c11210af59dd6bf71cdc38e6047d4803c4d5b",
+    "mismatches": 0
+   },
+   {
+    "scale": 1.5,
+    "mode": "source",
+    "pixels": 2109564,
+    "sha256": "8128c9f22b519caf640dd052f1fdf779fa66db23d8b78fa2acf5fbd7e34e31b1",
+    "mismatches": 0
+   },
+   {
+    "scale": 2,
+    "mode": "reading",
+    "pixels": 3750336,
+    "sha256": "ee4d92b22c7e7155366076ad46d6d95442657ba6deeeb4490ca1347133398a53",
+    "mismatches": 0
+   },
+   {
+    "scale": 2,
+    "mode": "live",
+    "pixels": 3750336,
+    "sha256": "2dce2547bda8b1bff847142f75f4e2fb8d37f014cfe0c8f13c9d6056391d38be",
+    "mismatches": 0
+   },
+   {
+    "scale": 2,
+    "mode": "source",
+    "pixels": 3750336,
+    "sha256": "5aa22db439bbaf2c16af0005c8937768f4e03edff22fb20d2268511a5f491ab6",
+    "mismatches": 0
+   }
+  ]
+ },
+ "experiment": {
+  "method": "ABBA twice per language. Each process does five full parses, sixteen edit and undo pairs, three enumerations of dense-state lookaheads and 8 x 65536 shuffled dense lookups. Totals in ns. All checks within each pair agree. Inputs are bounded repository extracts, including incomplete code. No timing inference for UI latency.",
+  "models": {
+   "cost-1": "Palette per 16 cells, inline constants, separate template with presence mask. Rejected due to random lookup cost.",
+   "cost-2": "Whole-state palette, shared equivalent columns, presence bitmaps. LaTeX lookahead slower.",
+   "cost-3": "Zero slot, no bitmap, word-sized offsets. Includes tiny grammars.",
+   "cost-final": "As above but keep plain dense tables smaller than 1 KiB. Inputs match within each pair. Early YAML fixture followed revisions of the CI workflow.",
+   "cost-published": "Same production code. Hash the test inputs, use an array of JSON samples and a YAML stream from the public example. Only this run is used to summarize the final timing comparison."
+  },
+  "trials": {
+   "cost-1": {
+    "table_bytes": 749660,
+    "records": [
+     {
+      "language": "cpp",
+      "bytes": 20800,
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 35535608,
+        "edit_ns": 8326737,
+        "lookahead_ns": 14510244,
+        "lookup_ns": 1068453,
+        "emitted": 755295,
+        "check": 433311034
+       },
+       {
+        "arm": "B",
+        "full_ns": 35253500,
+        "edit_ns": 8290401,
+        "lookahead_ns": 14257307,
+        "lookup_ns": 3717296,
+        "emitted": 755295,
+        "check": 433311034
+       },
+       {
+        "arm": "B",
+        "full_ns": 35394673,
+        "edit_ns": 8278537,
+        "lookahead_ns": 14146618,
+        "lookup_ns": 3698891,
+        "emitted": 755295,
+        "check": 433311034
+       },
+       {
+        "arm": "A",
+        "full_ns": 35582529,
+        "edit_ns": 8482530,
+        "lookahead_ns": 14563886,
+        "lookup_ns": 1033438,
+        "emitted": 755295,
+        "check": 433311034
+       },
+       {
+        "arm": "A",
+        "full_ns": 35738512,
+        "edit_ns": 8389418,
+        "lookahead_ns": 14638986,
+        "lookup_ns": 1030966,
+        "emitted": 755295,
+        "check": 433311034
+       },
+       {
+        "arm": "B",
+        "full_ns": 35243027,
+        "edit_ns": 8293177,
+        "lookahead_ns": 14186215,
+        "lookup_ns": 3672073,
+        "emitted": 755295,
+        "check": 433311034
+       },
+       {
+        "arm": "B",
+        "full_ns": 35363080,
+        "edit_ns": 8305724,
+        "lookahead_ns": 14131459,
+        "lookup_ns": 3681535,
+        "emitted": 755295,
+        "check": 433311034
+       },
+       {
+        "arm": "A",
+        "full_ns": 35550191,
+        "edit_ns": 8424347,
+        "lookahead_ns": 14490437,
+        "lookup_ns": 1047946,
+        "emitted": 755295,
+        "check": 433311034
+       }
+      ]
+     },
+     {
+      "language": "rust",
+      "bytes": 21198,
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 22600424,
+        "edit_ns": 2647117,
+        "lookahead_ns": 5166161,
+        "lookup_ns": 958729,
+        "emitted": 301344,
+        "check": 248047788
+       },
+       {
+        "arm": "B",
+        "full_ns": 22660054,
+        "edit_ns": 2667905,
+        "lookahead_ns": 5141111,
+        "lookup_ns": 3323977,
+        "emitted": 301344,
+        "check": 248047788
+       },
+       {
+        "arm": "B",
+        "full_ns": 22655240,
+        "edit_ns": 2650365,
+        "lookahead_ns": 5127609,
+        "lookup_ns": 3236834,
+        "emitted": 301344,
+        "check": 248047788
+       },
+       {
+        "arm": "A",
+        "full_ns": 22758676,
+        "edit_ns": 2632041,
+        "lookahead_ns": 5132928,
+        "lookup_ns": 958375,
+        "emitted": 301344,
+        "check": 248047788
+       },
+       {
+        "arm": "A",
+        "full_ns": 22540049,
+        "edit_ns": 2611613,
+        "lookahead_ns": 5127402,
+        "lookup_ns": 956654,
+        "emitted": 301344,
+        "check": 248047788
+       },
+       {
+        "arm": "B",
+        "full_ns": 22509347,
+        "edit_ns": 2649616,
+        "lookahead_ns": 5134200,
+        "lookup_ns": 3305194,
+        "emitted": 301344,
+        "check": 248047788
+       },
+       {
+        "arm": "B",
+        "full_ns": 22593735,
+        "edit_ns": 2644839,
+        "lookahead_ns": 5138201,
+        "lookup_ns": 3270814,
+        "emitted": 301344,
+        "check": 248047788
+       },
+       {
+        "arm": "A",
+        "full_ns": 22574712,
+        "edit_ns": 2624611,
+        "lookahead_ns": 5151974,
+        "lookup_ns": 955438,
+        "emitted": 301344,
+        "check": 248047788
+       }
+      ]
+     },
+     {
+      "language": "latex",
+      "bytes": 24390,
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 119920237,
+        "edit_ns": 13250899,
+        "lookahead_ns": 37097866,
+        "lookup_ns": 1050772,
+        "emitted": 2645586,
+        "check": 2673234799
+       },
+       {
+        "arm": "B",
+        "full_ns": 120027272,
+        "edit_ns": 13667507,
+        "lookahead_ns": 41161138,
+        "lookup_ns": 3344883,
+        "emitted": 2645586,
+        "check": 2673234799
+       },
+       {
+        "arm": "B",
+        "full_ns": 120189995,
+        "edit_ns": 13626039,
+        "lookahead_ns": 41306468,
+        "lookup_ns": 3487208,
+        "emitted": 2645586,
+        "check": 2673234799
+       },
+       {
+        "arm": "A",
+        "full_ns": 119912371,
+        "edit_ns": 13210508,
+        "lookahead_ns": 37206336,
+        "lookup_ns": 1138505,
+        "emitted": 2645586,
+        "check": 2673234799
+       },
+       {
+        "arm": "A",
+        "full_ns": 119667718,
+        "edit_ns": 13332585,
+        "lookahead_ns": 37068949,
+        "lookup_ns": 1076638,
+        "emitted": 2645586,
+        "check": 2673234799
+       },
+       {
+        "arm": "B",
+        "full_ns": 120058091,
+        "edit_ns": 13643514,
+        "lookahead_ns": 41670212,
+        "lookup_ns": 3428636,
+        "emitted": 2645586,
+        "check": 2673234799
+       },
+       {
+        "arm": "B",
+        "full_ns": 120164022,
+        "edit_ns": 13759211,
+        "lookahead_ns": 41383134,
+        "lookup_ns": 3391026,
+        "emitted": 2645586,
+        "check": 2673234799
+       },
+       {
+        "arm": "A",
+        "full_ns": 119845706,
+        "edit_ns": 13471870,
+        "lookahead_ns": 37011789,
+        "lookup_ns": 1096544,
+        "emitted": 2645586,
+        "check": 2673234799
+       }
+      ]
+     },
+     {
+      "language": "python",
+      "bytes": 12688,
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 13208137,
+        "edit_ns": 5707705,
+        "lookahead_ns": 786405,
+        "lookup_ns": 848979,
+        "emitted": 53397,
+        "check": 170463779
+       },
+       {
+        "arm": "B",
+        "full_ns": 12860054,
+        "edit_ns": 5728052,
+        "lookahead_ns": 996169,
+        "lookup_ns": 1710367,
+        "emitted": 53397,
+        "check": 170463779
+       },
+       {
+        "arm": "B",
+        "full_ns": 13037924,
+        "edit_ns": 5689567,
+        "lookahead_ns": 995623,
+        "lookup_ns": 1721234,
+        "emitted": 53397,
+        "check": 170463779
+       },
+       {
+        "arm": "A",
+        "full_ns": 12967594,
+        "edit_ns": 5701247,
+        "lookahead_ns": 786243,
+        "lookup_ns": 851252,
+        "emitted": 53397,
+        "check": 170463779
+       },
+       {
+        "arm": "A",
+        "full_ns": 12856912,
+        "edit_ns": 5675321,
+        "lookahead_ns": 792846,
+        "lookup_ns": 846286,
+        "emitted": 53397,
+        "check": 170463779
+       },
+       {
+        "arm": "B",
+        "full_ns": 12909619,
+        "edit_ns": 5698721,
+        "lookahead_ns": 996029,
+        "lookup_ns": 1709453,
+        "emitted": 53397,
+        "check": 170463779
+       },
+       {
+        "arm": "B",
+        "full_ns": 12940982,
+        "edit_ns": 5699209,
+        "lookahead_ns": 995959,
+        "lookup_ns": 1712550,
+        "emitted": 53397,
+        "check": 170463779
+       },
+       {
+        "arm": "A",
+        "full_ns": 12942695,
+        "edit_ns": 5709617,
+        "lookahead_ns": 798925,
+        "lookup_ns": 847520,
+        "emitted": 53397,
+        "check": 170463779
+       }
+      ]
+     },
+     {
+      "language": "c",
+      "bytes": 24423,
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 37487071,
+        "edit_ns": 7132104,
+        "lookahead_ns": 2495686,
+        "lookup_ns": 884224,
+        "emitted": 148383,
+        "check": 160343503
+       },
+       {
+        "arm": "B",
+        "full_ns": 37837361,
+        "edit_ns": 7280727,
+        "lookahead_ns": 2854614,
+        "lookup_ns": 2965060,
+        "emitted": 148383,
+        "check": 160343503
+       },
+       {
+        "arm": "B",
+        "full_ns": 37962390,
+        "edit_ns": 7323917,
+        "lookahead_ns": 2851578,
+        "lookup_ns": 2967271,
+        "emitted": 148383,
+        "check": 160343503
+       },
+       {
+        "arm": "A",
+        "full_ns": 37419889,
+        "edit_ns": 7268723,
+        "lookahead_ns": 2491650,
+        "lookup_ns": 890916,
+        "emitted": 148383,
+        "check": 160343503
+       },
+       {
+        "arm": "A",
+        "full_ns": 37471328,
+        "edit_ns": 7116065,
+        "lookahead_ns": 2489177,
+        "lookup_ns": 883553,
+        "emitted": 148383,
+        "check": 160343503
+       },
+       {
+        "arm": "B",
+        "full_ns": 37722484,
+        "edit_ns": 7265149,
+        "lookahead_ns": 2852507,
+        "lookup_ns": 2954602,
+        "emitted": 148383,
+        "check": 160343503
+       },
+       {
+        "arm": "B",
+        "full_ns": 37750159,
+        "edit_ns": 7280228,
+        "lookahead_ns": 2851045,
+        "lookup_ns": 2954643,
+        "emitted": 148383,
+        "check": 160343503
+       },
+       {
+        "arm": "A",
+        "full_ns": 37665898,
+        "edit_ns": 7159713,
+        "lookahead_ns": 2473099,
+        "lookup_ns": 893011,
+        "emitted": 148383,
+        "check": 160343503
+       }
+      ]
+     },
+     {
+      "language": "bash",
+      "bytes": 20493,
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 20451428,
+        "edit_ns": 7754316,
+        "lookahead_ns": 2087061,
+        "lookup_ns": 856088,
+        "emitted": 138261,
+        "check": 259145172
+       },
+       {
+        "arm": "B",
+        "full_ns": 20421681,
+        "edit_ns": 7679356,
+        "lookahead_ns": 2580785,
+        "lookup_ns": 1777578,
+        "emitted": 138261,
+        "check": 259145172
+       },
+       {
+        "arm": "B",
+        "full_ns": 20377462,
+        "edit_ns": 7654548,
+        "lookahead_ns": 2593581,
+        "lookup_ns": 1794187,
+        "emitted": 138261,
+        "check": 259145172
+       },
+       {
+        "arm": "A",
+        "full_ns": 20515975,
+        "edit_ns": 7687610,
+        "lookahead_ns": 2093182,
+        "lookup_ns": 856676,
+        "emitted": 138261,
+        "check": 259145172
+       },
+       {
+        "arm": "A",
+        "full_ns": 20481566,
+        "edit_ns": 7800059,
+        "lookahead_ns": 2084245,
+        "lookup_ns": 878660,
+        "emitted": 138261,
+        "check": 259145172
+       },
+       {
+        "arm": "B",
+        "full_ns": 20210736,
+        "edit_ns": 7726275,
+        "lookahead_ns": 2589314,
+        "lookup_ns": 1783012,
+        "emitted": 138261,
+        "check": 259145172
+       },
+       {
+        "arm": "B",
+        "full_ns": 20249279,
+        "edit_ns": 7827796,
+        "lookahead_ns": 2612372,
+        "lookup_ns": 1792058,
+        "emitted": 138261,
+        "check": 259145172
+       },
+       {
+        "arm": "A",
+        "full_ns": 20539639,
+        "edit_ns": 7738697,
+        "lookahead_ns": 2087281,
+        "lookup_ns": 858701,
+        "emitted": 138261,
+        "check": 259145172
+       }
+      ]
+     },
+     {
+      "language": "yaml",
+      "bytes": 24255,
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 9813010,
+        "edit_ns": 1791801,
+        "lookahead_ns": 420409,
+        "lookup_ns": 846474,
+        "emitted": 25605,
+        "check": 86256894
+       },
+       {
+        "arm": "B",
+        "full_ns": 9729717,
+        "edit_ns": 1804545,
+        "lookahead_ns": 480747,
+        "lookup_ns": 1873108,
+        "emitted": 25605,
+        "check": 86256894
+       },
+       {
+        "arm": "B",
+        "full_ns": 9645140,
+        "edit_ns": 1844191,
+        "lookahead_ns": 481090,
+        "lookup_ns": 1873819,
+        "emitted": 25605,
+        "check": 86256894
+       },
+       {
+        "arm": "A",
+        "full_ns": 9770975,
+        "edit_ns": 1798200,
+        "lookahead_ns": 423137,
+        "lookup_ns": 846335,
+        "emitted": 25605,
+        "check": 86256894
+       },
+       {
+        "arm": "A",
+        "full_ns": 9646599,
+        "edit_ns": 1801215,
+        "lookahead_ns": 424828,
+        "lookup_ns": 846421,
+        "emitted": 25605,
+        "check": 86256894
+       },
+       {
+        "arm": "B",
+        "full_ns": 9769553,
+        "edit_ns": 1818677,
+        "lookahead_ns": 480231,
+        "lookup_ns": 1870836,
+        "emitted": 25605,
+        "check": 86256894
+       },
+       {
+        "arm": "B",
+        "full_ns": 9728114,
+        "edit_ns": 1832432,
+        "lookahead_ns": 477274,
+        "lookup_ns": 1872759,
+        "emitted": 25605,
+        "check": 86256894
+       },
+       {
+        "arm": "A",
+        "full_ns": 9603503,
+        "edit_ns": 1797510,
+        "lookahead_ns": 427439,
+        "lookup_ns": 845540,
+        "emitted": 25605,
+        "check": 86256894
+       }
+      ]
+     }
+    ]
+   },
+   "cost-2": {
+    "table_bytes": 639610,
+    "records": [
+     {
+      "language": "cpp",
+      "bytes": 20800,
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 35687692,
+        "edit_ns": 8273308,
+        "lookahead_ns": 14608873,
+        "lookup_ns": 1059848,
+        "emitted": 755295,
+        "check": 433311034
+       },
+       {
+        "arm": "B",
+        "full_ns": 35302638,
+        "edit_ns": 8324117,
+        "lookahead_ns": 11708599,
+        "lookup_ns": 1045661,
+        "emitted": 755295,
+        "check": 433311034
+       },
+       {
+        "arm": "B",
+        "full_ns": 35520076,
+        "edit_ns": 8293905,
+        "lookahead_ns": 11703818,
+        "lookup_ns": 1043235,
+        "emitted": 755295,
+        "check": 433311034
+       },
+       {
+        "arm": "A",
+        "full_ns": 35603354,
+        "edit_ns": 8298253,
+        "lookahead_ns": 14687436,
+        "lookup_ns": 1083556,
+        "emitted": 755295,
+        "check": 433311034
+       },
+       {
+        "arm": "A",
+        "full_ns": 35581463,
+        "edit_ns": 8270543,
+        "lookahead_ns": 14525592,
+        "lookup_ns": 1042393,
+        "emitted": 755295,
+        "check": 433311034
+       },
+       {
+        "arm": "B",
+        "full_ns": 35550640,
+        "edit_ns": 8313780,
+        "lookahead_ns": 11703869,
+        "lookup_ns": 1035723,
+        "emitted": 755295,
+        "check": 433311034
+       },
+       {
+        "arm": "B",
+        "full_ns": 35335752,
+        "edit_ns": 8400497,
+        "lookahead_ns": 11768947,
+        "lookup_ns": 1031828,
+        "emitted": 755295,
+        "check": 433311034
+       },
+       {
+        "arm": "A",
+        "full_ns": 35748281,
+        "edit_ns": 8354610,
+        "lookahead_ns": 14635988,
+        "lookup_ns": 1347064,
+        "emitted": 755295,
+        "check": 433311034
+       }
+      ]
+     },
+     {
+      "language": "latex",
+      "bytes": 24390,
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 119966175,
+        "edit_ns": 13468217,
+        "lookahead_ns": 36866528,
+        "lookup_ns": 1074168,
+        "emitted": 2645586,
+        "check": 2673234799
+       },
+       {
+        "arm": "B",
+        "full_ns": 119151622,
+        "edit_ns": 13193455,
+        "lookahead_ns": 40060773,
+        "lookup_ns": 1003156,
+        "emitted": 2645586,
+        "check": 2673234799
+       },
+       {
+        "arm": "B",
+        "full_ns": 118784214,
+        "edit_ns": 13155754,
+        "lookahead_ns": 40033263,
+        "lookup_ns": 991461,
+        "emitted": 2645586,
+        "check": 2673234799
+       },
+       {
+        "arm": "A",
+        "full_ns": 119695785,
+        "edit_ns": 13476706,
+        "lookahead_ns": 36881705,
+        "lookup_ns": 1076853,
+        "emitted": 2645586,
+        "check": 2673234799
+       },
+       {
+        "arm": "A",
+        "full_ns": 119654225,
+        "edit_ns": 13209947,
+        "lookahead_ns": 36897694,
+        "lookup_ns": 1095911,
+        "emitted": 2645586,
+        "check": 2673234799
+       },
+       {
+        "arm": "B",
+        "full_ns": 118993964,
+        "edit_ns": 13270212,
+        "lookahead_ns": 40043797,
+        "lookup_ns": 981601,
+        "emitted": 2645586,
+        "check": 2673234799
+       },
+       {
+        "arm": "B",
+        "full_ns": 119003215,
+        "edit_ns": 13115119,
+        "lookahead_ns": 40196720,
+        "lookup_ns": 978958,
+        "emitted": 2645586,
+        "check": 2673234799
+       },
+       {
+        "arm": "A",
+        "full_ns": 119711764,
+        "edit_ns": 13164294,
+        "lookahead_ns": 36999387,
+        "lookup_ns": 1132980,
+        "emitted": 2645586,
+        "check": 2673234799
+       }
+      ]
+     },
+     {
+      "language": "rust",
+      "bytes": 21198,
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 22671897,
+        "edit_ns": 2621958,
+        "lookahead_ns": 5149440,
+        "lookup_ns": 955249,
+        "emitted": 301344,
+        "check": 248047788
+       },
+       {
+        "arm": "B",
+        "full_ns": 22754788,
+        "edit_ns": 2662579,
+        "lookahead_ns": 4609848,
+        "lookup_ns": 963846,
+        "emitted": 301344,
+        "check": 248047788
+       },
+       {
+        "arm": "B",
+        "full_ns": 22657966,
+        "edit_ns": 2646318,
+        "lookahead_ns": 4612697,
+        "lookup_ns": 965946,
+        "emitted": 301344,
+        "check": 248047788
+       },
+       {
+        "arm": "A",
+        "full_ns": 22644086,
+        "edit_ns": 2620419,
+        "lookahead_ns": 5142340,
+        "lookup_ns": 955745,
+        "emitted": 301344,
+        "check": 248047788
+       },
+       {
+        "arm": "A",
+        "full_ns": 22689234,
+        "edit_ns": 2617151,
+        "lookahead_ns": 5151875,
+        "lookup_ns": 1015639,
+        "emitted": 301344,
+        "check": 248047788
+       },
+       {
+        "arm": "B",
+        "full_ns": 22878827,
+        "edit_ns": 2703555,
+        "lookahead_ns": 4618586,
+        "lookup_ns": 964803,
+        "emitted": 301344,
+        "check": 248047788
+       },
+       {
+        "arm": "B",
+        "full_ns": 22743551,
+        "edit_ns": 2657067,
+        "lookahead_ns": 4612003,
+        "lookup_ns": 984143,
+        "emitted": 301344,
+        "check": 248047788
+       },
+       {
+        "arm": "A",
+        "full_ns": 22486141,
+        "edit_ns": 2636070,
+        "lookahead_ns": 5140854,
+        "lookup_ns": 955343,
+        "emitted": 301344,
+        "check": 248047788
+       }
+      ]
+     },
+     {
+      "language": "python",
+      "bytes": 12688,
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 12854963,
+        "edit_ns": 5720279,
+        "lookahead_ns": 807172,
+        "lookup_ns": 847417,
+        "emitted": 53397,
+        "check": 170463779
+       },
+       {
+        "arm": "B",
+        "full_ns": 13028057,
+        "edit_ns": 5751212,
+        "lookahead_ns": 807004,
+        "lookup_ns": 840686,
+        "emitted": 53397,
+        "check": 170463779
+       },
+       {
+        "arm": "B",
+        "full_ns": 13070528,
+        "edit_ns": 5725203,
+        "lookahead_ns": 808608,
+        "lookup_ns": 841870,
+        "emitted": 53397,
+        "check": 170463779
+       },
+       {
+        "arm": "A",
+        "full_ns": 12950759,
+        "edit_ns": 5670300,
+        "lookahead_ns": 792053,
+        "lookup_ns": 846611,
+        "emitted": 53397,
+        "check": 170463779
+       },
+       {
+        "arm": "A",
+        "full_ns": 12832245,
+        "edit_ns": 5666151,
+        "lookahead_ns": 786185,
+        "lookup_ns": 844372,
+        "emitted": 53397,
+        "check": 170463779
+       },
+       {
+        "arm": "B",
+        "full_ns": 13642962,
+        "edit_ns": 5776763,
+        "lookahead_ns": 807068,
+        "lookup_ns": 839939,
+        "emitted": 53397,
+        "check": 170463779
+       },
+       {
+        "arm": "B",
+        "full_ns": 13070489,
+        "edit_ns": 5749856,
+        "lookahead_ns": 806065,
+        "lookup_ns": 887648,
+        "emitted": 53397,
+        "check": 170463779
+       },
+       {
+        "arm": "A",
+        "full_ns": 12874899,
+        "edit_ns": 5671738,
+        "lookahead_ns": 794181,
+        "lookup_ns": 847168,
+        "emitted": 53397,
+        "check": 170463779
+       }
+      ]
+     },
+     {
+      "language": "c",
+      "bytes": 24423,
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 37552841,
+        "edit_ns": 7127035,
+        "lookahead_ns": 2503419,
+        "lookup_ns": 883820,
+        "emitted": 148383,
+        "check": 160343503
+       },
+       {
+        "arm": "B",
+        "full_ns": 37617573,
+        "edit_ns": 7210455,
+        "lookahead_ns": 2314336,
+        "lookup_ns": 851251,
+        "emitted": 148383,
+        "check": 160343503
+       },
+       {
+        "arm": "B",
+        "full_ns": 37295406,
+        "edit_ns": 7147904,
+        "lookahead_ns": 2315217,
+        "lookup_ns": 877796,
+        "emitted": 148383,
+        "check": 160343503
+       },
+       {
+        "arm": "A",
+        "full_ns": 38011435,
+        "edit_ns": 7178195,
+        "lookahead_ns": 2501717,
+        "lookup_ns": 884988,
+        "emitted": 148383,
+        "check": 160343503
+       },
+       {
+        "arm": "A",
+        "full_ns": 37441028,
+        "edit_ns": 7110243,
+        "lookahead_ns": 2494933,
+        "lookup_ns": 894452,
+        "emitted": 148383,
+        "check": 160343503
+       },
+       {
+        "arm": "B",
+        "full_ns": 37477158,
+        "edit_ns": 7152703,
+        "lookahead_ns": 2314978,
+        "lookup_ns": 854106,
+        "emitted": 148383,
+        "check": 160343503
+       },
+       {
+        "arm": "B",
+        "full_ns": 37296706,
+        "edit_ns": 7150439,
+        "lookahead_ns": 2313895,
+        "lookup_ns": 853195,
+        "emitted": 148383,
+        "check": 160343503
+       },
+       {
+        "arm": "A",
+        "full_ns": 37580646,
+        "edit_ns": 7123840,
+        "lookahead_ns": 2521796,
+        "lookup_ns": 885694,
+        "emitted": 148383,
+        "check": 160343503
+       }
+      ]
+     },
+     {
+      "language": "bash",
+      "bytes": 20493,
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 20503424,
+        "edit_ns": 7691682,
+        "lookahead_ns": 2086999,
+        "lookup_ns": 858715,
+        "emitted": 138261,
+        "check": 259145172
+       },
+       {
+        "arm": "B",
+        "full_ns": 20454925,
+        "edit_ns": 7643210,
+        "lookahead_ns": 2106986,
+        "lookup_ns": 892432,
+        "emitted": 138261,
+        "check": 259145172
+       },
+       {
+        "arm": "B",
+        "full_ns": 20303916,
+        "edit_ns": 7816709,
+        "lookahead_ns": 2100709,
+        "lookup_ns": 894590,
+        "emitted": 138261,
+        "check": 259145172
+       },
+       {
+        "arm": "A",
+        "full_ns": 20482756,
+        "edit_ns": 7724106,
+        "lookahead_ns": 2094305,
+        "lookup_ns": 858752,
+        "emitted": 138261,
+        "check": 259145172
+       },
+       {
+        "arm": "A",
+        "full_ns": 20401722,
+        "edit_ns": 7683267,
+        "lookahead_ns": 2084707,
+        "lookup_ns": 913325,
+        "emitted": 138261,
+        "check": 259145172
+       },
+       {
+        "arm": "B",
+        "full_ns": 20450405,
+        "edit_ns": 7692908,
+        "lookahead_ns": 2099292,
+        "lookup_ns": 887544,
+        "emitted": 138261,
+        "check": 259145172
+       },
+       {
+        "arm": "B",
+        "full_ns": 20412218,
+        "edit_ns": 7633400,
+        "lookahead_ns": 2096755,
+        "lookup_ns": 883446,
+        "emitted": 138261,
+        "check": 259145172
+       },
+       {
+        "arm": "A",
+        "full_ns": 20449733,
+        "edit_ns": 7664916,
+        "lookahead_ns": 2113341,
+        "lookup_ns": 859091,
+        "emitted": 138261,
+        "check": 259145172
+       }
+      ]
+     },
+     {
+      "language": "yaml",
+      "bytes": 24255,
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 9677611,
+        "edit_ns": 1790038,
+        "lookahead_ns": 425724,
+        "lookup_ns": 849654,
+        "emitted": 25605,
+        "check": 86256894
+       },
+       {
+        "arm": "B",
+        "full_ns": 9809230,
+        "edit_ns": 1889444,
+        "lookahead_ns": 386940,
+        "lookup_ns": 836787,
+        "emitted": 25605,
+        "check": 86256894
+       },
+       {
+        "arm": "B",
+        "full_ns": 9862323,
+        "edit_ns": 1858601,
+        "lookahead_ns": 387551,
+        "lookup_ns": 839592,
+        "emitted": 25605,
+        "check": 86256894
+       },
+       {
+        "arm": "A",
+        "full_ns": 9645749,
+        "edit_ns": 1829764,
+        "lookahead_ns": 422217,
+        "lookup_ns": 846296,
+        "emitted": 25605,
+        "check": 86256894
+       },
+       {
+        "arm": "A",
+        "full_ns": 9630138,
+        "edit_ns": 1790241,
+        "lookahead_ns": 417783,
+        "lookup_ns": 859040,
+        "emitted": 25605,
+        "check": 86256894
+       },
+       {
+        "arm": "B",
+        "full_ns": 9937633,
+        "edit_ns": 1860269,
+        "lookahead_ns": 387110,
+        "lookup_ns": 841291,
+        "emitted": 25605,
+        "check": 86256894
+       },
+       {
+        "arm": "B",
+        "full_ns": 9855006,
+        "edit_ns": 1855424,
+        "lookahead_ns": 388235,
+        "lookup_ns": 838988,
+        "emitted": 25605,
+        "check": 86256894
+       },
+       {
+        "arm": "A",
+        "full_ns": 9717995,
+        "edit_ns": 1855020,
+        "lookahead_ns": 420546,
+        "lookup_ns": 864594,
+        "emitted": 25605,
+        "check": 86256894
+       }
+      ]
+     }
+    ]
+   },
+   "cost-3": {
+    "table_bytes": 578826,
+    "records": [
+     {
+      "language": "cpp",
+      "bytes": 20800,
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 35605847,
+        "edit_ns": 8367758,
+        "lookahead_ns": 14645858,
+        "lookup_ns": 1028695,
+        "emitted": 755295,
+        "check": 433311034
+       },
+       {
+        "arm": "B",
+        "full_ns": 35630113,
+        "edit_ns": 8326313,
+        "lookahead_ns": 10784377,
+        "lookup_ns": 1029275,
+        "emitted": 755295,
+        "check": 433311034
+       },
+       {
+        "arm": "B",
+        "full_ns": 35690023,
+        "edit_ns": 8347738,
+        "lookahead_ns": 10858578,
+        "lookup_ns": 1028207,
+        "emitted": 755295,
+        "check": 433311034
+       },
+       {
+        "arm": "A",
+        "full_ns": 35599361,
+        "edit_ns": 8341693,
+        "lookahead_ns": 14699788,
+        "lookup_ns": 1027794,
+        "emitted": 755295,
+        "check": 433311034
+       },
+       {
+        "arm": "A",
+        "full_ns": 35535672,
+        "edit_ns": 8305274,
+        "lookahead_ns": 14501896,
+        "lookup_ns": 1084690,
+        "emitted": 755295,
+        "check": 433311034
+       },
+       {
+        "arm": "B",
+        "full_ns": 35859148,
+        "edit_ns": 8353395,
+        "lookahead_ns": 10774458,
+        "lookup_ns": 1072341,
+        "emitted": 755295,
+        "check": 433311034
+       },
+       {
+        "arm": "B",
+        "full_ns": 35678273,
+        "edit_ns": 8335532,
+        "lookahead_ns": 10936261,
+        "lookup_ns": 1047826,
+        "emitted": 755295,
+        "check": 433311034
+       },
+       {
+        "arm": "A",
+        "full_ns": 35542621,
+        "edit_ns": 8323411,
+        "lookahead_ns": 14531354,
+        "lookup_ns": 1061570,
+        "emitted": 755295,
+        "check": 433311034
+       }
+      ]
+     },
+     {
+      "language": "latex",
+      "bytes": 24390,
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 119373057,
+        "edit_ns": 13368770,
+        "lookahead_ns": 36861632,
+        "lookup_ns": 1049525,
+        "emitted": 2645586,
+        "check": 2673234799
+       },
+       {
+        "arm": "B",
+        "full_ns": 119905717,
+        "edit_ns": 13185882,
+        "lookahead_ns": 32410385,
+        "lookup_ns": 969402,
+        "emitted": 2645586,
+        "check": 2673234799
+       },
+       {
+        "arm": "B",
+        "full_ns": 119701190,
+        "edit_ns": 13259368,
+        "lookahead_ns": 32439505,
+        "lookup_ns": 968830,
+        "emitted": 2645586,
+        "check": 2673234799
+       },
+       {
+        "arm": "A",
+        "full_ns": 119653472,
+        "edit_ns": 13255433,
+        "lookahead_ns": 36991923,
+        "lookup_ns": 1065057,
+        "emitted": 2645586,
+        "check": 2673234799
+       },
+       {
+        "arm": "A",
+        "full_ns": 119630994,
+        "edit_ns": 13259522,
+        "lookahead_ns": 36861858,
+        "lookup_ns": 1077490,
+        "emitted": 2645586,
+        "check": 2673234799
+       },
+       {
+        "arm": "B",
+        "full_ns": 120114927,
+        "edit_ns": 13484080,
+        "lookahead_ns": 32769223,
+        "lookup_ns": 971382,
+        "emitted": 2645586,
+        "check": 2673234799
+       },
+       {
+        "arm": "B",
+        "full_ns": 119797454,
+        "edit_ns": 13298160,
+        "lookahead_ns": 32453426,
+        "lookup_ns": 967396,
+        "emitted": 2645586,
+        "check": 2673234799
+       },
+       {
+        "arm": "A",
+        "full_ns": 120268745,
+        "edit_ns": 13220475,
+        "lookahead_ns": 36875983,
+        "lookup_ns": 1054239,
+        "emitted": 2645586,
+        "check": 2673234799
+       }
+      ]
+     },
+     {
+      "language": "rust",
+      "bytes": 21198,
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 22552330,
+        "edit_ns": 2623690,
+        "lookahead_ns": 5107949,
+        "lookup_ns": 963370,
+        "emitted": 301344,
+        "check": 248047788
+       },
+       {
+        "arm": "B",
+        "full_ns": 22439460,
+        "edit_ns": 2657440,
+        "lookahead_ns": 4016022,
+        "lookup_ns": 956747,
+        "emitted": 301344,
+        "check": 248047788
+       },
+       {
+        "arm": "B",
+        "full_ns": 22480610,
+        "edit_ns": 2641197,
+        "lookahead_ns": 3984733,
+        "lookup_ns": 959709,
+        "emitted": 301344,
+        "check": 248047788
+       },
+       {
+        "arm": "A",
+        "full_ns": 22507788,
+        "edit_ns": 2632601,
+        "lookahead_ns": 5143644,
+        "lookup_ns": 955421,
+        "emitted": 301344,
+        "check": 248047788
+       },
+       {
+        "arm": "A",
+        "full_ns": 22718017,
+        "edit_ns": 2630248,
+        "lookahead_ns": 5161617,
+        "lookup_ns": 972763,
+        "emitted": 301344,
+        "check": 248047788
+       },
+       {
+        "arm": "B",
+        "full_ns": 22391663,
+        "edit_ns": 2663258,
+        "lookahead_ns": 3984245,
+        "lookup_ns": 958496,
+        "emitted": 301344,
+        "check": 248047788
+       },
+       {
+        "arm": "B",
+        "full_ns": 22420151,
+        "edit_ns": 2660674,
+        "lookahead_ns": 4033154,
+        "lookup_ns": 985352,
+        "emitted": 301344,
+        "check": 248047788
+       },
+       {
+        "arm": "A",
+        "full_ns": 22484764,
+        "edit_ns": 2641983,
+        "lookahead_ns": 5164787,
+        "lookup_ns": 1030940,
+        "emitted": 301344,
+        "check": 248047788
+       }
+      ]
+     },
+     {
+      "language": "python",
+      "bytes": 12688,
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 12955966,
+        "edit_ns": 5712037,
+        "lookahead_ns": 795217,
+        "lookup_ns": 845372,
+        "emitted": 53397,
+        "check": 170463779
+       },
+       {
+        "arm": "B",
+        "full_ns": 12867891,
+        "edit_ns": 5632282,
+        "lookahead_ns": 666361,
+        "lookup_ns": 846510,
+        "emitted": 53397,
+        "check": 170463779
+       },
+       {
+        "arm": "B",
+        "full_ns": 12932088,
+        "edit_ns": 5650890,
+        "lookahead_ns": 665605,
+        "lookup_ns": 840949,
+        "emitted": 53397,
+        "check": 170463779
+       },
+       {
+        "arm": "A",
+        "full_ns": 12943818,
+        "edit_ns": 5682505,
+        "lookahead_ns": 791964,
+        "lookup_ns": 845753,
+        "emitted": 53397,
+        "check": 170463779
+       },
+       {
+        "arm": "A",
+        "full_ns": 12821699,
+        "edit_ns": 5674906,
+        "lookahead_ns": 796053,
+        "lookup_ns": 859047,
+        "emitted": 53397,
+        "check": 170463779
+       },
+       {
+        "arm": "B",
+        "full_ns": 12840073,
+        "edit_ns": 5798869,
+        "lookahead_ns": 662570,
+        "lookup_ns": 840413,
+        "emitted": 53397,
+        "check": 170463779
+       },
+       {
+        "arm": "B",
+        "full_ns": 12909540,
+        "edit_ns": 5665975,
+        "lookahead_ns": 662356,
+        "lookup_ns": 839163,
+        "emitted": 53397,
+        "check": 170463779
+       },
+       {
+        "arm": "A",
+        "full_ns": 12980001,
+        "edit_ns": 5676389,
+        "lookahead_ns": 797247,
+        "lookup_ns": 846684,
+        "emitted": 53397,
+        "check": 170463779
+       }
+      ]
+     },
+     {
+      "language": "c",
+      "bytes": 24423,
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 37566428,
+        "edit_ns": 7226912,
+        "lookahead_ns": 2499312,
+        "lookup_ns": 894551,
+        "emitted": 148383,
+        "check": 160343503
+       },
+       {
+        "arm": "B",
+        "full_ns": 37692130,
+        "edit_ns": 7133237,
+        "lookahead_ns": 1978455,
+        "lookup_ns": 848484,
+        "emitted": 148383,
+        "check": 160343503
+       },
+       {
+        "arm": "B",
+        "full_ns": 37532878,
+        "edit_ns": 7152363,
+        "lookahead_ns": 1979999,
+        "lookup_ns": 847109,
+        "emitted": 148383,
+        "check": 160343503
+       },
+       {
+        "arm": "A",
+        "full_ns": 37523232,
+        "edit_ns": 7165801,
+        "lookahead_ns": 2511394,
+        "lookup_ns": 885253,
+        "emitted": 148383,
+        "check": 160343503
+       },
+       {
+        "arm": "A",
+        "full_ns": 37392587,
+        "edit_ns": 7146761,
+        "lookahead_ns": 2490229,
+        "lookup_ns": 893548,
+        "emitted": 148383,
+        "check": 160343503
+       },
+       {
+        "arm": "B",
+        "full_ns": 37666011,
+        "edit_ns": 7156083,
+        "lookahead_ns": 1981346,
+        "lookup_ns": 848983,
+        "emitted": 148383,
+        "check": 160343503
+       },
+       {
+        "arm": "B",
+        "full_ns": 37600823,
+        "edit_ns": 7146447,
+        "lookahead_ns": 1976380,
+        "lookup_ns": 844690,
+        "emitted": 148383,
+        "check": 160343503
+       },
+       {
+        "arm": "A",
+        "full_ns": 37513775,
+        "edit_ns": 7159733,
+        "lookahead_ns": 2516966,
+        "lookup_ns": 888961,
+        "emitted": 148383,
+        "check": 160343503
+       }
+      ]
+     },
+     {
+      "language": "bash",
+      "bytes": 20493,
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 20477331,
+        "edit_ns": 7708236,
+        "lookahead_ns": 2089208,
+        "lookup_ns": 889740,
+        "emitted": 138261,
+        "check": 259145172
+       },
+       {
+        "arm": "B",
+        "full_ns": 20459349,
+        "edit_ns": 7639411,
+        "lookahead_ns": 1753510,
+        "lookup_ns": 888033,
+        "emitted": 138261,
+        "check": 259145172
+       },
+       {
+        "arm": "B",
+        "full_ns": 20535480,
+        "edit_ns": 7641978,
+        "lookahead_ns": 1754245,
+        "lookup_ns": 884034,
+        "emitted": 138261,
+        "check": 259145172
+       },
+       {
+        "arm": "A",
+        "full_ns": 20499243,
+        "edit_ns": 7675647,
+        "lookahead_ns": 2082550,
+        "lookup_ns": 859793,
+        "emitted": 138261,
+        "check": 259145172
+       },
+       {
+        "arm": "A",
+        "full_ns": 20477897,
+        "edit_ns": 7838320,
+        "lookahead_ns": 2094516,
+        "lookup_ns": 867357,
+        "emitted": 138261,
+        "check": 259145172
+       },
+       {
+        "arm": "B",
+        "full_ns": 20338742,
+        "edit_ns": 7692686,
+        "lookahead_ns": 1756317,
+        "lookup_ns": 901406,
+        "emitted": 138261,
+        "check": 259145172
+       },
+       {
+        "arm": "B",
+        "full_ns": 20295143,
+        "edit_ns": 7668947,
+        "lookahead_ns": 1757603,
+        "lookup_ns": 886886,
+        "emitted": 138261,
+        "check": 259145172
+       },
+       {
+        "arm": "A",
+        "full_ns": 20427714,
+        "edit_ns": 7716857,
+        "lookahead_ns": 2095447,
+        "lookup_ns": 858993,
+        "emitted": 138261,
+        "check": 259145172
+       }
+      ]
+     },
+     {
+      "language": "yaml",
+      "bytes": 24255,
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 9605902,
+        "edit_ns": 1788915,
+        "lookahead_ns": 419759,
+        "lookup_ns": 847408,
+        "emitted": 25605,
+        "check": 86256894
+       },
+       {
+        "arm": "B",
+        "full_ns": 9688092,
+        "edit_ns": 1792119,
+        "lookahead_ns": 334095,
+        "lookup_ns": 837722,
+        "emitted": 25605,
+        "check": 86256894
+       },
+       {
+        "arm": "B",
+        "full_ns": 9727802,
+        "edit_ns": 1801364,
+        "lookahead_ns": 332653,
+        "lookup_ns": 844791,
+        "emitted": 25605,
+        "check": 86256894
+       },
+       {
+        "arm": "A",
+        "full_ns": 9626261,
+        "edit_ns": 1798610,
+        "lookahead_ns": 421933,
+        "lookup_ns": 953584,
+        "emitted": 25605,
+        "check": 86256894
+       },
+       {
+        "arm": "A",
+        "full_ns": 9965263,
+        "edit_ns": 1827438,
+        "lookahead_ns": 419578,
+        "lookup_ns": 846705,
+        "emitted": 25605,
+        "check": 86256894
+       },
+       {
+        "arm": "B",
+        "full_ns": 9740727,
+        "edit_ns": 1794210,
+        "lookahead_ns": 337361,
+        "lookup_ns": 837518,
+        "emitted": 25605,
+        "check": 86256894
+       },
+       {
+        "arm": "B",
+        "full_ns": 9743200,
+        "edit_ns": 1793808,
+        "lookahead_ns": 336372,
+        "lookup_ns": 840678,
+        "emitted": 25605,
+        "check": 86256894
+       },
+       {
+        "arm": "A",
+        "full_ns": 9643948,
+        "edit_ns": 1794030,
+        "lookahead_ns": 426818,
+        "lookup_ns": 844830,
+        "emitted": 25605,
+        "check": 86256894
+       }
+      ]
+     }
+    ]
+   },
+   "cost-final": {
+    "table_bytes": 578992,
+    "records": [
+     {
+      "language": "cpp",
+      "bytes": 20800,
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 35663220,
+        "edit_ns": 8381639,
+        "lookahead_ns": 14485794,
+        "lookup_ns": 1028946,
+        "emitted": 755295,
+        "check": 433311034
+       },
+       {
+        "arm": "B",
+        "full_ns": 35545526,
+        "edit_ns": 8342663,
+        "lookahead_ns": 10855475,
+        "lookup_ns": 1020801,
+        "emitted": 755295,
+        "check": 433311034
+       },
+       {
+        "arm": "B",
+        "full_ns": 35773609,
+        "edit_ns": 8388131,
+        "lookahead_ns": 10838796,
+        "lookup_ns": 1021720,
+        "emitted": 755295,
+        "check": 433311034
+       },
+       {
+        "arm": "A",
+        "full_ns": 35575692,
+        "edit_ns": 8366204,
+        "lookahead_ns": 14624645,
+        "lookup_ns": 1119959,
+        "emitted": 755295,
+        "check": 433311034
+       },
+       {
+        "arm": "A",
+        "full_ns": 35860852,
+        "edit_ns": 8305226,
+        "lookahead_ns": 14557085,
+        "lookup_ns": 1026624,
+        "emitted": 755295,
+        "check": 433311034
+       },
+       {
+        "arm": "B",
+        "full_ns": 35663342,
+        "edit_ns": 8418104,
+        "lookahead_ns": 10750145,
+        "lookup_ns": 1026761,
+        "emitted": 755295,
+        "check": 433311034
+       },
+       {
+        "arm": "B",
+        "full_ns": 35572466,
+        "edit_ns": 8339215,
+        "lookahead_ns": 10805887,
+        "lookup_ns": 1018666,
+        "emitted": 755295,
+        "check": 433311034
+       },
+       {
+        "arm": "A",
+        "full_ns": 35535268,
+        "edit_ns": 8372206,
+        "lookahead_ns": 14582287,
+        "lookup_ns": 1026789,
+        "emitted": 755295,
+        "check": 433311034
+       }
+      ]
+     },
+     {
+      "language": "rust",
+      "bytes": 21198,
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 22576670,
+        "edit_ns": 2609854,
+        "lookahead_ns": 5138178,
+        "lookup_ns": 962617,
+        "emitted": 301344,
+        "check": 248047788
+       },
+       {
+        "arm": "B",
+        "full_ns": 22402193,
+        "edit_ns": 2628860,
+        "lookahead_ns": 4006643,
+        "lookup_ns": 960920,
+        "emitted": 301344,
+        "check": 248047788
+       },
+       {
+        "arm": "B",
+        "full_ns": 22469849,
+        "edit_ns": 2668795,
+        "lookahead_ns": 3994974,
+        "lookup_ns": 968281,
+        "emitted": 301344,
+        "check": 248047788
+       },
+       {
+        "arm": "A",
+        "full_ns": 22464944,
+        "edit_ns": 2638065,
+        "lookahead_ns": 5142169,
+        "lookup_ns": 954689,
+        "emitted": 301344,
+        "check": 248047788
+       },
+       {
+        "arm": "A",
+        "full_ns": 22533337,
+        "edit_ns": 2633096,
+        "lookahead_ns": 5167585,
+        "lookup_ns": 953681,
+        "emitted": 301344,
+        "check": 248047788
+       },
+       {
+        "arm": "B",
+        "full_ns": 22538903,
+        "edit_ns": 2658315,
+        "lookahead_ns": 4009349,
+        "lookup_ns": 955267,
+        "emitted": 301344,
+        "check": 248047788
+       },
+       {
+        "arm": "B",
+        "full_ns": 22445104,
+        "edit_ns": 2622939,
+        "lookahead_ns": 3982922,
+        "lookup_ns": 953454,
+        "emitted": 301344,
+        "check": 248047788
+       },
+       {
+        "arm": "A",
+        "full_ns": 22567049,
+        "edit_ns": 2613278,
+        "lookahead_ns": 5138873,
+        "lookup_ns": 953786,
+        "emitted": 301344,
+        "check": 248047788
+       }
+      ]
+     },
+     {
+      "language": "latex",
+      "bytes": 24390,
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 119375232,
+        "edit_ns": 13217070,
+        "lookahead_ns": 36857470,
+        "lookup_ns": 1052558,
+        "emitted": 2645586,
+        "check": 2673234799
+       },
+       {
+        "arm": "B",
+        "full_ns": 119489346,
+        "edit_ns": 13318572,
+        "lookahead_ns": 32506987,
+        "lookup_ns": 975795,
+        "emitted": 2645586,
+        "check": 2673234799
+       },
+       {
+        "arm": "B",
+        "full_ns": 119398839,
+        "edit_ns": 13212498,
+        "lookahead_ns": 32460866,
+        "lookup_ns": 969104,
+        "emitted": 2645586,
+        "check": 2673234799
+       },
+       {
+        "arm": "A",
+        "full_ns": 119408182,
+        "edit_ns": 13308377,
+        "lookahead_ns": 36872139,
+        "lookup_ns": 1056896,
+        "emitted": 2645586,
+        "check": 2673234799
+       },
+       {
+        "arm": "A",
+        "full_ns": 119700000,
+        "edit_ns": 13341483,
+        "lookahead_ns": 36880521,
+        "lookup_ns": 1097139,
+        "emitted": 2645586,
+        "check": 2673234799
+       },
+       {
+        "arm": "B",
+        "full_ns": 119472730,
+        "edit_ns": 13242452,
+        "lookahead_ns": 32426335,
+        "lookup_ns": 963329,
+        "emitted": 2645586,
+        "check": 2673234799
+       },
+       {
+        "arm": "B",
+        "full_ns": 119512493,
+        "edit_ns": 13237267,
+        "lookahead_ns": 32457645,
+        "lookup_ns": 969834,
+        "emitted": 2645586,
+        "check": 2673234799
+       },
+       {
+        "arm": "A",
+        "full_ns": 119532324,
+        "edit_ns": 13175916,
+        "lookahead_ns": 36872707,
+        "lookup_ns": 1055669,
+        "emitted": 2645586,
+        "check": 2673234799
+       }
+      ]
+     },
+     {
+      "language": "python",
+      "bytes": 12688,
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 12953073,
+        "edit_ns": 5689883,
+        "lookahead_ns": 796037,
+        "lookup_ns": 847059,
+        "emitted": 53397,
+        "check": 170463779
+       },
+       {
+        "arm": "B",
+        "full_ns": 12900213,
+        "edit_ns": 5699386,
+        "lookahead_ns": 667602,
+        "lookup_ns": 852690,
+        "emitted": 53397,
+        "check": 170463779
+       },
+       {
+        "arm": "B",
+        "full_ns": 12880426,
+        "edit_ns": 5686057,
+        "lookahead_ns": 667510,
+        "lookup_ns": 842828,
+        "emitted": 53397,
+        "check": 170463779
+       },
+       {
+        "arm": "A",
+        "full_ns": 12833830,
+        "edit_ns": 5653700,
+        "lookahead_ns": 784636,
+        "lookup_ns": 848087,
+        "emitted": 53397,
+        "check": 170463779
+       },
+       {
+        "arm": "A",
+        "full_ns": 13034004,
+        "edit_ns": 5711502,
+        "lookahead_ns": 793674,
+        "lookup_ns": 843362,
+        "emitted": 53397,
+        "check": 170463779
+       },
+       {
+        "arm": "B",
+        "full_ns": 12915280,
+        "edit_ns": 5670843,
+        "lookahead_ns": 662500,
+        "lookup_ns": 846408,
+        "emitted": 53397,
+        "check": 170463779
+       },
+       {
+        "arm": "B",
+        "full_ns": 12853896,
+        "edit_ns": 5707598,
+        "lookahead_ns": 669444,
+        "lookup_ns": 843864,
+        "emitted": 53397,
+        "check": 170463779
+       },
+       {
+        "arm": "A",
+        "full_ns": 12813579,
+        "edit_ns": 5707934,
+        "lookahead_ns": 787624,
+        "lookup_ns": 846130,
+        "emitted": 53397,
+        "check": 170463779
+       }
+      ]
+     },
+     {
+      "language": "c",
+      "bytes": 24423,
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 37386088,
+        "edit_ns": 7100060,
+        "lookahead_ns": 2491656,
+        "lookup_ns": 883972,
+        "emitted": 148383,
+        "check": 160343503
+       },
+       {
+        "arm": "B",
+        "full_ns": 37491413,
+        "edit_ns": 7178372,
+        "lookahead_ns": 1988285,
+        "lookup_ns": 851164,
+        "emitted": 148383,
+        "check": 160343503
+       },
+       {
+        "arm": "B",
+        "full_ns": 37507661,
+        "edit_ns": 7173429,
+        "lookahead_ns": 2020945,
+        "lookup_ns": 853000,
+        "emitted": 148383,
+        "check": 160343503
+       },
+       {
+        "arm": "A",
+        "full_ns": 37398484,
+        "edit_ns": 7113933,
+        "lookahead_ns": 2492722,
+        "lookup_ns": 882764,
+        "emitted": 148383,
+        "check": 160343503
+       },
+       {
+        "arm": "A",
+        "full_ns": 37434142,
+        "edit_ns": 7101379,
+        "lookahead_ns": 2498522,
+        "lookup_ns": 883777,
+        "emitted": 148383,
+        "check": 160343503
+       },
+       {
+        "arm": "B",
+        "full_ns": 37514668,
+        "edit_ns": 7155601,
+        "lookahead_ns": 2001222,
+        "lookup_ns": 845577,
+        "emitted": 148383,
+        "check": 160343503
+       },
+       {
+        "arm": "B",
+        "full_ns": 37523535,
+        "edit_ns": 7195895,
+        "lookahead_ns": 1990601,
+        "lookup_ns": 851696,
+        "emitted": 148383,
+        "check": 160343503
+       },
+       {
+        "arm": "A",
+        "full_ns": 37479919,
+        "edit_ns": 7102326,
+        "lookahead_ns": 2493884,
+        "lookup_ns": 885749,
+        "emitted": 148383,
+        "check": 160343503
+       }
+      ]
+     },
+     {
+      "language": "bash",
+      "bytes": 20493,
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 20505850,
+        "edit_ns": 7681774,
+        "lookahead_ns": 2095315,
+        "lookup_ns": 864502,
+        "emitted": 138261,
+        "check": 259145172
+       },
+       {
+        "arm": "B",
+        "full_ns": 20431809,
+        "edit_ns": 7694011,
+        "lookahead_ns": 1754017,
+        "lookup_ns": 878614,
+        "emitted": 138261,
+        "check": 259145172
+       },
+       {
+        "arm": "B",
+        "full_ns": 20658555,
+        "edit_ns": 7744639,
+        "lookahead_ns": 1751402,
+        "lookup_ns": 877033,
+        "emitted": 138261,
+        "check": 259145172
+       },
+       {
+        "arm": "A",
+        "full_ns": 20455039,
+        "edit_ns": 7675142,
+        "lookahead_ns": 2089541,
+        "lookup_ns": 856470,
+        "emitted": 138261,
+        "check": 259145172
+       },
+       {
+        "arm": "A",
+        "full_ns": 20501377,
+        "edit_ns": 7687714,
+        "lookahead_ns": 2091830,
+        "lookup_ns": 863399,
+        "emitted": 138261,
+        "check": 259145172
+       },
+       {
+        "arm": "B",
+        "full_ns": 20385831,
+        "edit_ns": 7736176,
+        "lookahead_ns": 1754473,
+        "lookup_ns": 889143,
+        "emitted": 138261,
+        "check": 259145172
+       },
+       {
+        "arm": "B",
+        "full_ns": 20362698,
+        "edit_ns": 7679560,
+        "lookahead_ns": 1756794,
+        "lookup_ns": 882586,
+        "emitted": 138261,
+        "check": 259145172
+       },
+       {
+        "arm": "A",
+        "full_ns": 20581212,
+        "edit_ns": 7761013,
+        "lookahead_ns": 2096688,
+        "lookup_ns": 907983,
+        "emitted": 138261,
+        "check": 259145172
+       }
+      ]
+     },
+     {
+      "language": "yaml",
+      "bytes": 21906,
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 8671915,
+        "edit_ns": 1638534,
+        "lookahead_ns": 423787,
+        "lookup_ns": 845080,
+        "emitted": 25605,
+        "check": 86245149
+       },
+       {
+        "arm": "B",
+        "full_ns": 9140043,
+        "edit_ns": 1688930,
+        "lookahead_ns": 345995,
+        "lookup_ns": 840231,
+        "emitted": 25605,
+        "check": 86245149
+       },
+       {
+        "arm": "B",
+        "full_ns": 8718832,
+        "edit_ns": 1635728,
+        "lookahead_ns": 336483,
+        "lookup_ns": 837132,
+        "emitted": 25605,
+        "check": 86245149
+       },
+       {
+        "arm": "A",
+        "full_ns": 8877788,
+        "edit_ns": 1633784,
+        "lookahead_ns": 424315,
+        "lookup_ns": 846379,
+        "emitted": 25605,
+        "check": 86245149
+       },
+       {
+        "arm": "A",
+        "full_ns": 8618574,
+        "edit_ns": 1625805,
+        "lookahead_ns": 422242,
+        "lookup_ns": 846390,
+        "emitted": 25605,
+        "check": 86245149
+       },
+       {
+        "arm": "B",
+        "full_ns": 8850386,
+        "edit_ns": 1657671,
+        "lookahead_ns": 337874,
+        "lookup_ns": 839597,
+        "emitted": 25605,
+        "check": 86245149
+       },
+       {
+        "arm": "B",
+        "full_ns": 8696910,
+        "edit_ns": 1630374,
+        "lookahead_ns": 334993,
+        "lookup_ns": 835056,
+        "emitted": 25605,
+        "check": 86245149
+       },
+       {
+        "arm": "A",
+        "full_ns": 8771518,
+        "edit_ns": 1664143,
+        "lookahead_ns": 417050,
+        "lookup_ns": 846004,
+        "emitted": 25605,
+        "check": 86245149
+       }
+      ]
+     },
+     {
+      "language": "json",
+      "bytes": 24288,
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 14055836,
+        "edit_ns": 1874154,
+        "lookahead_ns": 4878,
+        "lookup_ns": 1107381,
+        "emitted": 288,
+        "check": 4574038
+       },
+       {
+        "arm": "B",
+        "full_ns": 14346607,
+        "edit_ns": 1862610,
+        "lookahead_ns": 4103,
+        "lookup_ns": 1098837,
+        "emitted": 288,
+        "check": 4574038
+       },
+       {
+        "arm": "B",
+        "full_ns": 14324173,
+        "edit_ns": 1859687,
+        "lookahead_ns": 4292,
+        "lookup_ns": 1101884,
+        "emitted": 288,
+        "check": 4574038
+       },
+       {
+        "arm": "A",
+        "full_ns": 14087392,
+        "edit_ns": 1865077,
+        "lookahead_ns": 4364,
+        "lookup_ns": 1090008,
+        "emitted": 288,
+        "check": 4574038
+       },
+       {
+        "arm": "A",
+        "full_ns": 14153715,
+        "edit_ns": 1926704,
+        "lookahead_ns": 4695,
+        "lookup_ns": 1099912,
+        "emitted": 288,
+        "check": 4574038
+       },
+       {
+        "arm": "B",
+        "full_ns": 14378025,
+        "edit_ns": 1861250,
+        "lookahead_ns": 4214,
+        "lookup_ns": 1102135,
+        "emitted": 288,
+        "check": 4574038
+       },
+       {
+        "arm": "B",
+        "full_ns": 14307553,
+        "edit_ns": 1880345,
+        "lookahead_ns": 4121,
+        "lookup_ns": 1104750,
+        "emitted": 288,
+        "check": 4574038
+       },
+       {
+        "arm": "A",
+        "full_ns": 14100338,
+        "edit_ns": 1843613,
+        "lookahead_ns": 4565,
+        "lookup_ns": 1099353,
+        "emitted": 288,
+        "check": 4574038
+       }
+      ]
+     },
+     {
+      "language": "toml",
+      "bytes": 23596,
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 15273652,
+        "edit_ns": 16066042,
+        "lookahead_ns": 3092,
+        "lookup_ns": 1060762,
+        "emitted": 162,
+        "check": 4444753
+       },
+       {
+        "arm": "B",
+        "full_ns": 15335826,
+        "edit_ns": 16099695,
+        "lookahead_ns": 2650,
+        "lookup_ns": 1095103,
+        "emitted": 162,
+        "check": 4444753
+       },
+       {
+        "arm": "B",
+        "full_ns": 15392414,
+        "edit_ns": 16218314,
+        "lookahead_ns": 2727,
+        "lookup_ns": 1095655,
+        "emitted": 162,
+        "check": 4444753
+       },
+       {
+        "arm": "A",
+        "full_ns": 15199080,
+        "edit_ns": 16187665,
+        "lookahead_ns": 2975,
+        "lookup_ns": 1093734,
+        "emitted": 162,
+        "check": 4444753
+       },
+       {
+        "arm": "A",
+        "full_ns": 15122593,
+        "edit_ns": 16092855,
+        "lookahead_ns": 2935,
+        "lookup_ns": 1102959,
+        "emitted": 162,
+        "check": 4444753
+       },
+       {
+        "arm": "B",
+        "full_ns": 15381003,
+        "edit_ns": 16202134,
+        "lookahead_ns": 2709,
+        "lookup_ns": 1100355,
+        "emitted": 162,
+        "check": 4444753
+       },
+       {
+        "arm": "B",
+        "full_ns": 15460474,
+        "edit_ns": 16102199,
+        "lookahead_ns": 2680,
+        "lookup_ns": 1104132,
+        "emitted": 162,
+        "check": 4444753
+       },
+       {
+        "arm": "A",
+        "full_ns": 15213044,
+        "edit_ns": 16005652,
+        "lookahead_ns": 2958,
+        "lookup_ns": 1098128,
+        "emitted": 162,
+        "check": 4444753
+       }
+      ]
+     }
+    ]
+   },
+   "cost-published": {
+    "table_bytes": 578992,
+    "records": [
+     {
+      "language": "cpp",
+      "bytes": 20800,
+      "input": "tools/grammar-cost.c",
+      "sha256": "030e76c1ccbef8a7c95f58a1301bd8ba580ca1e2d1bacae6575c469b4cbb1201",
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 35595820,
+        "edit_ns": 8286876,
+        "lookahead_ns": 14618802,
+        "lookup_ns": 1027066,
+        "emitted": 755295,
+        "check": 433311034
+       },
+       {
+        "arm": "B",
+        "full_ns": 35610467,
+        "edit_ns": 8319212,
+        "lookahead_ns": 10920651,
+        "lookup_ns": 1027354,
+        "emitted": 755295,
+        "check": 433311034
+       },
+       {
+        "arm": "B",
+        "full_ns": 35461826,
+        "edit_ns": 8342078,
+        "lookahead_ns": 10850164,
+        "lookup_ns": 1024154,
+        "emitted": 755295,
+        "check": 433311034
+       },
+       {
+        "arm": "A",
+        "full_ns": 35537196,
+        "edit_ns": 8326693,
+        "lookahead_ns": 14587766,
+        "lookup_ns": 1056436,
+        "emitted": 755295,
+        "check": 433311034
+       },
+       {
+        "arm": "A",
+        "full_ns": 35580867,
+        "edit_ns": 8334009,
+        "lookahead_ns": 14583279,
+        "lookup_ns": 1061513,
+        "emitted": 755295,
+        "check": 433311034
+       },
+       {
+        "arm": "B",
+        "full_ns": 35616494,
+        "edit_ns": 8327227,
+        "lookahead_ns": 10794089,
+        "lookup_ns": 1048070,
+        "emitted": 755295,
+        "check": 433311034
+       },
+       {
+        "arm": "B",
+        "full_ns": 35670964,
+        "edit_ns": 8324218,
+        "lookahead_ns": 10799503,
+        "lookup_ns": 1083371,
+        "emitted": 755295,
+        "check": 433311034
+       },
+       {
+        "arm": "A",
+        "full_ns": 35947692,
+        "edit_ns": 8294310,
+        "lookahead_ns": 14644332,
+        "lookup_ns": 1070777,
+        "emitted": 755295,
+        "check": 433311034
+       }
+      ]
+     },
+     {
+      "language": "rust",
+      "bytes": 21198,
+      "input": "crates/violet-reader/src/pixels.rs",
+      "sha256": "c6dcadc58aaf0e4835f7c0c6ae6a706aba719c891564cce0df65ec1a459c08cc",
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 23442286,
+        "edit_ns": 2667929,
+        "lookahead_ns": 5154180,
+        "lookup_ns": 954163,
+        "emitted": 301344,
+        "check": 248047788
+       },
+       {
+        "arm": "B",
+        "full_ns": 22528537,
+        "edit_ns": 2660616,
+        "lookahead_ns": 4003200,
+        "lookup_ns": 977479,
+        "emitted": 301344,
+        "check": 248047788
+       },
+       {
+        "arm": "B",
+        "full_ns": 22554195,
+        "edit_ns": 2635099,
+        "lookahead_ns": 3987828,
+        "lookup_ns": 972988,
+        "emitted": 301344,
+        "check": 248047788
+       },
+       {
+        "arm": "A",
+        "full_ns": 22519970,
+        "edit_ns": 2624161,
+        "lookahead_ns": 5180087,
+        "lookup_ns": 964988,
+        "emitted": 301344,
+        "check": 248047788
+       },
+       {
+        "arm": "A",
+        "full_ns": 22563828,
+        "edit_ns": 2619712,
+        "lookahead_ns": 5214545,
+        "lookup_ns": 970090,
+        "emitted": 301344,
+        "check": 248047788
+       },
+       {
+        "arm": "B",
+        "full_ns": 22535751,
+        "edit_ns": 2678427,
+        "lookahead_ns": 3996426,
+        "lookup_ns": 985897,
+        "emitted": 301344,
+        "check": 248047788
+       },
+       {
+        "arm": "B",
+        "full_ns": 22485545,
+        "edit_ns": 2657737,
+        "lookahead_ns": 4014831,
+        "lookup_ns": 984049,
+        "emitted": 301344,
+        "check": 248047788
+       },
+       {
+        "arm": "A",
+        "full_ns": 22567099,
+        "edit_ns": 2637033,
+        "lookahead_ns": 5180490,
+        "lookup_ns": 965430,
+        "emitted": 301344,
+        "check": 248047788
+       }
+      ]
+     },
+     {
+      "language": "latex",
+      "bytes": 24119,
+      "input": "docs/tex/paper.tex",
+      "sha256": "58170ab6c94687865ac67bf4e371902c63fc663ad6b0a5b16f37d3489c6cc495",
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 119037144,
+        "edit_ns": 15665792,
+        "lookahead_ns": 36878215,
+        "lookup_ns": 1056937,
+        "emitted": 2645586,
+        "check": 2673233258
+       },
+       {
+        "arm": "B",
+        "full_ns": 118244412,
+        "edit_ns": 15277513,
+        "lookahead_ns": 32402737,
+        "lookup_ns": 985933,
+        "emitted": 2645586,
+        "check": 2673233258
+       },
+       {
+        "arm": "B",
+        "full_ns": 118284380,
+        "edit_ns": 15257690,
+        "lookahead_ns": 32394031,
+        "lookup_ns": 998264,
+        "emitted": 2645586,
+        "check": 2673233258
+       },
+       {
+        "arm": "A",
+        "full_ns": 118025481,
+        "edit_ns": 15190630,
+        "lookahead_ns": 37082872,
+        "lookup_ns": 1095817,
+        "emitted": 2645586,
+        "check": 2673233258
+       },
+       {
+        "arm": "A",
+        "full_ns": 118252330,
+        "edit_ns": 15199889,
+        "lookahead_ns": 37058247,
+        "lookup_ns": 1096324,
+        "emitted": 2645586,
+        "check": 2673233258
+       },
+       {
+        "arm": "B",
+        "full_ns": 118310342,
+        "edit_ns": 15243180,
+        "lookahead_ns": 32753092,
+        "lookup_ns": 960345,
+        "emitted": 2645586,
+        "check": 2673233258
+       },
+       {
+        "arm": "B",
+        "full_ns": 118400814,
+        "edit_ns": 15431369,
+        "lookahead_ns": 32400714,
+        "lookup_ns": 982993,
+        "emitted": 2645586,
+        "check": 2673233258
+       },
+       {
+        "arm": "A",
+        "full_ns": 118264028,
+        "edit_ns": 15269576,
+        "lookahead_ns": 37067214,
+        "lookup_ns": 1068114,
+        "emitted": 2645586,
+        "check": 2673233258
+       }
+      ]
+     },
+     {
+      "language": "python",
+      "bytes": 12688,
+      "input": "tools/lab/desktop.py",
+      "sha256": "0e67e88fe2bc6e7512c283e2a7c36fd09c2885879f446ededce555b637259f78",
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 13032836,
+        "edit_ns": 5736976,
+        "lookahead_ns": 788544,
+        "lookup_ns": 845576,
+        "emitted": 53397,
+        "check": 170463779
+       },
+       {
+        "arm": "B",
+        "full_ns": 12941806,
+        "edit_ns": 5674544,
+        "lookahead_ns": 672932,
+        "lookup_ns": 918366,
+        "emitted": 53397,
+        "check": 170463779
+       },
+       {
+        "arm": "B",
+        "full_ns": 12893431,
+        "edit_ns": 5660039,
+        "lookahead_ns": 671445,
+        "lookup_ns": 851282,
+        "emitted": 53397,
+        "check": 170463779
+       },
+       {
+        "arm": "A",
+        "full_ns": 13093572,
+        "edit_ns": 5670575,
+        "lookahead_ns": 789464,
+        "lookup_ns": 844227,
+        "emitted": 53397,
+        "check": 170463779
+       },
+       {
+        "arm": "A",
+        "full_ns": 12846225,
+        "edit_ns": 5678417,
+        "lookahead_ns": 791863,
+        "lookup_ns": 845648,
+        "emitted": 53397,
+        "check": 170463779
+       },
+       {
+        "arm": "B",
+        "full_ns": 12828104,
+        "edit_ns": 5719103,
+        "lookahead_ns": 671514,
+        "lookup_ns": 861111,
+        "emitted": 53397,
+        "check": 170463779
+       },
+       {
+        "arm": "B",
+        "full_ns": 12882859,
+        "edit_ns": 5662675,
+        "lookahead_ns": 668299,
+        "lookup_ns": 852146,
+        "emitted": 53397,
+        "check": 170463779
+       },
+       {
+        "arm": "A",
+        "full_ns": 12897424,
+        "edit_ns": 5669852,
+        "lookahead_ns": 794930,
+        "lookup_ns": 847712,
+        "emitted": 53397,
+        "check": 170463779
+       }
+      ]
+     },
+     {
+      "language": "c",
+      "bytes": 24423,
+      "input": "tools/parser-equivalence.c",
+      "sha256": "e159b9798cf466e78d2f79f62b5bb39129bed1a94b9e1f0d12c256a4eb6b96e6",
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 37329843,
+        "edit_ns": 7094516,
+        "lookahead_ns": 2492553,
+        "lookup_ns": 886704,
+        "emitted": 148383,
+        "check": 160343503
+       },
+       {
+        "arm": "B",
+        "full_ns": 37709910,
+        "edit_ns": 7200207,
+        "lookahead_ns": 1985703,
+        "lookup_ns": 848203,
+        "emitted": 148383,
+        "check": 160343503
+       },
+       {
+        "arm": "B",
+        "full_ns": 37515844,
+        "edit_ns": 7146420,
+        "lookahead_ns": 1986180,
+        "lookup_ns": 843746,
+        "emitted": 148383,
+        "check": 160343503
+       },
+       {
+        "arm": "A",
+        "full_ns": 37531278,
+        "edit_ns": 7097040,
+        "lookahead_ns": 2556811,
+        "lookup_ns": 885214,
+        "emitted": 148383,
+        "check": 160343503
+       },
+       {
+        "arm": "A",
+        "full_ns": 37442892,
+        "edit_ns": 7101261,
+        "lookahead_ns": 2526119,
+        "lookup_ns": 891425,
+        "emitted": 148383,
+        "check": 160343503
+       },
+       {
+        "arm": "B",
+        "full_ns": 37568572,
+        "edit_ns": 7198191,
+        "lookahead_ns": 2002445,
+        "lookup_ns": 864329,
+        "emitted": 148383,
+        "check": 160343503
+       },
+       {
+        "arm": "B",
+        "full_ns": 37457638,
+        "edit_ns": 7126361,
+        "lookahead_ns": 1988499,
+        "lookup_ns": 889735,
+        "emitted": 148383,
+        "check": 160343503
+       },
+       {
+        "arm": "A",
+        "full_ns": 37356025,
+        "edit_ns": 7106443,
+        "lookahead_ns": 2495606,
+        "lookup_ns": 892310,
+        "emitted": 148383,
+        "check": 160343503
+       }
+      ]
+     },
+     {
+      "language": "bash",
+      "bytes": 20493,
+      "input": "tools/verify",
+      "sha256": "a15450688c78e8b8068e2a719a434ac81b6b1e325389cf0aeb0bb929874685b6",
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 20488092,
+        "edit_ns": 7740173,
+        "lookahead_ns": 2093062,
+        "lookup_ns": 857258,
+        "emitted": 138261,
+        "check": 259145172
+       },
+       {
+        "arm": "B",
+        "full_ns": 20359645,
+        "edit_ns": 7749252,
+        "lookahead_ns": 1755633,
+        "lookup_ns": 882564,
+        "emitted": 138261,
+        "check": 259145172
+       },
+       {
+        "arm": "B",
+        "full_ns": 20350818,
+        "edit_ns": 7703551,
+        "lookahead_ns": 1758726,
+        "lookup_ns": 906661,
+        "emitted": 138261,
+        "check": 259145172
+       },
+       {
+        "arm": "A",
+        "full_ns": 20494335,
+        "edit_ns": 7716776,
+        "lookahead_ns": 2096492,
+        "lookup_ns": 865697,
+        "emitted": 138261,
+        "check": 259145172
+       },
+       {
+        "arm": "A",
+        "full_ns": 20675293,
+        "edit_ns": 7716485,
+        "lookahead_ns": 2097476,
+        "lookup_ns": 865177,
+        "emitted": 138261,
+        "check": 259145172
+       },
+       {
+        "arm": "B",
+        "full_ns": 20453205,
+        "edit_ns": 7623606,
+        "lookahead_ns": 1755763,
+        "lookup_ns": 905741,
+        "emitted": 138261,
+        "check": 259145172
+       },
+       {
+        "arm": "B",
+        "full_ns": 20454176,
+        "edit_ns": 7654912,
+        "lookahead_ns": 1762947,
+        "lookup_ns": 906753,
+        "emitted": 138261,
+        "check": 259145172
+       },
+       {
+        "arm": "A",
+        "full_ns": 20531179,
+        "edit_ns": 7677813,
+        "lookahead_ns": 2115019,
+        "lookup_ns": 867698,
+        "emitted": 138261,
+        "check": 259145172
+       }
+      ]
+     },
+     {
+      "language": "yaml",
+      "bytes": 24321,
+      "input": "docs/data/pipeline.yaml",
+      "sha256": "41d3110724642bd24b1903dd676d39d28ef43bd5712f8658ec9ea8f7526baecd",
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 23181424,
+        "edit_ns": 9379655,
+        "lookahead_ns": 420311,
+        "lookup_ns": 844439,
+        "emitted": 25605,
+        "check": 86259666
+       },
+       {
+        "arm": "B",
+        "full_ns": 22875267,
+        "edit_ns": 9175549,
+        "lookahead_ns": 335413,
+        "lookup_ns": 844413,
+        "emitted": 25605,
+        "check": 86259666
+       },
+       {
+        "arm": "B",
+        "full_ns": 22994651,
+        "edit_ns": 9149867,
+        "lookahead_ns": 334188,
+        "lookup_ns": 854665,
+        "emitted": 25605,
+        "check": 86259666
+       },
+       {
+        "arm": "A",
+        "full_ns": 22857733,
+        "edit_ns": 9153278,
+        "lookahead_ns": 420985,
+        "lookup_ns": 846307,
+        "emitted": 25605,
+        "check": 86259666
+       },
+       {
+        "arm": "A",
+        "full_ns": 22904697,
+        "edit_ns": 9284112,
+        "lookahead_ns": 424311,
+        "lookup_ns": 844578,
+        "emitted": 25605,
+        "check": 86259666
+       },
+       {
+        "arm": "B",
+        "full_ns": 22946385,
+        "edit_ns": 9200513,
+        "lookahead_ns": 335114,
+        "lookup_ns": 858799,
+        "emitted": 25605,
+        "check": 86259666
+       },
+       {
+        "arm": "B",
+        "full_ns": 22798433,
+        "edit_ns": 9117211,
+        "lookahead_ns": 335840,
+        "lookup_ns": 853839,
+        "emitted": 25605,
+        "check": 86259666
+       },
+       {
+        "arm": "A",
+        "full_ns": 23094564,
+        "edit_ns": 9143073,
+        "lookahead_ns": 570417,
+        "lookup_ns": 845777,
+        "emitted": 25605,
+        "check": 86259666
+       }
+      ]
+     },
+     {
+      "language": "json",
+      "bytes": 24355,
+      "input": "docs/data/stations.json",
+      "sha256": "f6ef98a579cfccdb21a151f1025eaae212576945d696d74d09dce6eb85bfcca3",
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 14298385,
+        "edit_ns": 1931214,
+        "lookahead_ns": 4498,
+        "lookup_ns": 1100278,
+        "emitted": 288,
+        "check": 4571968
+       },
+       {
+        "arm": "B",
+        "full_ns": 14483105,
+        "edit_ns": 1943486,
+        "lookahead_ns": 4480,
+        "lookup_ns": 1095441,
+        "emitted": 288,
+        "check": 4571968
+       },
+       {
+        "arm": "B",
+        "full_ns": 14443915,
+        "edit_ns": 1931045,
+        "lookahead_ns": 4139,
+        "lookup_ns": 1100313,
+        "emitted": 288,
+        "check": 4571968
+       },
+       {
+        "arm": "A",
+        "full_ns": 14294213,
+        "edit_ns": 1926992,
+        "lookahead_ns": 4557,
+        "lookup_ns": 1090629,
+        "emitted": 288,
+        "check": 4571968
+       },
+       {
+        "arm": "A",
+        "full_ns": 14321425,
+        "edit_ns": 1919845,
+        "lookahead_ns": 4790,
+        "lookup_ns": 1102151,
+        "emitted": 288,
+        "check": 4571968
+       },
+       {
+        "arm": "B",
+        "full_ns": 14444410,
+        "edit_ns": 1932521,
+        "lookahead_ns": 4494,
+        "lookup_ns": 1085564,
+        "emitted": 288,
+        "check": 4571968
+       },
+       {
+        "arm": "B",
+        "full_ns": 14479299,
+        "edit_ns": 1928288,
+        "lookahead_ns": 4226,
+        "lookup_ns": 1097472,
+        "emitted": 288,
+        "check": 4571968
+       },
+       {
+        "arm": "A",
+        "full_ns": 14254009,
+        "edit_ns": 1937816,
+        "lookahead_ns": 4669,
+        "lookup_ns": 1102588,
+        "emitted": 288,
+        "check": 4571968
+       }
+      ]
+     },
+     {
+      "language": "toml",
+      "bytes": 23596,
+      "input": "Cargo.toml",
+      "sha256": "27fed3a4698a0db0d352ad9e3a8529c39ea04a88b359b2c28a18f53010d4d56c",
+      "samples": [
+       {
+        "arm": "A",
+        "full_ns": 15209223,
+        "edit_ns": 16057575,
+        "lookahead_ns": 3066,
+        "lookup_ns": 1102047,
+        "emitted": 162,
+        "check": 4444753
+       },
+       {
+        "arm": "B",
+        "full_ns": 15468106,
+        "edit_ns": 16187522,
+        "lookahead_ns": 2748,
+        "lookup_ns": 1067059,
+        "emitted": 162,
+        "check": 4444753
+       },
+       {
+        "arm": "B",
+        "full_ns": 15482724,
+        "edit_ns": 16357713,
+        "lookahead_ns": 2600,
+        "lookup_ns": 1055447,
+        "emitted": 162,
+        "check": 4444753
+       },
+       {
+        "arm": "A",
+        "full_ns": 15221066,
+        "edit_ns": 16331100,
+        "lookahead_ns": 2985,
+        "lookup_ns": 1088213,
+        "emitted": 162,
+        "check": 4444753
+       },
+       {
+        "arm": "A",
+        "full_ns": 15361617,
+        "edit_ns": 16264971,
+        "lookahead_ns": 3027,
+        "lookup_ns": 1084754,
+        "emitted": 162,
+        "check": 4444753
+       },
+       {
+        "arm": "B",
+        "full_ns": 15364376,
+        "edit_ns": 16109314,
+        "lookahead_ns": 2757,
+        "lookup_ns": 1091696,
+        "emitted": 162,
+        "check": 4444753
+       },
+       {
+        "arm": "B",
+        "full_ns": 15617698,
+        "edit_ns": 16283398,
+        "lookahead_ns": 2683,
+        "lookup_ns": 1084781,
+        "emitted": 162,
+        "check": 4444753
+       },
+       {
+        "arm": "A",
+        "full_ns": 15191552,
+        "edit_ns": 16013160,
+        "lookahead_ns": 3172,
+        "lookup_ns": 1057665,
+        "emitted": 162,
+        "check": 4444753
+       }
+      ]
+     }
+    ]
+   }
+  }
+ }
+}

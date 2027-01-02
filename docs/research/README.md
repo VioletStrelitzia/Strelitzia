@@ -51,6 +51,7 @@
 | [让正文和图表共享字体栈](binary-size.md#文字只有一行为什么要带三套字体表读取器) | E3 | 部分采用 | `python3 -B tools/test-font-profile.py` |
 | [图片从解码器走到上传队列](rendering.md#一张照片要复制几次) | E3 | 部分采用 | `cargo test --locked -p violet-editor --lib media::raster` |
 | [相同的类型为什么仍有两份代码](binary-size.md#相同的类型为什么仍有两份代码) | E3 | 采用 | `python3 -B tools/test-page-profile.py` |
+| [把语法动作和位置分开保存](binary-size.md#把语法动作和位置分开保存) | E3 | 采用 | `python3 -B tools/test-tables.py` |
 
 ## 从结论追到代码
 
@@ -311,6 +312,12 @@ Linux 调优 Full 省 989,184 B。24 组窗口和 12 组图表对照一致。短
 统一切片后仍有两个消费库生成 JPEG 主循环。把连续内存入口放回编解码库后，三个主循环保留一份。 复查条件为更换 Rust、链接器、image、TIFF、resvg 或 JPEG 库后，复查符号、元数据和实际图像。
 
 [实现 · prepare](../../tools/jpeg_profile.py) · [验证 · gray_jpeg_in_a_tiff_strip_and_rgb_jpeg_in_svg_keep_their_pixels](../../crates/violet-editor/src/media/raster/tests.rs) · [记录 · sizes](../measurements/2027-01-02-image-storage.json) · [来源 1](https://docs.rs/crate/zune-jpeg/0.5.17/source/src/decoder.rs) · [来源 2](https://docs.rs/crate/tiff/0.11.3/source/src/decoder/image.rs) · [来源 3](https://docs.rs/crate/resvg/0.49.0/source/src/image.rs) · [来源 4](https://docs.rs/crate/image/0.25.10/source/src/codecs/jpeg/decoder.rs)
+
+### 把语法动作和位置分开保存
+
+九套稠密表从 1,421,880 B 降到 578,992 B。七套大表的稠密状态前瞻枚举短测耗时降约 13% 至 26%。完整解析与增量编辑时间接近。 复查条件为语法或运行时升级、选择器超出一字节、偏移超出两字节、解析或编辑出现可重复回退时重验。
+
+[实现 · dense_palette](../../tools/grammar_tables.py) · [验证 · palette_boundaries](../../tools/test-tables.py) · [记录 · table](../measurements/2027-01-02-action-tables.json) · [来源 1](https://docs.rs/crate/tree-sitter/0.27.3/source/src/language.h) · [来源 2](https://docs.rs/crate/tree-sitter/0.27.3/source/src/language.c)
 
 ---
 

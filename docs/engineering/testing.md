@@ -220,3 +220,23 @@ xvfb-run -a -s '-screen 0 1440x1000x24 -nolisten tcp' python3 -B tools/lab/page_
 ~~~
 
 去掉 `--warm` 会让每对使用一份独立的新缓存并交换顺序。按两组结果判断是否有预热干扰。[记录与反例](../research/rendering.md#一张照片要复制几次)区分应用持有量、进程驻留和驱动实际分配。
+
+## 语法动作表验证
+
+在 Linux 准备好锁定的 Cargo 包、C 编译器、Git 与 patch。下面两条命令分别验证所有格子与真实语法树。Linux CI 还会在编译调优配置后检查代码高亮与折叠。Windows 原生检查覆盖相同的语法生成器，并从最终配置定位 HLSL，避免依赖补丁目录的层数。
+
+~~~sh
+python3 -B tools/test-tables.py
+python3 -B tools/test-parsers.py
+~~~
+
+[短测](../../tools/grammar-cost.py)需要可信的上版生成目录。以下示例只在临时目录提取已知版本的构建工具，使用本机已验证的包缓存。工作树保持原样。对照目录含要编译和执行的 C 源码，只使用自己核验的来源。
+
+~~~sh
+base=$(mktemp -d)
+git archive 09d1f64 Cargo.lock tools | tar -xf - -C "$base"
+previous=$(cd "$base" && python3 -B tools/gpui.py)
+python3 -B tools/grammar-cost.py "$(dirname "$previous")" --languages cpp rust latex python c bash yaml json toml --pairs 4
+~~~
+
+两组都用 `-Os`。每个进程计时五次完整构建、16 次单字节替换及其逆操作、三轮稠密状态前瞻枚举，再进行 8 × 65,536 次确定性随机查表。保留各段纳秒总数、输入摘要和结果校验。正式记录固定在可用的一个逻辑核上，编译与打开窗口的时间不混入查询。[数据和约束](../research/binary-size.md#把语法动作和位置分开保存)中包含两个被否决的实现。

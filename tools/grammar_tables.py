@@ -1,4 +1,4 @@
-"""Lossless dense blocks and sparse symbol pools for the locked Tree-sitter tables.
+"""Lossless action palettes, selector templates and sparse symbol pools for the locked Tree-sitter tables.
 
 Only build-local copies are modified. Parse the closed set of array initializers
 and check against the nine tables in Violet 0.1.2 (Linux and Windows x64).
@@ -41,16 +41,19 @@ def reader(source):
     helpers = """static inline uint32_t violet_state_count(const TSLanguage *lang) {
   return lang->large_state_count & 0x3fffffffU;
 }
+// Dense wire layout in uint16_t units: palette base, symbol classes,
+// two offsets per state, shared templates, then shared action palettes.
+// Each template stores one byte per column class. Slot 0 is always absent.
 static inline const uint16_t *violet_dense_row(const TSLanguage *lang, TSStateId state) {
-  uint32_t stride = lang->symbol_count;
-  if (lang->large_state_count & 0x80000000U) stride = (stride + 15) / 16;
-  return lang->parse_table + state * stride;
+  return lang->parse_table + 1 + lang->symbol_count + 2u * state;
 }
-static inline uint16_t violet_value(const TSLanguage *lang, const uint16_t *row, TSSymbol symbol) {
-  if (!(lang->large_state_count & 0x80000000U)) return row[symbol];
-  const uint16_t *blocks = lang->parse_table +
-    violet_state_count(lang) * ((lang->symbol_count + 15) / 16);
-  return blocks[16 * row[symbol >> 4] + (symbol & 15)];
+static inline uint16_t violet_value(const TSLanguage *lang, TSStateId state, TSSymbol symbol) {
+  const uint16_t *table = lang->parse_table;
+  if (!(lang->large_state_count & 0x80000000U))
+    return table[state * lang->symbol_count + symbol];
+  const uint16_t *row = violet_dense_row(lang, state);
+  const unsigned char *slots = (const unsigned char *)(table + row[0]);
+  return table[table[0] + row[1] + slots[table[1 + symbol]]];
 }
 
 """
@@ -60,9 +63,20 @@ static inline uint16_t violet_value(const TSLanguage *lang, const uint16_t *row,
     # needs a second cursor while it walks a shared list.
     source = replace(source, "  const uint16_t *group_end;\n",
                      "  const uint16_t *group_end;\n  const uint16_t *packed_groups;\n")
+    source = replace(source, "  uint16_t group_count = 0;\n", """  uint16_t group_count = 0;
+  const uint16_t *packed_groups = NULL;
+""")
+    source = replace(source, "    group_count = *data;", """    group_count = *data;
+    if (self->large_state_count & 0x40000000U) packed_groups = group_end;
+  } else if (self->large_state_count & 0x80000000U) {
+    const uint16_t *row = violet_dense_row(self, state);
+    // Dense iteration reuses the sparse cursors. The two pointers stay
+    // fixed on the selector bytes and the original-symbol class map.
+    packed_groups = self->parse_table + row[0];
+    group_end = self->parse_table + 1;
+    data = self->parse_table + self->parse_table[0] + row[1];""")
     source = replace(source, "    .group_end = group_end,",
-                     """    .group_end = group_end,
-    .packed_groups = (self->large_state_count & 0x40000000U) ? group_end : NULL,""")
+                     "    .group_end = group_end,\n    .packed_groups = packed_groups,")
     source = replace(source, "    uint16_t group_count = *(data++);",
                      """    uint16_t group_count = *(data++);
     if (self->large_state_count & 0x40000000U) {
@@ -101,19 +115,26 @@ static inline uint16_t violet_value(const TSLanguage *lang, const uint16_t *row,
     source = replace(
         source,
         "return self->parse_table[state * self->symbol_count + symbol];",
-        "return violet_value(self, violet_dense_row(self, state), symbol);",
+        "return violet_value(self, state, symbol);",
     )
     source = replace(
         source,
-        "data = &self->parse_table[state * self->symbol_count];",
-        "data = violet_dense_row(self, state);",
+        "while (symbol < self->language->symbol_count && !row[symbol]) symbol++;",
+        """if (self->packed_groups) {
+      // Visit original symbols, including repeated columns. Slot zero
+      // denotes absence, so a miss never reads the action palette.
+      const unsigned char *slots = (const unsigned char *)self->packed_groups;
+      while (symbol < self->language->symbol_count && !slots[self->group_end[symbol]]) symbol++;
+    } else {
+      while (symbol < self->language->symbol_count && !row[symbol]) symbol++;
+    }""",
     )
-    source = replace(source, "&& !row[symbol]", "&& !violet_value(self->language, row, symbol)")
-    return replace(
-        source,
-        "self->table_value = row[symbol];",
-        "self->table_value = violet_value(self->language, row, symbol);",
-    )
+    return replace(source, "    self->table_value = row[symbol];", """    if (self->packed_groups) {
+      const unsigned char *slots = (const unsigned char *)self->packed_groups;
+      self->table_value = row[slots[self->group_end[symbol]]];
+    } else {
+      self->table_value = row[symbol];
+    }""")
 
 
 def original(source):
@@ -142,32 +163,78 @@ def original(source):
     return start, end, rows
 
 
+def dense_palette(rows):
+    """Factor the state matrix without changing token and action identities."""
+    width = len(rows[0])
+    columns = {}
+    first = []
+    # The hot lookup reads this symbol map and the two row offsets in parallel.
+    # A class is valid only if every dense state agrees, including error states.
+    data = array.array("H", [0])
+    for j, column in enumerate(zip(*rows, strict=True)):
+        key = array.array("H", column).tobytes()
+        if key not in columns:
+            columns[key] = len(columns)
+            first.append(j)
+        data.append(columns[key])
+    header = len(data)
+    data.extend([0] * (2 * len(rows)))
+    palette = array.array("H")
+    offsets, shapes = {}, {}
+    for index, row in enumerate(rows):
+        # Allocate slot zero even when the row has no absent actions.
+        ids = {0: 0}
+        try:
+            slots = bytes(ids.setdefault(row[j], len(ids)) for j in first)
+        except ValueError as error:
+            raise ValueError(f"State {index} needs more than 255 actions") from error
+        values = tuple(ids)
+        if values not in offsets:
+            if len(palette) > 0xffff:
+                raise ValueError("Action palette offset exceeds u16")
+            offsets[values] = len(palette)
+            palette.extend(values)
+        if slots not in shapes:
+            if len(data) + (len(slots) + 1) // 2 > 0xffff:
+                raise ValueError("Selector pool offset exceeds u16")
+            shapes[slots] = len(data)
+            data.frombytes(slots + b"\0" * (len(slots) % 2))
+        data[header + 2 * index] = shapes[slots]
+        data[header + 2 * index + 1] = offsets[values]
+    data[0] = len(data)
+    data.extend(palette)
+
+    # Include the membership predicate used by the iterator on every symbol.
+    stream = memoryview(data).cast("B")
+    for i, row in enumerate(rows):
+        pos = header + 2 * i
+        shape, base = data[pos:pos + 2]
+        for j, action in enumerate(row):
+            selector = stream[2 * shape + data[1 + j]]
+            if bool(selector) != bool(action) or data[data[0] + base + selector] != action:
+                raise ValueError("Dense action mismatch")
+    return data, len(columns), len(shapes), len(offsets)
+
+
 def pack(source, name):
     start, end, rows = original(source)
     raw = b"".join(row.tobytes() for row in rows)
     if sys.byteorder != "little" or hashlib.sha256(raw).hexdigest() != DIGESTS[name]:
         raise ValueError(f"Grammar changed, revalidate before packaging {name}")
-    ids = {}
-    refs = array.array("H")
-    for row in rows:
-        for i in range(0, len(row), 16):
-            chunk = row[i : i + 16].tobytes().ljust(32, b"\0")
-            refs.append(ids.setdefault(chunk, len(ids)))
-    chunks = list(ids)
-    stride = (len(rows[0]) + 15) // 16
-    for i, row in enumerate(rows):
-        before = row.tobytes()
-        restored = b"".join(chunks[k] for k in refs[i * stride : (i + 1) * stride])
-        if restored[: len(before)] != before:
-            raise ValueError(f"Reconstruction mismatch {name} state {i}")
-    data = array.array("H", refs.tobytes() + b"".join(chunks))
-    size = min(len(raw), 2 * len(data))
+    data, columns, templates, palettes = dense_palette(rows)
+    # JSON and TOML fit in a few cache lines already. Preserve a single
+    # direct load for small grammars, including during error recovery.
+    size = len(raw) if len(raw) < 1024 else min(len(raw), 2 * len(data))
     report = {
         "bytes": len(raw),
         "packed": size,
         "states": len(rows),
         "symbols": len(rows[0]),
         "sha256": DIGESTS[name],
+        "column_classes": columns,
+        "encoding": "plain" if size == len(raw) else "palette",
+        "palettes": palettes,
+        "templates": templates,
     }
     if size == len(raw):
         return source, report
