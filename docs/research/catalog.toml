@@ -2,6 +2,7 @@
 schema = 1
 
 [commands]
+preview_buffers = "cargo test --locked -p violet-editor --lib media::raster"
 font_stack = "python3 -B tools/test-font-profile.py"
 page_surface = "python3 -B tools/test-page-profile.py"
 scope_delivery = "cargo run --locked --release -p violet-document --example markdown_cost -- --scopes --delivery"
@@ -612,3 +613,31 @@ code = "tools/font_profile.py#verify"
 test = "tools/test-font-profile.py#main"
 command = "font_stack"
 evidence = "2027-01-02-font-stack.json#programs"
+
+[[study]]
+id = "preview-upload"
+name = "图片从解码器走到上传队列"
+topic = "rendering"
+level = 3
+status = "部分采用"
+finding = "常规 RGB8 预览在最终缓冲里扩宽。Linux WGPU 单帧上传借用同一份像素，六组主题切换未再上传图片。进程 PSS 变化方向不一。"
+revisit = "修改图像颜色转换、帧保留期限或图集上传机制时重放跨主题图像和 PDF 裁剪。"
+sources = ["https://docs.rs/crate/image/0.25.10/source/src/io/image_reader_type.rs","https://docs.rs/crate/gpui_renderer_wgpu/0.3.0/source/src/wgpu_atlas.rs"]
+code = "crates/violet-editor/src/media/raster.rs#widen"
+test = "crates/violet-editor/src/media/raster/tests.rs#gray_widening_keeps_the_unread_suffix_intact"
+command = "preview_buffers"
+evidence = "2027-01-02-image-storage.json#views"
+
+[[study]]
+id = "jpeg-sharing"
+name = "相同的类型为什么仍有两份代码"
+topic = "binary-size"
+level = 3
+status = "采用"
+finding = "统一切片后仍有两个消费库生成 JPEG 主循环。把连续内存入口放回编解码库后，三个主循环保留一份。"
+revisit = "更换 Rust、链接器、image、TIFF、resvg 或 JPEG 库后，复查符号、元数据和实际图像。"
+sources = ["https://docs.rs/crate/zune-jpeg/0.5.17/source/src/decoder.rs","https://docs.rs/crate/tiff/0.11.3/source/src/decoder/image.rs","https://docs.rs/crate/resvg/0.49.0/source/src/image.rs","https://docs.rs/crate/image/0.25.10/source/src/codecs/jpeg/decoder.rs"]
+code = "tools/jpeg_profile.py#prepare"
+test = "crates/violet-editor/src/media/raster/tests.rs#gray_jpeg_in_a_tiff_strip_and_rgb_jpeg_in_svg_keep_their_pixels"
+command = "page_surface"
+evidence = "2027-01-02-image-storage.json#sizes"

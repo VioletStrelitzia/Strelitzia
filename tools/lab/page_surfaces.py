@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT / "benchmarks"))
 from pdf_pages import surface_fixture
 
 
-def displays(exe, driver, bgra, scale):
+def displays(exe, driver, bgra, scale, *, copy=False):
     width, height = 1248, 884
     with tempfile.TemporaryDirectory(prefix="strelitzia-pages-") as tmp:
         d = Path(tmp)
@@ -29,7 +29,7 @@ def displays(exe, driver, bgra, scale):
         book = d / "paper.pdf"
         book.write_bytes(surface_fixture())
         (d / "cache").mkdir()
-        win = Window(exe, d, [book], d / "cache", scale, bgra=bgra, driver=driver)
+        win = Window(exe, d, [book], d / "cache", scale, bgra=bgra, driver=driver, copy_uploads=copy)
         frames = {}
 
         def take(key):
@@ -90,9 +90,16 @@ def displays(exe, driver, bgra, scale):
             win.close()
 
 
-def compare(exe, driver, scale):
-    reference, before = displays(exe, driver, True, scale)
+def compare(exe, driver, scale, uploads=False):
+    reference, before = displays(exe, driver, not uploads, scale, copy=uploads)
     actual, after = displays(exe, driver, False, scale)
+    if uploads:
+        if before.get("atlas_shared", 0) or before.get("atlas_copied", 0) < before["page_upload_bytes"]:
+            raise ValueError("Control did not copy the visible pages")
+        if after.get("atlas_shared", 0) < after["page_gray_bytes"]:
+            raise ValueError("Gray page bypassed the shared queue")
+        if after["atlas_shared"] != after.get("atlas_flushed", 0):
+            raise ValueError("Synthetic upload did not reach the queue")
     results = {}
     for key, old in reference.items():
         new = actual[key]
@@ -114,6 +121,8 @@ def main():
     parser.add_argument("exe", type=Path)
     parser.add_argument("--intel", action="store_true")
     parser.add_argument("--scale", choices=(1.0, 1.25, 1.5), type=float, default=1.)
+    parser.add_argument("--uploads", action="store_true",
+                        help="Keep Gray8 on and compare owned versus shared uploads")
     args = parser.parse_args()
     if "xvfb-run" not in os.getenv("XAUTHORITY", "") or not os.getenv("DISPLAY"):
         parser.error("Use a private Xvfb server")
@@ -122,7 +131,7 @@ def main():
         parser.error("Unavailable Intel Vulkan ICD")
     md_latency.init()
     try:
-        compare(args.exe.resolve(strict=True), intel if args.intel else None, args.scale)
+        compare(args.exe.resolve(strict=True), intel if args.intel else None, args.scale, args.uploads)
     finally:
         md_latency.close(md_latency.conn)
 

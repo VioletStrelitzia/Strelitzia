@@ -31,6 +31,9 @@ if [ "${VIOLET_TUNED_GPUI:-0}" = 1 ]; then
         config=$(python3 -B tools/font_profile.py "$config")
         shaper='profile.release.package."harfrust:0.12.0".opt-level=3'
     fi
+    if [ "${VIOLET_SHARE_JPEG:-1}" = 1 ]; then
+        config=$(python3 -B tools/jpeg_profile.py "$config")
+    fi
     if [ "${VIOLET_INTERACTIVE:-1}" = 1 ]; then
         set -- --config "$PWD/tools/interactive.toml" --config "$shaper" "$@"
     fi

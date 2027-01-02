@@ -203,3 +203,20 @@ xvfb-run -a -s '-screen 0 2660x1860x24 -nolisten tcp' python3 -B tools/lab/font_
 ~~~
 
 窗口观察用 `md_latency.measure` 保持帧调度启用，每轮依次输入六次、滚动六次并验证保存内容。X11 软件 Vulkan 对照次序为 ABBA、BAAB，嵌套 Weston 与 Intel Vulkan 用 ABBA。额外的桌面观测留给显式实验。
+
+## 图片预览与上传
+
+~~~sh
+cargo test --locked -p violet-editor --lib media::raster
+python3 -B tools/test-page-profile.py
+~~~
+
+第一步检查常规依赖，第二步在锁定依赖的私有副本上应用 JPEG 与平台图集适配后运行。试用程序能用 `VIOLET_COPY_UPLOADS=1` 单独恢复 Linux WGPU 的复制队列。需要 Pillow 的桌面命令只读合成图。`trial` 指向调优程序，`control` 指向对照版。Intel 硬件不可用时去掉 `--intel`，单独标记软件渲染结果。
+
+~~~sh
+xvfb-run -a -s '-screen 0 1440x1000x24 -nolisten tcp' python3 -B tools/lab/image_previews.py "$control" "$trial" --intel
+xvfb-run -a -s '-screen 0 1440x1000x24 -nolisten tcp' python3 -B tools/lab/image_previews.py "$trial" "$trial" --intel --uploads --warm
+xvfb-run -a -s '-screen 0 1440x1000x24 -nolisten tcp' python3 -B tools/lab/page_surfaces.py "$trial" --uploads
+~~~
+
+去掉 `--warm` 会让每对使用一份独立的新缓存并交换顺序。按两组结果判断是否有预热干扰。[记录与反例](../research/rendering.md#一张照片要复制几次)区分应用持有量、进程驻留和驱动实际分配。

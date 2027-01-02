@@ -109,7 +109,22 @@ impl PageImage {
     pub fn native(image: Bitmap, compact: bool) -> Self {
         let w = image.w;
         let h = image.h;
-        let bytes = image.image.as_bytes(0).unwrap_or_default();
+        if let Some(gray) = Bitmap::gray_samples(&image.image) {
+            let storage = if compact {
+                Storage::Cold(pixels::PagePixels::compact_gray(gray.to_vec()))
+            } else {
+                Storage::Display(image)
+            };
+            return Self {
+                w,
+                h,
+                traits: PageTraits::OpaqueGray,
+                submitted: false,
+                tried: false,
+                storage,
+            };
+        }
+        let bytes = image.image.as_bytes(0).expect("decoded color PDF frame");
         let traits = pixels::classify(bytes);
         let storage = if compact && traits == PageTraits::OpaqueGray {
             Storage::Cold(pixels::PagePixels::compact_gray(pixels::gray_channel(
@@ -254,6 +269,28 @@ mod tests {
         b.display();
         assert!(!b.try_install(&mut job));
         assert!(b.candidate().is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn gray_native_thumbnail_survives_display_and_cold_storage() -> anyhow::Result<()> {
+        let samples: Vec<u8> = (0..256 * 256).map(|v| (v % 256) as u8).collect();
+        for compact in [false, true] {
+            let bitmap = Bitmap::from_gray8(256, 256, samples.clone())?;
+            let original = Arc::downgrade(&bitmap.image);
+            let mut page = PageImage::native(bitmap, compact);
+            assert_eq!(page.traits, PageTraits::OpaqueGray);
+            assert_eq!(page.upload_bytes(), 0);
+            let display = &page.display().image;
+            if Bitmap::gray_images() {
+                assert_eq!(Bitmap::gray_samples(display), Some(&samples[..]));
+                if !compact {
+                    assert!(original.ptr_eq(&Arc::downgrade(display)));
+                }
+            } else {
+                assert_eq!(display.as_bytes(0).unwrap(), pixels::expand(&samples));
+            }
+        }
         Ok(())
     }
 

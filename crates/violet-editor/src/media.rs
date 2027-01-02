@@ -22,6 +22,7 @@ pub fn svg_options() -> resvg::usvg::Options<'static> {
 
 pub const DIAGRAM_FONT: &str = "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc";
 mod coverage;
+mod raster;
 #[cfg(windows)]
 pub use coverage::set_text_transfer;
 const PREVIEW_PIXELS: u64 = 8 << 20;
@@ -123,16 +124,19 @@ impl Asset {
         } else {
             PathBuf::new()
         };
+        // Keep only inputs that can change the decoded pixels. Zoom and the
+        // surrounding palette are presentation state for photographs and books.
+        let (dark, size) = match media {
+            Media::Formula(..) => (dark, size.round() as u16),
+            Media::Diagram(_) => (dark, 0),
+            Media::Image(_) | Media::BookImage { .. } => (false, 0),
+        };
         Self {
             media: media.clone(),
             path,
             dark,
             inline: None,
-            size: if matches!(media, Media::Diagram(_)) {
-                0
-            } else {
-                size.round() as u16
-            },
+            size,
         }
     }
     pub(crate) fn with_inline_metrics(mut self, metrics: InlineMetrics) -> Self {
@@ -224,30 +228,7 @@ impl Asset {
                         1.,
                     )
                 } else {
-                    trait Source: std::io::BufRead + std::io::Seek {}
-                    impl<T: std::io::BufRead + std::io::Seek> Source for T {}
-                    let source: Box<dyn Source + '_> = if let Some(bytes) = remote {
-                        Box::new(std::io::Cursor::new(bytes))
-                    } else {
-                        Box::new(std::io::BufReader::new(std::fs::File::open(&self.path)?))
-                    };
-                    let mut reader = image::ImageReader::new(source).with_guessed_format()?;
-                    let mut limits = image::Limits::default();
-                    limits.max_alloc = Some(64 << 20);
-                    limits.max_image_width = Some(8192);
-                    limits.max_image_height = Some(8192);
-                    reader.limits(limits);
-                    let img = reader.decode()?;
-                    ensure!(
-                        (img.width() as u64) * (img.height() as u64) <= 12 << 20,
-                        "Image too large"
-                    );
-                    let img = if img.width() > 2048 || img.height() > 2048 {
-                        img.thumbnail(2048, 2048)
-                    } else {
-                        img
-                    };
-                    (img.into_rgba8(), 1.)
+                    return raster::decode(&self.path, remote);
                 }
             }
         };
@@ -356,17 +337,17 @@ impl Bitmap {
         Self::from_bgra8(width, height, bgra)
     }
 
-    /// Accept the final opaque PDF pixel buffer without a second full-page copy.
+    /// Wrap a final BGRA pixel buffer without another image-sized allocation.
     pub fn from_bgra8(width: u32, height: u32, bytes: Vec<u8>) -> Result<Self> {
         ensure!(
             width > 0
                 && height > 0
                 && u64::from(width) * u64::from(height) <= PREVIEW_PIXELS
                 && bytes.len() == width as usize * height as usize * 4,
-            "Invalid PDF raster"
+            "Invalid BGRA raster"
         );
         let data = image::RgbaImage::from_raw(width, height, bytes)
-            .ok_or_else(|| anyhow::anyhow!("Invalid PDF raster"))?;
+            .ok_or_else(|| anyhow::anyhow!("Invalid BGRA raster"))?;
         Self::wrap_bgra(data, 1.)
     }
 

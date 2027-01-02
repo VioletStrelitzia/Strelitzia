@@ -34,7 +34,7 @@ def x(*args):
 
 
 class Window:
-    def __init__(self, exe, directory, files, cache, scale=None, *, bgra=False, driver=None):
+    def __init__(self, exe, directory, files, cache, scale=None, *, bgra=False, driver=None, copy_uploads=False):
         self.base = directory
         self.events = ""
         self.log = (directory / "trace").open("w+b", buffering=0)
@@ -57,6 +57,8 @@ class Window:
             env["GPUI_X11_SCALE_FACTOR"] = str(scale)
         if bgra:
             env["VIOLET_PDF_BGRA"] = "1"
+        if copy_uploads:
+            env["VIOLET_COPY_UPLOADS"] = "1"
         if driver is None:
             env["LIBGL_ALWAYS_SOFTWARE"] = "1"
             icd = next(Path("/usr/share/vulkan/icd.d").glob("lvp_icd*.json"), None)

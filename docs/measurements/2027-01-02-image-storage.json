@@ -1,0 +1,906 @@
+{
+ "schema": 1,
+ "host": "Linux x86-64 Full trial, same opt profile and fonts. Bytes exclude .gnu_debuglink. Hashes with debug links identify the build-stage files.",
+ "counts": "nm -SCt d --defined-only violet.debug, text only. One record per address. Substring matches include monomorphizations called by other crates. Named post_process is a duplicate-loop indicator, not an ABI check.",
+ "sizes": {
+  "font": {
+   "bytes": 48217984,
+   "sha256_unstripped_link": "d921c084ee631989188866315122f692d10ee49d6dd9037527f1ceebadc7bd1e",
+   "text_matching_zune_jpeg": 682386,
+   "decoder_names_by_input": {
+    "std-slice": 104536,
+    "Z-Vec": 121344,
+    "Z-slice": 116172,
+    "Z-borrowed-Vec": 16511
+   },
+   "named_post_process": 3
+  },
+  "cursor": {
+   "bytes": 47832832,
+   "sha256_unstripped_link": "46b59e52c61e7dedb67503557a7c545e5efcf60df5611ba8e4be9986a9a5e3ed",
+   "text_matching_zune_jpeg": 345459,
+   "decoder_names_by_input": {
+    "Z-slice": 141839,
+    "Z-borrowed-Vec": 19275
+   },
+   "named_post_process": 1
+  },
+  "metadata_and_upload": {
+   "bytes": 47970080,
+   "sha256_unstripped_link": "ef72e37071d809d4ab7b8725d6a3b941ea28d9c270a8e51b61d58005391607d5",
+   "text_matching_zune_jpeg": 452133,
+   "decoder_names_by_input": {
+    "Z-slice": 227084
+   },
+   "named_post_process": 2
+  },
+  "explicit_slice_methods": {
+   "bytes": 47704480,
+   "sha256_unstripped_link": "264aa597cb4a7b8f8fd92d5c921852570cab02e7f61b2d9334169da11028c485",
+   "text_matching_zune_jpeg": 236629,
+   "decoder_names_by_input": {
+    "Z-slice": 109388
+   },
+   "named_post_process": 1,
+   "sha256": "44ff36a03692b44d774d1561df6333ee42c75ecdc65e7fc0bb04f186112c9eed"
+  }
+ },
+ "contracts": {
+  "widen_cases": 1560,
+  "ordinary_frames": 45,
+  "split_icc": true,
+  "exif_orientation": 6,
+  "retained_color": true,
+  "buffer_accounting": "Two 2048^2 RGB8 output payloads totaling 7 bytes/pixel become a single 4-byte/pixel buffer. Excludes encoded input, decoder scratch, upload and swap chain."
+ },
+ "views": {
+  "scope": "Synthetic Intel Vulkan window on Xvfb. BGR crops 460x405, dark then light. A and B alternate, order BA means B runs first. PSS and VmHWM in KiB taken before switching theme. First comparison uses the original font trial with the new graphics trial. The following pairs use the same executable and change only the upload strategy.",
+  "original_and_new": [
+   {
+    "mode": "L",
+    "format": "png",
+    "edge": 2048,
+    "order": "AB",
+    "arms": [
+     {
+      "pss_kib": 186363,
+      "hwm_kib": 270128,
+      "queued": {},
+      "theme": {}
+     },
+     {
+      "pss_kib": 128809,
+      "hwm_kib": 207724,
+      "queued": {
+       "atlas_shared": 4196608,
+       "atlas_flushed": 4196608
+      },
+      "theme": {}
+     }
+    ],
+    "differences": [
+     0,
+     0
+    ],
+    "sha256": [
+     "9be3bc3baa03c46ad7a618946fd1c155117c6ec899ea93a56486f92cac813e23",
+     "9be3bc3baa03c46ad7a618946fd1c155117c6ec899ea93a56486f92cac813e23"
+    ]
+   },
+   {
+    "mode": "RGB",
+    "format": "png",
+    "edge": 2048,
+    "order": "BA",
+    "arms": [
+     {
+      "pss_kib": 166621,
+      "hwm_kib": 250376,
+      "queued": {},
+      "theme": {}
+     },
+     {
+      "pss_kib": 172636,
+      "hwm_kib": 256492,
+      "queued": {
+       "atlas_shared": 16779520,
+       "atlas_flushed": 16779520
+      },
+      "theme": {}
+     }
+    ],
+    "differences": [
+     0,
+     0
+    ],
+    "sha256": [
+     "242e8b5e7ac631458ead048246b3ef065f2b493f3af802e41e95f982810843b0",
+     "242e8b5e7ac631458ead048246b3ef065f2b493f3af802e41e95f982810843b0"
+    ]
+   },
+   {
+    "mode": "RGB",
+    "format": "jpg",
+    "edge": 1536,
+    "order": "AB",
+    "arms": [
+     {
+      "pss_kib": 165953,
+      "hwm_kib": 241824,
+      "queued": {},
+      "theme": {}
+     },
+     {
+      "pss_kib": 148488,
+      "hwm_kib": 222604,
+      "queued": {
+       "atlas_shared": 9439488,
+       "atlas_flushed": 9439488
+      },
+      "theme": {}
+     }
+    ],
+    "differences": [
+     0,
+     0
+    ],
+    "sha256": [
+     "3f34587ad71e7d75df4e80ef9f0605c1ec348ba548712f9e91ae18addf427ade",
+     "3f34587ad71e7d75df4e80ef9f0605c1ec348ba548712f9e91ae18addf427ade"
+    ]
+   },
+   {
+    "mode": "L",
+    "format": "jpg",
+    "edge": 1536,
+    "order": "BA",
+    "arms": [
+     {
+      "pss_kib": 147150,
+      "hwm_kib": 222988,
+      "queued": {},
+      "theme": {}
+     },
+     {
+      "pss_kib": 144375,
+      "hwm_kib": 221128,
+      "queued": {
+       "atlas_shared": 2361600,
+       "atlas_flushed": 2361600
+      },
+      "theme": {}
+     }
+    ],
+    "differences": [
+     0,
+     0
+    ],
+    "sha256": [
+     "cf75caa478d7994433133dcf4dd4a1ecbc3840c27e4d8802bafcd683ffcc0e4f",
+     "cf75caa478d7994433133dcf4dd4a1ecbc3840c27e4d8802bafcd683ffcc0e4f"
+    ]
+   },
+   {
+    "mode": "LA",
+    "format": "png",
+    "edge": 1536,
+    "order": "AB",
+    "arms": [
+     {
+      "pss_kib": 165816,
+      "hwm_kib": 242900,
+      "queued": {},
+      "theme": {}
+     },
+     {
+      "pss_kib": 148288,
+      "hwm_kib": 222380,
+      "queued": {
+       "atlas_shared": 9439488,
+       "atlas_flushed": 9439488
+      },
+      "theme": {}
+     }
+    ],
+    "differences": [
+     0,
+     0
+    ],
+    "sha256": [
+     "08af9ea168de04aba551a281e6253f6af86c07e6e83cf3779055595ad4dcea91",
+     "08277cf813db3f01dbef8ba1ff3261bec0700743444c55bc30f49695badd146b"
+    ]
+   },
+   {
+    "mode": "RGBA",
+    "format": "webp",
+    "edge": 1536,
+    "order": "BA",
+    "arms": [
+     {
+      "pss_kib": 146925,
+      "hwm_kib": 221600,
+      "queued": {},
+      "theme": {}
+     },
+     {
+      "pss_kib": 166994,
+      "hwm_kib": 241680,
+      "queued": {
+       "atlas_shared": 9439488,
+       "atlas_flushed": 9439488
+      },
+      "theme": {}
+     }
+    ],
+    "differences": [
+     0,
+     0
+    ],
+    "sha256": [
+     "3759c734dee2db89a41a5434ce6dcdd7ff762e36dab4bd28ea650544fb5454d2",
+     "3b5447cb75a5db349dbae0346f55a99492f4b77a99be518a6ffdf64be264b0ae"
+    ]
+   }
+  ],
+  "owned_then_shared": [
+   {
+    "mode": "L",
+    "format": "png",
+    "edge": 2048,
+    "order": "AB",
+    "arms": [
+     {
+      "pss_kib": 147696,
+      "hwm_kib": 224876,
+      "queued": {
+       "atlas_copied": 4196608
+      },
+      "theme": {}
+     },
+     {
+      "pss_kib": 127722,
+      "hwm_kib": 202704,
+      "queued": {
+       "atlas_shared": 4196608,
+       "atlas_flushed": 4196608
+      },
+      "theme": {}
+     }
+    ],
+    "differences": [
+     0,
+     0
+    ],
+    "sha256": [
+     "9be3bc3baa03c46ad7a618946fd1c155117c6ec899ea93a56486f92cac813e23",
+     "9be3bc3baa03c46ad7a618946fd1c155117c6ec899ea93a56486f92cac813e23"
+    ]
+   },
+   {
+    "mode": "RGB",
+    "format": "png",
+    "edge": 2048,
+    "order": "BA",
+    "arms": [
+     {
+      "pss_kib": 167516,
+      "hwm_kib": 251532,
+      "queued": {
+       "atlas_copied": 16779520
+      },
+      "theme": {}
+     },
+     {
+      "pss_kib": 172103,
+      "hwm_kib": 256100,
+      "queued": {
+       "atlas_shared": 16779520,
+       "atlas_flushed": 16779520
+      },
+      "theme": {}
+     }
+    ],
+    "differences": [
+     0,
+     0
+    ],
+    "sha256": [
+     "242e8b5e7ac631458ead048246b3ef065f2b493f3af802e41e95f982810843b0",
+     "242e8b5e7ac631458ead048246b3ef065f2b493f3af802e41e95f982810843b0"
+    ]
+   },
+   {
+    "mode": "RGB",
+    "format": "jpg",
+    "edge": 1536,
+    "order": "AB",
+    "arms": [
+     {
+      "pss_kib": 166494,
+      "hwm_kib": 245064,
+      "queued": {
+       "atlas_copied": 9439488
+      },
+      "theme": {}
+     },
+     {
+      "pss_kib": 138214,
+      "hwm_kib": 215760,
+      "queued": {
+       "atlas_shared": 9439488,
+       "atlas_flushed": 9439488
+      },
+      "theme": {}
+     }
+    ],
+    "differences": [
+     0,
+     0
+    ],
+    "sha256": [
+     "3f34587ad71e7d75df4e80ef9f0605c1ec348ba548712f9e91ae18addf427ade",
+     "3f34587ad71e7d75df4e80ef9f0605c1ec348ba548712f9e91ae18addf427ade"
+    ]
+   },
+   {
+    "mode": "L",
+    "format": "jpg",
+    "edge": 1536,
+    "order": "BA",
+    "arms": [
+     {
+      "pss_kib": 124409,
+      "hwm_kib": 199364,
+      "queued": {
+       "atlas_copied": 2361600
+      },
+      "theme": {}
+     },
+     {
+      "pss_kib": 143188,
+      "hwm_kib": 222748,
+      "queued": {
+       "atlas_shared": 2361600,
+       "atlas_flushed": 2361600
+      },
+      "theme": {}
+     }
+    ],
+    "differences": [
+     0,
+     0
+    ],
+    "sha256": [
+     "cf75caa478d7994433133dcf4dd4a1ecbc3840c27e4d8802bafcd683ffcc0e4f",
+     "cf75caa478d7994433133dcf4dd4a1ecbc3840c27e4d8802bafcd683ffcc0e4f"
+    ]
+   },
+   {
+    "mode": "LA",
+    "format": "png",
+    "edge": 1536,
+    "order": "AB",
+    "arms": [
+     {
+      "pss_kib": 156589,
+      "hwm_kib": 243384,
+      "queued": {
+       "atlas_copied": 9439488
+      },
+      "theme": {}
+     },
+     {
+      "pss_kib": 137644,
+      "hwm_kib": 214284,
+      "queued": {
+       "atlas_shared": 9439488,
+       "atlas_flushed": 9439488
+      },
+      "theme": {}
+     }
+    ],
+    "differences": [
+     0,
+     0
+    ],
+    "sha256": [
+     "08af9ea168de04aba551a281e6253f6af86c07e6e83cf3779055595ad4dcea91",
+     "08277cf813db3f01dbef8ba1ff3261bec0700743444c55bc30f49695badd146b"
+    ]
+   },
+   {
+    "mode": "RGBA",
+    "format": "webp",
+    "edge": 1536,
+    "order": "BA",
+    "arms": [
+     {
+      "pss_kib": 147221,
+      "hwm_kib": 222580,
+      "queued": {
+       "atlas_copied": 9439488
+      },
+      "theme": {}
+     },
+     {
+      "pss_kib": 166531,
+      "hwm_kib": 241928,
+      "queued": {
+       "atlas_shared": 9439488,
+       "atlas_flushed": 9439488
+      },
+      "theme": {}
+     }
+    ],
+    "differences": [
+     0,
+     0
+    ],
+    "sha256": [
+     "3759c734dee2db89a41a5434ce6dcdd7ff762e36dab4bd28ea650544fb5454d2",
+     "3b5447cb75a5db349dbae0346f55a99492f4b77a99be518a6ffdf64be264b0ae"
+    ]
+   }
+  ],
+  "shared_driver_cache": [
+   {
+    "mode": "L",
+    "format": "png",
+    "edge": 2048,
+    "order": "BA",
+    "arms": [
+     {
+      "pss_kib": 126739,
+      "hwm_kib": 202464,
+      "queued": {
+       "atlas_copied": 4196608
+      },
+      "theme": {}
+     },
+     {
+      "pss_kib": 128518,
+      "hwm_kib": 210016,
+      "queued": {
+       "atlas_shared": 4196608,
+       "atlas_flushed": 4196608
+      },
+      "theme": {}
+     }
+    ],
+    "differences": [
+     0,
+     0
+    ],
+    "sha256": [
+     "9be3bc3baa03c46ad7a618946fd1c155117c6ec899ea93a56486f92cac813e23",
+     "9be3bc3baa03c46ad7a618946fd1c155117c6ec899ea93a56486f92cac813e23"
+    ]
+   },
+   {
+    "mode": "RGB",
+    "format": "png",
+    "edge": 2048,
+    "order": "AB",
+    "arms": [
+     {
+      "pss_kib": 167914,
+      "hwm_kib": 251896,
+      "queued": {
+       "atlas_copied": 16779520
+      },
+      "theme": {}
+     },
+     {
+      "pss_kib": 168528,
+      "hwm_kib": 243476,
+      "queued": {
+       "atlas_shared": 16779520,
+       "atlas_flushed": 16779520
+      },
+      "theme": {}
+     }
+    ],
+    "differences": [
+     0,
+     0
+    ],
+    "sha256": [
+     "242e8b5e7ac631458ead048246b3ef065f2b493f3af802e41e95f982810843b0",
+     "242e8b5e7ac631458ead048246b3ef065f2b493f3af802e41e95f982810843b0"
+    ]
+   },
+   {
+    "mode": "RGB",
+    "format": "jpg",
+    "edge": 1536,
+    "order": "BA",
+    "arms": [
+     {
+      "pss_kib": 146742,
+      "hwm_kib": 222632,
+      "queued": {
+       "atlas_copied": 9439488
+      },
+      "theme": {}
+     },
+     {
+      "pss_kib": 138967,
+      "hwm_kib": 216836,
+      "queued": {
+       "atlas_shared": 9439488,
+       "atlas_flushed": 9439488
+      },
+      "theme": {}
+     }
+    ],
+    "differences": [
+     0,
+     0
+    ],
+    "sha256": [
+     "3f34587ad71e7d75df4e80ef9f0605c1ec348ba548712f9e91ae18addf427ade",
+     "3f34587ad71e7d75df4e80ef9f0605c1ec348ba548712f9e91ae18addf427ade"
+    ]
+   },
+   {
+    "mode": "L",
+    "format": "jpg",
+    "edge": 1536,
+    "order": "AB",
+    "arms": [
+     {
+      "pss_kib": 127351,
+      "hwm_kib": 202504,
+      "queued": {
+       "atlas_copied": 2361600
+      },
+      "theme": {}
+     },
+     {
+      "pss_kib": 123837,
+      "hwm_kib": 199508,
+      "queued": {
+       "atlas_shared": 2361600,
+       "atlas_flushed": 2361600
+      },
+      "theme": {}
+     }
+    ],
+    "differences": [
+     0,
+     0
+    ],
+    "sha256": [
+     "cf75caa478d7994433133dcf4dd4a1ecbc3840c27e4d8802bafcd683ffcc0e4f",
+     "cf75caa478d7994433133dcf4dd4a1ecbc3840c27e4d8802bafcd683ffcc0e4f"
+    ]
+   },
+   {
+    "mode": "LA",
+    "format": "png",
+    "edge": 1536,
+    "order": "BA",
+    "arms": [
+     {
+      "pss_kib": 137445,
+      "hwm_kib": 223704,
+      "queued": {
+       "atlas_copied": 9439488
+      },
+      "theme": {}
+     },
+     {
+      "pss_kib": 146111,
+      "hwm_kib": 221004,
+      "queued": {
+       "atlas_shared": 9439488,
+       "atlas_flushed": 9439488
+      },
+      "theme": {}
+     }
+    ],
+    "differences": [
+     0,
+     0
+    ],
+    "sha256": [
+     "08af9ea168de04aba551a281e6253f6af86c07e6e83cf3779055595ad4dcea91",
+     "08277cf813db3f01dbef8ba1ff3261bec0700743444c55bc30f49695badd146b"
+    ]
+   },
+   {
+    "mode": "RGBA",
+    "format": "webp",
+    "edge": 1536,
+    "order": "AB",
+    "arms": [
+     {
+      "pss_kib": 146618,
+      "hwm_kib": 222968,
+      "queued": {
+       "atlas_copied": 9439488
+      },
+      "theme": {}
+     },
+     {
+      "pss_kib": 146761,
+      "hwm_kib": 221716,
+      "queued": {
+       "atlas_shared": 9439488,
+       "atlas_flushed": 9439488
+      },
+      "theme": {}
+     }
+    ],
+    "differences": [
+     0,
+     0
+    ],
+    "sha256": [
+     "3759c734dee2db89a41a5434ce6dcdd7ff762e36dab4bd28ea650544fb5454d2",
+     "3b5447cb75a5db349dbae0346f55a99492f4b77a99be518a6ffdf64be264b0ae"
+    ]
+   }
+  ],
+  "order_note": "In the warm comparison one control launch primes the cache and the order reverses. Corrected an observer label that still printed the default order after reversing. Arm indices and samples are unchanged.",
+  "byte_sum_per_arm": 51656192,
+  "interpretation": "All six images and window icons combined, one run per case per program. The sum is CPU payload sent to the atlas. It is not simultaneous occupancy or driver memory. Warm PSS changes in both directions.",
+  "original_program": {
+   "cargo_sha256": "03411614fa5f1030535991e6cd209b76643446ffa088bd2c53e9bdb9b3456438",
+   "stripped_sha256": "8aac9b854824201fcc5ba699294800ab879335f9355d94e64a873b9272e76583",
+   "description": "Original comparison uses the matching unstripped Cargo output. Verified its stripped hash against the shared font study."
+  }
+ },
+ "pdf": {
+  "scope": "First two pairs compare owned vs shared upload at 1x. Next two compare forced BGRA to automatic Gray8, both shared. Completion counts depend on timing.",
+  "results": [
+   {
+    "driver": "intel",
+    "scale": 1.0,
+    "before": {
+     "pdf_decode": 8,
+     "base_bytes": 1094400,
+     "atlas_copied": 11752656,
+     "texture_requests": 3,
+     "page_upload_bytes": 6683136,
+     "page_gray_bytes": 2188800,
+     "prefetch_bytes": 1554019,
+     "detail_bytes": 5067216,
+     "detail_gray_bytes": 5067216,
+     "expanded": 2
+    },
+    "after": {
+     "pdf_decode": 8,
+     "base_bytes": 1094400,
+     "atlas_shared": 10048976,
+     "texture_requests": 3,
+     "page_upload_bytes": 6683136,
+     "page_gray_bytes": 2188800,
+     "atlas_flushed": 10048976,
+     "prefetch_bytes": 1554019,
+     "detail_bytes": 3363536,
+     "detail_gray_bytes": 3363536,
+     "expanded": 2
+    },
+    "images": {
+     "gradient": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "ca86246fd5ed2d8e65ff2d5ad46d33884bea702384480eec55ab7ba0f47cf11e"
+     },
+     "detail": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "e0cbafaa8d294f188df9c5b33085e33c4a9df370070558e09c0e4047a411c1fa"
+     },
+     "vector": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "d5c2d3377966fa91e75f08336bbb06c4d779a5828524004cefd9ec04abfda983"
+     },
+     "color": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "1bea9347601778141555d0cde8fad4d2dae949438a9a66b74b4237b57e534dab"
+     },
+     "revisit": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "d5c2d3377966fa91e75f08336bbb06c4d779a5828524004cefd9ec04abfda983"
+     }
+    }
+   },
+   {
+    "driver": "lvp",
+    "scale": 1.0,
+    "before": {
+     "pdf_decode": 7,
+     "base_bytes": 1094400,
+     "atlas_copied": 10048976,
+     "texture_requests": 3,
+     "page_upload_bytes": 6683136,
+     "page_gray_bytes": 2188800,
+     "prefetch_bytes": 1554019,
+     "detail_bytes": 3363536,
+     "detail_gray_bytes": 3363536,
+     "expanded": 2
+    },
+    "after": {
+     "pdf_decode": 7,
+     "base_bytes": 1094400,
+     "atlas_shared": 11752656,
+     "texture_requests": 3,
+     "page_upload_bytes": 6683136,
+     "page_gray_bytes": 2188800,
+     "atlas_flushed": 11752656,
+     "prefetch_bytes": 1554019,
+     "detail_bytes": 5067216,
+     "detail_gray_bytes": 5067216,
+     "expanded": 2
+    },
+    "images": {
+     "gradient": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "ca86246fd5ed2d8e65ff2d5ad46d33884bea702384480eec55ab7ba0f47cf11e"
+     },
+     "detail": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "e0cbafaa8d294f188df9c5b33085e33c4a9df370070558e09c0e4047a411c1fa"
+     },
+     "vector": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "d5c2d3377966fa91e75f08336bbb06c4d779a5828524004cefd9ec04abfda983"
+     },
+     "color": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "1bea9347601778141555d0cde8fad4d2dae949438a9a66b74b4237b57e534dab"
+     },
+     "revisit": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "d5c2d3377966fa91e75f08336bbb06c4d779a5828524004cefd9ec04abfda983"
+     }
+    }
+   },
+   {
+    "driver": "intel",
+    "scale": 1.25,
+    "before": {
+     "pdf_decode": 7,
+     "base_bytes": 4377600,
+     "atlas_shared": 31368208,
+     "texture_requests": 4,
+     "page_upload_bytes": 16828416,
+     "page_gray_bytes": 0,
+     "atlas_flushed": 31368208,
+     "prefetch_bytes": 1423427,
+     "detail_bytes": 14536192,
+     "detail_gray_bytes": 0,
+     "expanded": 3
+    },
+    "after": {
+     "pdf_decode": 7,
+     "base_bytes": 1094400,
+     "atlas_shared": 10872208,
+     "texture_requests": 4,
+     "page_upload_bytes": 7234560,
+     "page_gray_bytes": 3197952,
+     "atlas_flushed": 10872208,
+     "prefetch_bytes": 1423427,
+     "detail_bytes": 3634048,
+     "detail_gray_bytes": 3634048,
+     "expanded": 2
+    },
+    "images": {
+     "gradient": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "a9f8bc3dc4d0a75aba2daf24a4333097fdee961329bb5964aa17b62e47065ea0"
+     },
+     "detail": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "1b55bbd33b3deccdc7c70f4a782458a6e25a0448c01c33139fc1808a3028bd35"
+     },
+     "vector": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "76d4d5eceb7c490be7f459600064e24da1f7294da876bb95d1f6f40d9955d60a"
+     },
+     "color": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "5f58d1f82de110f0172f9e08d5bd201bbd64b01357336c011cb215119fe91ba3"
+     },
+     "revisit": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "76d4d5eceb7c490be7f459600064e24da1f7294da876bb95d1f6f40d9955d60a"
+     }
+    }
+   },
+   {
+    "driver": "intel",
+    "scale": 1.5,
+    "before": {
+     "pdf_decode": 7,
+     "base_bytes": 4377600,
+     "atlas_shared": 25807488,
+     "texture_requests": 3,
+     "page_upload_bytes": 12791808,
+     "page_gray_bytes": 0,
+     "atlas_flushed": 25807488,
+     "prefetch_bytes": 1423427,
+     "detail_bytes": 13005312,
+     "detail_gray_bytes": 0,
+     "expanded": 2
+    },
+    "after": {
+     "pdf_decode": 7,
+     "base_bytes": 1094400,
+     "atlas_shared": 9487104,
+     "texture_requests": 3,
+     "page_upload_bytes": 6225408,
+     "page_gray_bytes": 2188800,
+     "atlas_flushed": 9487104,
+     "prefetch_bytes": 1423427,
+     "detail_bytes": 3251328,
+     "detail_gray_bytes": 3251328,
+     "expanded": 2
+    },
+    "images": {
+     "gradient": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "9b8df5b95fa790cca9fe0c7f558c3e94d5935ae92980a8b8a068cacfeaf3054e"
+     },
+     "detail": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "cc873646d60ce668ccf7ddcccba3b880d369ad7a80df6475346bdf6eb055ee64"
+     },
+     "vector": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "c4da67ad5d9ae861ea0c64a488d3806ce92dba5bb1e592b4b4cb7ebd5b4fe5f3"
+     },
+     "color": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "344c90ce8ffd596d6a7bd75d459228049e673f2b754d77454a23b42220000238"
+     },
+     "revisit": {
+      "pixels": 434600,
+      "changed_channels": 0,
+      "largest_delta": 0,
+      "hash": "c4da67ad5d9ae861ea0c64a488d3806ce92dba5bb1e592b4b4cb7ebd5b4fe5f3"
+     }
+    }
+   }
+  ]
+ }
+}

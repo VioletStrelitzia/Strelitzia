@@ -122,6 +122,9 @@ def prepare(root, platform, target, recorded):
         import font_profile
 
         config = font_profile.prepare(config)
+    import jpeg_profile
+
+    config = jpeg_profile.prepare(config)
     arrange(root, target, config, recorded)
 
 

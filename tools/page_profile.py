@@ -44,8 +44,10 @@ def prepare(config=None, *, windows=False):
         return config
     renderer = "gpui_renderer_d3d11" if windows else "gpui_renderer_wgpu"
     shader = "windows/gray-d3d.patch" if windows else "gray-wgpu.patch"
-    patch = b"".join((TOOLS / name).read_bytes().replace(b"\r\n", b"\n")
-                     for name in ["gray-image.patch", shader])
+    names = ["gray-image.patch", shader]
+    if not windows:
+        names.append("upload.patch")
+    patches = [(TOOLS / name).read_bytes().replace(b"\r\n", b"\n") for name in names]
     home = Path(os.getenv("CARGO_HOME", Path.home() / ".cargo"))
     if config is None:
         cache = Path(os.getenv("CARGO_TARGET_DIR", ROOT / "target")).resolve()
@@ -58,7 +60,7 @@ def prepare(config=None, *, windows=False):
         lock = Path(tomllib.loads(original)["resolver"]["lockfile-path"])
     settings = tomllib.loads(original)
     body = lock.read_text(encoding="utf-8")
-    key = hashlib.sha256(patch + original.encode() + body.encode() + Path(__file__).read_bytes()).hexdigest()
+    key = hashlib.sha256(b"".join(patches) + original.encode() + body.encode() + Path(__file__).read_bytes()).hexdigest()
     out = cache / ("surface-" + key[:20])
     result = out / "config.toml"
     if result.is_file():
@@ -79,10 +81,12 @@ def prepare(config=None, *, windows=False):
                     raise ValueError("Unexpected renderer source")
                 shutil.copytree(source, stage / name)
                 changed = changed.replace(json.dumps(str(source)), destination)
-        subprocess.run(
-            ["git", "apply", "--whitespace=nowarn"],
-            input=patch, cwd=stage, check=True, env=dict(os.environ, GIT_CEILING_DIRECTORIES=str(cache))
-        )
+        for patch in patches:
+            subprocess.run(
+                ["git", "apply", "--whitespace=nowarn"],
+                input=patch, cwd=stage, check=True,
+                env=dict(os.environ, GIT_CEILING_DIRECTORIES=str(cache)),
+            )
         option = 'VIOLET_GRAY_IMAGES = "1"\n'
         if "env" in settings:
             changed = changed.replace("[env]\n", "[env]\n" + option)

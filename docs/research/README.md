@@ -49,6 +49,8 @@
 | [两块重叠裁剪的采样反例](rendering.md#只补一条新露出的区域为什么有时拼不回来) | E2 | 否决 | `python3 -B benchmarks/pdf_pages.py --mask-overlap` |
 | [末行才闭合，何时能交付第一个标记](markdown-engine.md#末行才闭合何时能交付第一个标记) | E2 | 采用 | `cargo run --locked --release -p violet-document --example markdown_cost -- --scopes --delivery` |
 | [让正文和图表共享字体栈](binary-size.md#文字只有一行为什么要带三套字体表读取器) | E3 | 部分采用 | `python3 -B tools/test-font-profile.py` |
+| [图片从解码器走到上传队列](rendering.md#一张照片要复制几次) | E3 | 部分采用 | `cargo test --locked -p violet-editor --lib media::raster` |
+| [相同的类型为什么仍有两份代码](binary-size.md#相同的类型为什么仍有两份代码) | E3 | 采用 | `python3 -B tools/test-page-profile.py` |
 
 ## 从结论追到代码
 
@@ -297,6 +299,18 @@ X11 按需提前刷新。嵌套 Wayland 未见可信单次加速。两条路径�
 Linux 调优 Full 省 989,184 B。24 组窗口和 12 组图表对照一致。短测没有证实输入或滚动提速。 复查条件为升级字体、字形光栅库或 SVG 解析器时，复查四条依赖边、字形和混排换行。
 
 [实现 · verify](../../tools/font_profile.py) · [验证 · main](../../tools/test-font-profile.py) · [记录 · programs](../measurements/2027-01-02-font-stack.json) · [来源 1](https://docs.rs/crate/cosmic-text/0.19.0/source/src/shape.rs) · [来源 2](https://docs.rs/crate/harfrust/0.12.0/source/src/hb/face.rs) · [来源 3](https://docs.rs/crate/swash/0.2.11/source/Cargo.toml) · [来源 4](https://docs.rs/crate/usvg/0.49.0/source/src/text/layout.rs)
+
+### 图片从解码器走到上传队列
+
+常规 RGB8 预览在最终缓冲里扩宽。Linux WGPU 单帧上传借用同一份像素，六组主题切换未再上传图片。进程 PSS 变化方向不一。 复查条件为修改图像颜色转换、帧保留期限或图集上传机制时重放跨主题图像和 PDF 裁剪。
+
+[实现 · widen](../../crates/violet-editor/src/media/raster.rs) · [验证 · gray_widening_keeps_the_unread_suffix_intact](../../crates/violet-editor/src/media/raster/tests.rs) · [记录 · views](../measurements/2027-01-02-image-storage.json) · [来源 1](https://docs.rs/crate/image/0.25.10/source/src/io/image_reader_type.rs) · [来源 2](https://docs.rs/crate/gpui_renderer_wgpu/0.3.0/source/src/wgpu_atlas.rs)
+
+### 相同的类型为什么仍有两份代码
+
+统一切片后仍有两个消费库生成 JPEG 主循环。把连续内存入口放回编解码库后，三个主循环保留一份。 复查条件为更换 Rust、链接器、image、TIFF、resvg 或 JPEG 库后，复查符号、元数据和实际图像。
+
+[实现 · prepare](../../tools/jpeg_profile.py) · [验证 · gray_jpeg_in_a_tiff_strip_and_rgb_jpeg_in_svg_keep_their_pixels](../../crates/violet-editor/src/media/raster/tests.rs) · [记录 · sizes](../measurements/2027-01-02-image-storage.json) · [来源 1](https://docs.rs/crate/zune-jpeg/0.5.17/source/src/decoder.rs) · [来源 2](https://docs.rs/crate/tiff/0.11.3/source/src/decoder/image.rs) · [来源 3](https://docs.rs/crate/resvg/0.49.0/source/src/image.rs) · [来源 4](https://docs.rs/crate/image/0.25.10/source/src/codecs/jpeg/decoder.rs)
 
 ---
 

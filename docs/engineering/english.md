@@ -296,3 +296,14 @@ python3 -B tools/test-font-profile.py
 ~~~
 
 [Full and Lite checks](../../tools/test-font-profile.py) include a changed-checksum rejection. The [paired Full builds](../measurements/2027-01-02-font-stack.json) differed by 989,184 bytes. All 24 synthetic desktop crops and 12 diagram pairs agreed. Short input and scroll comparisons were mixed. See the [build and replay commands](testing.md#共享字体栈).
+
+## Raster previews and queued uploads
+
+An RGB preview decodes into the suffix of a BGRA allocation. The converter fills disjoint regions first, then handles the overlapping tail one pixel at a time. Compatible single-frame WGPU uploads retain an immutable frame until submission or cancellation. Multi-frame and swizzled data keep the existing path. Standalone photos and book images survive palette changes without duplicate uploads.
+
+~~~sh
+cargo test --locked -p violet-editor --lib media::raster
+python3 -B tools/test-page-profile.py
+~~~
+
+The [study](../measurements/2027-01-02-image-storage.json) includes a failed attempt to merge generic JPEG reader types, corrected by using three concrete entry points inside the pinned library. Full CPU copy counts and process residency are separate measurements. See the [desktop commands](testing.md#图片预览与上传).

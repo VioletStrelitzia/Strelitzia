@@ -1,0 +1,126 @@
+--- a/resvg/src/image.rs
++++ b/resvg/src/image.rs
+@@ -57,5 +57,4 @@
+ mod raster_images {
+     use crate::OptionLog;
+-    use std::io::Cursor;
+     use usvg::ImageRendering;
+
+@@ -86,12 +85,12 @@
+         use zune_jpeg::zune_core::options::DecoderOptions;
+
+-        let cursor = Cursor::new(data);
++        let cursor = zune_jpeg::zune_core::bytestream::ZCursor::new(data);
+         let options = DecoderOptions::default().jpeg_set_out_colorspace(ColorSpace::RGBA);
+         let mut decoder = zune_jpeg::JpegDecoder::new_with_options(cursor, options);
+-        decoder.decode_headers().ok()?;
++        decoder.slice_headers().ok()?;
+         let output_cs = decoder.output_colorspace()?;
+
+         let img_data = {
+-            let data = decoder.decode().ok()?;
++            let data = decoder.decode_slice().ok()?;
+             match output_cs {
+                 ColorSpace::RGBA => data,
+--- a/tiff/src/decoder/image.rs
++++ b/tiff/src/decoder/image.rs
+@@ -587,10 +587,10 @@
+
+                 let mut decoder =
+-                    zune_jpeg::JpegDecoder::new(zune_core::bytestream::ZCursor::new(jpeg_data));
++                    zune_jpeg::JpegDecoder::new(zune_core::bytestream::ZCursor::new(jpeg_data.as_slice()));
+                 let mut options: zune_core::options::DecoderOptions = Default::default();
+
+                 // Disable color conversion by setting the output colorspace to the input
+                 // colorspace.
+-                decoder.decode_headers()?;
++                decoder.slice_headers()?;
+                 if let Some(colorspace) = decoder.input_colorspace() {
+                     options = options.jpeg_set_out_colorspace(colorspace);
+@@ -599,5 +599,5 @@
+                 decoder.set_options(options);
+
+-                let data = decoder.decode()?;
++                let data = decoder.decode_slice()?;
+
+                 Box::new(Cursor::new(data))
+--- a/image/src/codecs/jpeg/decoder.rs
++++ b/image/src/codecs/jpeg/decoder.rs
+@@ -38,5 +38,5 @@
+         let mut decoder =
+             zune_jpeg::JpegDecoder::new_with_options(ZCursor::new(input.as_slice()), options);
+-        decoder.decode_headers().map_err(ImageError::from_jpeg)?;
++        decoder.slice_headers().map_err(ImageError::from_jpeg)?;
+         // now that we've decoded the headers we can `.unwrap()`
+         // all these functions that only fail if called before decoding the headers
+@@ -90,6 +90,6 @@
+             .set_max_height(usize::MAX);
+         let mut decoder =
+-            zune_jpeg::JpegDecoder::new_with_options(ZCursor::new(&self.input), options);
+-        decoder.decode_headers().map_err(ImageError::from_jpeg)?;
++            zune_jpeg::JpegDecoder::new_with_options(ZCursor::new(self.input.as_slice()), options);
++        decoder.slice_headers().map_err(ImageError::from_jpeg)?;
+         Ok(decoder.icc_profile())
+     }
+@@ -101,6 +101,6 @@
+             .set_max_height(usize::MAX);
+         let mut decoder =
+-            zune_jpeg::JpegDecoder::new_with_options(ZCursor::new(&self.input), options);
+-        decoder.decode_headers().map_err(ImageError::from_jpeg)?;
++            zune_jpeg::JpegDecoder::new_with_options(ZCursor::new(self.input.as_slice()), options);
++        decoder.slice_headers().map_err(ImageError::from_jpeg)?;
+         let exif = decoder.exif().cloned();
+
+@@ -120,6 +120,6 @@
+             .set_max_height(usize::MAX);
+         let mut decoder =
+-            zune_jpeg::JpegDecoder::new_with_options(ZCursor::new(&self.input), options);
+-        decoder.decode_headers().map_err(ImageError::from_jpeg)?;
++            zune_jpeg::JpegDecoder::new_with_options(ZCursor::new(self.input.as_slice()), options);
++        decoder.slice_headers().map_err(ImageError::from_jpeg)?;
+
+         Ok(decoder.xmp().cloned())
+@@ -132,6 +132,6 @@
+             .set_max_height(usize::MAX);
+         let mut decoder =
+-            zune_jpeg::JpegDecoder::new_with_options(ZCursor::new(&self.input), options);
+-        decoder.decode_headers().map_err(ImageError::from_jpeg)?;
++            zune_jpeg::JpegDecoder::new_with_options(ZCursor::new(self.input.as_slice()), options);
++        decoder.slice_headers().map_err(ImageError::from_jpeg)?;
+
+         Ok(decoder.iptc().cloned())
+@@ -162,5 +162,5 @@
+
+         let mut decoder = new_zune_decoder(&self.input, self.orig_color_space, self.limits);
+-        decoder.decode_into(buf).map_err(ImageError::from_jpeg)?;
++        decoder.decode_slice_into(buf).map_err(ImageError::from_jpeg)?;
+         Ok(())
+     }
+--- a/zune-jpeg/src/lib.rs
++++ b/zune-jpeg/src/lib.rs
+@@ -377,2 +377,25 @@
+ mod upsampler;
+ mod worker;
++
++// Shared in-memory entry points for image, resvg and TIFF. A generic call at
++// each consumer still emits copies of the IDCT and scan loops across crates.
++// Leave all options, marker handling and the decoder implementation unchanged.
++impl JpegDecoder<zune_core::bytestream::ZCursor<&[u8]>> {
++    #[doc(hidden)]
++    #[inline(never)]
++    pub fn slice_headers(&mut self) -> Result<(), errors::DecodeErrors> {
++        self.decode_headers()
++    }
++
++    #[doc(hidden)]
++    #[inline(never)]
++    pub fn decode_slice(&mut self) -> Result<alloc::vec::Vec<u8>, errors::DecodeErrors> {
++        self.decode()
++    }
++
++    #[doc(hidden)]
++    #[inline(never)]
++    pub fn decode_slice_into(&mut self, output: &mut [u8]) -> Result<(), errors::DecodeErrors> {
++        self.decode_into(output)
++    }
++}

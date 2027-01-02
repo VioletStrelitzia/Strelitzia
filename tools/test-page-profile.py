@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 
+import jpeg_profile
 from page_profile import ROOT, prepare
 
 
@@ -24,6 +25,8 @@ def main():
 
         subprocess.run([sys.executable, "-B", "tools/test-font-profile.py"], check=True)
         config = font_profile.prepare(prepare(gpui.prepare()))
+
+    config = jpeg_profile.prepare(config)
 
     def cargo(action, *flags, **env):
         subprocess.run(
@@ -58,11 +61,12 @@ def main():
             cargo("build", "-p", "violet-app", "--bin", "violet")
             subprocess.run([sys.executable, "-B", "tools/lab/font_equivalence.py",
                             baseline, executable], check=True)
-        subprocess.run(
-            ["xvfb-run", "-a", "-s", "-screen 0 1440x1000x24 -noreset -nolisten tcp",
-             sys.executable, "-B", "tools/lab/page_surfaces.py", target / "debug/violet"],
-            check=True, env={**os.environ, "DBUS_SESSION_BUS_ADDRESS": "unix:path=/nonexistent-pages"},
-        )
+        for args in ([], ["--uploads"]):
+            subprocess.run(
+                ["xvfb-run", "-a", "-s", "-screen 0 1440x1000x24 -noreset -nolisten tcp",
+                 sys.executable, "-B", "tools/lab/page_surfaces.py", executable, *args],
+                check=True, env={**os.environ, "DBUS_SESSION_BUS_ADDRESS": "unix:path=/nonexistent-pages"},
+            )
 
 
 if __name__ == "__main__":
